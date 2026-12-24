@@ -316,6 +316,28 @@ class WaysOutTests(TestCase):
 
         t.assert_settled(ret)
 
+    def test_identify_film_pinned_name(t) -> None:
+        films = [film_document({'title': 'Film X', 'year': 2001})]
+        t.write_films(['movies/old.name.2002'], films)
+        t.enter('lookup pin --kind film --name old.name --id 1001')
+        arrival = ('Film.X.2001', '--label', 'extended')
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.identify(*arrival)
+        refused = t.add(*arrival)
+
+        t.assertIn(
+            'another name: rename its folder by hand to film.x.2001\t'
+            'path=movies/old.name.2002\t',
+            asked.stdout,
+        )
+        t.assertIn('1 arrival with a question; no plan', refused.stdout)
+
+        t.write_films(['movies/film.x.2001'], films)
+        ret = t.add(*arrival)
+
+        t.assert_settled(ret)
+
     def test_identify_film_joined(t) -> None:
         facts = {'title': 'Word$Word', 'year': 2001}
         arrival = ('Word.Word.2001', '--label', 'extended')

@@ -154,13 +154,16 @@ class FilmFolderTests(TestCase):
     def test__holds_other_year(t, held_entries: Mock) -> None:
         t.film_folder._name_read = ('F', 2049)
         entry = Mock(spec=film_folder.Entry, id=1001, year=2001)
-        for label, names, fits, holds in (
-            ('reads the year word as a word', {'f2049'}, [], True),
-            ('takes a film of the year first', {'f2049'}, [entry], False),
-            ('tells a film of another year', {'f'}, [], False),
+        for label, names, pins, fits, holds in (
+            ('reads the year word as a word', {'f2049'}, [], [], True),
+            ('takes a film of the year first', {'f2'}, ['f'], [entry], False),
+            ('tells a film of another year', {'f'}, ['f'], [], False),
+            ('takes a name that only a pin gives', {'f2'}, ['f'], [], True),
+            ('tells a film of another title', {'f2'}, ['f3'], [], False),
         ):
             with t.subTest(label):
                 entry.joined_names = names
+                t.cache.pin_names.return_value = pins
                 held_entries.return_value = fits
 
                 ret = t.film_folder._holds_other_year(entry)
@@ -168,6 +171,7 @@ class FilmFolderTests(TestCase):
                 t.assertIs(ret, holds)
 
         held_entries.assert_called_with(t.cache, 'movie', 'F', 2049)
+        t.cache.pin_names.assert_called_with('movie', 1001)
 
     @patch(f'{SRC}.FilmTitle', autospec=True)
     def test_library_name(t, film_title: Mock) -> None:
