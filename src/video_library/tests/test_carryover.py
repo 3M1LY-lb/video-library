@@ -568,16 +568,16 @@ class CarryoverTests(TestCase):
                 ),
             )
 
-    @patch(f'{SRC}.entry_key', autospec=True)
-    def test__held_values(t, entry_key: Mock) -> None:
-        entry_key.side_effect = lambda keys, item: (
-            's01e02' if 's01e02' in keys else None
-        )
+    @patch(f'{SRC}.entry_keys', autospec=True)
+    def test__held_values(t, entry_keys: Mock) -> None:
+        entry_keys.side_effect = lambda keys, item: [
+            key for key in keys if key == 's01e02'
+        ]
         item = carryover.InfoItem('a.mkv', (1, 2), {}, '', False)
         values = {'a.mkv': '0000000A'}
         for name, entries, ruled, expected in (
-            ('the entries that hold its name', {'a.mkv': ''}, (), 'entries'),
-            ('the entries that hold its code', {'s01e02': ''}, (), 'entries'),
+            ('the entries that hold a key of it', {'s01e02': ''}, (),
+             'entries'),
             ('the CRC32 values without an entry', {'b.mkv': ''}, (), 'crc32'),
             ('the entries of a file whose rule keeps the CRC32 values',
              {'b.mkv': ''}, ('shows/x',), 'entries'),
@@ -598,44 +598,33 @@ class CarryoverTests(TestCase):
         autospec=True,
         side_effect=lambda _, folder, info, item: info.entries,
     )
-    @patch(f'{SRC}.wide_keys', autospec=True, return_value=[])
-    def test__video_keys(t, wide_keys: Mock, held_values: Mock) -> None:
+    def test__video_keys(t, held_values: Mock) -> None:
         t.carryover.kept_files = {
             'shows/x': [
-                carryover.InfoItem(name, code, {}, '', False, sub)
+                carryover.InfoItem(
+                    name, code, {}, '', False, sub, 1 + (name == 'pair.mkv')
+                )
                 for name, code, sub in (
                     ('named.avi', None, 'extras'),
                     ('coded.mkv', (1, 2), 's01'),
+                    ('pair.mkv', (1, 4), 's01'),
                     ('bare.mkv', (1, 3), 's01'),
                 )
             ],
         }
-        entries = {'named.avi': '', 's01e02': '', 'other.mkv': ''}
+        entries = dict.fromkeys(
+            ['named.avi', 's01e02', 'other.mkv', 's01e04', 's01e05'], ''
+        )
         info = Mock(spec=['entries'], entries=entries)
 
         with t.subTest('returns the key of each kept video with an entry'):
             ret = t.carryover._video_keys('shows/x', info)
 
-            t.assertEqual(ret, ['named.avi', 's01e02'])
+            t.assertEqual(ret, ['named.avi', 's01e02', 's01e04', 's01e05'])
             t.assertEqual(
                 held_values.mock_calls,
                 [
                     call(t.carryover, 'shows/x', info, item)
-                    for item in t.carryover.kept_files['shows/x']
-                ],
-            )
-
-        with t.subTest('adds each wide key 1 time'):
-            wide_keys.reset_mock()
-            wide_keys.return_value = ['s01', 's01e02']
-
-            ret = t.carryover._video_keys('shows/x', info)
-
-            t.assertEqual(ret, ['named.avi', 's01', 's01e02'])
-            t.assertEqual(
-                wide_keys.mock_calls,
-                [
-                    call(entries, item)
                     for item in t.carryover.kept_files['shows/x']
                 ],
             )
@@ -720,14 +709,12 @@ class CarryoverTests(TestCase):
             sentinel.text, 'shows/x/INFO.yaml', LINE_WAY
         )
 
-    @patch(f'{SRC}.wide_keys', autospec=True, return_value=[])
-    @patch(f'{SRC}._has_entry', autospec=True)
-    def test__dropped_videos(t, has_entry: Mock, wide_keys: Mock) -> None:
-        # The double of _has_entry finds the name of an item among the keys,
-        # and the key 'range' covers each item.
-        has_entry.side_effect = lambda keys, item: (
-            item.name in keys or 'range' in keys
-        )
+    @patch(f'{SRC}.entry_keys', autospec=True)
+    def test__dropped_videos(t, entry_keys: Mock) -> None:
+        # The double finds each key that starts with the name of the item.
+        entry_keys.side_effect = lambda keys, item: [
+            key for key in keys if key.startswith(item.name)
+        ]
         t.carryover._kept_videos = {
             'shows/x': [
                 'shows/x/lost.mkv', 'shows/x/kept.mkv', 'shows/x/bare.mkv',
@@ -759,7 +746,6 @@ class CarryoverTests(TestCase):
             t.assertEqual(ret, ['shows/x/lost.mkv'])
 
         with t.subTest('returns each covered video without kept entries'):
-            has_entry.reset_mock()
             t.carryover._placements = {
                 'shows/x/INFO.yaml': placement('remove')
             }
@@ -773,25 +759,26 @@ class CarryoverTests(TestCase):
 
             t.assertEqual(ret, ['shows/x/lost.mkv', 'shows/x/kept.mkv'])
 
-        with t.subTest('returns each video under a key of _has_entry'):
-            has_entry.reset_mock()
+        with t.subTest('returns a video that keeps a part of its keys'):
             t.carryover._placements = {
                 'shows/x/INFO.yaml': placement('remove')
             }
-            old_info.entries = {'range': ''}
+            old_info.entries = dict.fromkeys(
+                ['item of shows/x/bare.mkv 1', 'item of shows/x/bare.mkv 2'],
+                '',
+            )
             t.carryover.old_infos = {'shows/x': old_info}
-            t.carryover._kept_entries = {}
+            t.carryover._kept_entries = {
+                'shows/x': {'item of shows/x/bare.mkv 1': ''}
+            }
 
             ret = t.carryover._dropped_videos('shows/x')
 
-            t.assertEqual(
-                ret,
-                ['shows/x/lost.mkv', 'shows/x/kept.mkv', 'shows/x/bare.mkv'],
-            )
+            t.assertEqual(ret, ['shows/x/bare.mkv'])
 
         with t.subTest('returns a kept video with only a CRC32 value'):
-            has_entry.reset_mock()
             old_info.entries = {}
+            t.carryover._kept_entries = {}
             old_info.crc32 = {'item of shows/x/bare.mkv': ''}
 
             ret = t.carryover._dropped_videos('shows/x')
@@ -799,7 +786,7 @@ class CarryoverTests(TestCase):
             t.assertEqual(ret, ['shows/x/bare.mkv'])
 
         with t.subTest('returns each kept video whose own key is left out'):
-            has_entry.reset_mock()
+            old_info.crc32 = {}
             t.carryover._placements = {
                 'shows/x/INFO.yaml': placement('remove')
             }
@@ -817,21 +804,6 @@ class CarryoverTests(TestCase):
             ret = t.carryover._dropped_videos('shows/x')
 
             t.assertEqual(ret, ['shows/x/lost.mkv', 'shows/x/kept.mkv'])
-
-        with t.subTest('returns a kept video whose wide key is left out'):
-            has_entry.reset_mock()
-            wide_keys.side_effect = lambda keys, item: (
-                ['wide'] if item.name in keys else []
-            )
-            old_info.entries = {'item of shows/x/kept.mkv': '', 'wide': ''}
-            old_info.crc32 = {}
-            t.carryover._kept_entries = {
-                'shows/x': {'item of shows/x/kept.mkv': ''}
-            }
-
-            ret = t.carryover._dropped_videos('shows/x')
-
-            t.assertEqual(ret, ['shows/x/kept.mkv'])
 
         for name, folder, placements in (
             ('reads no old file in a folder without kept videos', 'shows/y',
@@ -2989,6 +2961,7 @@ class CarryoverTests(TestCase):
         t.carryover.old_infos = {'shows/c\tz': Mock(spec=['tmdb'], tmdb=1001)}
         t.carryover._alone_folders = frozenset({'shows/a'})
         t.carryover._dropped_ways = [carryover._WayOut('<way out>')]
+        t.carryover._left_out_keys = []
         stops = {
             '_orphans': (
                 ['shows/b\tz', 'shows/a'],
@@ -3040,6 +3013,22 @@ class CarryoverTests(TestCase):
                     t.carryover.kept_folders
 
                 t.assertEqual(str(caught.exception), text)
+        with t.subTest('names the keys that kept_entries leaves out'):
+            t.carryover.__dict__.pop('kept_folders', None)
+            for name in stops:
+                setattr(t.carryover, name, [])
+            t.carryover._dropped = ['shows/a/a.mkv']
+            t.carryover._left_out_keys = ['s01e02', 's01\te03']
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.kept_folders
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept videos without kept entries: shows/a/a.mkv; '
+                'kept_entries leaves out an entry of each: s01e02, '
+                's01\\te03; <way out>',
+            )
         with t.subTest('returns the folders that a kept video holds alone'):
             t.carryover.__dict__.pop('kept_folders', None)
             for name in stops:
@@ -3061,6 +3050,34 @@ class CarryoverTests(TestCase):
         t.assertEqual(
             ret, ['<shows/a: shows/a info>', '<shows/b: shows/b info>']
         )
+
+    @patch(f'{SRC}.entry_keys', autospec=True)
+    def test__left_out_keys(t, entry_keys: Mock) -> None:
+        # The double finds each key that starts with the name of the item.
+        entry_keys.side_effect = lambda keys, item: [
+            key for key in keys if key.startswith(item.name)
+        ]
+        item = carryover.InfoItem('a', None, {}, '', False)
+        entries = dict.fromkeys(['a 1', 'a 2', 'b 1'], '')
+        t.carryover._dropped_folders = frozenset({'x'})
+        t.carryover.old_infos = {'x': Mock(spec=['entries'], entries=entries)}
+        t.carryover.kept_files = {'x': [item, item._replace(name='b'), item]}
+
+        for name, kept, expected in (
+            (
+                'returns the other key of a kept key 1 time',
+                {'a 1': ''},
+                ['a 2'],
+            ),
+            ('returns no key of a video without a kept key', {}, []),
+        ):
+            with t.subTest(name):
+                t.carryover.__dict__.pop('_left_out_keys', None)
+                t.carryover._kept_entries = {'x': kept}
+
+                ret = t.carryover._left_out_keys
+
+                t.assertEqual(ret, expected)
 
     def test__dropped_folders(t) -> None:
         t.carryover._dropped = [
@@ -3259,45 +3276,6 @@ class CarryoverTests(TestCase):
             dropped_videos.mock_calls,
             [call(t.carryover, 'shows/a'), call(t.carryover, 'shows/b')],
         )
-
-
-class HasEntryTests(TestCase):
-    """Unit tests for video_library.carryover._has_entry."""
-
-    covers: Mock
-    entry_key: Mock
-
-    def setUp(t) -> None:
-        for target in ('covers', 'entry_key'):
-            patcher = patch(f'{SRC}.{target}', autospec=True)
-            setattr(t, target, patcher.start())
-            t.addCleanup(patcher.stop)
-        t.keys = {'key': ''}
-
-    def test_covered_file(t) -> None:
-        t.covers.return_value = True
-
-        ret = carryover._has_entry(t.keys, sentinel.item)
-
-        t.assertIs(ret, True)
-        t.covers.assert_called_once_with(t.keys, sentinel.item)
-
-    def test_episode_code_key(t) -> None:
-        t.covers.return_value = False
-        t.entry_key.return_value = 's01e02'
-
-        ret = carryover._has_entry(t.keys, sentinel.item)
-
-        t.assertIs(ret, True)
-        t.entry_key.assert_called_once_with(t.keys, sentinel.item)
-
-    def test_file_without_an_entry(t) -> None:
-        t.covers.return_value = False
-        t.entry_key.return_value = None
-
-        ret = carryover._has_entry(t.keys, sentinel.item)
-
-        t.assertIs(ret, False)
 
 
 class CoveredErrorTests(TestCase):

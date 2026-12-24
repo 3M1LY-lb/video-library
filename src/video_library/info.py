@@ -895,6 +895,14 @@ def covers(keys: Collection[str], item: InfoItem) -> bool:
     return _holds_episode(_range_spans(keys), item)
 
 
+def entry_keys(keys: Collection[str], item: InfoItem) -> list[str]:
+    """Return each key of `keys` whose entry holds values of the file of
+    `item`: the key of its name, else the key of each of its episodes, else
+    the key of its folder. The key of an episode is the key of its code,
+    else a range key (`entry_key`)."""
+    raise NotImplementedError
+
+
 def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     """Return the key of `keys`, other than the name of the file of `item`,
     whose entry holds the values of that file: the code key of its

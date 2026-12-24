@@ -1691,17 +1691,20 @@ def stop_lines(stop: Exception) -> list[str]:
     return [str(stop), *getattr(stop, '__notes__', [])]
 
 
-def entries_stop(videos: str, info: str, keys: list[str]) -> list[str]:
+def entries_stop(
+    videos: str, info: str, keys: list[str], left_out: str = ''
+) -> list[str]:
     """Return the lines of the stop on the kept videos `videos` without
-    kept entries: the stop, and the lines of the rule that keeps the keys
+    kept entries: the stop, with the keys `left_out` of the videos that
+    keep another entry, and the lines of the rule that keeps the keys
     `keys` of the old file `info`."""
     escaped_path = info.replace('.', r'\\.')
     listed = ', '.join(f'"{key}"' for key in keys)
     return [
         (
             f'kept videos without kept entries: {videos}; kept_entries leaves '
-            f'out an entry of each; give "{info}" the rule below, above each '
-            'rule that fits it'
+            f'out an entry of each{left_out}; give "{info}" the rule below, '
+            'above each rule that fits it'
         ),
         '[[rule]]',
         rf'match = "^{escaped_path}\\Z"',
@@ -6125,6 +6128,7 @@ class WritePlanTests(TestCase):
                     'shows/x/x.s01e01.mkv',
                     'shows/x/INFO.yaml',
                     ['s01e01-s01e04', 'x.s01e01.mkv'],
+                    ': x.s01e01.mkv',
                 ),
             )
             t.assertFalse(t.out.exists())

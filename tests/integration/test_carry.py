@@ -2349,6 +2349,105 @@ class CarriedValuesTests(TestCase):
                 )
                 t.assertEqual(problems, [])
 
+        files = (
+            'shows/x/INFO.yaml',
+            'shows/x/Show.X.S01E01-GRP.mkv',
+            'shows/x/x.s01e02e03.mkv',
+        )
+        two = info_of(
+            entry('s01e02', '480p'), entry('s01e03', '576p'), crc32=''
+        )
+        range_info = info_of(
+            entry('s01e02-s01e04', '480p'), entry('s01e02', '576p'), crc32=''
+        )
+        for label, folder, info, kept, left_out, pasted in (
+            ('a rule without kept_entries', 'e0', two, '', '',
+             '"s01e02", "s01e03"'),
+            ('1 of the 2 keys of a kept video', 'e1', two,
+             "kept_entries = ['s01e02']\n", ': s01e03', '"s01e02", "s01e03"'),
+            ('a kept range key beside an episode code', 'e2', range_info,
+             "kept_entries = ['s01e02-s01e04']\n", ': s01e02',
+             '"s01e02-s01e04", "s01e02"'),
+        ):  # fmt: skip
+            with t.subTest(f'{label} stops with each key'):
+                catalog = KEPT_CATALOG.replace(
+                    "kept_entries = ['s01e02']\n", kept
+                )
+                inputs = inputs_of(t.base / folder, info, catalog, files)
+                out = t.base / folder / 'plan'
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'kept videos without kept entries: '
+                    'shows/x/x.s01e02e03.mkv; kept_entries leaves out an '
+                    f'entry of each{left_out}; give "shows/x/INFO.yaml" the '
+                    'rule below, above each rule that fits it',
+                )
+                t.assertEqual(
+                    caught.exception.__notes__[-1],
+                    f'kept_entries = [{pasted}]',
+                )
+                t.assertFalse(out.exists())
+
+        with t.subTest('the printed rule keeps each entry'):
+            catalog = KEPT_CATALOG.replace(
+                "['s01e02']", "['s01e02', 's01e03']"
+            )
+            inputs = inputs_of(t.base / 'e3', two, catalog, files)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    'x.s01e01.grp.mkv': '  x.s01e01.grp.mkv:',
+                    's01e02': entry('s01e02', '480p'),
+                    's01e03': entry('s01e03', '576p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
+        with t.subTest('the way out of a covering range key ends the stop'):
+            catalog = KEPT_CATALOG.replace('S01E01-GRP', 'S01E04')
+            videos = ('shows/x/Show.X.S01E04-GRP.mkv', files[2])
+            inputs = inputs_of(
+                t.base / 'e4', range_info, catalog, (files[0], *videos)
+            )
+            out = t.base / 'e4/plan'
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept videos without kept entries: shows/x/x.s01e02e03.mkv; '
+                'kept_entries leaves out an entry of each: s01e02-s01e04; '
+                'in the rule of "shows/x/INFO.yaml", leave out '
+                '"s01e02-s01e04", which also covers a video that the plan '
+                'places, and give each kept video of such a key a rule that '
+                'places it at its own path or under another name',
+            )
+            t.assertFalse(out.exists())
+            own_path = (
+                "\n[[rule]]\nmatch = '^shows/x/x\\.s01e02e03\\.'\n"
+                "show = 'x'\nregular_seasons = 1\n"
+            )
+            inputs['catalog'].write_text(own_path + catalog)
+
+            new, problems = plan_of(inputs, 'shows/x')
+
+            t.assertEqual(
+                new.entries,
+                {
+                    's01e02-s01e04': entry('s01e02-s01e04', '480p'),
+                    's01e02': entry('s01e02', '576p'),
+                },
+            )
+            t.assertEqual(problems, [])
+
         with t.subTest('the stop escapes the path of a kept video'):
             files = ('shows/x/INFO.yaml', 'shows/x/x\xa0.s01e01.mkv')
             info = info_of(entry('s01e01', '480p'), crc32='')

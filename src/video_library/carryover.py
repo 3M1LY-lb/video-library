@@ -619,6 +619,13 @@ class Carryover:
         ]
 
     @cached_property
+    def _left_out_keys(self) -> list[str]:
+        """The keys that `kept_entries` leaves out of the keys of each kept
+        video of which it keeps an entry (`entry_keys`), for the folders of
+        `_dropped_folders`."""
+        raise NotImplementedError
+
+    @cached_property
     def _dropped_folders(self) -> frozenset[str]:
         """The library folder of each video of `_dropped`."""
         return frozenset(
