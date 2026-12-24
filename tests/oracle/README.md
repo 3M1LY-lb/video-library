@@ -1,10 +1,10 @@
-# Oracle cases of `plan` and `check`
+# Oracle cases of `plan`, `check` and the drive commands
 
-The oracle pins the outputs of `plan` and `check`, byte for byte, on small
-cases. A refactor of the two commands runs it to show that each step
-changes no output.
+The oracle pins the outputs of `plan`, `check`, `apply`, `verify`, `undo`
+and `delete`, byte for byte, on small cases. A refactor of these commands
+runs it to show that each step changes no output.
 
-## A case
+## A case of `plan` and `check`
 
 Each folder under `cases/` is one case. It holds:
 
@@ -31,6 +31,35 @@ files of `expected/` are:
 
 In each output, the word `<work>` stands for the path of the work folder.
 
+## A case of a drive command
+
+Each folder `drive-cases/<command>/<case>/` is one case of the drive
+command `<command>`. It holds:
+
+- `fact.txt`: one line that names the fact that the case pins.
+- `listing.tsv`, `plan.tsv` and `preview/`: the approved plan.
+- `drive.tsv`: the drive before the run, one line per path.
+- `journal.tsv`: the journal before the run, when an earlier run wrote
+  one.
+- `expected/`: the outputs of the case.
+
+A line of `drive.tsv` holds four fields, separated by tabs: the kind (`d`
+for a folder, `f` for a file), the size in bytes, the path, and the content
+of a file as a JSON string. A folder has the size 0 and no content. The
+runner makes the drive from the kind, the path and the content. It refuses an
+absolute path and a path with a `..` part.
+
+The runner makes the drive in a new work folder and runs the command on it.
+It runs `apply`, `undo` and `delete` two times, each time in a new work
+folder: without `--real` for `expected/dry/`, and with `--real` for
+`expected/real/`. The one run of `verify` gives `expected/run/`. The files
+of each run are:
+
+- `<command>.exit`, `<command>.stdout`, `<command>.stderr`: the exit code
+  and each output stream that is not empty.
+- `journal.tsv`: the journal after the run, when one exists.
+- `drive.tsv`: the drive after the run.
+
 ## Fact codes
 
 A line of `fact.txt` can open with the code of a film fact:
@@ -53,10 +82,10 @@ names its case and each file that differs. The second test command of the
 project README runs it.
 
 To record the expected outputs again, run this command from the
-repository root. Without a case name, it records each case.
+repository root. Without a case folder, it records each case.
 
 ```sh
-PYTHONPATH=src python3 -m tests.oracle.runner [<case> ...]
+PYTHONPATH=src python3 -m tests.oracle.runner [<case folder> ...]
 ```
 
 ## A new expectation

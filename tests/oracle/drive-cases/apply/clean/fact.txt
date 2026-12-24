@@ -1,0 +1,1 @@
+A run makes folders, moves files, creates a file, and removes the one old folder that it empties.

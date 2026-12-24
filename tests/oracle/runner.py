@@ -1,14 +1,16 @@
-"""Run the oracle cases of `plan` and `check`, and record their outputs.
+"""Run and record the cases of the oracle suite.
 
 From the repository root, `PYTHONPATH=src python3 -m tests.oracle.runner`
-records the outputs of each case in its `expected` folder. Case names after
+records the outputs of each case in its `expected` folder. Case folders after
 the module name limit the record to those cases.
 """
 
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import redirect_stderr, redirect_stdout
+from functools import partial
 from io import StringIO
+from json import dumps, loads
 from pathlib import Path
 from shutil import copytree, ignore_patterns, rmtree
 from tempfile import TemporaryDirectory
@@ -18,6 +20,7 @@ from tests.integration.text_copies import list_copies
 from video_library.cli import main
 
 _CASES = Path(__file__).resolve().parent / 'cases'
+_DRIVE_CASES = _CASES.with_name('drive-cases')
 _CASE_ONLY = ignore_patterns('expected', 'fact.txt')
 _PLAN_INPUTS = {
     '--listing': 'listing.tsv',
@@ -27,15 +30,32 @@ _PLAN_INPUTS = {
     '--texts': 'texts',
     '--catalog': 'catalog.toml',
 }
+_DRIVE_INPUTS = {
+    '--listing': 'listing.tsv',
+    '--plan': 'plan.tsv',
+    '--root': 'drive',
+    '--journal': 'journal.tsv',
+}
+_ONE_RUN = {'run': ()}
+_DRY_AND_REAL = {'dry': (), 'real': ('--real',)}
 _VERIFIED_ON = '2001-02-03'
 _WORK = b'<work>'
 
 
-def case_folders(names: Sequence[str] = ()) -> list[Path]:
-    """Return the folder of each named case, or of each case in name order
-    when `names` is empty."""
-    folders = [_CASES / name for name in names]
-    return folders or sorted(_CASES.iterdir())
+def case_folders() -> list[Path]:
+    """Return the folder of each case of `plan` and `check`, in name
+    order."""
+    return sorted(_CASES.iterdir())
+
+
+def drive_case_folders() -> list[Path]:
+    """Return the folder of each case of a drive command, in the order of
+    the command and the name."""
+    return [
+        case
+        for command in sorted(_DRIVE_CASES.iterdir())
+        for case in sorted(command.iterdir())
+    ]
 
 
 def expected_outputs(case: Path) -> dict[str, bytes]:
@@ -44,18 +64,45 @@ def expected_outputs(case: Path) -> dict[str, bytes]:
 
 
 def run_case(case: Path) -> dict[str, bytes]:
-    """Run `case` in a new work folder and return its outputs by name, with
-    each path of the work folder replaced by `<work>`."""
+    """Run `case` of `plan` and `check`, and return its outputs by name."""
+    return _in_work_folder(case, _outputs)
+
+
+def run_drive_case(case: Path) -> dict[str, bytes]:
+    """Run the drive command that the parent folder of `case` names, and
+    return its outputs by name.
+
+    A command with a dry run runs dry and real, each in a new work folder.
+
+    Raises
+    ------
+    ValueError
+        A path of the drive table is absolute or holds a `..` part.
+    """
+    command = case.parent.name
+    for _, path, _ in _drive_rows(case / 'drive.tsv'):
+        if path.startswith('/') or '..' in path.split('/'):
+            raise ValueError(
+                f'case {command}/{case.name}: path leaves the drive: {path}'
+            )
+    runs = _ONE_RUN if command == 'verify' else _DRY_AND_REAL
+    outputs = {}
+    for run, flags in runs.items():
+        drive_outputs = partial(_drive_outputs, command, flags)
+        for name, data in _in_work_folder(case, drive_outputs).items():
+            outputs[f'{run}/{name}'] = data
+    return outputs
+
+
+def _in_work_folder(
+    case: Path, run: Callable[[Path], dict[str, bytes]]
+) -> dict[str, bytes]:
+    """Call `run` on a copy of `case` in a new work folder and return its
+    outputs, with each path of the work folder replaced by `<work>`."""
     with TemporaryDirectory() as temp:
         work = Path(temp).resolve()
         copytree(case, work, ignore=_CASE_ONLY, dirs_exist_ok=True)
-        streams = work / 'streams.tsv'
-        if streams.exists():
-            streams.chmod(0o600)
-        (work / 'texts').mkdir(exist_ok=True)
-        if not (work / 'plan.tsv').exists():
-            list_copies(work / 'listing.tsv', work / 'texts')
-        outputs = _outputs(work)
+        outputs = run(work)
     folder = str(work).encode()
     return {
         name: data.replace(folder, _WORK) for name, data in outputs.items()
@@ -65,9 +112,15 @@ def run_case(case: Path) -> dict[str, bytes]:
 def _outputs(work: Path) -> dict[str, bytes]:
     """Run `check` on the plan file of the case, or `plan` and then `check`
     on the plan that it writes, and return their outputs by name."""
+    streams = work / 'streams.tsv'
+    if streams.exists():
+        streams.chmod(0o600)
+    texts = work / 'texts'
+    texts.mkdir(exist_ok=True)
     given = work / 'plan.tsv'
     if given.exists():
         return _command('check', *_check_options(work, given))
+    list_copies(work / 'listing.tsv', texts)
     outputs = _command('plan', *_plan_options(work))
     for name, data in tree_bytes(work / 'out').items():
         outputs[f'out/{name}'] = data
@@ -75,6 +128,59 @@ def _outputs(work: Path) -> dict[str, bytes]:
     if written.exists():
         outputs |= _command('check', *_check_options(work, written))
     return outputs
+
+
+def _drive_outputs(
+    command: str, flags: Sequence[str], work: Path
+) -> dict[str, bytes]:
+    """Run a drive command on the drive of the case, and return its outputs,
+    the journal and the table of the drive after the run, by name."""
+    root = work / 'drive'
+    _make_drive(work / 'drive.tsv', root)
+    options = [
+        f'{option}={work / name}' for option, name in _DRIVE_INPUTS.items()
+    ]
+    outputs = _command(command, *options, *flags)
+    outputs['drive.tsv'] = _drive_table(root)
+    journal = work / 'journal.tsv'
+    if journal.exists():
+        outputs['journal.tsv'] = journal.read_bytes()
+    return outputs
+
+
+def _make_drive(table: Path, root: Path) -> None:
+    """Make the folder `root` with each folder and file of a drive table."""
+    root.mkdir()
+    for kind, path, content in _drive_rows(table):
+        if kind == 'd':
+            (root / path).mkdir()
+        else:
+            (root / path).write_text(loads(content))
+
+
+def _drive_rows(table: Path) -> Iterator[tuple[str, str, str]]:
+    """Give the kind, the path and the content of each line of a drive
+    table."""
+    for line in table.read_text().splitlines():
+        kind, _, path, content = line.split('\t')
+        yield kind, path, content
+
+
+def _drive_table(root: Path) -> bytes:
+    """Return the drive table of `root`: one line per path below it."""
+    paths = sorted(root.rglob('*'))
+    return ''.join(_drive_line(root, path) for path in paths).encode()
+
+
+def _drive_line(root: Path, path: Path) -> str:
+    """Return the kind, the size, the path and the content of a path below
+    `root`, separated by tabs. The content is a JSON string, or nothing for
+    a folder."""
+    name = path.relative_to(root)
+    if path.is_dir():
+        return f'd\t0\t{name}\t\n'
+    data = path.read_bytes()
+    return f'f\t{len(data)}\t{name}\t{dumps(data.decode())}\n'
 
 
 def _command(name: str, *options: str) -> dict[str, bytes]:
@@ -115,15 +221,26 @@ def _plan_options(work: Path) -> list[str]:
 
 def record(case: Path) -> None:
     """Replace the `expected` folder of `case` with the outputs of a run
-    of `case`."""
+    of `case`. A run that fails keeps the folder.
+
+    Raises
+    ------
+    SystemExit
+        `case` does not hold the listing that each case holds.
+    """
+    if not (case / 'listing.tsv').is_file():
+        raise SystemExit(f'no case folder, listing.tsv is missing: {case}')
+    run = run_drive_case if _DRIVE_CASES in case.parents else run_case
+    outputs = run(case)
     expected = case / 'expected'
     rmtree(expected, ignore_errors=True)
-    for name, data in run_case(case).items():
+    for name, data in outputs.items():
         path = expected / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
 
 
 if __name__ == '__main__':
-    for folder in case_folders(sys.argv[1:]):
+    named = [Path(argument).resolve() for argument in sys.argv[1:]]
+    for folder in named or [*case_folders(), *drive_case_folders()]:
         record(folder)

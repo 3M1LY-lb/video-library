@@ -4757,8 +4757,8 @@ The first command runs the unit tests beside the code. The loop runs the
 integration tests, the command-line tests, the oracle tests, and the
 end-to-end test, 1 folder of `tests/` per run, because a run over all of
 `tests/` also imports `tests/property/`, which needs Hypothesis. The
-oracle tests pin the outputs of `plan` and `check`, and
-`tests/oracle/README.md` states how to record them again.
+oracle tests pin the outputs of `plan`, `check`, `apply`, `verify`, `undo`
+and `delete`, and `tests/oracle/README.md` states how to record them again.
 
 `tests/examples/` holds an example library of mostly empty files with
 synthetic names, its inputs, and its expected end state. Its `README.md`
