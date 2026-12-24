@@ -101,9 +101,19 @@ class FolderNameTests(TestCase):
 
                     t.assertEqual(ret, (folders[:1], [1001, 1002]))
 
-        for kind, folder, title in (
-            ('film', 'movies/!!.2001', film_document({'title': '2001'}, 1001)),
-            ('series', 'shows/!!.2001', show(1001, '2001', None)),
+        for kind, folder, title, line in (
+            (
+                'film',
+                'movies/!!.2001',
+                film_document({'title': '2001'}, 1001),
+                'new\tpath=movies/2001/2001.mkv\tfree=yes',
+            ),
+            (
+                'series',
+                'shows/!!.2001',
+                show(1001, '2001', None),
+                'new\tpath=shows/2001\tfree=yes',
+            ),
         ):
             with t.subTest('a title without a letter or a digit', kind=kind):
                 base = Path(mkdtemp(dir=t.base))
@@ -111,6 +121,7 @@ class FolderNameTests(TestCase):
 
                 ret = identified(base, kind, '2001')
 
+                t.assertIn(line, ret.splitlines())
                 t.assertNotIn(folder, ret)
 
     def test_pin(t) -> None:
