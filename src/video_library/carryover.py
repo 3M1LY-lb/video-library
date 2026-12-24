@@ -25,6 +25,7 @@ from .info import (
     Code,
     InfoItem,
     InfoText,
+    code_key,
     covers,
     entry_key,
     key_covers,
@@ -640,7 +641,8 @@ class Carryover:
         """The CRC32 values that stay in the folder of each old INFO.yaml,
         by that folder. The value of a file name goes when an unkept listed
         file of the folder, or a kept file that the plan renames, owns the
-        name, or when only such files of the folder have it."""
+        name, or when only such files of the folder have it. The value that
+        a placed video takes goes too (`_crc32_key`)."""
         kept: dict[str, dict[str, str]] = {}
         for folder, info in self._kept_infos.items():
             staying = {
@@ -661,10 +663,15 @@ class Carryover:
                         or self._owns(path)
                     )
             }  # fmt: skip
+            taken = {
+                self._crc32_key(path, info)
+                for path in self._videos
+                    if path.startswith(f'{folder}/')
+            }  # fmt: skip
             kept[folder] = {
                 name: value
                 for name, value in info.crc32.items()
-                    if name not in dropped
+                    if name not in dropped | taken
             }  # fmt: skip
         return kept
 
@@ -673,20 +680,35 @@ class Carryover:
         holds the value of one file, or None: its old file name when the file
         owns that key, else the key of one of its episode codes. A code that
         another video shares gives None (`_shares_code`)."""
-        raise NotImplementedError
+        if self._has_own_key(path, info.crc32):
+            return path.rpartition('/')[2]
+        # `_shares_code` decides for a copy, as for each other video.
+        key = code_key(info.crc32, self._old_item(path)._replace(copy=False))
+        if key is None or self._shares_code(path, info.crc32):
+            return None
+        return key
 
     def _shares_code(self, path: str, keys: Collection[str]) -> bool:
         """Return whether another listed video of the library folder of
         `path` holds an episode of its old name, stays in the library, and
         has no key of its own in `keys` (`_has_own_key`). The key of an
         episode code then does not say which of them it names."""
-        raise NotImplementedError
+        folder = self._tree.place(path).folder
+        return any(
+            other != path
+            and placement.extension in VIDEOS
+            and self._tree.place(other).folder == folder
+            and self._tree.place(self._targets[other]).folder != ''
+            and not self._has_own_key(other, keys)
+            and not {*self._old_codes(path)}.isdisjoint(self._old_codes(other))
+            for other, placement in self._placements.items()
+        )
 
     @cached_property
     def _moved_crc32(self) -> dict[str, dict[str, tuple[str, str]]]:
-        """The old CRC32 value and its test date that follow each renamed
-        or moved video and each renamed kept file that owns its old file
-        name to its new file name, by its new library folder.
+        """The old CRC32 value (`_crc32_key`) and its test date that follow
+        each renamed or moved video and each renamed kept file to its new
+        file name, by its new library folder.
 
         Raises
         ------
@@ -695,12 +717,12 @@ class Carryover:
         """
         moved: dict[str, dict[str, tuple[str, str]]] = {}
         for path, target in self._retargeted.items():
-            old = path.rpartition('/')[2]
             info = self._kept_infos.get(self._tree.place(path).folder)
-            if info and old in info.crc32 and self._owns(path):
+            key = self._crc32_key(path, info) if info else None
+            if key is not None:
                 folder = self._tree.place(target).folder
                 name = target.rpartition('/')[2]
-                value = (info.crc32[old], self._old_date(path, info))
+                value = (info.crc32[key], self._old_date(path, info))
                 moved.setdefault(folder, {})[name] = value
         return moved
 
@@ -1078,13 +1100,13 @@ class Carryover:
     @cached_property
     def _carried_crc32(self) -> dict[str, tuple[str, str]]:
         """The CRC32 value of the old entry of each video and the date of
-        its test in the old file, by the old path of the video. A video
-        that does not own the key of its name (`_owns`) takes none."""
+        its test in the old file, by the old path of the video
+        (`_crc32_key`)."""
         pairs = {}
         for path, info in self._old_video_infos.items():
-            name = path.rpartition('/')[2]
-            if name in info.crc32 and self._owns(path):
-                pairs[path] = (info.crc32[name], self._old_date(path, info))
+            key = self._crc32_key(path, info)
+            if key is not None:
+                pairs[path] = (info.crc32[key], self._old_date(path, info))
         return pairs
 
     @cached_property

@@ -877,10 +877,12 @@ def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     name."""
     if item.copy:
         return None
-    for spans_of in (_code_spans, _range_spans):
-        for key in keys:
-            if _holds_episode(spans_of([key]), item):
-                return key
+    code = code_key(keys, item)
+    if code is not None:
+        return code
+    for key in keys:
+        if _holds_episode(_range_spans([key]), item):
+            return key
     if item.folder and item.folder in keys:
         return item.folder
     return None
@@ -890,7 +892,10 @@ def code_key(keys: Collection[str], item: InfoItem) -> str | None:
     """Return the key of `keys` that is a code of an episode of the file of
     `item`, or None: the key of the fewest episodes, and the first of 2 such
     keys. An item with `copy` takes none."""
-    raise NotImplementedError
+    if item.copy:
+        return None
+    found = [key for key in keys if _holds_episode(_code_spans([key]), item)]
+    return min(found, key=lambda key: len(key_codes(key)), default=None)
 
 
 def names_episodes(key: str) -> bool:

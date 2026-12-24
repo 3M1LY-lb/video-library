@@ -2252,8 +2252,11 @@ changes no mode and no owner.
   run that passes clears a carried `damaged: suspect`, as it clears a
   suspect damage record. `DISAGREEMENTS.txt` lists such a video under its
   own heading, `CARRIED DAMAGE MARK CLEARED`.
-  An old CRC32 value carries with the `crc32_verified` date of its old
-  file. Beside a carried value, and when its kept values come with two or
+  An old CRC32 value under the file name of the video, or else under its
+  episode code, carries with the `crc32_verified` date of its old
+  file. A value under an episode code that 2 videos share goes to none of
+  them, but a video that leaves the library does not count
+  here. Beside a carried value, and when its kept values come with two or
   more dates, the new file holds the oldest date of its values, or no
   `crc32_verified` line when a value has no date: each value passed its
   test on that date or later. `DISAGREEMENTS.txt` names
