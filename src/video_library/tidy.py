@@ -1748,6 +1748,13 @@ class FilmTidy(_Tidy):
         return f'movie = {toml_value(self._movie)}\ntmdb = {self._entry.id}\n'
 
     @property
+    def _label(self) -> str:
+        """The 3D label of the name of the video of the film, or '' where
+        `check` refuses a 3D copy: when the library name of the film holds
+        no year."""
+        raise NotImplementedError
+
+    @property
     def _titles(self) -> list[tuple[str, str]]:
         """The title of the film with the catalog key that sets its
         words."""

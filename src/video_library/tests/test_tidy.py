@@ -3269,15 +3269,48 @@ class FilmTidyTests(TestCase):
         return_value='film.x',
     )
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
-    def test__title_table(t, _entry: PropertyMock, _movie: Mock) -> None:
+    @patch(f'{SRC}.FilmTidy._label', new_callable=PropertyMock)
+    def test__title_table(
+        t, _label: PropertyMock, _entry: PropertyMock, _movie: Mock
+    ) -> None:
         _entry.return_value = entry_of('Film X', 2001)
-
-        ret = t.tidy._title_table
-
-        t.assertEqual(
-            ret,
-            '[[rule]]\nmatch = "^movies/x/"\nmovie = "film.x"\ntmdb = 1001\n',
+        table = (
+            '[[rule]]\nmatch = "^movies/x/"\nmovie = "film.x"\ntmdb = 1001\n'
         )
+        for label, name_label, expected in (
+            ('a film without a label', '', table),
+            ('a 3D film', '3d.tab', f'{table}label = "3d.tab"\n'),
+        ):
+            with t.subTest(label):
+                _label.return_value = name_label
+
+                ret = t.tidy._title_table
+
+                t.assertEqual(ret, expected)
+
+    @patch(
+        f'{SRC}.FilmTidy._copies',
+        new_callable=PropertyMock,
+        return_value=['movies/x/a.mkv'],
+    )
+    @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
+    @patch(f'{SRC}.label_3d', autospec=True, return_value='3d.hsbs')
+    def test__label(
+        t, label_3d: Mock, _movie: PropertyMock, _copies: PropertyMock
+    ) -> None:
+        for label, movie, expected in (
+            ('the label of the name', 'film.x.2001', '3d.hsbs'),
+            ('no label without a year', 'film.x', ''),
+            ('no label with a 3D part in the title', '3d.tab.x.2001', ''),
+        ):
+            with t.subTest(label):
+                _movie.return_value = movie
+
+                ret = t.tidy._label
+
+                t.assertEqual(ret, expected)
+
+        label_3d.assert_called_once_with('a.mkv')
 
     @patch(
         f'{SRC}.FilmTidy._movie',

@@ -2109,6 +2109,60 @@ class TidyFilmPlanTests(TestCase):
                 )
                 t.assertEqual(len(run.tables['ruling']), 1)
 
+    def test_label(t) -> None:
+        release = 'Film.X.2001.3D.HSBS.1080p-GRP'
+        stem = f'{NEW}/film.x.2001.3d.hsbs'
+        for label, folder, names, facts, targets in (
+            (
+                'a 3D film keeps its label',
+                OLD,
+                [
+                    f'{release}-poster.jpg',
+                    f'{release}.en.srt',
+                    f'{release}.mkv',
+                ],
+                {'title': 'Film X', 'year': 2001},
+                [f'{stem}-poster.jpg', f'{stem}.en.srt', f'{stem}.mkv'],
+            ),
+            (
+                'a held 3D film keeps its name',
+                NEW,
+                ['film.x.2001.3d.hsbs.mkv'],
+                {'title': 'Film X', 'year': 2001},
+                [f'{stem}.mkv'],
+            ),
+            (
+                'a 3D film without a year takes no label',
+                'movies/film.x',
+                ['Film.X.3D.HSBS.1080p-GRP.mkv'],
+                {'title': 'Film X'},
+                ['movies/film.x/film.x.mkv'],
+            ),
+            (
+                'a film with a 3D part in its title takes no label',
+                'movies/3D Tab Story (2001)',
+                ['3D.Tab.Story.2001.1080p-GRP.mkv'],
+                {'title': '3D Tab Story', 'year': 2001},
+                ['movies/3d.tab.story.2001/3d.tab.story.2001.mkv'],
+            ),
+        ):
+            with t.subTest(label):
+                paths = [f'{folder}/{name}' for name in names]
+
+                run = film_run(
+                    t.base / label.replace(' ', '-'),
+                    folder,
+                    paths,
+                    {},
+                    films=[film_document(facts)],
+                    pins=(folder.partition('/')[2],),
+                )
+
+                t.assertEqual(run.codes, [0, 0, 0, 0], run.printed)
+                t.assertEqual(
+                    [row[2] for row in run.rows if row[1] in paths], targets
+                )
+
 
 def film_run(
     base: Path,
