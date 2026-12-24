@@ -2180,7 +2180,8 @@ class LibraryTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                '3D copy of an episode without a title: e\\t.mkv',
+                '3D copy of an episode without a title: e\\t.mkv: '
+                'set the key title in the rule',
             )
 
         with t.subTest('raises ValueError for a 3D part in a title'):

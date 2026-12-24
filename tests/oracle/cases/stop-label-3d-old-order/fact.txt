@@ -1,0 +1,1 @@
+A rule without the action keep stops plan at a 3D label in the old order, and the line gives the label in the right order.

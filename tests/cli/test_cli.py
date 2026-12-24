@@ -2369,7 +2369,6 @@ class PlanCommandTests(TestCase):
             ("title = '3rd.time'", 'show.one.s01e01.3rd.time.mkv'),
         )
         passes = (
-            (seasons, "label = 'hsbs.3d'", f'{untitled}.hsbs.3d.mkv'),
             (seasons, "label = '1080p'", f'{untitled}.1080p.mkv'),
             (seasons, "label = '0a'", f'{untitled}.0a.mkv'),
             (seasons, "title = '24.hours'",
@@ -2443,10 +2442,10 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(ret.stdout, f'plan stopped: {line}\n')
                 t.assertFalse(t.out.exists())
 
-    def test_plan_3d_episode_without_a_title(t) -> None:
-        seasons = 'regular_seasons = 1\n'
-        ruled = f"{seasons}label = '3d.hsbs'\n"
-        t.inputs['catalog'].write_text(CATALOG.replace(seasons, ruled))
+    def test_plan_3d_label_in_the_old_order(t) -> None:
+        film = "movie = 'film.title.2001'\n\n"
+        labelled = film.replace('\n', "\nlabel = 'hsbs.3d'\n", 1)
+        t.inputs['catalog'].write_text(CATALOG.replace(film, labelled))
 
         ret = run(*t.plan_arguments)
 
@@ -2454,11 +2453,65 @@ class PlanCommandTests(TestCase):
         t.assertEqual(ret.stderr, '')
         t.assertEqual(
             ret.stdout,
-            'plan stopped: 3D copy of an episode without a title: '
-            'Show.One.S01.1080p.WEB-DL.DDP5.1.x264-GRP[site]/'
-            'Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv\n',
+            'plan stopped: 3D label in the old order in the rule '
+            "'^Film\\\\.Title\\\\.': 'hsbs.3d'; write '3d.hsbs'\n",
         )
         t.assertFalse(t.out.exists())
+
+        # The way out of the line: the label in the right order.
+        labelled = labelled.replace("'hsbs.3d'", "'3d.hsbs'")
+        t.inputs['catalog'].write_text(CATALOG.replace(film, labelled))
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+
+    def test_plan_3d_episode_without_a_title(t) -> None:
+        seasons = 'regular_seasons = 1\n'
+        right = f"{seasons}label = '3d.hsbs'\n"
+
+        # Each catalog takes the way out of the line before it.
+        for ruled, line in (
+            (
+                f"{seasons}label = 'hsbs.3d'\n",
+                (
+                    '3D label in the old order in the rule '
+                    "'^Show\\\\.One\\\\.': 'hsbs.3d'; write '3d.hsbs'"
+                ),
+            ),
+            (
+                right,
+                (
+                    '3D copy of an episode without a title: '
+                    'Show.One.S01.1080p.WEB-DL.DDP5.1.x264-GRP[site]/'
+                    'Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv: '
+                    'set the key title in the rule'
+                ),
+            ),
+        ):
+            with t.subTest(line):
+                t.inputs['catalog'].write_text(CATALOG.replace(seasons, ruled))
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(ret.stdout, f'plan stopped: {line}\n')
+                t.assertFalse(t.out.exists())
+
+        titled = f"{right}title = 'pilot'\n"
+        t.inputs['catalog'].write_text(CATALOG.replace(seasons, titled))
+
+        planned = run(*t.plan_arguments)
+        checked = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--catalog', str(t.inputs['catalog']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(checked.returncode, 0, checked.stdout)
 
     def test_plan_3d_episode_with_a_3d_part_in_its_title(t) -> None:
         old = 'shows/x/x.s01e01.hsbs.3d.pilot.mkv'

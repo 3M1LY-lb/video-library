@@ -1,0 +1,4 @@
+[[rule]]
+match = '^in/'
+movie = 'film.x.2001'
+label = 'ja.hsbs.3d'

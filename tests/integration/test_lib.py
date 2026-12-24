@@ -792,22 +792,6 @@ PLAIN_AND_3D_EPISODE = (
     'staging/3d/Show.X.S01E01.Pilot.en.srt',
     'staging/3d/Show.X.S01E01.Pilot.mkv',
 )
-UNTITLED_PLAIN_AND_3D_EPISODE = (
-    'staging/2d/Show.X.S01E01.mkv',
-    'staging/3d/Show.X.S01E01.mkv',
-)
-PLAIN_AND_3D_EPISODE_CATALOG = f"""
-[[rule]]
-match = '^staging/3d/'
-show = 'x'
-regular_seasons = 1
-label = 'hsbs.3d'
-
-[[rule]]
-match = '^staging/2d/'
-show = 'x'
-regular_seasons = 1
-{COPIES_RULING}"""
 PLAIN_AND_3D_HSBS_EPISODE_CATALOG = f"""
 [[rule]]
 match = '^staging/3d/'
@@ -4309,33 +4293,6 @@ class WritePlanTests(TestCase):
 
         for name, files, catalog, expected in (
             (
-                'an episode with a title',
-                PLAIN_AND_3D_EPISODE,
-                PLAIN_AND_3D_EPISODE_CATALOG,
-                [
-                    (
-                        'move\tstaging/2d/Show.X.S01E01.Pilot.en.srt\t'
-                        'shows/x/x.s01e01.pilot.en.srt\t'
-                    ),
-                    (
-                        'move\tstaging/2d/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.pilot.mkv\t'
-                    ),
-                    (
-                        'move\tstaging/3d/Show.X.S01E01.Pilot.en.srt\t'
-                        'shows/x/x.s01e01.pilot.hsbs.3d.en.srt\t'
-                    ),
-                    (
-                        'move\tstaging/3d/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.pilot.hsbs.3d.mkv\t'
-                    ),
-                    'create\t\tshows/x/INFO.yaml\t',
-                    'rmdir\tstaging/2d\t\t',
-                    'rmdir\tstaging/3d\t\t',
-                    'rmdir\tstaging\t\t',
-                ],
-            ),
-            (
                 'an episode with the label 3d.hsbs',
                 PLAIN_AND_3D_EPISODE,
                 PLAIN_AND_3D_HSBS_EPISODE_CATALOG,
@@ -4382,25 +4339,6 @@ class WritePlanTests(TestCase):
                     (
                         'move\tstaging/3d/Show.X.S01E01.Pilot.mkv\t'
                         'shows/x/x.s01e01.pilot.3d.sbs.mkv\t'
-                    ),
-                    'create\t\tshows/x/INFO.yaml\t',
-                    'rmdir\tstaging/2d\t\t',
-                    'rmdir\tstaging/3d\t\t',
-                    'rmdir\tstaging\t\t',
-                ],
-            ),
-            (
-                'an episode without a title',
-                UNTITLED_PLAIN_AND_3D_EPISODE,
-                PLAIN_AND_3D_EPISODE_CATALOG,
-                [
-                    (
-                        'move\tstaging/2d/Show.X.S01E01.mkv\t'
-                        'shows/x/x.s01e01.mkv\t'
-                    ),
-                    (
-                        'move\tstaging/3d/Show.X.S01E01.mkv\t'
-                        'shows/x/x.s01e01.hsbs.3d.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tstaging/2d\t\t',

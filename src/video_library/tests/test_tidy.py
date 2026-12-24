@@ -2200,6 +2200,13 @@ class TidyTests(TestCase):
                 ('title', keys),
             ),
             (
+                'a ruling for a library name with a label and no title',
+                'x.s01e01.hsbs.3d.mkv',
+                'x',
+                'label-title',
+                ('ruling', KEEP, 'label-title'),
+            ),
+            (
                 'a ruling where the cache gives the title',
                 ruled,
                 'x',
@@ -4702,7 +4709,7 @@ class HandKeysTests(TestCase):
         for words, expected in (
             ('the.first.3d.tab', ('the.first', '3d.tab')),
             ('the.first.hsbs.3d', ('the.first', '3d.hsbs')),
-            ('hsbs.3d', ('', 'hsbs.3d')),
+            ('hsbs.3d', ('', '')),
             ('3d.hsbs', ('', '')),
             ('the.3d.tab.3d.hsbs', ('', '')),
             ('the.first', ('', '')),

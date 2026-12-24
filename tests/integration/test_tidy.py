@@ -1246,8 +1246,8 @@ class TidyPlanTests(TestCase):
                 'label-title',
                 '\u7b2c',
                 [release],
-                ['title = ""\nlabel = "hsbs.3d"\n'],
-                [f'{first}.hsbs.3d'],
+                ['title = "Hand"\nlabel = "3d.hsbs"\n'],
+                [f'{first}.hand.3d.hsbs'],
             ),
             (
                 'label-part',
@@ -1330,6 +1330,25 @@ class TidyPlanTests(TestCase):
                 t.assertEqual(
                     [row[2] for row in after[2] if row[1] in new], new
                 )
+
+        with t.subTest('a library name with a label and no title'):
+            base = t.base / 'untitled'
+            base.mkdir()
+            document = proof_document()
+            season = document['facts']['seasons'][1]
+            season['episodes'][0]['title'] = '\u7b2c'
+            path = f'{SHOW}/{first}.hsbs.3d.mkv'
+
+            codes, printed, rows, tables = proof_run(
+                base, SHOW, False, [path], document
+            )
+
+            t.assertEqual(codes, [0, 0, 0], printed)
+            t.assertIn(['keep', path, path], [row[:3] for row in rows])
+            t.assertEqual(
+                [ruling['id'] for ruling in tables['ruling']],
+                ['label-title.1'],
+            )
 
         for layout in ('hsbs', 'tab'):
             with t.subTest('a 3D part in the title of the show', of=layout):

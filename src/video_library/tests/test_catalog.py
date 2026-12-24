@@ -484,11 +484,46 @@ class CatalogTests(TestCase):
                 '3d.hsbs, 3d.htab, 3d.sbs, or 3d.tab',
             )
 
-        with t.subTest('reads a 3D label in either order'):
+        for label, right in (
+            ('hsbs.3d', '3d.hsbs'),
+            ('ja.hsbs.3d', 'ja.3d.hsbs'),
+            ('3d.tab.3d', '3d.tab'),
+        ):
+            for action in ({}, {'action': 'remove'}):
+                with t.subTest(
+                    'raises ValueError on a 3D label in the old order',
+                    label=label,
+                    **action,
+                ):
+                    t.catalog._tables = {
+                        'rule': [{'match': 'x', 'label': label, **action}]
+                    }
+                    t.catalog.__dict__.pop('_rules', None)
+
+                    with t.assertRaises(ValueError) as caught:
+                        t.catalog._rules
+
+                    t.assertEqual(
+                        str(caught.exception),
+                        "3D label in the old order in the rule 'x': "
+                        f"'{label}'; write '{right}'",
+                    )
+
+        with t.subTest('reads a 3D label in the old order on a keep rule'):
+            t.catalog._tables = {
+                'rule': [{'match': 'x', 'label': 'hsbs.3d', 'action': 'keep'}]
+            }
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(ret[0].label, 'hsbs.3d')
+
+        with t.subTest('reads a 3D label'):
             t.catalog._tables = {
                 'rule': [
                     {'match': label, 'label': label}
-                    for label in ('hsbs.3d', 'ja.3d.hsbs', '3d.tab')
+                    for label in ('ja.3d.hsbs', '3d.tab')
                 ]
             }
             t.catalog.__dict__.pop('_rules', None)
@@ -496,8 +531,7 @@ class CatalogTests(TestCase):
             ret = t.catalog._rules
 
             t.assertEqual(
-                [rule.label for rule in ret],
-                ['hsbs.3d', 'ja.3d.hsbs', '3d.tab'],
+                [rule.label for rule in ret], ['ja.3d.hsbs', '3d.tab']
             )
 
         with t.subTest('reads a collection and an order, also empty ones'):
@@ -1561,11 +1595,13 @@ class Label3dProblemTests(TestCase):
             "3D label with a word after the layout word in the rule 'x': "
             '3d.hsbs.tab'
         )
+        old = "3D label in the old order in the rule 'x': "
         for name, label, expected in (
             ('no 3D part', 'ja', ''),
             ('a 3D part', 'ja.3d.hsbs', ''),
-            ('the old order', 'hsbs.3d', ''),
-            ('the old order after another word', 'ja.hsbs.3d', ''),
+            ('the old order', 'hsbs.3d', old + "'hsbs.3d'; write '3d.hsbs'"),
+            ('the old order after another word', 'ja.hsbs.3d',
+             old + "'ja.hsbs.3d'; write 'ja.3d.hsbs'"),
             ('3d alone', '3d', without),
             ('a word outside the list', '3d.en', without),
             ('3d twice', '3d.3d', without),
@@ -1574,8 +1610,12 @@ class Label3dProblemTests(TestCase):
             ('a word after the layout word', '3d.hsbs.tab', after),
         ):  # fmt: skip
             with t.subTest(name):
-                ret = _label_3d_problem(label, 'x')
+                ret = _label_3d_problem(label, 'x', None)
                 t.assertEqual(ret, expected)
+
+        with t.subTest('the old order on a keep rule'):
+            ret = _label_3d_problem('hsbs.3d', 'x', 'keep')
+            t.assertEqual(ret, '')
 
 
 class IsChoiceTests(TestCase):

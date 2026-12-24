@@ -454,7 +454,7 @@ class Catalog:
             raise ValueError(
                 f"bad label: {label!r}; rule '{match}'; {_LABEL_FORM}"
             )
-        if problem := _label_3d_problem(label, match):
+        if problem := _label_3d_problem(label, match, action):
             raise ValueError(problem)
         movie = table.get('movie', '')
         fits = isinstance(movie, str) and NAME.fullmatch(movie)
@@ -585,7 +585,7 @@ class Catalog:
         return Rule(**(table | compiled))
 
 
-def _label_3d_problem(label: str, match: str) -> str:
+def _label_3d_problem(label: str, match: str, action: str | None) -> str:
     """Return the stop line of the rule `match` for a bad 3D part of
     `label`, or ''. A 3D part is the word `3d` and one layout word of
     `LAYOUT_WORDS`. A label that ends in its 3D part in the old order
