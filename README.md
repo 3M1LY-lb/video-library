@@ -377,7 +377,12 @@ place at the paths that they have, and the videos that the other `keep`
 rows leave there. When only the other `keep` rows hold such videos,
 `check` passes them, because the plan does not change them. To clear the
 refusal, let a rule of the catalog place the copy, so that `plan` writes
-the key of that copy. A video in the `extras/` folder of a library folder,
+the key of that copy. The line can also come when a `keep` rule gives the kept
+copy another number than its name, and the new file holds a placed copy of that
+episode under a range key. Then place the kept copy by a rule, or take `season`,
+`episode`, `episode_offset`, and `episode_count` out of its `keep` rule, and run
+`plan` again.
+A video in the `extras/` folder of a library folder,
 or a video without an episode code, is outside this rule. A video that no
 key covers gets only the line `video without an INFO.yaml entry`.
 
@@ -2918,7 +2923,7 @@ mark that does not decode, such as <old path>
   entry holds no value. The part from `plan drops` names each other old
   key with an entry or a CRC32 value that no new `INFO.yaml` holds. An entry
   without a value does not count, and neither does a key when a `remove` rule
-  takes out each video that the key names. The
+  takes out each video that the key names, by its old name or by its rule. The
   part from `no value of` names each old key that held a placed video and whose
   values do not go to that video, and it names those videos: the first 3, then
   the count of the others. Another video can take the values of such a key. No

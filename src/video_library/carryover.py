@@ -469,8 +469,9 @@ class Carryover:
 
     def _removed_keys(self, folder: str, info: InfoText) -> frozenset[str]:
         """Return the keys of the old INFO.yaml `info` of `folder` that name
-        only videos that a `remove` rule takes out (`naming_keys`). A key
-        that names no video is not among them."""
+        only videos that a `remove` rule takes out (`naming_keys`). A video
+        counts by its old name and by its rule (`_old_items`). A key that
+        names no video is not among them."""
         removed: set[str] = set()
         staying: set[str] = set()
         for path, placement in self._placements.items():
@@ -480,9 +481,9 @@ class Carryover:
             ):
                 continue
             found = removed if placement.kind == 'remove' else staying
-            item = self._old_item(path)
-            for keys in (info.entries, info.crc32):
-                found.update(naming_keys(keys, item))
+            for item in self._old_items(path):
+                for keys in (info.entries, info.crc32):
+                    found.update(naming_keys(keys, item))
         return frozenset(removed - staying)
 
     def given_by(self, path: str) -> dict[str, str]:
@@ -1415,23 +1416,25 @@ class Carryover:
         """Return the INFO.yaml item of one listed video at its old path,
         without attributes: the episodes are those of its old name
         (`_readings`)."""
-        place = self._tree.place(path)
-        named, _ = self._readings(path)
-        return InfoItem(
-            place.name,
-            named[0] if named else None,
-            {},
-            '',
-            False,
-            place.sub,
-            len(named) or 1,
-        )
+        return self._old_items(path)[0]
 
     def _old_items(self, path: str) -> list[InfoItem]:
         """Return the INFO.yaml items of one listed video at its old path,
         without attributes: 1 by its old name and 1 by its rule
         (`_readings`)."""
-        raise NotImplementedError
+        place = self._tree.place(path)
+        return [
+            InfoItem(
+                place.name,
+                codes[0] if codes else None,
+                {},
+                '',
+                False,
+                place.sub,
+                len(codes) or 1,
+            )
+            for codes in self._readings(path)
+        ]
 
     @cached_property
     def _sole_videos(self) -> frozenset[str]:
