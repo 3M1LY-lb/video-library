@@ -1089,6 +1089,20 @@ class Carryover:
         kept = self._kept_entries.get(self._tree.place(path).folder, {})
         return None if key in kept else key
 
+    def _taken_key(self, path: str, keys: Collection[str]) -> str | None:
+        """Return the key of `keys` whose values one video takes, or None:
+        its `_held_key`, when the values follow the video."""
+        raise NotImplementedError
+
+    def _doubts(self, path: str, keys: Collection[str]) -> bool:
+        """Return whether `keys` leave open which number of one video they
+        use."""
+        raise NotImplementedError
+
+    def _held_key(self, path: str, keys: Collection[str]) -> str | None:
+        """Return the key of `keys` that held one listed video, or None."""
+        raise NotImplementedError
+
     def _has_own_key(self, path: str, keys: Collection[str]) -> bool:
         """Return whether `keys` of the old INFO.yaml of a listed file hold
         its file name and the file owns that key (`_owns`)."""

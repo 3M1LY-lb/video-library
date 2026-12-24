@@ -1260,6 +1260,72 @@ class CarriedValuesTests(TestCase):
                 )
                 t.assertEqual(problems, [])
 
+    def test_held_keys(t) -> None:
+        number = 'season = 1\nepisode = {}\n'
+        wide = {'s01e01-s01e03': '576p', 's01': '480p'}
+        for name, video, keys, held, taken in (
+            ('the range key before the folder key', 'X.S01E02-GRP.mkv',
+             number.format(2), wide, '576p'),
+            ('no folder key beside the range key of another number',
+             'X.S01E02-GRP.mkv', number.format(7), wide, None),
+            ('no folder key beside the range key of the season',
+             'X.S01E02-GRP.mkv', 'season = 3\n',
+             {'s01-s02': '576p', 's01': '480p'}, None),
+            ('no folder key beside the range key of 2 episodes',
+             'X.S01E02-GRP.mkv', 'episode_count = 2\n', wide, None),
+            ('no folder key beside the range key of the rule',
+             'X.Pilot.mkv', number.format(2), wide, None),
+            ('no folder key beside the code key of the rule', 'X.Pilot.mkv',
+             number.format(2), {'s01e02': '576p', 's01': '480p'}, None),
+            ('the folder key alone beside another number',
+             'X.S01E02-GRP.mkv', number.format(7), {'s01': '480p'}, '480p'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                rule = (
+                    "[[rule]]\nmatch = '^shows/x/s01/'\nshow = 'x'\n"
+                    f'regular_seasons = 1\n{keys}\n'
+                )
+                inputs = inputs_of(
+                    t.base / name.replace(' ', '-'),
+                    info_of(*(entry(*pair) for pair in held.items())),
+                    rule + PLAIN_CATALOG,
+                    ('shows/x/INFO.yaml', f'shows/x/s01/{video}'),
+                )
+
+                new, problems = plan_of(inputs, 'shows/x')
+
+                values = [
+                    values.get('resolution')
+                    for values in new.attributes.values()
+                ]
+                t.assertEqual(values, [taken])
+                t.assertEqual(problems, [])
+
+    def test_kept_rule_number(t) -> None:
+        rule = (
+            "[[rule]]\nmatch = '^shows/x/x.s01e02.grp'\naction = 'keep'\n"
+            'season = 1\nepisode = 7\n\n'
+        )
+        inputs = inputs_of(
+            t.base / 'k',
+            info_of(entry('s01e02', '576p')),
+            rule + PLAIN_CATALOG,
+            (
+                'shows/x/INFO.yaml',
+                'shows/x/x.s01e02.grp.mkv',
+                'shows/x/X.S01E05-GRP.mkv',
+            ),
+        )
+
+        with t.assertRaises(ValueError) as caught:
+            plan_of(inputs, 'shows/x')
+
+        t.assertIn(
+            'kept videos without kept entries: shows/x/x.s01e02.grp.mkv',
+            str(caught.exception),
+        )
+        t.assertIn('kept_entries = ["s01e02"]', caught.exception.__notes__)
+
     def test_kept_dates(t) -> None:
         files = (
             'shows/x/INFO.yaml',
