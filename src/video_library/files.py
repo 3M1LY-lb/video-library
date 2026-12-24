@@ -227,7 +227,7 @@ class TextCopies:
             ):
                 check_search(folder, copy.parent)
                 with regular_file(copy.name, os.O_NOFOLLOW, folder) as file:
-                    return read_limited(file, path, limit)
+                    return read_limited(file, path, limit, size)
         except BadFile as error:
             raise BadFile(f'bad text copy {escaped(path)}: {error}') from error
 
@@ -413,6 +413,12 @@ def read_limited(
             f'text copy over {limit} bytes: {escaped(path)}; give it a rule '
             "with action = 'keep' (it stays at its path) or 'remove' "
             '(it moves under _removed/) above each rule that fits it'
+        )
+    if size is not None and len(data) != size:
+        raise ValueError(
+            f'text copy of {len(data)} bytes, where the listing holds {size}: '
+            f'{escaped(path)}; copy the file from the drive again, or scan '
+            'the drive again when the file changed'
         )
     encoding = 'utf-16' if data.startswith(UTF16_MARKS) else 'utf-8'
     return data.decode(encoding, errors='replace')

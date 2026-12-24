@@ -48,6 +48,11 @@ ORDER_LINE = re.compile(rf"order: ('?){ORDER.pattern}\1")
 TMDB_LINE = re.compile('tmdb: [1-9][0-9]{0,8}')
 # The one form of the line of a show that keeps its held titles.
 HELD_LINE = 'held_titles: true'
+# The way out of a line of the key `held_titles` that no read takes.
+_HELD_WAY = (
+    f'; write the line {HELD_LINE} 1 time, or remove it, in the file and '
+    'each copy of it'
+)
 LINE_FORMS = {
     'show': (re.compile(rf'show: {SCALAR}'), NEVER),
     'collection': (COLLECTION_LINE, NEVER),
@@ -1088,14 +1093,15 @@ class InfoText:
                     'each copy of it',
                 )
             key = line.partition(':')[0]
+            way_out = _HELD_WAY if key == 'held_titles' else ''
             if line.startswith(' '):
                 lines.append(line)
             elif key in sections:
-                raise self._unreadable(number, line)
+                raise self._unreadable(number, line, way_out)
             else:
                 lines = sections[key] = [line]
             if not _readable(lines):
-                raise self._unreadable(number, line)
+                raise self._unreadable(number, line, way_out)
         return sections
 
     @property

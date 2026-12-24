@@ -276,7 +276,7 @@ class RootFolder:
             self.opened(path) as file,
             os.fdopen(file, 'rb', closefd=False) as stream,
         ):
-            return read_limited(stream, path, most_bytes)
+            return read_limited(stream, path, most_bytes, size)
 
 
 def _now() -> datetime:

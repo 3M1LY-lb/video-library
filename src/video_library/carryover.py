@@ -1234,12 +1234,24 @@ def old_info(
         or holds more than `NFO_LIMIT` bytes.
     """
     try:
-        text = read_text(path, NFO_LIMIT)
+        text = read_text(path, NFO_LIMIT, size)
     except LimitError:
         raise ValueError(
             f'old INFO.yaml over {NFO_LIMIT} bytes: {escaped(path)}; '
             'shorten the old file and its copy under the limit'
         ) from None
+    except FileNotFoundError:
+        raise ValueError(
+            f'no file {escaped(path)}, or no text copy of it: copy the file '
+            'from the drive to that path below the folder of --texts, or scan '
+            'the drive again when it does not hold the file'
+        ) from None
+    if not text:
+        raise ValueError(
+            f'empty file {escaped(path)}, or empty text copy of it: copy the '
+            'file from the drive again, or remove an empty file from the '
+            'drive and scan the drive again'
+        )
     return InfoText(text, path)
 
 
