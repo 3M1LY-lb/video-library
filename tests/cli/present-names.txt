@@ -1,0 +1,160 @@
+$ identify <base>/drive/in/Word.Word.2001 --label extended
+folder	path=<base>/drive/in/Word.Word.2001	title=Word Word	year=2001	videos=1
+match	side=movies	path=movies/word.word.2001	kind=film	name=word.word	year=2001	copies=1
+candidate	side=shows	path=shows/word.word	kind=show	name=word.word	why=other-side
+node	path=movies/word.word.2001	kind=film	name=word.word	year=2001	folders=0	copies=1
+folder	path=movies/word.word.2001	kind=film	copies=1	codes=s01e01
+copy	path=movies/word.word.2001/x.s01e01.mkv	code=s01e01	size=1	followers=0
+film	id=1001	title=Word Word	year=2001
+new	path=movies/word.word.2001/word.word.2001.extended.mkv	free=yes
+question: a show of this title: --type film or --type series	path=shows/word.word
+exit 1
+$ identify <base>/drive/in/Wordword.2001 --label extended
+folder	path=<base>/drive/in/Wordword.2001	title=Wordword	year=2001	videos=1
+match	side=movies	path=movies/wordword.2001	kind=film	name=wordword	year=2001	copies=1
+node	path=movies/wordword.2001	kind=film	name=wordword	year=2001	folders=0	copies=1
+folder	path=movies/wordword.2001	kind=film	copies=1	codes=s01e01
+copy	path=movies/wordword.2001/x.s01e01.mkv	code=s01e01	size=1	followers=0
+film	id=1002	title=Wordword	year=2001
+new	path=movies/wordword.2001/wordword.2001.extended.mkv	free=yes
+
+[[rule]]
+match = "^in/Wordword\\.2001/"
+movie = "wordword.2001"
+tmdb = 1002
+label = "extended"
+exit 0
+$ identify <base>/drive/in/Film.X.2001
+folder	path=<base>/drive/in/Film.X.2001	title=Film X	year=2001	videos=1
+match	side=movies	path=movies/film.x.2001	kind=film	name=film.x	year=2001	copies=1
+node	path=movies/film.x.2001	kind=film	name=film.x	year=2001	folders=0	copies=1
+folder	path=movies/film.x.2001	kind=film	copies=1	codes=s01e01
+copy	path=movies/film.x.2001/x.s01e01.mkv	code=s01e01	size=1	followers=0
+film	id=1003	title=Film X	original_title=Film Y	year=2001
+new	path=movies/film.x.2001/film.x.2001.mkv	free=yes
+question: the library holds the title: --label <word>	path=movies/film.x.2001	holds=film.x 2001
+exit 1
+$ identify <base>/drive/in/Film.X.2001 --label extended
+folder	path=<base>/drive/in/Film.X.2001	title=Film X	year=2001	videos=1
+match	side=movies	path=movies/film.x.2001	kind=film	name=film.x	year=2001	copies=1
+node	path=movies/film.x.2001	kind=film	name=film.x	year=2001	folders=0	copies=1
+folder	path=movies/film.x.2001	kind=film	copies=1	codes=s01e01
+copy	path=movies/film.x.2001/x.s01e01.mkv	code=s01e01	size=1	followers=0
+film	id=1003	title=Film X	original_title=Film Y	year=2001
+new	path=movies/film.x.2001/film.x.2001.extended.mkv	free=yes
+
+[[rule]]
+match = "^in/Film\\.X\\.2001/"
+movie = "film.x.2001"
+tmdb = 1003
+label = "extended"
+exit 0
+$ identify <base>/drive/in/Film.Z.2001 --custom-collection c --order 010.0
+folder	path=<base>/drive/in/Film.Z.2001	title=Film Z	year=2001	videos=1
+match	side=movies	path=movies/c/010.0.film.z.2001	kind=collection-film	name=film.z	year=2001	copies=1
+node	path=movies/c/010.0.film.z.2001	kind=collection-film	name=film.z	year=2001	folders=0	copies=1
+folder	path=movies/c/010.0.film.z.2001	kind=collection-film	copies=1	codes=s01e01
+copy	path=movies/c/010.0.film.z.2001/x.s01e01.mkv	code=s01e01	size=1	followers=0
+film	id=1004	title=Film Z	year=2001
+new	path=movies/c/010.0.film.z.2001/film.z.2001.mkv	free=yes
+question: the library holds the title: --label <word>	path=movies/c/010.0.film.z.2001	holds=film.z 2001
+exit 1
+$ identify <base>/drive/in/Show.X.2001.S02 --type series
+folder	path=<base>/drive/in/Show.X.2001.S02	title=Show X	year=2001	videos=1
+match	side=shows	path=shows/show.x.2001	kind=show	name=show.x	year=2001	copies=1
+candidate	side=shows	path=shows/show.x.2011	kind=show	name=show.x	year=2011	why=other-year
+title	id=7	title=Show X	year=2001
+season	number=0	name=Specials	episodes=1
+season	number=1	name=Season 1	episodes=2
+new	path=shows/show.x.2001	free=no
+
+[[rule]]
+match = "^in/Show\\.X\\.2001\\.S02/"
+show = "show.x.2001"
+regular_seasons = 1
+tmdb = 7
+exit 0
+$ identify <base>/drive/in/Show.X.2011.S02 --type series
+folder	path=<base>/drive/in/Show.X.2011.S02	title=Show X	year=2011	videos=1
+match	side=shows	path=shows/show.x.2011	kind=show	name=show.x	year=2011	copies=1
+candidate	side=shows	path=shows/show.x.2001	kind=show	name=show.x	year=2001	why=other-year
+title	id=8	title=Show X	year=2011
+season	number=0	name=Specials	episodes=1
+season	number=1	name=Season 1	episodes=2
+new	path=shows/show.x.2011	free=no
+
+[[rule]]
+match = "^in/Show\\.X\\.2011\\.S02/"
+show = "show.x.2011"
+regular_seasons = 1
+tmdb = 8
+exit 0
+$ identify <base>/drive/in/Word.Word.S02 --type series
+folder	path=<base>/drive/in/Word.Word.S02	title=Word Word	videos=1
+match	side=shows	path=shows/word.word	kind=show	name=word.word	copies=1
+candidate	side=movies	path=movies/word.word.2001	kind=film	name=word.word	year=2001	why=other-side
+title	id=9	title=Word Word	year=2001
+season	number=0	name=Specials	episodes=1
+season	number=1	name=Season 1	episodes=2
+new	path=shows/word.word	free=no
+
+[[rule]]
+match = "^in/Word\\.Word\\.S02/"
+show = "word.word"
+regular_seasons = 1
+tmdb = 9
+exit 0
+$ tidy movies/film.x.2001 --out <base>/tidy-1
+file	path=movies/film.x.2001/x.s01e01.mkv	rule=movie	renamed=yes
+files: 1
+rulings: 0
+case-only names: 0
+renamed: 1
+note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no row: a video without an entry in the old INFO.yaml gets no stream keys, no damage mark and no CRC32 value
+video-library plan --listing=<base>/tidy-1/listing.tsv --streams=<base>/tidy-1/no-streams.tsv --damage=<base>/tidy-1/no-damage.tsv --crc32=<base>/tidy-1/no-crc32.tsv --catalog=<base>/tidy-1/catalog.toml '--texts=<texts>' --verified-on=<day> --out=<base>/tidy-1/plan
+exit 0
+$ tidy movies/word.word.2001 --out <base>/tidy-2
+file	path=movies/word.word.2001/x.s01e01.mkv	rule=movie	renamed=yes
+files: 1
+rulings: 0
+case-only names: 0
+renamed: 1
+note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no row: a video without an entry in the old INFO.yaml gets no stream keys, no damage mark and no CRC32 value
+video-library plan --listing=<base>/tidy-2/listing.tsv --streams=<base>/tidy-2/no-streams.tsv --damage=<base>/tidy-2/no-damage.tsv --crc32=<base>/tidy-2/no-crc32.tsv --catalog=<base>/tidy-2/catalog.toml '--texts=<texts>' --verified-on=<day> --out=<base>/tidy-2/plan
+exit 0
+$ tidy movies/wordword.2001 --out <base>/tidy-3
+file	path=movies/wordword.2001/x.s01e01.mkv	rule=movie	renamed=yes
+files: 1
+rulings: 0
+case-only names: 0
+renamed: 1
+note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no row: a video without an entry in the old INFO.yaml gets no stream keys, no damage mark and no CRC32 value
+video-library plan --listing=<base>/tidy-3/listing.tsv --streams=<base>/tidy-3/no-streams.tsv --damage=<base>/tidy-3/no-damage.tsv --crc32=<base>/tidy-3/no-crc32.tsv --catalog=<base>/tidy-3/catalog.toml '--texts=<texts>' --verified-on=<day> --out=<base>/tidy-3/plan
+exit 0
+$ tidy shows/show.x.2001 --out <base>/tidy-4
+file	path=shows/show.x.2001/x.s01e01.mkv	rule=title	renamed=yes
+files: 1
+rulings: 0
+case-only names: 0
+renamed: 1
+note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no row: a video without an entry in the old INFO.yaml gets no stream keys, no damage mark and no CRC32 value
+video-library plan --listing=<base>/tidy-4/listing.tsv --streams=<base>/tidy-4/no-streams.tsv --damage=<base>/tidy-4/no-damage.tsv --crc32=<base>/tidy-4/no-crc32.tsv --catalog=<base>/tidy-4/catalog.toml '--texts=<texts>' --verified-on=<day> --out=<base>/tidy-4/plan
+exit 0
+$ tidy shows/show.x.2011 --out <base>/tidy-5
+file	path=shows/show.x.2011/x.s01e01.mkv	rule=title	renamed=yes
+files: 1
+rulings: 0
+case-only names: 0
+renamed: 1
+note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no row: a video without an entry in the old INFO.yaml gets no stream keys, no damage mark and no CRC32 value
+video-library plan --listing=<base>/tidy-5/listing.tsv --streams=<base>/tidy-5/no-streams.tsv --damage=<base>/tidy-5/no-damage.tsv --crc32=<base>/tidy-5/no-crc32.tsv --catalog=<base>/tidy-5/catalog.toml '--texts=<texts>' --verified-on=<day> --out=<base>/tidy-5/plan
+exit 0
+$ tidy shows/word.word --out <base>/tidy-6
+file	path=shows/word.word/x.s01e01.mkv	rule=title	renamed=yes
+files: 1
+rulings: 0
+case-only names: 0
+renamed: 1
+note: no-streams.tsv, no-damage.tsv and no-crc32.tsv hold no row: a video without an entry in the old INFO.yaml gets no stream keys, no damage mark and no CRC32 value
+video-library plan --listing=<base>/tidy-6/listing.tsv --streams=<base>/tidy-6/no-streams.tsv --damage=<base>/tidy-6/no-damage.tsv --crc32=<base>/tidy-6/no-crc32.tsv --catalog=<base>/tidy-6/catalog.toml '--texts=<texts>' --verified-on=<day> --out=<base>/tidy-6/plan
+exit 0
