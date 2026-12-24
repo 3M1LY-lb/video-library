@@ -3004,6 +3004,19 @@ question: no cache entry: lookup take --answer <file> or --id <id>
 question: <n> cache entries: --id <id>
 question: the name gives <year> and the cache gives <year>: --id <id>
 question: the library holds the title: --label <word>
+question: the library holds the film at another name: run tidy on it first
+question: the library holds the film at another name:
+  merge its 2 folders by hand
+question: the library holds the film at another name:
+  rename its folder by hand to <name>
+question: the library holds the film in a collection:
+  give the --custom-collection of its path, and the --order where its name
+  has one
+question: the library holds the film in a collection:
+  rename the collection folder by hand to dotted words of a-z and 0-9
+question: the cache does not tell the film of the folder:
+  lookup pin --kind film --name <name> --id <id> for this film
+  (for another film, its id), then --id <id>
 question: the new path is taken: --label <word>
 question: a namesake below a show: --type film or --type series
 question: a show of this title: --type film or --type series
@@ -3011,10 +3024,15 @@ question: no video in the folder: give a folder with 1 video
 question: <n> videos in the folder: --type series
 question: <n> videos in the folder: give a folder with 1 video, or
   --type series for a season folder
-question: the library holds the show at another name: run tidy on it first,
-  or merge its 2 folders by hand
-question: the library holds the show at another name: run tidy on it first,
-  or add its year to the arrival name
+question: the library holds the show at another name: run tidy on it first
+question: the library holds the show at another name:
+  rename its folder by hand to <name>
+question: the library holds the show at another name:
+  merge its 2 folders by hand
+question: the library holds the show at another name:
+  give the arrival name the year of the folder
+question: the library holds the show at another name:
+  leave the year out of the arrival name
 question: the cache does not tell the show of a folder of this name:
   lookup pin --kind tv --name <name> --id <id> for this show
   (for another show, its id), then --id <id>
@@ -3050,6 +3068,43 @@ that is a link gives a question too. So does an arrival below a folder
 of the root, and an arrival outside the root, at the root, or with a
 `..` part.
 
+When the library holds the film, a question on each of its folders names
+the next step. Scan the library again after a step that changes it:
+
+- The folder has its library name, such as `movies/film.x.2001`: give
+  `--label` for a second copy.
+- `tidy` gives the folder another name, such as `movies/Film X (2001)`:
+  run `tidy` on that folder and apply its plan. `--label` does not end
+  this question, because the copy would get a second folder of the film.
+- Another folder has the library name, beside the folder or at the new path:
+  merge the 2 folders by hand. `--label` ends this question when the copy
+  joins a folder with the library name.
+- A collection holds the film, such as `movies/c/010.0.film.x.2001`: give
+  `--custom-collection c` and `--order 010.0`. When the name of the
+  collection folder is not dotted words of `a-z` and `0-9`, rename that
+  folder by hand first.
+- `tidy` does not rename the folder: the folder lies in a collection, holds
+  2 or more videos, has a year that the cache entry lacks, or differs from
+  its library name only in letter case, such as `movies/Film.X.2001`.
+  Rename it by hand to the name in the question, and keep its order tag.
+- The cache holds 2 or more films that the folder can hold. Run the
+  `lookup pin` command of the question when the folder holds the arriving
+  film, or give it the id of the other film. Then run `identify` with the
+  `--id` of the arriving film. The pin also stops `tidy` at a folder of that
+  title with another year. Remove the pin with the command of the stop, run
+  `tidy`, and then pin the title again.
+
+These steps can fail for a film whose cache entry lacks a year. `--label`
+can then plan a second folder beside a held folder of the film, such as
+`movies/film.x.2001` for an arrival without a year. So compare the folder of
+the `new` record with the field `path=` before you give `--label`. The pin
+question can come back for a folder with a year, such as
+`movies/Film X (2001)`, after a pin of the title to another film. The
+collection question can come back for a folder such as
+`movies/c/film.x.2001`, although the flags are right. In each case, rename
+the held folder by hand to the name of the folder in the `new` record, such
+as `film.x.2001`, and scan the library again.
+
 With `--type series`, the title of the arrival ends before its season
 word, such as `S05`, `Season 5` or `S05E01`.
 
@@ -3075,12 +3130,17 @@ this show and the 2 years differ. In 4 cases a question names a show folder
 in the field `path=`, and the show then gets no `new` record and no table:
 
 - The library holds the show at another name than the rule gives, such as
-  `shows/show.x.2001` without another show of that name. Run `tidy` on
-  that folder, apply its plan, and scan the library again. When 2 folders
-  hold the show, `tidy` does not join them: merge them by hand. When
-  neither the cache nor the arrival gives a year, `tidy` can keep the name
-  of a folder with a year. Then add the year of that folder to the name of
-  the arrival folder.
+  `shows/show.x.2001` without another show of that name. When `tidy` gives
+  the folder another name, run `tidy` on that folder, apply its plan, and
+  scan the library again. When the 2 names differ only in letter case, such
+  as `shows/Show.X`, `tidy` does not rename the folder: rename it by hand to
+  the name in the question. `tidy` does not join 2 folders of 1 show. When
+  neither the cache nor the arrival gives a year, and each folder has a
+  year of its own, such as `shows/show.x.2001` and `shows/show.x.2011`,
+  give the arrival name the year of the folder that it joins. Else merge
+  the 2 folders by hand. When 1 folder without a year holds the show, the cache
+  gives none, and `tidy` keeps the name, leave the year out of the arrival
+  name.
 - The cache does not tell which show the folder `shows/show.x` holds, or
   the cache holds 2 shows of the name and the year of the folder. Run the
   `lookup pin` command of the question when the folder holds the arriving
