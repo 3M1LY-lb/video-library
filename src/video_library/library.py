@@ -1234,15 +1234,20 @@ class Library:
         drops, and with the videos that do not take the values of their old
         key, or no line without such a video or key."""
         clauses = []
+        way_out = (
+            'write each value that a video needs under its file name, and '
+            f'take each of these keys out of {OLD_FILES}'
+        )
         if self._carryover.lost_keys:
             clauses.append(_lost_clause(self._carryover.lost_keys))
         if self._carryover.refused_keys:
             clauses.append(_refused_clause(self._carryover.refused_keys))
-        if clauses:
-            clauses.append(
-                'write each value that a video needs under its file name, and '
-                f'take each of these keys out of {OLD_FILES}'
+            way_out = (
+                'give each value in a row of the stream table and in the keys '
+                f'of its rule, such as source and group; or {way_out}'
             )
+        if clauses:
+            clauses.append(way_out)
         if self._info_renewal.valueless_count:
             note = _valueless_note(self._info_renewal.valueless_count)
             return ['; '.join([note, *clauses])]

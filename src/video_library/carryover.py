@@ -380,11 +380,37 @@ class Carryover:
     @cached_property
     def lost_keys(self) -> list[tuple[str, str]]:
         """The library folder and the key of each `_open_keys` outside
-        `refused_keys`, which give the reason of the loss."""
-        return [key for key in self._open_keys if key not in self.refused_keys]
+        `_refusals`, which give the reason of the loss."""
+        return [key for key in self._open_keys if key not in self._refusals]
 
     @cached_property
     def refused_keys(self) -> dict[tuple[str, str], list[str]]:
+        """The videos of `_refusals` that still lack a value of the key
+        (`_lacks_value`), by the library folder and the key."""
+        lacking = {
+            (folder, key): [
+                path for path in paths if self._lacks_value(path, folder, key)
+            ]
+            for (folder, key), paths in self._refusals.items()
+        }
+        return {place: paths for place, paths in lacking.items() if paths}
+
+    def _lacks_value(self, path: str, folder: str, key: str) -> bool:
+        """Return whether a value of the old key `key` of `folder` is open
+        for one video that does not take it: an attribute of the entry that
+        no input gives (`given_by`), or a CRC32 value that the folder does
+        not keep, which no input ends."""
+        info = self.old_infos[folder]
+        if key in info.crc32 and key not in self._old_crc32.get(folder, {}):
+            return True
+        given = self.given_by(path)
+        return any(
+            value and name not in given
+            for name, value in info.attributes.get(key, {}).items()
+        )
+
+    @cached_property
+    def _refusals(self) -> dict[tuple[str, str], list[str]]:
         """The old paths of the placed videos that do not take the values of
         the key that held them (`_held_key`, `_taken_key`), by the library
         folder and the key. A key of `_unkept_values` counts, also when
