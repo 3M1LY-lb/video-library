@@ -6,10 +6,16 @@ and a read-only view of 1 video and of the libraries of the system.
 """
 
 import os
+from collections.abc import Iterator
+from contextlib import suppress
 from enum import StrEnum
-from stat import S_ISREG
-from subprocess import DEVNULL
-from typing import NamedTuple, Self
+from functools import cached_property
+from select import POLLIN, poll
+from signal import SIGKILL
+from stat import S_ISREG, S_ISUID
+from subprocess import DEVNULL, PIPE, Popen, TimeoutExpired
+from time import monotonic
+from typing import IO, NamedTuple, Self
 
 from .controls import escaped
 from .wholefile import shown
@@ -18,6 +24,9 @@ from .wholefile import shown
 _PROGRAM_FLAGS = os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 _OTHERS_WRITE = 0o022
 SHOWN_PATH = 200
+_SANDBOX = '/usr/bin/bwrap'
+_KILL_SECONDS = 10
+_CHUNK = 65536
 
 
 class StreamReader:
@@ -109,8 +118,8 @@ class _Stop(StrEnum):
 class ReaderStop(ValueError):
     """A stop of the run: a text of `_Stop`, and a detail after it."""
 
-    def __init__(self, stop: _Stop, detail: str) -> None:
-        super().__init__(f'{stop}: {detail}')
+    def __init__(self, stop: _Stop, detail: str = '') -> None:
+        super().__init__(f'{stop}: {detail}' if detail else str(stop))
 
 
 def _program_problem(status: os.stat_result) -> _Stop | None:
@@ -126,7 +135,11 @@ def _program_problem(status: os.stat_result) -> _Stop | None:
 
 
 class _Run:
-    """One start of the reader in the sandbox, which ends at its limits."""
+    """One start of the reader in the sandbox, which ends at its limits.
+
+    The sandbox dies with the thread that starts it, so the main thread
+    makes each run.
+    """
 
     def __init__(
         self,
@@ -143,7 +156,123 @@ class _Run:
         self._stderr = stderr
 
     def answer(self) -> '_Answer':
-        raise NotImplementedError
+        """Return the exit code and the output of the run.
+
+        Raises
+        ------
+        _Failed
+            When the run passes its time or its output limit.
+        ReaderStop
+            When the sandbox program is missing, unsafe or not able to
+            start, or when the reader still runs after its kill.
+        """
+        deadline = monotonic() + self._seconds
+        pipes = self._pipes
+        try:
+            outputs = self._outputs(deadline)
+            return _Answer(self._code(deadline), *outputs)
+        except BaseException:
+            self._kill()
+            raise
+        finally:
+            for pipe in pipes:
+                pipe.close()
+
+    @property
+    def _pipes(self) -> list[IO[bytes]]:
+        """The open ends of the output and the error output."""
+        pipes = (self._process.stdout, self._process.stderr)
+        return [pipe for pipe in pipes if pipe is not None]
+
+    @cached_property
+    def _process(self) -> Popen[bytes]:
+        """The process of the sandbox program."""
+        _check_sandbox()
+        try:
+            return Popen(
+                self._command,
+                env={},
+                stdin=DEVNULL,
+                stdout=PIPE,
+                stderr=self._stderr,
+                cwd='/',
+                start_new_session=True,
+                pass_fds=self._descriptors,
+                bufsize=0,
+            )
+        except OSError as error:
+            raise ReaderStop(
+                _Stop.NOT_STARTED, escaped(error.strerror)
+            ) from error
+
+    def _outputs(self, deadline: float) -> list[bytes]:
+        """Return all that each pipe gives until its end."""
+        outputs = {pipe.fileno(): bytearray() for pipe in self._pipes}
+        for descriptor, chunk in _chunks(list(outputs), deadline):
+            outputs[descriptor] += chunk
+            if len(outputs[descriptor]) > self._size:
+                raise _Failed(Cause.LONG_OUTPUT)
+        return [bytes(output) for output in outputs.values()]
+
+    def _code(self, deadline: float) -> int:
+        """Return the exit code of the sandbox program."""
+        try:
+            return self._process.wait(max(deadline - monotonic(), 0))
+        except TimeoutExpired as error:
+            raise _Failed(Cause.NO_ANSWER) from error
+
+    def _kill(self) -> None:
+        """Kill the run and wait for its end.
+
+        The end of the output shows the end of the reader. The end of the
+        sandbox program alone does not.
+        """
+        # An interrupt can come after the end of the sandbox program.
+        with suppress(ProcessLookupError):
+            os.killpg(self._process.pid, SIGKILL)
+        deadline = monotonic() + _KILL_SECONDS
+        try:
+            for _ in _chunks([p.fileno() for p in self._pipes], deadline):
+                pass
+            self._code(deadline)
+        except _Failed as failed:
+            raise ReaderStop(_Stop.STILL_RUNS) from failed
+
+
+def _check_sandbox() -> None:
+    """Raise ReaderStop when the sandbox program is missing or unsafe."""
+    try:
+        status = os.lstat(_SANDBOX)
+    except OSError as error:
+        raise ReaderStop(_Stop.NO_SANDBOX, _SANDBOX) from error
+    if (
+        not S_ISREG(status.st_mode)
+        or status.st_uid != 0
+        or status.st_mode & (_OTHERS_WRITE | S_ISUID)
+    ):
+        raise ReaderStop(_Stop.UNSAFE_SANDBOX, _SANDBOX)
+
+
+def _chunks(
+    descriptors: list[int], deadline: float
+) -> Iterator[tuple[int, bytes]]:
+    """Yield each part of the output with its descriptor, until each
+    descriptor is at its end. Raise _Failed at the deadline."""
+    waiting = poll()
+    for descriptor in descriptors:
+        waiting.register(descriptor, POLLIN)
+    left = set(descriptors)
+    while left:
+        seconds = deadline - monotonic()
+        if seconds <= 0:
+            raise _Failed(Cause.NO_ANSWER)
+        for descriptor, _ in waiting.poll(seconds * 1000):
+            chunk = os.read(descriptor, _CHUNK)
+            if chunk:
+                yield descriptor, chunk
+            else:
+                waiting.unregister(descriptor)
+                left.discard(descriptor)
 
 
 class _Answer(NamedTuple):

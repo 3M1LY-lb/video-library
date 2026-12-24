@@ -2,12 +2,91 @@
 no other module of the package starts a program.
 """
 
+import ast
 import os
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+import video_library
 from video_library.stream_reader import ReaderStop, StreamReader
+
+PACKAGE = Path(video_library.__file__).parent
+# Modules that start programs, and the functions of os that do.
+START_MODULES = frozenset(('subprocess', 'multiprocessing', 'pty'))
+START_CALLS = re.compile('(exec|spawn|posix_spawn|fork|popen|system)')
+
+
+class StarterTests(TestCase):
+    """The guard on the modules of the package video_library. It cannot
+    see a start behind a name that only a run knows, such as an import by
+    a computed name or an alias of the module os."""
+
+    def test_modules(t) -> None:
+        found = {
+            str(path.relative_to(PACKAGE))
+            for path in PACKAGE.rglob('*.py')
+                if 'tests' not in path.relative_to(PACKAGE).parts
+                and any(map(starts, ast.walk(ast.parse(path.read_text()))))
+        }  # fmt: skip
+
+        t.assertEqual(found, {'stream_reader.py'})
+
+    def test_starts(t) -> None:
+        for source in (
+            'import subprocess',
+            'import subprocess as programs',
+            'from subprocess import run',
+            'import multiprocessing.pool',
+            'from pty import spawn',
+            'from os import system',
+            'from os import execv as start',
+            "os.system('true')",
+            "os.popen('true')",
+            "os.execv('/usr/bin/true', ['true'])",
+            "os.spawnv(os.P_WAIT, '/usr/bin/true', ['true'])",
+            "os.posix_spawn('/usr/bin/true', ['true'], {})",
+            'os.fork()',
+            'os.forkpty()',
+        ):
+            with t.subTest(source, kind='a start'):
+                ret = any(map(starts, ast.walk(ast.parse(source))))
+                t.assertTrue(ret)
+        for source in (
+            'import os',
+            'from os import open as os_open',
+            'os.open(path, os.O_RDONLY)',
+            'os.killpg(process, signal)',
+            'platform.system()',
+            'run(command)',
+        ):
+            with t.subTest(source, kind='no start'):
+                ret = any(map(starts, ast.walk(ast.parse(source))))
+                t.assertFalse(ret)
+
+
+def starts(node: ast.AST) -> bool:
+    """Return whether `node` itself names a way to start a program: an
+    import of a module that starts one, or such a function of os."""
+    if isinstance(node, ast.Import):
+        return any(names_starter(alias.name) for alias in node.names)
+    if isinstance(node, ast.ImportFrom):
+        return names_starter(node.module or '') or (
+            node.module == 'os'
+            and any(START_CALLS.match(alias.name) for alias in node.names)
+        )
+    return (
+        isinstance(node, ast.Attribute)
+        and ast.unparse(node.value) == 'os'
+        and START_CALLS.match(node.attr) is not None
+    )
+
+
+def names_starter(module: str) -> bool:
+    """Return whether `module` is a module that starts programs, or lies
+    in one."""
+    return module.partition('.')[0] in START_MODULES
 
 
 class ProgramTests(TestCase):
