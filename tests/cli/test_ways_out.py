@@ -872,6 +872,20 @@ class WaysOutTests(TestCase):
                 (out / 'catalog.toml').read_text(),
             )
 
+    def test_identify_show_bad_pins(t) -> None:
+        write_library(t.base, ['show.x.2001'], [show(7, 'Show X', 2001)])
+        pin_file = t.base / 'cache' / 'pins.json'
+        pin_file.write_text('{')
+
+        ret = t.identify('Show.X.S02', '--type', 'series', '--id', '7')
+
+        t.assertIn(
+            'question: the name or the cache stops: fix what the stop names\t'
+            f'stop=bad pin file {pin_file}: ',
+            ret.stdout,
+        )
+        t.assertNotIn('\nmatch\t', ret.stdout)
+
     def test_identify_show_tidy(t) -> None:
         shows = [show(7, 'Show X', 2001)]
         write_library(t.base, ['Show X (2001)'], shows)

@@ -47,7 +47,6 @@ class ShowFolderTests(TestCase):
         miss = show_folder.Miss('miss: tv s1')
         shows = show_folder.Miss('candidate 1', 'candidate 2')
         clash = show_folder.OtherYear('pin tv:s1 holds id 1002 of year 2011')
-        bad = ValueError('bad pin file')
         for label, found, title, year, expected in (
             ('the id of another show', [{'s1': 1002}], 's1', None, False),
             ('the id of the show', [{'s1': 1001}], 's1', 2011, True),
@@ -57,7 +56,6 @@ class ShowFolderTests(TestCase):
             ('no id and another title', miss, 's2', 1999, None),
             ('2 shows of the year of the show', shows, 's1', 1999, None),
             ('2 shows of another year', shows, 's1', 2011, False),
-            ('a bad pin file', bad, 's1', 1999, True),
             ('a pin of another year and title', clash, 's2', None, None),
         ):
             with t.subTest(label):
@@ -80,6 +78,15 @@ class ShowFolderTests(TestCase):
             held_by_year.assert_called_once_with(
                 t.cache, 'tv', 's1', 1999, own
             )
+
+        with t.subTest('raises the stop of a bad pin file'):
+            bad = ValueError('bad pin file')
+            ids.side_effect = bad
+
+            with t.assertRaises(ValueError) as caught:
+                t.show_folder.holds(own)
+
+            t.assertIs(caught.exception, bad)
 
     @patch(f'{SRC}.ShowFolder.id', new_callable=PropertyMock)
     def test_differs_by_article(t, found: PropertyMock) -> None:
