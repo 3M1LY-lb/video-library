@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 59
+to this table and to the README of the group. The table lists all 60
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -47,7 +47,7 @@ decisions, grouped as the folders are.
 | [0026](0000-foundational/0024-library-format/0026-numbers-follow-the-database.md) | Number a file by the episodes that the database lists | Accepted | 2026-11-28 |
 | [0027](0000-foundational/0024-library-format/0027-film-of-a-show.md) | Place a film of a show in a folder of the show, numbered from 900 | Accepted | 2026-12-09 |
 | [0028](0000-foundational/0024-library-format/0028-year-only-when-needed.md) | Give a folder a year only to tell 2 equal names apart | Superseded by 0053 | 2026-12-01 |
-| [0029](0000-foundational/0024-library-format/0029-labelled-copies.md) | Keep two copies of a title; the listed copy keeps the plain name | Accepted | 2026-11-29 |
+| [0029](0000-foundational/0024-library-format/0029-labelled-copies.md) | Keep two copies of a title; the listed copy keeps the plain name | Accepted, superseded in part by 0072 | 2026-11-29 |
 | [0030](0000-foundational/0024-library-format/0030-label-grammar.md) | Put the label after the title: edition, language, then 3D last | Accepted | 2026-12-01 |
 | [0031](0000-foundational/0024-library-format/0031-subtitle-grammar.md) | Name each subtitle by language, region, and role | Accepted | 2026-11-28 |
 | [0032](0000-foundational/0024-library-format/0032-film-collections.md) | Group the films of a set in a collection folder | Accepted | 2026-11-30 |
@@ -65,6 +65,7 @@ decisions, grouped as the folders are.
 | [0062](0000-foundational/0024-library-format/0062-no-placeholder-title.md) | Keep a placeholder title out of the name | Accepted | 2026-12-23 |
 | [0063](0000-foundational/0024-library-format/0063-held-titles-per-show.md) | Record in the `INFO.yaml` of a show that it keeps its held titles | Accepted | 2026-12-23 |
 | [0066](0000-foundational/0024-library-format/0066-tidy-writes-the-3d-label.md) | Let `tidy` write the 3D label, and let an open copies case show option b | Accepted | 2026-12-23 |
+| [0072](0000-foundational/0024-library-format/0072-stems-that-meet-in-extras.md) | Accept 2 videos of `extras/` whose stems meet | Accepted | 2026-12-23 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |

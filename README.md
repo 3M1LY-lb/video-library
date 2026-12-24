@@ -265,6 +265,12 @@ as a movie folder (see "Names and order tags").
 Each of the three tests refuses a set of videos only when a new path of a
 row without an open ruling holds at least one of them, because `apply`
 holds back a row with an open ruling, and its new path is provisional.
+The two stem tests skip the `extras/` folder of a show, of a film or of a
+collection, and each folder below it, because Kodi does not scan that
+folder (see `.nomedia` in "Plan files"). So `check` passes
+`show.x.trailer.mkv` beside `show.x.trailer.2.mkv`, and `show.x.a.mkv`
+beside `show.x.a.mp4`, in `shows/show.x/extras/`. The name rules and the
+test for a part `sample` hold there too.
 
 `check` replays the name reading of Kodi on each video under `movies/`.
 A year word is a word from `1900` to `2099`, such as `2001`. Another
@@ -2447,9 +2453,8 @@ label that passes the test, as for a film. So `plan` and `check` pass
 `x.s01e01.pilot.mkv` beside `x.s01e01.pilot.3d.hsbs.mkv`, and `check`
 passes `x.s01e01.mkv` beside `x.s01e01.extended.mkv`. `check` refuses
 `x.s01e01.pilot.mkv` beside `x.s01e01.pilot.ja.mkv`, and `x.s01e01.mkv`
-beside `x.s01e01e02.pilot.mkv`. In the `extras/` folder of a show,
-`check` passes a longer stem only with a 3D label, because a word of an
-extra name has the form of a label. The name of the plain copy starts
+beside `x.s01e01e02.pilot.mkv`. In an `extras/` folder, `check` passes
+each longer stem (see Commands). The name of the plain copy starts
 the name of the labelled copy, so Kodi offers the subtitles of the
 labelled copy on the plain copy too. An episode without a title in its
 name takes a 3D label only in the old order: `check` passes
@@ -3505,9 +3510,7 @@ digit, the question asks for a rule by hand.
     2 subtitles or 2 `.nfo` files whose names differ only in letter case
     get no ruling, and `plan` stops.
   - In a folder that gets a new name, `check` can refuse the plan without
-    a ruling of `tidy`: for 2 extras whose new stems share a start, such
-    as `Trailer` and `Trailer 2`, for 2 extras of 1 stem with 2
-    extensions, and for a name with the word `sample`.
+    a ruling of `tidy`: for a name with the word `sample`.
   - When the folder differs from its new name only in letter case, or when
     the old `INFO.yaml` gets `keep`, each extra gets a `keep` rule of its
     own in place of this rule. The clutter still goes out. In the first
