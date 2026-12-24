@@ -1,0 +1,1 @@
+Streams: a byte order mark at the start of the path of a row stops the plan.

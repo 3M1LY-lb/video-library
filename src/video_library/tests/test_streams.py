@@ -551,7 +551,50 @@ class StreamTableTests(TestCase):
                 'give it a path',
             )
 
-        t.stream_table._pathless_rows = []
+        for label, long, expected in (
+            (
+                'names a long row before a marked path',
+                [6],
+                (
+                    'line 6 of the streams file holds more fields than line 1 '
+                    'names columns; remove the extra tab or field'
+                ),
+            ),
+            (
+                'names a row without a path before a marked path',
+                [],
+                (
+                    'line 5 of the streams file holds no path; remove the '
+                    'line, or give it a path'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                vars(t.stream_table).pop('_fault', None)
+                t.stream_table._long_rows = long
+                t.stream_table._pathless_rows = [5]
+                t.stream_table._marked_rows = [3]
+
+                ret = t.stream_table._fault
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('names the first marked path, also in a short row'):
+            vars(t.stream_table).pop('_fault', None)
+            t.stream_table._pathless_rows = []
+            t.stream_table._marked_rows = [3, 5]
+            t.stream_table._short_rows = [3]
+
+            ret = t.stream_table._fault
+
+            t.assertEqual(
+                ret,
+                'line 3 of the streams file holds a path that starts with a '
+                'byte order mark; save the table again without the mark, or '
+                'make it again with inspect streams',
+            )
+
+        t.stream_table._marked_rows = []
         t.stream_table._double_path_fault = ''
         t.stream_table._row_faults = []
         for label, header, returns, missing, short, expected in (
@@ -829,6 +872,18 @@ class StreamTableTests(TestCase):
         ret = t.stream_table._pathless_rows
 
         t.assertEqual(ret, [4, 5])
+
+    def test__marked_rows(t) -> None:
+        t.stream_table._unchecked_rows = {
+            2: row_of('a'),
+            3: row_of('\ufeffb'),
+            5: row_of('c\ufeff'),
+            6: row_of('\ufeff'),
+        }
+
+        ret = t.stream_table._marked_rows
+
+        t.assertEqual(ret, [3, 6])
 
     def test__short_rows(t) -> None:
         t.stream_table._names = ['a', 'b']

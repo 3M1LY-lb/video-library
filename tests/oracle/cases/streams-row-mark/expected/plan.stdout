@@ -1,0 +1,1 @@
+plan stopped: line 2 of the streams file holds a path that starts with a byte order mark; save the table again without the mark, or make it again with inspect streams
