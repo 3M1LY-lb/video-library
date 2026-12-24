@@ -1259,8 +1259,9 @@ changes no mode and no owner.
 - `plan` stops with `cannot choose a copy for the thumb: <old path>;
   <old path>, <old path>` when two placed videos have the stem of the
   thumb, such as `a.mkv` and `a.mp4`, and names each video. A rule with
-  `action` for the thumb or for one of the two videos ends the stop. The
-  thumb then follows the video that the plan places.
+  `action = 'remove'` for the thumb, or a rule with `action` for one of the
+  two videos, ends the stop. With a rule for a video, the thumb follows the
+  video that the plan places.
 - `plan` stops with `new path used <n> times: <new path>; <source> and
   <source>` before it writes a file, when 2 or more rows take one new path.
   Each source names the old path of a row and what gave the row its new
@@ -1604,6 +1605,41 @@ changes no mode and no owner.
   the keep rule stands before each rule that could also match a file of
   the library folder, such as `match = '/Subs/'`. A rule that takes one
   file of the library folder out stands before the keep rule.
+- A file stays with its video. `plan` stops with
+  `keep rule of a file whose video takes a new name: <old path> of <old
+  path>; take each of these rules out of the catalog, so that the file
+  follows its video, or give the video a rule that keeps its name` when it
+  places a video under a new name and a keep rule holds a subtitle, an
+  `.nfo` file, a thumb, or another image of its old stem. The line names
+  the first 20 files, each with its video, then the count of the others.
+  The old stem is the start of the file name before a `.` or `-`, and a
+  file belongs to the longest stem of a video of its folder. A keep rule
+  that also fits other files can stay: above it, give the rule of the
+  video a `match` that fits the file too. A kept file that `plan` cannot
+  move with a video stops nothing: a `.txt` file, `a-b.nfo` beside `a.avi`,
+  or an `.nfo` file that is empty, or holds release notes, a DOCTYPE or
+  more than 1 MiB. `plan` reads the text copy of a kept `.nfo` file for this
+  test only. A file whose old stem a video of the folder keeps also stops
+  nothing. Without its keep rule, the `.nfo` file or the thumb of an episode
+  with 2 copies of 1 stem stops `plan` with `cannot choose a copy`, and so
+  does an image such as `a.art.jpg`, also of a film: give such a file a
+  `remove` rule, or let the video keep its name. The `.nfo` file of a film
+  moves with 1 of the copies. A video that keeps its name beside an old
+  `INFO.yaml` with its entry also needs a keep rule for that `INFO.yaml`.
+  The stop does not cover these kept files, which stay at their paths when
+  the video takes a new name:
+  - a file of an extra;
+  - a subtitle in `Subs/`;
+  - a subtitle or an image with `_` after the old stem;
+  - a file without the old stem in its name: a subtitle such as `en.srt`, or
+    the `movie.nfo` of a film;
+  - a file of the longer stem of a removed video, such as `a.b.en.srt` beside
+    `a.avi` and a removed `a.b.avi`;
+  - an `.nfo` file whose text copy is missing or does not read.
+
+  An image of the show folder whose name starts with the stem of a video,
+  such as `season01-poster.jpg` beside `season01.avi`, also stops `plan`.
+  It follows no video: without its keep rule, it goes to the show folder.
 - A library folder that gets a new video takes a `remove` rule with
   `kept_entries` (see below) for its `INFO.yaml`, before its keep rule.
   With the keep rule alone, the plan creates a new `INFO.yaml` at the
@@ -2841,8 +2877,8 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   moves out, when the film folder of its rule holds two or more videos,
   such as two copies. The line names each video. A Kodi `.nfo` file of
   an episode stops the same way when two placed videos have its stem, such
-  as `a.mkv` and `a.mp4`. A rule with `action` for the file or for one of
-  the videos ends the stop.
+  as `a.mkv` and `a.mp4`. A rule with `action = 'remove'` for the file, or
+  a rule with `action` for one of the videos, ends the stop.
 - `.nfo file without a video: <old path>; give it a rule with action =
   'keep' (it stays at its path) or 'remove' (it moves under _removed/)
   above each rule that fits it`: a Kodi `.nfo` file for which
