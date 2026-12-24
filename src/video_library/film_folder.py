@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from functools import cached_property
 
 from .film_title import FilmTitle
+from .held_title import held_by_year, held_id
 from .kodi import clean_title
 from .names import slug
 from .paths import is_video
@@ -40,12 +41,12 @@ class FilmFolder:
     @property
     def id(self) -> int:
         """The TMDb id of the film of the title and the year of the name, or
-        of the title alone when no film of that year matches. Raises as
-        `Cache.find` does."""
+        of the title alone when no film fits that year. Raises as `held_id`
+        does."""
         try:
-            return self._cache.find('movie', self.title, self.year)
-        except Miss:
-            if self.year is None:
+            return held_id(self._cache, 'movie', self.title, self.year)
+        except Miss as miss:
+            if self.year is None or len(miss.lines) > 1:
                 raise
         return self._cache.find('movie', self.title, None)
 
@@ -76,10 +77,11 @@ class FilmFolder:
         try:
             return self.id == entry.id
         except Miss:
-            holds = None
+            return None if slug(self.title) in entry.names else False
         except OtherYear:
-            holds = self.year == entry.year or None
-        return holds if slug(self.title) in entry.names else False
+            return held_by_year(
+                self._cache, 'movie', self.title, self.year, entry
+            )
 
     def library_name(self, entry: Entry) -> str:
         """Return the name that the library gives the folder.

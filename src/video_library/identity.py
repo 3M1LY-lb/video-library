@@ -906,25 +906,40 @@ class Identity:
         if holds is None:
             return (
                 'question: the cache does not tell the film of the folder: '
-                f'{pin_command(film.title, ident, kind="film")} for this film '
+                f'{self._film_pin(film)} for this film '
                 f'(for another film, its id), then --id {ident}'
             )
         return self._name_question(folder, film) if holds else ''
 
+    def _film_pin(self, film: FilmFolder) -> str:
+        """Return the command that pins the title of `film` to the film of
+        the cache entry."""
+        return pin_command(
+            film.title,
+            self._answer.entry.id,
+            kind='film',
+            replace=self._cache.is_pinned('movie', film.title),
+        )
+
     def _name_question(self, folder: Folder, film: FilmFolder) -> str:
         """Return the question of the folder of `film` when it lacks its
-        library name or lies in a collection, or an empty text."""
+        library name, has another year than the rule, lies in a collection,
+        or has a name by hand that `tidy` keeps, or an empty text."""
         head = 'question: the library holds the film at another name: '
         name = film.library_name(self._answer.entry)
         in_collection = folder.place.in_film
-        if folder.untagged == name and not in_collection:
+        in_place = folder.untagged == name and not in_collection
+        if self._joins and (in_place or 'label' in self._keys):
             return ''
-        if self._joins and 'label' in self._keys:
-            return ''
-        if self._joins or self._name_taken(folder, name):
+        if not in_place and (self._joins or self._name_taken(folder, name)):
             return f'{head}merge its 2 folders by hand'
         if folder.untagged == name:
-            return _collection_question(folder.place.top)
+            # Only without a year in the cache do the 2 names differ.
+            if name != self._name_form:
+                return f'{head}{_year_way(film.year)}'
+            if in_collection:
+                return _collection_question(folder.place.top)
+            return ''
         hand_name = '' if in_collection else self._hand_name(folder, name)
         if folder.untagged == hand_name:
             return f'{head}write the rule by hand with movie = "{hand_name}"'
@@ -1089,10 +1104,8 @@ class Identity:
             way = 'merge its 2 folders by hand'
         elif library_name != name:
             way = _rename_way(name, library_name)
-        elif folder.year is None:
-            way = 'leave the year out of the arrival name'
         else:
-            way = 'give the arrival name the year of the folder'
+            way = _year_way(folder.year)
         return f'question: the library holds the show at another name: {way}'
 
     @cached_property
@@ -1414,6 +1427,14 @@ def _key_text(folder: Folder) -> str:
     """Return the name and the year of a library folder, joined by a
     space."""
     return ' '.join(str(part) for part in folder.key if part is not None)
+
+
+def _year_way(year: int | None) -> str:
+    """Return the step that gives the arrival name the year `year` of a held
+    folder, or none."""
+    if year is None:
+        return 'leave the year out of the arrival name'
+    return 'give the arrival name the year of the folder'
 
 
 def _rename_way(held: str, name: str) -> str:
