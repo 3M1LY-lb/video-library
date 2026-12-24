@@ -2156,6 +2156,49 @@ class WaysOutTests(TestCase):
                 rules = (out / 'catalog.toml').read_text()
                 t.assertIn(f'movie = "{new}"\ntmdb = 1001\n', rules)
 
+    def test_tidy_pin_of_the_title_beside_the_film_of_the_year(t) -> None:
+        film = film_document({'title': 'Tale', 'year': 2005}, 1002)
+        store(t.base / 'cache', film)
+        pin = 'lookup pin --kind film --name tale.2005 --replace --id'
+        for title, ident in (
+            ('Tale', 1002),
+            ('Tale', 1001),
+            ('Tale 2005', 1002),
+            ('Tale 2005', 1001),
+        ):
+            with t.subTest(title=title, ident=ident):
+                store(t.base / 'cache', film_document({'title': title}, 1001))
+                (t.base / 'cache/pins.json').unlink(missing_ok=True)
+                t.enter('lookup pin --kind film --name tale --id 1001')
+
+                # Two cycles, because the printed command changes the cache.
+                _, asked = t.tidy_3d('tale.2005', 'tale.2005')
+                commands = re.findall("'(lookup pin [^']*)'", asked)
+
+                t.assertEqual(commands, [f'{pin} 1002', f'{pin} 1001'])
+
+                t.enter(f'{pin} {ident}')
+                out, settled = t.tidy_3d('tale.2005', 'tale.2005')
+
+                t.assertNotIn('question:', settled)
+                rules = (out / 'catalog.toml').read_text()
+                t.assertIn(f'movie = "tale.2005"\ntmdb = {ident}\n', rules)
+
+    def test_tidy_name_of_a_film_without_a_year(t) -> None:
+        store(t.base / 'cache', film_document({'title': 'Tale Long'}, 1001))
+        t.enter('lookup pin --kind film --name tale.2001 --id 1001')
+
+        # Two cycles, because the remedy changes the library.
+        _, asked = t.tidy_3d('tale.2001', 'tale.2001')
+        names = re.findall(r'rename the folder by hand to ([\w.]+)', asked)
+
+        t.assertEqual(names, ['tale.long'])
+
+        out, renamed = t.tidy_3d(names[0], names[0])
+
+        t.assertNotIn('question:', renamed)
+        t.assertIn('tmdb = 1001\n', (out / 'catalog.toml').read_text())
+
     def test_tidy_title_with_a_year_word_of_another_year(t) -> None:
         for ident, year in ((1001, 2010), (1002, 2005)):
             facts = {'title': 'Tale 2001', 'year': year}

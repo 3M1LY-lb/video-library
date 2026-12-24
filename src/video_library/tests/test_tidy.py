@@ -4786,24 +4786,34 @@ class FilmTidyTests(TestCase):
         )
 
     @patch(f'{SRC}.FilmTidy._hand_way', 'h')
+    @patch(f'{SRC}.FilmTidy._other_year', ' without a year')
     @patch(f'{SRC}.FilmTidy._needs_hand_name', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
     def test__name_way(
         t, _entry: PropertyMock, _needs_hand_name: PropertyMock
     ) -> None:
-        t.tidy._movie = 'tale.b.2005'
         rename = 'rename the folder by hand to tale.b.2005'
+        title = 'rename the folder by hand to tale.b'
+        pin = (
+            'pin the name to the film without a year with '
+            "'lookup pin --kind film --name x --replace --id 1001'"
+        )
         take = (
             'look up the film with its year, hand over the answer with '
             "'lookup take', h"
         )
-        for label, year, needs, expected in (
-            ('gives the library name', 2005, False, rename),
-            ('asks for a name by hand', 2005, True, 'h'),
-            ('asks for the year of a name by hand', None, True, take),
+        new = 'tale.b.2005'
+        for label, movie, year, needs, expected in (
+            ('gives the library name', new, 2005, False, rename),
+            ('gives the title alone', new, None, False, title),
+            ('asks for a pin of the name', 'x', None, False, pin),
+            ('asks for a name by hand', new, 2005, True, 'h'),
+            ('asks for the year of a name by hand', new, None, True, take),
         ):
             with t.subTest(label):
+                t.tidy._movie = movie
                 _entry.return_value = entry_of('Tale B', year)
+                _entry.return_value.id = 1001
                 _needs_hand_name.return_value = needs
 
                 ret = t.tidy._name_way
@@ -4950,18 +4960,33 @@ class FilmTidyTests(TestCase):
     def test__other_year_beside_a_title(
         t, _entry: PropertyMock, _year_film: PropertyMock
     ) -> None:
+        t.tidy._cache = Mock(spec=['is_pinned'])
+        is_pinned = t.tidy._cache.is_pinned
         t.tidy._film_folder = Mock(spec=['has_year_word'])
         has_year_word = t.tidy._film_folder.has_year_word
         film = sentinel.film
-        for label, year, is_word, other, movie, expected in (
-            ('the year of the name', 2001, False, None, 'x', ''),
-            ('another year', 2011, True, None, 'x', ' of 2011'),
-            ('no year', None, False, None, 'x', ' without a year'),
-            ('no year beside a year word', None, True, None, 'x', ''),
-            ('the name of 2 films', None, False, film, 'x', ''),
-            ('another name', None, False, film, 'y', ' without a year'),
+        no_year = ' without a year'
+        for label, year, is_word, other, movie, pinned, expected in (
+            ('the year of the name', 2001, False, None, 'x', True, ''),
+            ('another year', 2011, True, None, 'x', True, ' of 2011'),
+            ('no year', None, False, None, 'x', True, no_year),
+            ('no year beside a year word', None, True, None, 'x', True, ''),
+            ('the name of 2 films', None, False, film, 'x', True, ''),
+            ('a pin of the title', None, False, film, 'x', False, no_year),
+            (
+                'that pin and a year word',
+                None,
+                True,
+                film,
+                'x',
+                False,
+                no_year,
+            ),
+            ('another name', None, False, film, 'y', True, no_year),
+            ('a pin beside a year word', None, True, film, 'y', True, ''),
         ):
             with t.subTest(label):
+                is_pinned.return_value = pinned
                 _entry.return_value = entry_of('Tale 2001', year)
                 has_year_word.return_value = is_word
                 _year_film.return_value = other
@@ -4971,6 +4996,7 @@ class FilmTidyTests(TestCase):
 
                 t.assertEqual(ret, expected)
         has_year_word.assert_called_with(_entry.return_value)
+        is_pinned.assert_called_with('movie', 'x')
 
     @patch(f'{SRC}.FilmTidy._is_one_film', sentinel.certain)
     @patch(f'{SRC}.FilmTidy._owner_film', new_callable=PropertyMock)
