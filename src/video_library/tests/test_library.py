@@ -21,7 +21,7 @@ PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
     'extension', 'language', 'role', 'region', 'track', 'facts', 'crc32',
     'number', 'show_artwork_path', 'replaced_language',
-    'follows_video', 'image_owner', 'image_tail',
+    'follows_video', 'image_owner', 'image_tail', 'subtitle_extension',
     'title_holds_label',
     'title_holds_code',
     'film_folder',
@@ -37,6 +37,7 @@ def placement(kind: str, **facts: object) -> Mock:
         'role': '', 'region': '', 'track': 0, 'number': 0,
         'title_holds_label': False, 'title_holds_code': False,
         'film_folder': '', 'in_actors': False,
+        'subtitle_extension': facts.get('extension', 'mkv'),
     } | facts  # fmt: skip
     return Mock(spec=PLACEMENT_FACTS, kind=kind, **values)
 
@@ -1221,6 +1222,61 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret, {'movies/x/010.0.a', 'movies/x/020.0.b', 'movies/x/040.0.d'}
         )
+
+    @patch(f'{SRC}._starts_ass_script', autospec=True)
+    def test__ass_scripts(t, starts_ass_script: Mock) -> None:
+        starts_ass_script.side_effect = 'script'.__eq__
+        t.library._subtitle_starts = {
+            'script.srt': 'script',
+            'other.srt': 'other',
+            'no_copy.srt': '',
+            'link.srt': None,
+        }
+
+        ret = t.library._ass_scripts
+
+        t.assertEqual(ret, {'script.srt'})
+
+    @patch.object(Library, '_subtitle_start', autospec=True)
+    def test__subtitle_starts(t, subtitle_start: Mock) -> None:
+        subtitle_start.side_effect = lambda _, path: f'start of {path}'
+        paths = ['a.srt', 'a.sub', 'a.smi', 'a.ass', 'a.ssa', 'a.idx']
+        t.library._subtitle_videos = dict.fromkeys(paths, 'a.mkv')
+        t.library._placements = {
+            path: placement('subtitle', extension=path[-3:]) for path in paths
+        }
+
+        ret = t.library._subtitle_starts
+
+        t.assertEqual(
+            ret,
+            {
+                'a.srt': 'start of a.srt',
+                'a.sub': 'start of a.sub',
+                'a.smi': 'start of a.smi',
+            },
+        )
+
+    def test__subtitle_start(t) -> None:
+        with t.subTest('reads the first 4096 bytes of the copy'):
+            t.read_text.return_value = 'one'
+
+            ret = t.library._subtitle_start('a.srt')
+
+            t.assertEqual(ret, 'one')
+            t.read_text.assert_called_once_with('a.srt', 4096, cut=True)
+        for error, expected in (
+            (FileNotFoundError, ''),
+            (NotADirectoryError, ''),
+            (PermissionError, None),
+            (ValueError, None),
+        ):
+            with t.subTest('stops at no error', error=error):
+                t.read_text.side_effect = error
+
+                ret = t.library._subtitle_start('a.srt')
+
+                t.assertEqual(ret, expected)
 
     @patch.object(Library, '_reflow_note', autospec=True)
     def test__reflow_notes(t, reflow_note: Mock) -> None:
@@ -3457,6 +3513,7 @@ class LibraryTests(TestCase):
             'movies/k/k.mkv': 'movies/k/k.mkv',
             'staging/s/s.mkv': 'movies/s/s.mkv',
         }
+        t.library._crowded_scripts = Mock(spec=[], return_value={})
 
         for name, path, video, fields in (
             ('beside it', 'x/extras/A.French.SRT', 'x/extras/A.mkv', {}),
@@ -3557,6 +3614,60 @@ class LibraryTests(TestCase):
                 ret = t.library._follower_targets
 
                 t.assertEqual(ret, {})
+
+        with t.subTest('takes the subtitle extension'):
+            t.library.__dict__.pop('_follower_targets', None)
+            path = 'movies/m/m.en.srt'
+            t.library._subtitle_videos = {path: 'movies/m/m.mp4'}
+            t.library._rules = {path: None}
+            t.library._subtitle_placements = {
+                path: subtitle('en', subtitle_extension='ass')
+            }
+
+            ret = t.library._follower_targets
+
+            t.assertEqual(ret, {path: 'movies/m/m.en.en.ass'})
+            t.library._crowded_scripts.assert_called_with(
+                {path: 'movies/m/m.en.en.ass'}
+            )
+
+        with t.subTest('keeps the extension of a crowded script'):
+            t.library.__dict__.pop('_follower_targets', None)
+            t.library._crowded_scripts.return_value = {
+                path: 'movies/m/m.en.en.srt'
+            }
+
+            ret = t.library._follower_targets
+
+            t.assertEqual(ret, {path: 'movies/m/m.en.en.srt'})
+
+    @patch.object(Library, '_kept_target', autospec=True)
+    def test__crowded_scripts(t, kept_target: Mock) -> None:
+        kept_target.side_effect = lambda _, path: path.replace('old/', 'm/')
+        t.library._ass_scripts = frozenset({'a.srt', 'a.sub'})
+        t.library._placements = {
+            'a.srt': placement('subtitle', extension='srt'),
+            'a.sub': placement('subtitle', extension='sub'),
+        }
+        for name, targets, kept, expected in (
+            ('no other file', {'a.srt': 'm/a.ass'}, ['old/b.ass'], {}),
+            ('a follower', {'a.srt': 'm/b.ass', 'a.ass': 'm/b.ass'}, [],
+             {'a.srt': 'm/b.srt'}),
+            ('a kept file', {'a.srt': 'm/a.ass'}, ['old/a.ass'],
+             {'a.srt': 'm/a.srt'}),
+            ('another letter case', {'a.srt': 'm/A.ass'}, ['old/a.ASS'],
+             {'a.srt': 'm/A.srt'}),
+            ('2 scripts', {'a.srt': 'm/a.ass', 'a.sub': 'm/a.ass'}, [],
+             {'a.srt': 'm/a.srt', 'a.sub': 'm/a.sub'}),
+            ('a script that keeps its path', {'a.srt': 'a.srt'}, ['a.srt'],
+             {}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library._kept_paths = frozenset(kept)
+
+                ret = t.library._crowded_scripts(targets)
+
+                t.assertEqual(ret, expected)
 
     def test__subtitle_groups(t) -> None:
         with t.subTest(
@@ -3663,6 +3774,27 @@ class LibraryTests(TestCase):
                 },
             )
 
+        with t.subTest('groups by the subtitle extension'):
+            t.library._subtitle_placements = {
+                'F/srt_text.srt': subtitle('en'),
+                'F/ass_script.srt': subtitle('en', subtitle_extension='ass'),
+            }
+            t.library._rules = dict.fromkeys(t.library._subtitle_placements)
+            t.library._subtitle_videos = dict.fromkeys(
+                t.library._subtitle_placements, 'F/video.mkv'
+            )
+            t.library._follower_targets = {}
+
+            ret = t.library._subtitle_groups
+
+            t.assertEqual(
+                ret,
+                {
+                    ('F/video.mkv', 'en', '', '', 'srt'): ['F/srt_text.srt'],
+                    ('F/video.mkv', 'en', '', '', 'ass'): ['F/ass_script.srt'],
+                },
+            )
+
     @patch(f'{SRC}.Placement', autospec=True)
     def test__subtitle_placements(t, placement_class: Mock) -> None:
         t.library._subtitle_videos = {
@@ -3673,6 +3805,7 @@ class LibraryTests(TestCase):
             'F/Film.2001.en.srt': sentinel.rule_f,
             'G/Subs/2_English.srt': sentinel.rule_g,
         }
+        t.library._ass_scripts = frozenset({'G/Subs/2_English.srt'})
         placement_class.side_effect = [sentinel.film_en, sentinel.show_en]
 
         ret = t.library._subtitle_placements
@@ -3687,8 +3820,18 @@ class LibraryTests(TestCase):
         t.assertEqual(
             placement_class.mock_calls,
             [
-                call('F/Film.2001.en.srt', sentinel.rule_f, 'Film.2001.1080p'),
-                call('G/Subs/2_English.srt', sentinel.rule_g, 'Show.S01E01'),
+                call(
+                    'F/Film.2001.en.srt',
+                    sentinel.rule_f,
+                    'Film.2001.1080p',
+                    ass_script=False,
+                ),
+                call(
+                    'G/Subs/2_English.srt',
+                    sentinel.rule_g,
+                    'Show.S01E01',
+                    ass_script=True,
+                ),
             ],
         )
 
@@ -5732,6 +5875,29 @@ class KodiRootsTests(TestCase):
                 ret = library._kodi_roots(rule(**fields), path)
 
                 t.assertEqual(ret, expected)
+
+
+class StartsAssScriptTests(TestCase):
+    """Unit tests for video_library.library._starts_ass_script."""
+
+    def test__starts_ass_script(t) -> None:
+        for name, text, expected in (
+            ('the section name', '[Script Info]\nTitle: a', True),
+            ('a byte order mark', '\ufeff[Script Info]\n', True),
+            ('2 empty lines', '\n\n[Script Info]\n', True),
+            ('a mark and CR LF', '\ufeff\r\n[Script Info]\r\n', True),
+            ('spaces at the ends', ' [Script Info] \t\n', True),
+            ('U+FFFD in a later line', '[Script Info]\n\ufffd\n', True),
+            ('U+FFFD in the line', '[Script Info]\ufffd\n', False),
+            ('lower case', '[script info]\n', False),
+            ('a later line', '1\n[Script Info]\n', False),
+            ('a longer line', '[Script Info] a\n', False),
+            ('no line', '\n', False),
+        ):
+            with t.subTest(name):
+                ret = library._starts_ass_script(text)
+
+                t.assertIs(ret, expected)
 
 
 class RootlessNoteTests(TestCase):

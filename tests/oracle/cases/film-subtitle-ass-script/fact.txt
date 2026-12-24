@@ -1,0 +1,1 @@
+Subtitle: a file with the first line [Script Info] under .srt takes the extension .ass, so it is in no group with the SRT file of the same language. The script is longer than the 4096 bytes that plan reads.

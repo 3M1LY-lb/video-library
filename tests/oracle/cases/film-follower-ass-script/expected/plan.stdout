@@ -1,0 +1,7 @@
+plan written to <work>/out
+rows: 5
+keep: 3
+move: 1
+create: 1
+rulings: 0
+note: plan writes an INFO.yaml entry without a value for 1 video

@@ -947,6 +947,16 @@ class PlacementTests(TestCase):
         ret = t.placement.extension
         t.assertEqual(ret, 'mkv')
 
+    def test_subtitle_extension(t) -> None:
+        for ass_script, extension in ((False, 'srt'), (True, 'ass')):
+            with t.subTest(ass_script=ass_script):
+                t.placement._path = 'Show/Show.S01E02.SRT'
+                t.placement._ass_script = ass_script
+
+                ret = t.placement.subtitle_extension
+
+                t.assertEqual(ret, extension)
+
     def test_regular_seasons(t) -> None:
         with t.subTest('returns the number that the rule gives'):
             t.placement._rule = rule(show='x', regular_seasons=7)

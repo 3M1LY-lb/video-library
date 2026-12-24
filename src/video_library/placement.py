@@ -136,12 +136,14 @@ class Placement:
         video_stem: str = '',
         movie_nfo: bool = False,
         listed_videos: frozenset[str] = frozenset(),
+        ass_script: bool = False,
     ) -> None:
         self._path = path
         self._rule = rule
         self._video_stem = video_stem
         self._movie_nfo = movie_nfo
         self._listed_videos = listed_videos
+        self._ass_script = ass_script
 
     @property
     def kind(self) -> str:
@@ -458,6 +460,12 @@ class Placement:
         """The file extension in lower case, without its dot."""
         _, dot, extension = self._file_name.rpartition('.')
         return extension.lower() if dot else ''
+
+    @property
+    def subtitle_extension(self) -> str:
+        """The extension of a subtitle in its new name: `ass` for an ASS
+        script, else the extension of its old name."""
+        raise NotImplementedError
 
     @property
     def regular_seasons(self) -> int | None:

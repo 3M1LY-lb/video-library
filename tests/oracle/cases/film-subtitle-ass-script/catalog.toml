@@ -1,0 +1,3 @@
+[[rule]]
+match = '^staging/'
+movie = 'f.2001'

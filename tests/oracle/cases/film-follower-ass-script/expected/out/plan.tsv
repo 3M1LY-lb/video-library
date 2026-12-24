@@ -1,0 +1,5 @@
+keep	movies/f.2001/f.2001.en.ass	movies/f.2001/f.2001.en.ass	
+keep	movies/f.2001/f.2001.en.srt	movies/f.2001/f.2001.en.srt	
+keep	movies/f.2001/f.2001.mkv	movies/f.2001/f.2001.mkv	
+move	movies/f.2001/f.2001.de.srt	movies/f.2001/f.2001.de.ass	
+create		movies/f.2001/INFO.yaml	

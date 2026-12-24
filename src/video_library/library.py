@@ -1057,6 +1057,23 @@ class Library:
         ]  # fmt: skip
 
     @cached_property
+    def _ass_scripts(self) -> frozenset[str]:
+        """The old path of each subtitle of `TEXT_SUBTITLES` whose text copy
+        starts as an ASS script."""
+        raise NotImplementedError
+
+    @cached_property
+    def _subtitle_starts(self) -> dict[str, str | None]:
+        """The start of the text copy of each subtitle of `TEXT_SUBTITLES`
+        (`_subtitle_start`), by its old path."""
+        raise NotImplementedError
+
+    def _subtitle_start(self, path: str) -> str | None:
+        """Return the start of the text copy of the subtitle at `path`, an
+        empty text without a copy, or None for a copy that does not read."""
+        raise NotImplementedError
+
+    @cached_property
     def _reflow_notes(self) -> list[str]:
         """One line for each folder where the plan renames kept files to
         the width of the folder, in folder order."""
@@ -1164,6 +1181,12 @@ class Library:
                 extension = self._subtitle_placements[path].extension
                 targets[path] = f'{stem}{tags}.{extension}'
         return targets
+
+    def _crowded_scripts(self, targets: dict[str, str]) -> dict[str, str]:
+        """Return the new path with the old extension of each ASS script
+        of `targets` that takes `.ass` there, when another path of `targets`
+        or a kept file takes that path, letter case ignored."""
+        raise NotImplementedError
 
     @property
     def _subtitle_groups(self) -> dict[_SubtitleKey, list[str]]:
@@ -2134,6 +2157,12 @@ def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
     if path.rpartition('/')[2].lower() == SHOW_NFO:
         return ('tvshow',)
     return ('episodedetails',)
+
+
+def _starts_ass_script(text: str) -> bool:
+    """Return whether the first line of `text` that is not empty is the
+    first section name of an ASS script, after a byte order mark."""
+    raise NotImplementedError
 
 
 def _rootless_note(count: int, empty: int) -> str:

@@ -1,0 +1,1 @@
+Subtitle, follower: an ASS script under .srt takes .ass, also with a later byte that is not UTF-8. It keeps .srt when 2 files take one path with .ass.

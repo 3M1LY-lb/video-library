@@ -1,0 +1,4 @@
+move	staging/Film.2001.en.srt	movies/f.2001/f.2001.en.srt	
+move	staging/Film.2001.mkv	movies/f.2001/f.2001.mkv	
+move	staging/Subs/2_English.srt	movies/f.2001/f.2001.en.ass	
+create		movies/f.2001/INFO.yaml	
