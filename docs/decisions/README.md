@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 58
+to this table and to the README of the group. The table lists all 59
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -64,6 +64,7 @@ decisions, grouped as the folders are.
 | [0061](0000-foundational/0024-library-format/0061-tidy-places-held-extras.md) | Let `tidy` place each held extra by a rule, without a ruling | Accepted | 2026-12-23 |
 | [0062](0000-foundational/0024-library-format/0062-no-placeholder-title.md) | Keep a placeholder title out of the name | Accepted | 2026-12-23 |
 | [0063](0000-foundational/0024-library-format/0063-held-titles-per-show.md) | Record in the `INFO.yaml` of a show that it keeps its held titles | Accepted | 2026-12-23 |
+| [0066](0000-foundational/0024-library-format/0066-tidy-writes-the-3d-label.md) | Let `tidy` write the 3D label, and let an open copies case show option b | Accepted | 2026-12-23 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |

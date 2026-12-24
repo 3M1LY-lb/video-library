@@ -28,3 +28,4 @@ that gives each name.
 | 0061 | [Let `tidy` place each held extra by a rule, without a ruling](0061-tidy-places-held-extras.md) |
 | 0062 | [Keep a placeholder title out of the name](0062-no-placeholder-title.md) |
 | 0063 | [Record in the `INFO.yaml` of a show that it keeps its held titles](0063-held-titles-per-show.md) |
+| 0066 | [Let `tidy` write the 3D label, and let an open copies case show option b](0066-tidy-writes-the-3d-label.md) |

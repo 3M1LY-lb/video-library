@@ -2520,10 +2520,14 @@ of the case, so a ruling whose id holds another width does not
 decide the case.
 
 While the catalog holds no `outcome` for the case, the case is open. The
-plan then gives each placed copy whose rule does not hold a label a
+plan then shows the names that option b gives. A placed copy whose rule
+holds a label keeps that label. A copy without a label takes its plain
+name when the label of each other copy of its episodes passes the test of
+"A plain copy beside a labelled copy", such as `x.s01e01.pilot.mkv` beside
+`x.s01e01.pilot.3d.hsbs.mkv`. Each other copy without a label takes a
 provisional label, `copy1`, `copy2` and so on in the order of the old
 paths, such as `x.s01e01.pilot.copy1.mkv`, so that two copies never take
-one name. A placed copy whose rule holds a label keeps that label. The
+one name. The
 rows of each placed copy and of its subtitles carry the id of the case.
 `check` passes such a plan, because a row of an open case alone does not
 make a test of video stems refuse a set of videos (see Commands).
@@ -2531,13 +2535,13 @@ make a test of video stems refuse a set of videos (see Commands).
 `row has an open ruling: <old path>; ruling '<id>' is open in the plan`, and
 the run changes nothing.
 
-The case has two options:
+The case has two options, and it recommends b, because b keeps every file:
 
 - a: keep one copy. A `remove` rule moves each other copy to `_removed/`,
   and then the case does not open.
-- b: keep all copies. The rule of each copy gives it a label, and a
-  `[[ruling]]` table with the id of the case and an `outcome` settles the
-  case (see the recipes).
+- b: keep all copies. The rule of each copy gives it a label, apart from a
+  copy that may stand plain, and a `[[ruling]]` table with the id of the
+  case and an `outcome` settles the case (see the recipes).
 
 ### Labels
 
@@ -3397,11 +3401,15 @@ digit, the question asks for a rule by hand.
 - 1 rule per file that needs a rule of its own. Its `match` takes only
   the path of that file:
   - A video whose old name gives an episode code that the cache holds
-    gets the show keys and the `title` of the cache. A cache title of
-    only the word `Episode` and a number, such as `Episode 5`, letter
-    case ignored, is a placeholder and counts as no title. The name of
-    an episode without a title ends at the code, such as
+    gets the show keys and the `title` of the cache, and the key `label`
+    when the name holds a 3D label (see "The 3D label of a held name"). A
+    cache title of only the word `Episode` and a number, such as
+    `Episode 5`, letter case ignored, is a placeholder and counts as no
+    title. The name of an episode without a title ends at the code, such as
     `show.x.s01e05.mkv`.
+  - A 3D copy of an episode whose label `plan` or `check` refuses, or
+    `tidy` cannot read, gets `keep` and a ruling, and each file that
+    follows it gets `keep` (see "The 3D label of a held name").
   - `tvshow.nfo` and the show artwork directly in the show folder get
     `keep` when the show keeps the name of the folder, letter case
     ignored.
@@ -3668,6 +3676,14 @@ cannot name such a key, and it cannot tell whether `plan` stops. The
 line stays a comment, because a file name that is not a key of the old
 file stops `plan` with `no entry <name> in <INFO.yaml>`.
 
+In a show folder that gets a new name, a held 3D copy with a ruling stays in
+the old folder (see "The 3D label of a held name"). There `kept_entries`
+stops `plan` with `kept entries without a new file`, because the new
+`INFO.yaml` goes to the new folder. So the catalog holds no such comment, and
+the `note:` line gives another step: write `action = "keep"` in place of
+`action = "remove"` in the rule of the old `INFO.yaml`, then run `plan`
+again. The file then stays in the old folder with the 3D copy.
+
 To find the files at their own paths, the command runs the planner of
 `plan` in memory on its listing and on its catalog without those
 `keep` rules. When that plan stops, the command still writes the
@@ -3677,6 +3693,83 @@ plan, and no `plan` command. That plan reads no file text, so a stop of
 `plan` on the text of an `.nfo` file prints no `note:` line. The
 `orphan.<n>` ruling of an `.nfo` file without a video of its stem
 prevents that stop.
+
+#### The 3D label of a held name
+
+`tidy` reads the 3D label from the old name of a video, in any letter case,
+also between release tags. It writes the key `label` in the form
+`3d.<layout>`, such as `3d.hsbs` for `Show.X.S00E01.3D.HSBS.1080p-GRP.mkv`. So
+a 3D video keeps its label, and a plain copy beside it keeps its plain name
+(see "The copies case"). It reads these forms:
+
+| Old name | Label |
+| --- | --- |
+| `3D.SBS`, `SBS.3D`, `3DSBS` | `3d.sbs` |
+| `3D.TAB`, `TAB.3D`, `3D.OU`, `OU.3D` | `3d.tab` |
+| `HSBS`, `H-SBS`, `H.SBS`, `Half-SBS`, `Half.SBS` | `3d.hsbs` |
+| `HTAB`, `H-TAB`, `Half.TAB`, `HOU`, `H-OU`, `Half-OU` | `3d.htab` |
+
+A half form names a 3D layout alone, so it does not need the word `3D` in the
+name. The forms of 2 words with `TAB` or `OU`, such as `Half-TAB`, do need it,
+because a title can hold these words. `3D` can also join each form, as in
+`3DHSBS`. These limits hold:
+
+- A video whose name holds the word `3D` outside its title and none of these
+  forms, such as `3D.1080p`, keeps its name, with the ruling `label-form`
+  below. A film gets a question.
+- A name without `3D`, such as `SBS` alone, gives no label and no message.
+- An edition label, such as `extended`, gives no key: 2 copies of that
+  episode take `copy1` and `copy2`. Only the library name of an episode keeps
+  the words between its title and its 3D part, such as `ja.3d.hsbs`.
+- A held pair `copy1` and `copy2` keeps its names, because they do not say
+  which copy is 3D. Set `label` in the rule of the 3D copy.
+- A video of a code that the cache lacks gets no label.
+- A word of the title of the show, of the episode, or of the film is no word
+  of a label where the old name holds that title: `The.Tab.3D.1080p` of the
+  film `The Tab` gives no label. Where the old name holds the title in other
+  words, no layout word of the title gives a label: `Tale.and.Tab.3D.1080p` of
+  the film `Tale & Tab` counts as a name without a layout.
+
+`plan` or `check` refuses the label of some 3D copies. `tidy` then does not
+drop the label. A 3D copy of an episode keeps its name by a `keep` rule with
+a ruling, and each file that follows it gets `keep`. The ruling tells which
+keys to write by hand:
+
+- `label-title.<n>`: the cache holds no title of the episode, or a title with
+  no Latin letter and no digit. Give the rule of the video the keys of
+  the show rule, a `title`, and the `label`.
+- `label-part.<n>`: the title of the show or of the episode holds a 3D part,
+  such as `3d.tab`. Give the rule a `show` and a `title` without a 3D part.
+  Another `show` splits the show over 2 folders: pin the name of the new
+  folder to the show with `lookup pin`, and `tidy` leaves the 3D copies there.
+- `label-twice.<n>`: 2 or more copies of the episode have 1 layout. Give the
+  rule of each copy the title of the cache and a label of its own, such as
+  `copy1.3d.hsbs`.
+- `label-form.<n>`: `tidy` reads no layout from the name. Give the rule the
+  title of the cache and the `label` of the layout, such as `3d.hsbs`.
+
+Remove the `keep` rule of each file that follows the video in the same edit.
+When the rule of the old `INFO.yaml` holds `action = "keep"`, write
+`action = "remove"` there. The next `tidy` reads the title and the label from
+the library name that such a rule gives, so the ruling does not return.
+
+A file follows a held 3D copy when its name gives the stem of that copy, or
+its episode code and no other copy of the episode is placed. A subtitle or a
+thumb without a code, such as `Subs/2_English.srt`, follows the only video of
+its folder. Beside 2 or more videos with a held 3D copy, it names no video
+alone. `tidy` then prints 1 `question:` line and writes no catalog: give the
+file the stem of its video, then run `inspect scan` and `tidy` again.
+
+A plain copy beside a 3D copy with such a ruling takes `copy1` until the
+rule of the 3D copy holds its label. In a show folder that gets a new name,
+the 3D copy stays in the old folder.
+
+For a 3D film without a year in the cache, or with a 3D part in its title,
+`tidy` prints 1 `question:` line with the way out and writes no catalog. The
+question on a 3D part ends when the folder has a name by hand, with the year
+and without a 3D part, and the video has the name `<folder>.<label>`:
+`tale.2001/tale.2001.3d.hsbs.mkv`. `tidy` then keeps that name of the film. It
+finds the film by a pin of the new name.
 
 #### A film folder
 
@@ -3704,10 +3797,11 @@ TMDb id of the film. Then run `tidy` again into a new folder. A title
 without a Latin letter or a digit has no pin: the line then asks for a
 rename of the folder.
 
-The film rule holds `movie` and `tmdb` from the cache, without
-`collection`. The `movie` value is the library name of the cache title,
-a dot, and the year of the film, such as `film.x.2001`. When the cache
-holds no year for the film, the `movie` value takes no year.
+The film rule holds `movie` and `tmdb` from the cache, and the key `label`
+when the name of the video holds a 3D label (see "The 3D label of a held
+name"), without `collection`. The `movie` value is the library name of the
+cache title, a dot, and the year of the film, such as `film.x.2001`. When the
+cache holds no year for the film, the `movie` value takes no year.
 
 When the `movie` value, with its year or without one, is the name of
 another folder directly in `movies/`, letter case ignored, the command
