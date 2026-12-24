@@ -152,7 +152,7 @@ class Placement:
         if rule and rule.readme:
             return 'readme'
         if self._movie_nfo:
-            return 'tvshow' if self._show_nfo else 'nfo'
+            return self._nfo_kind
         if self._folder_readme:
             return 'folder_readme'
         if self._removed:
@@ -524,6 +524,15 @@ class Placement:
         """The folder names of the path, nearest first."""
         folders = self._path.split('/')[:-1]
         return [ReleaseName(folder) for folder in reversed(folders)]
+
+    @property
+    def _nfo_kind(self) -> str:
+        """The kind of a Kodi `.nfo` file. Under a rule of the extras, a
+        `tvshow.nfo` that a library folder holds in `extras/` is an
+        `extra_file`."""
+        if not self._show_nfo:
+            return 'nfo'
+        return 'extra_file' if self._extra_file else 'tvshow'
 
     @property
     def _show_nfo(self) -> bool:
