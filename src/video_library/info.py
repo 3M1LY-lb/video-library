@@ -113,7 +113,10 @@ class InfoItem(NamedTuple):
     @property
     def codes(self) -> list[Code]:
         """The code of each episode of the file, or none."""
-        raise NotImplementedError
+        if not self.code:
+            return []
+        season, first = self.code
+        return [(season, first + number) for number in range(self.count)]
 
 
 class InfoFile:
@@ -872,10 +875,14 @@ def covers(keys: Collection[str], item: InfoItem) -> bool:
 
 def entry_key(keys: Collection[str], item: InfoItem) -> str | None:
     """Return the key of `keys`, other than the name of the file of `item`,
-    whose entry holds the values of that file: the key of one of its
-    episode codes, else a range key of one of its episodes, else the key
-    of its folder, or None (`code_key`, `wide_key`)."""
-    return code_key(keys, item) or wide_key(keys, item)
+    whose entry holds the values of that file: the code key of its
+    episodes, else of one of them (`code_key`), else a range key of one of
+    them, else the key of its folder, or None (`wide_key`)."""
+    for codes in (item.codes, *([code] for code in item.codes)):
+        key = code_key(keys, codes)
+        if key is not None:
+            return key
+    return wide_key(keys, item)
 
 
 def wide_key(keys: Collection[str], item: InfoItem) -> str | None:
@@ -896,15 +903,24 @@ def wide_keys(keys: Collection[str], item: InfoItem) -> list[str]:
     """Return each range key and the key of the folder of `keys` that hold
     values of a file of 2 episodes or more (`wide_key`). A file of 1 episode,
     and a file with a key of its name, take none."""
-    raise NotImplementedError
+    if item.count == 1 or item.name in keys:
+        return []
+    return [key for key in keys if wide_key([key], item)]
 
 
-def code_key(keys: Collection[str], item: InfoItem) -> str | None:
-    """Return the key of `keys` that is a code of an episode of the file of
-    `item`, or None: the key of the fewest episodes, and the first of 2 such
-    keys."""
-    found = [key for key in keys if _holds_episode(_code_spans([key]), item)]
-    return min(found, key=lambda key: len(key_codes(key)), default=None)
+def code_key(keys: Collection[str], codes: Iterable[Code]) -> str | None:
+    """Return the first key of `keys` that is an episode code of exactly the
+    episodes `codes`, or None."""
+    episodes = {*codes}
+    return next(
+        (
+            key
+            for key in keys
+                if episodes
+                and {*key_codes(key)} == episodes
+        ),
+        None,
+    )  # fmt: skip
 
 
 def names_episodes(key: str) -> bool:

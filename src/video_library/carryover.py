@@ -25,6 +25,7 @@ from .info import (
     Code,
     InfoItem,
     InfoText,
+    code_key,
     covers,
     entry_key,
     key_covers,
@@ -32,6 +33,7 @@ from .info import (
     names_episodes,
     rekeyed,
     wide_key,
+    wide_keys,
 )
 from .nfo import NFO_LIMIT
 from .paths import VIDEOS, Layout
@@ -429,13 +431,13 @@ class Carryover:
     @cached_property
     def _kept_entries(self) -> dict[str, dict[str, str]]:
         """The kept entries of each old INFO.yaml, by the folder of that
-        file.
+        file. A key with only a CRC32 value gives an entry without a value.
 
         Raises
         ------
         ValueError
-            The old file holds no entry of a key that its rule keeps, or
-            more than one.
+            The old file holds neither an entry nor a CRC32 value of a key
+            that its rule keeps, or more than one entry.
         """
         kept = {}
         for path, rule in sorted(self._rules.items()):
@@ -444,25 +446,33 @@ class Carryover:
             folder = path.rpartition('/')[0]
             info = self._kept_infos[folder]
             blocks = info.entries
-            missing = [key for key in rule.kept_entries if key not in blocks]
+            missing = [
+                key
+                for key in rule.kept_entries
+                    if key not in blocks
+                    and key not in info.crc32
+            ]  # fmt: skip
             if missing:
                 keys = escaped(', '.join(missing))
                 raise _entries_stop(
                     f'no entry {keys} in {escaped(path)}',
-                    [self._way_out(folder, blocks)],
+                    [self._way_out(folder, info)],
                 )
             info.refuse_repeated(rule.kept_entries)
-            kept[folder] = {key: blocks[key] for key in rule.kept_entries}
+            kept[folder] = {
+                key: blocks[key] if key in blocks else rekeyed('', key)
+                for key in rule.kept_entries
+            }
         return kept
 
-    def _way_out(self, folder: str, entries: dict[str, str]) -> '_WayOut':
-        """Return the way out of a stop on `kept_entries`, where the old
-        INFO.yaml of `folder` holds `entries`: the lines of a rule with the
+    def _way_out(self, folder: str, info: InfoText) -> '_WayOut':
+        """Return the way out of a stop on `kept_entries`, where `info` is
+        the old INFO.yaml of `folder`: the lines of a rule with the
         held keys of its rule and the keys of `_video_keys`. A key of
         `_covering_keys` stops the plan again, so the way out then names
         that key. Without a key of a kept video, the way out takes the key
         out of the rule."""
-        video_keys = self._video_keys(folder, entries)
+        video_keys = self._video_keys(folder, info)
         if not video_keys:
             return _WayOut(
                 'the file holds no entry of a kept video: take the key out '
@@ -470,8 +480,11 @@ class Carryover:
             )
         path = Layout.of(folder).info
         held = [
-            key for key in self._rules[path].kept_entries if key in entries
-        ]
+            key
+            for key in self._rules[path].kept_entries
+                if key in info.entries
+                or key in info.crc32
+        ]  # fmt: skip
         keys = [*dict.fromkeys([*held, *video_keys])]
         covering = self._covering_keys(folder, keys)
         if covering:
@@ -493,21 +506,29 @@ class Carryover:
             ),
         )
 
-    def _video_keys(self, folder: str, entries: dict[str, str]) -> list[str]:
-        """Return the key of `entries` of each kept video of `folder` that
-        has one: its file name, else the key of `entry_key`."""
-        keys = [
-            item.name if item.name in entries else entry_key(entries, item)
-            for item in self.kept_files.get(folder, [])
-        ]
-        return [key for key in keys if key is not None]
+    def _video_keys(self, folder: str, info: InfoText) -> list[str]:
+        """Return the keys of the old INFO.yaml `info` of each kept video of
+        `folder` (`_held_values`): its file name, else the key of
+        `entry_key`, then each key of `wide_keys`."""
+        keys = []
+        for item in self.kept_files.get(folder, []):
+            values = self._held_values(folder, info, item)
+            named = item.name in values
+            keys.append(item.name if named else entry_key(values, item))
+            keys += wide_keys(values, item)
+        return [*dict.fromkeys(key for key in keys if key is not None)]
 
     def _held_values(
         self, folder: str, info: InfoText, item: InfoItem
     ) -> dict[str, str]:
         """Return the section of the old INFO.yaml `info` of `folder` that
-        holds the values of the kept video of `item`."""
-        raise NotImplementedError
+        holds the values of the kept video of `item`: its entries, else its
+        CRC32 values when no entry is one of the video. A rule with
+        `kept_entries` keeps each CRC32 value, so only the entries count
+        then."""
+        if folder in self._kept_infos or _has_entry(info.entries, item):
+            return info.entries
+        return info.crc32
 
     def _covering_keys(self, folder: str, keys: list[str]) -> list[str]:
         """Return each key of `keys` that, as a kept key, covers a video
@@ -587,7 +608,7 @@ class Carryover:
         """The way out of the stop on `_dropped` for each folder of
         `_dropped_folders`."""
         return [
-            self._way_out(folder, self.old_infos[folder].entries)
+            self._way_out(folder, self.old_infos[folder])
             for folder in sorted(self._dropped_folders)
         ]
 
@@ -684,20 +705,23 @@ class Carryover:
         """Return the key under `crc32` of the old INFO.yaml `info` that
         holds the value of one file, or None: its old file name when the file
         owns that key, else the code key that it takes alone
-        (`_takes_alone`)."""
+        (`_takes_alone`). The value of a code key that the folder keeps
+        stays with its entry."""
         if self._has_own_key(path, info.crc32):
             return path.rpartition('/')[2]
         key = self._code_key(path, info.crc32)
-        if key is None or not self._takes_alone(path, key, info.crc32):
+        kept = self._kept_entries.get(self._tree.place(path).folder, {})
+        if key is None or key in kept:
             return None
-        return key
+        return key if self._takes_alone(path, key, info.crc32) else None
 
     @cached_property
     def lost_code_keys(self) -> list[tuple[str, str]]:
         """The library folder and the key of each episode code in an old
         INFO.yaml whose entry with a value or whose CRC32 value reaches no
         new file. The values of a key leave with its videos when each of them
-        leaves the library, and do not count."""
+        leaves the library, and do not count. A CRC32 value under a range key
+        counts too, because no new file takes it."""
         lost: list[tuple[str, str]] = []
         for folder, info in self.old_infos.items():
             kept = self._kept_entries.get(folder, {})
@@ -705,6 +729,7 @@ class Carryover:
                 key
                 for key, lines in info.entries.items()
                     if '\n' in lines
+                    and key_codes(key)
                     and key not in kept
                     and self._loses(folder, key, info.entries)
             ]  # fmt: skip
@@ -713,17 +738,16 @@ class Carryover:
                 keys += [
                     key
                     for key in info.crc32
-                        if self._loses(folder, key, info.crc32)
+                        if names_episodes(key)
+                        and self._loses(folder, key, info.crc32)
                 ]  # fmt: skip
             lost += [(folder, key) for key in dict.fromkeys(keys)]
         return lost
 
     def _loses(self, folder: str, key: str, keys: Collection[str]) -> bool:
-        """Return whether `key` of `keys` is an episode code whose values go
-        to no video: no video takes them alone (`_takes_alone`), and they do
-        not leave the library with each video of the key."""
-        if not key_codes(key):
-            return False
+        """Return whether the values of `key` of `keys` go to no video: no
+        video takes them alone (`_takes_alone`), and they do not leave the
+        library with each video of the key."""
         videos = self._code_videos(folder, key, keys)
         if len(videos) == 1 and self._takes_alone(videos[0], key, keys):
             return False
@@ -742,17 +766,8 @@ class Carryover:
 
     def _code_key(self, path: str, keys: Collection[str]) -> str | None:
         """Return the key of `keys` that is an episode code of exactly the
-        episodes of the old name of one video, or None."""
-        episodes = {*self._old_codes(path)}
-        return next(
-            (
-                key
-                for key in keys
-                    if episodes
-                    and {*key_codes(key)} == episodes
-            ),
-            None,
-        )  # fmt: skip
+        episodes of the old name of one video (`_old_codes`), or None."""
+        return code_key(keys, self._old_codes(path))
 
     def _code_videos(
         self, folder: str, key: str, keys: Collection[str]
@@ -1302,22 +1317,23 @@ class Carryover:
         A kept video loses its entry when the old file holds an entry of
         it and no kept entry is an entry of it (`_has_entry`), or when
         the kept entries leave out the old key of its file name, also
-        under a kept range key.
+        under a kept range key, or a key of `wide_keys`.
         """
         path = Layout.of(folder).info
         videos = self._kept_videos.get(folder, [])
         old = self._placements.get(path)
         if not (videos and old and old.kind != 'keep'):
             return []
-        entries = self.old_infos[folder].entries
+        info = self.old_infos[folder]
         kept = self._kept_entries.get(folder, {})
-        left_out = entries.keys() - kept.keys()
         items = dict(zip(videos, self.kept_files[folder]))
         return [
             video
             for video, item in items.items()
-                if (_has_entry(entries, item) and not _has_entry(kept, item))
-                or item.name in left_out
+            for values in [self._held_values(folder, info, item)]
+                if (_has_entry(values, item) and not _has_entry(kept, item))
+                or item.name in values.keys() - kept.keys()
+                or {*wide_keys(values, item)} - kept.keys()
         ]  # fmt: skip
 
     @cached_property

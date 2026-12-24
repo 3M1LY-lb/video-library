@@ -2065,7 +2065,8 @@ changes no mode and no owner.
   a rule that places it, because `plan` otherwise stops with
   `kept videos without kept entries: <paths>` (see below).
   `plan` stops with `no entry <keys> in <INFO.yaml>` when the old file
-  does not hold a key in `kept_entries`. This stop goes on as the next
+  does not hold a key in `kept_entries`, neither under `files` nor under
+  `crc32`. This stop goes on as the next
   stop does. When the old file holds no entry of a kept video, it ends
   with `the file holds no entry of a kept video: take the key out of
   kept_entries`. `plan` also stops at a key of `kept_entries` that the
@@ -2092,10 +2093,15 @@ changes no mode and no owner.
   of such a key a rule that places it at its own path or under another
   name`.
   A kept episode in a file type that the tool does not list as a
-  video, such as `.webm`, is not a kept video for this stop. An entry of a
+  video, such as `.webm`, is not a kept video for this stop. When the old
+  file holds a CRC32 value and no entry of a kept video, the CRC32 value counts
+  as the entry, and `kept_entries` keeps it under its key, with an entry without
+  a value. An entry of a
   video is its own key, the key of one of its episode codes, such as
   `s01e02`, the key of its folder, such as `extras`, or a range key of
-  one of its episodes. When the old file holds the own key of the
+  one of its episodes. A kept video of more than 1 episode has an entry under
+  each range key of its episodes and under the key of its folder too, also
+  beside the key of a code. When the old file holds the own key of the
   video, `kept_entries` must keep that key, also when a kept range key
   covers the video. The old key of the file name of a kept video is the
   entry of that video, also when another file of the folder has that name.
@@ -2270,7 +2276,10 @@ changes no mode and no owner.
   episode code, carries with the `crc32_verified` date of its old
   file. A value under an episode code goes only to the 1 video that has
   exactly the episodes of the key, as an entry does. A value under a range key
-  or the key of a folder goes to no placed video, and no message names it.
+  or the key of a folder goes to no placed video. The note on the dropped keys
+  includes such a range key, and no message names the key of the folder. A
+  value under a key of `kept_entries` stays under that key, also when a placed
+  video has the episodes of the key.
   Beside a carried value, and when its kept values come with two or
   more dates, the new file holds the oldest date of its values, or no
   `crc32_verified` line when a value has no date: each value passed its
