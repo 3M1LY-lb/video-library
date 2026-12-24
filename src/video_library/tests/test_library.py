@@ -6719,9 +6719,35 @@ class LostClauseTests(TestCase):
             ret,
             'plan drops the entry or the CRC32 value of s01e01 of '
             'shows/x/INFO.yaml, s01e02 of shows/x/INFO.yaml, s01e03 of '
-            'shows/x/INFO.yaml, s01e04 of shows/x/INFO.yaml, s\\t01 of '
+            "shows/x/INFO.yaml, s01e04 of shows/x/INFO.yaml, 's\\t01' of "
             'shows/y/INFO.yaml, which no placed video takes',
         )
+
+
+class OldKeysTests(TestCase):
+    """Unit tests for video_library.library._old_keys."""
+
+    def test_limits_the_keys(t) -> None:
+        plain = [('shows/x', 's01')] * 19
+        first = ', '.join(['s01 of shows/x/INFO.yaml'] * 19)
+        for name, keys, expected in (
+            ('quotes a key with other signs',
+             [('shows/x\ty', 'a, b\n')],
+             "'a, b\\n' of shows/x\\ty/INFO.yaml"),
+            ('cuts a long key',
+             [('shows/x', 'x' * 301)],
+             f'{"x" * 300}... of shows/x/INFO.yaml'),
+            ('names 20 keys',
+             [*plain, ('shows/y', 's02')],
+             f'{first}, s02 of shows/y/INFO.yaml'),
+            ('counts the other keys',
+             [*plain, ('shows/y', 's02'), *plain],
+             f'{first}, s02 of shows/y/INFO.yaml and 19 more'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = library._old_keys(keys)
+
+                t.assertEqual(ret, expected)
 
 
 class RefusedClauseTests(TestCase):
@@ -6737,7 +6763,7 @@ class RefusedClauseTests(TestCase):
 
         t.assertEqual(
             ret,
-            'no value of s01\\te01 of shows/x/INFO.yaml, s01-s02 of '
+            "no value of 's01\\te01' of shows/x/INFO.yaml, s01-s02 of "
             'shows/y/INFO.yaml goes to shows/x/a.mkv, shows/x/b\\t.mkv: each '
             'of them shares an old key with another video or takes another '
             'number from its rule',
