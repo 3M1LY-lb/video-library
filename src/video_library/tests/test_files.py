@@ -533,10 +533,12 @@ class PlanFolderTests(TestCase):
     @patch.object(PlanFolder, '_write', autospec=True)
     @patch.object(PlanFolder, '_check_preview', autospec=True)
     @patch.object(PlanFolder, '_check_folders', autospec=True)
+    @patch.object(PlanFolder, '_check_owner', autospec=True)
     @patch.object(PlanFolder, '_share', autospec=True)
     def test__fill(
         t,
         _share: MagicMock,
+        _check_owner: MagicMock,
         _check_folders: MagicMock,
         _check_preview: MagicMock,
         _write: MagicMock,
@@ -548,6 +550,7 @@ class PlanFolderTests(TestCase):
         steps = Mock(
             spec=[
                 '_share',
+                '_check_owner',
                 '_check_folders',
                 '_check_preview',
                 '_write',
@@ -557,6 +560,7 @@ class PlanFolderTests(TestCase):
         steps.attach_mock(_check_preview, '_check_preview')
         steps.attach_mock(_remove, '_remove')
         steps.attach_mock(_share, '_share')
+        steps.attach_mock(_check_owner, '_check_owner')
         steps.attach_mock(_check_folders, '_check_folders')
         steps.attach_mock(_write, '_write')
         files, preview = {'plan.tsv': 'a'}, {'x/INFO.yaml': 'b'}
@@ -584,6 +588,7 @@ class PlanFolderTests(TestCase):
             t.assertEqual(
                 steps.mock_calls,
                 [
+                    call._check_owner(t.plan_folder, 3),
                     call._check_folders(t.plan_folder, 3, preview),
                     call._check_preview(t.plan_folder, 3),
                     call._write(t.plan_folder, 3, files, preview),
@@ -638,6 +643,49 @@ class PlanFolderTests(TestCase):
                 'another folder took its place; run the command again',
             )
             t.assertEqual(os.mock_calls, [call.listdir(3)])
+
+    @patch(f'{SRC}.folder_below', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test__check_owner(t, os: Mock, folder_below: MagicMock) -> None:
+        enter = folder_below.return_value.__enter__
+        os.geteuid.return_value = 1000
+        ours = Mock(spec=['st_uid'], st_uid=1000)
+        other = Mock(spec=['st_uid'], st_uid=1001)
+        for label, folders in (
+            ('passes the folders of the account', [4, 5]),
+            ('passes a folder without preview',
+             [4, FileNotFoundError(2, 'No such file or directory')]),
+        ):  # fmt: skip
+            with t.subTest(label):
+                folder_below.reset_mock()
+                enter.side_effect = folders
+                os.fstat.side_effect = [ours, ours]
+
+                t.plan_folder._check_owner(3)
+
+                t.assertEqual(
+                    folder_below.call_args_list,
+                    [
+                        call(3, PurePosixPath()),
+                        call(3, PurePosixPath('preview')),
+                    ],
+                )
+
+        for noun, owners in (
+            ('folder', [other, ours]),
+            ('preview folder', [ours, other]),
+        ):
+            with t.subTest(f'raises BadFile at the {noun} of another account'):
+                enter.side_effect = [4, 5]
+                os.fstat.side_effect = owners
+
+                with t.assertRaises(BadFile) as caught:
+                    t.plan_folder._check_owner(3)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'another account owns the {noun}; give a new folder',
+                )
 
     @patch(f'{SRC}.os', autospec=True)
     def test__check_preview(t, os: Mock) -> None:

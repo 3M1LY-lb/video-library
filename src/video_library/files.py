@@ -438,6 +438,11 @@ class PlanFolder:
         with _named(self._path):
             os.fchmod(root, os.fstat(root).st_mode | FOLDER_MODE)
 
+    def _check_owner(self, root: int) -> None:
+        """Raise BadFile when another account than the one that runs the
+        command owns the open plan folder `root` or its preview folder."""
+        raise NotImplementedError
+
     def _check_folders(self, root: int, preview: dict[str, str]) -> None:
         """Raise BadFile when the preview folder, or a folder of a path of
         `preview`, is a link or lies on another device than `root`."""

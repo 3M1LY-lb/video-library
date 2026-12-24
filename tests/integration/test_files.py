@@ -27,6 +27,12 @@ LINE_BREAKS = '\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029'
 def other_device(folder: Path) -> Any:
     """Return a patch of `os.fstat` that puts `folder` on another device
     than its parent folder."""
+    return other_fact(folder, stat.ST_DEV)
+
+
+def other_fact(folder: Path, place: int) -> Any:
+    """Return a patch of `os.fstat` that adds 1 to the fact of `folder` at
+    `place` of the result, such as `stat.ST_UID`."""
     fstat = os.fstat
     inode = folder.stat().st_ino
 
@@ -34,7 +40,8 @@ def other_device(folder: Path) -> Any:
         facts = fstat(descriptor)
         if facts.st_ino != inode:
             return facts
-        return os.stat_result((*facts[:2], facts.st_dev + 1, *facts[3:]))
+        changed = facts[place] + 1
+        return os.stat_result((*facts[:place], changed, *facts[place + 1 :]))
 
     return patch('video_library.files.os.fstat', new=stand_in)
 
@@ -626,6 +633,29 @@ class PlanFolderTests(TestCase):
             t.plan_folder.write({'plan.tsv': 'a\n'}, preview={}, new=True)
 
         t.assertFalse(t.root.exists())
+
+    def test_stops_at_a_folder_of_another_account(t) -> None:
+        preview = t.root / 'preview'
+        t.plan_folder.write({'plan.tsv': 'old\n'}, preview={'.nomedia': ''})
+        before = sorted(t.root.rglob('*'))
+
+        for noun, folder in (('folder', t.root), ('preview folder', preview)):
+            with t.subTest(noun):
+                with (
+                    other_fact(folder, stat.ST_UID),
+                    t.assertRaises(ValueError) as caught,
+                ):
+                    t.plan_folder.write(
+                        {'plan.tsv': 'new\n', 'PLAN.txt': 'new\n'}, preview={}
+                    )
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'bad plan folder {t.root}: another account owns the '
+                    f'{noun}; give a new folder',
+                )
+                t.assertEqual((t.root / 'plan.tsv').read_text(), 'old\n')
+                t.assertEqual(sorted(t.root.rglob('*')), before)
 
     def test_stops_at_a_preview_without_a_plan(t) -> None:
         letter = t.root / 'preview' / 'letter.txt'
