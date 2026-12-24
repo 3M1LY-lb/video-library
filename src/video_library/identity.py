@@ -21,6 +21,7 @@ from .film_folder import FilmFolder, film_videos
 from .film_title import FilmTitle
 from .folder_name import FolderName
 from .kodi import clean_title
+from .library import count_3d_parts, is_3d_label
 from .listing import ListedFile, Listing
 from .names import NAME_LIMIT, long_names, slug, symbol_note
 from .paths import Layout, is_video
@@ -958,6 +959,10 @@ class Identity:
             return f'{head}merge its 2 folders by hand'
         if folder.untagged == name:
             return _collection_question(folder.place.top)
+        hand_name = '' if in_collection else self._hand_name(folder, name)
+        if folder.untagged == hand_name:
+            return f'{head}write the rule by hand with movie = "{hand_name}"'
+        name = hand_name or name
         # `tidy` stops at such a folder, or asks for its year.
         if (
             in_collection
@@ -972,7 +977,22 @@ class Identity:
         of the library name `name`, or an empty text. `name` holds a 3D part.
         The name by hand holds the year and no 3D part, and a video of the
         folder has that name and a 3D label."""
-        raise NotImplementedError
+        hand_name = slug(folder.untagged)
+        stems = [
+            slug(video.rpartition('/')[2].rpartition('.')[0])
+            for video in film_videos(folder.path, self._listed_paths)
+        ]
+        kept = (
+            count_3d_parts(name)
+            and not count_3d_parts(hand_name)
+            and FolderName(hand_name).year is not None
+            and any(
+                stem.startswith(f'{hand_name}.')
+                and is_3d_label(stem.removeprefix(hand_name))
+                for stem in stems
+            )
+        )
+        return hand_name if kept else ''
 
     @cached_property
     def _joins(self) -> bool:
