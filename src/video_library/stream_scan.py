@@ -310,7 +310,8 @@ def _row_of(
     video: ListedFile, reader: StreamReader, root: RootFolder
 ) -> '_VideoRow':
     """Return the row of `video`. Raise _FailedRead when the reader gives
-    no facts of the listed file."""
+    no facts of the listed file, or when the read of the first bytes of a
+    video without a container fails."""
     try:
         with root.opened(video.path) as file:
             state = _state_of(file)
@@ -323,6 +324,8 @@ def _row_of(
                 raise _FailedRead(
                     reading.cause, of_drive=late, of_video=True, late=late
                 )
+            if not reading.cells.container:
+                _check_start(file)
             if _state_of(file) != state:
                 raise _FailedRead('changed during the read')
     except ReadRefusal as refusal:
@@ -339,6 +342,18 @@ def _state_of(file: int) -> tuple[str, str]:
     as the cells of a row."""
     status = os.fstat(file)
     return str(status.st_size), str(status.st_mtime_ns)
+
+
+def _check_start(file: int) -> None:
+    """Raise _FailedRead when the read of the first bytes of the open video
+    `file` fails. The reader can end without an error on a drive or a video
+    that fails each read."""
+    try:
+        os.pread(file, _DRIVE_TEST_SIZE, 0)
+    except OSError as error:
+        raise _FailedRead(
+            error.strerror, of_drive=True, of_video=True
+        ) from error
 
 
 def _check_drive(

@@ -3264,16 +3264,19 @@ The lines of a run, in order:
   stream keys of its old `INFO.yaml` entry.
 - `unreadable: <path>`: `mediainfo` read the file and found no container,
   no video track, and no audio track. The row has an empty `container`,
-  which opens the case `stream-unreadable` in `plan`.
+  which opens the case `stream-unreadable` in `plan`. Before the command
+  takes this row, it reads the first 4096 bytes of the file itself. When that
+  read fails, the video gets a `failed:` line and no row.
 - `streams file written to streams.tsv` and `rows: 119`: the table and the
   count of all its rows.
 
 The exit code is 0 when each video in scope has a row. It is 1 at a stop,
 and when a video has no row. The last line is then, for example,
 `inspect stopped: 1 video without a row; run the same command again to read
-it.` When the reader gave no facts of a video, also at its time limit,
-the line goes on after `read it`: `; if a read fails again, play that video;
-plan runs without its row.` When only a new save file ends a failure, the line is
+it.` When the reader gave no facts of a video, also at its time limit, or
+the first read of a video without a container failed, the line goes on after
+`read it`: `; if a read fails again, play that video; plan runs without its
+row.` When only a new save file ends a failure, the line is
 `inspect stopped: 1 video without a row; run inspect scan to a new save file,
 then this command with that file.` After exit code 1, `plan` may run only
 when the last line counts the videos `without a row`, the way on of each
@@ -3297,8 +3300,13 @@ The causes of a `failed:` line:
   `more than 64 audio tracks`, `more than 8 KiB of stream facts`: the reader
   gave no facts that the table can hold. Run the command again. When the
   cause stays, play that video; `plan` runs without its row.
+- The text of a read error, such as `Input/output error`, when the last line
+  also names the way on `play that video`: `mediainfo` found no container, and
+  the read of the first 4096 bytes failed. Run the command again. When the
+  cause stays, play that video; `plan` runs without its row.
 - Any other cause is the text of a failed system call, such as `Permission
-  denied`.
+  denied`. The same `Input/output error` is such a cause when the video does
+  not open.
 
 A rerun with the same `--out` reads only what it needs. It keeps a row when
 the path is listed with the size of the row, the file on the drive has the
@@ -3350,7 +3358,8 @@ and `add` cut a field of the table in the same way.
   --path and another --out for each part of the library`.
 - `3 failed reads in a row; act on their causes, then run the same command
   again, or give --path for other folders`. Only `no answer after 120
-  seconds`, `missing`, and a failed system call count toward this stop. After
+  seconds`, `missing`, and a failed system call count toward this stop. The
+  failed first read of a video without a container is such a call. After
   3 time limits in a row, the command first reads 4096 bytes of the next video
   itself, and goes on when that read ends within 10 seconds, also when the
   video is missing or the read fails. A time-out error of the system in that
