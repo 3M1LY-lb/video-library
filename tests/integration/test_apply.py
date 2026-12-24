@@ -1202,6 +1202,179 @@ class DriveRunTests(TestCase):
         t.assertEqual((t.root / 'shows/x/x.s01e01.mkv').read_bytes(), b'keep')
         t.assertTrue((t.root / 'Old/a.mkv').exists())
 
+    def test_two_refusals(t) -> None:
+        taken = 'new path exists: Bad/bad.mkv'
+        for name, row, first in (
+            ('a move', Row('move', 'Old/gone.mkv', 'Bad/bad.mkv', ''),
+             ['old path missing: Old/gone.mkv']),
+            ('a new file', Row('create', '', 'Bad/bad.mkv', ''),
+             [f'preview file missing: {t.base}/preview/Bad/bad.mkv',
+              other_kind('Bad/.bad.mkv.video-library-partial')]),
+        ):  # fmt: skip
+            (t.root / 'Bad/.bad.mkv.video-library-partial').mkdir(
+                exist_ok=True
+            )
+            with t.subTest(f'preflight names the new path of {name} last'):
+                ret = t.make([row]).failures
+                t.assertEqual(ret, [*first, taken])
+
+            with t.subTest(f'the step of {name} names the new path first'):
+                with t.assertRaises(RunStopped) as caught:
+                    list(t.make([row]).apply(real=True))
+                t.assertEqual(str(caught.exception), taken)
+
+        with t.subTest('a dry run of undo names the old path first'):
+            list(t.make(ROWS[:1]).apply(real=True))
+            moved = t.root / 'shows/x/x.s01e01.mkv'
+            moved.rename(t.root / 'Old/a.mkv')
+
+            ret, _ = t.dry_undo(ROWS[:1])
+
+            t.assertEqual(
+                ret[:2],
+                [
+                    'old path exists: Old/a.mkv',
+                    (
+                        'new path missing, put the file of Old/a.mkv back '
+                        'there: shows/x/x.s01e01.mkv'
+                    ),
+                ],
+            )
+
+    def test_listed_size_below_zero(t) -> None:
+        t.sizes |= {'Old/a.mkv': -1, 'Bad/bad.mkv': -1}
+        with t.subTest('a move'):
+            ret = t.make(ROWS[:1]).failures
+            t.assertEqual(ret, ['size 4, listing says -1: Old/a.mkv'])
+
+        with t.subTest('a delete'):
+            ret = t.make(ROWS[3:4]).delete_failures
+            t.assertEqual(ret, ['size 3, listing says -1: Bad/bad.mkv'])
+
+    def test_dry_run_of_refused_folders(t) -> None:
+        with t.subTest('apply lists the removal of a folder of a failed row'):
+            (t.root / 'P/F').mkdir(parents=True)
+            rows = [
+                Row('rmdir', 'P/F', '', ''),
+                Row('move', 'Old/a.mkv', 'P/F/a.mkv', ''),
+                Row('rmdir', 'P', '', ''),
+            ]
+            meets = 'new folder meets an old folder when case is ignored'
+
+            ret = t.dry_apply(rows)
+
+            t.assertEqual(
+                ret,
+                (
+                    [
+                        'remove folder if empty: P/F',
+                        f'{meets}: P',
+                        f'{meets}: P/F',
+                        'remove folder if empty: P',
+                    ],
+                    'dry run found 2 problems, nothing changed',
+                ),
+            )
+
+        missing = 'new folder missing, make it again: P'
+        for name, removed in (
+            ('undo finds a made folder missing above an old one', 'P/F'),
+            ('undo finds a folder missing that a run made and removed', 'P'),
+        ):
+            with t.subTest(name):
+                t.reset()
+                rows = [
+                    Row('create', '', 'P/INFO.yaml', ''),
+                    Row('rmdir', removed, '', ''),
+                ]
+                steps = [Row('mkdir', '', 'P', ''), rows[1]]
+                t.paths['journal'].write_text(
+                    ''.join(entry_line('done', step) for step in steps)
+                )
+
+                ret = t.dry_undo(rows)
+                real = t.lines_and_stop(t.make(rows).undo(real=True))
+
+                t.assertEqual(
+                    ret,
+                    (
+                        [f'make folder: {removed}', missing],
+                        'dry run found 1 problem, nothing changed',
+                    ),
+                )
+                t.assertEqual(real, ([], missing))
+
+    def test_undo_made_folder_disappears(t) -> None:
+        (t.root / 'P/F').mkdir(parents=True)
+        rows = [Row('create', '', 'P/F/INFO.yaml', '')]
+        journal = ''.join(
+            entry_line('done', Row('mkdir', '', folder, ''))
+            for folder in ('P', 'P/F')
+        )
+        t.paths['journal'].write_text(journal)
+        made = Row('mkdir', '', 'P/F', '')
+        failures_of = DriveRun._undo_failures
+        tested: list[Row] = []
+
+        def test_then_remove(
+            run: DriveRun, row: Row, *arguments: object, **options: object
+        ) -> list[str]:
+            failures = failures_of(run, row, *arguments, **options)
+            tested.append(row)
+            # The run tests each step 1 time before its first change.
+            if row == made and tested.count(made) == 2:
+                (t.root / 'P/F').rmdir()
+            return failures
+
+        with patch.object(
+            DriveRun,
+            '_undo_failures',
+            autospec=True,
+            side_effect=test_then_remove,
+        ):
+            ret = t.lines_and_stop(t.make(rows).undo(real=True))
+
+        gone = f"[Errno 2] No such file or directory: '{t.root}/P/F'"
+        t.assertEqual(ret, ([], gone))
+        t.assertTrue((t.root / 'P').is_dir())
+        t.assertEqual(t.paths['journal'].read_text(), journal)
+
+    def test_dry_undo_of_moved_new_file(t) -> None:
+        (t.paths['preview'] / 'P').mkdir()
+        (t.paths['preview'] / 'P/INFO.yaml').write_text('info')
+        for folder in ('P', 'A'):
+            (t.root / folder).mkdir()
+        (t.root / 'A/y.mkv').write_text('info')
+        t.sizes['P/INFO.yaml'] = 4
+        rows = [
+            Row('create', '', 'P/INFO.yaml', ''),
+            Row('move', 'P/INFO.yaml', 'A/y.mkv', ''),
+        ]
+        steps = [
+            Row('mkdir', '', 'P', ''),
+            rows[0],
+            Row('mkdir', '', 'A', ''),
+            rows[1],
+        ]
+        t.paths['journal'].write_text(
+            ''.join(entry_line('done', step) for step in steps)
+        )
+
+        ret = t.dry_undo(rows)
+
+        t.assertEqual(
+            ret,
+            (
+                [
+                    'move back: A/y.mkv -> P/INFO.yaml',
+                    'remove new folder: A',
+                    'changed since the run, kept: P/INFO.yaml',
+                    'remove new folder: P',
+                ],
+                '',
+            ),
+        )
+
     def test_apply_target_appears(t) -> None:
         planted = t.root / 'shows/x/x.s01e01.mkv'
         stand_in = plant_after('start', ROWS[0], planted)
