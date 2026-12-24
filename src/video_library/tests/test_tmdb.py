@@ -796,6 +796,20 @@ class CacheTests(TestCase):
             )
             pins.return_value.write.assert_not_called()
 
+    @patch.object(tmdb.Cache, '_expired', autospec=True)
+    @patch.object(tmdb.Cache, '_entries', autospec=True)
+    def test_named(t, entries: Mock, expired: Mock) -> None:
+        held = Mock(spec=tmdb.Entry, names={'x.y', 'z'})
+        other = Mock(spec=tmdb.Entry, names={'z'})
+        old = Mock(spec=tmdb.Entry, names={'x.y'})
+        entries.return_value = [held, other, old]
+        expired.side_effect = lambda _, entry: entry is old
+
+        ret = t.cache.named('tv', 'X Y')
+
+        t.assertEqual(ret, [held])
+        entries.assert_called_once_with(t.cache, 'tv')
+
     def test_pin_names(t) -> None:
         t.cache._pins = Mock(spec=Pins)
 
@@ -1720,6 +1734,12 @@ class PinCommandTests(TestCase):
         with t.subTest('gives the kind'):
             ret = tmdb.pin_command('x', 7, kind='film')
             t.assertEqual(ret, 'lookup pin --kind film --name x --id 7')
+
+        with t.subTest('replaces a held pin'):
+            ret = tmdb.pin_command('x', 7, replace=True)
+            t.assertEqual(
+                ret, 'lookup pin --kind tv --name x --replace --id 7'
+            )
 
 
 class MissTests(TestCase):

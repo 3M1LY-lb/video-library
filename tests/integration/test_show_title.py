@@ -430,9 +430,17 @@ class IdentityShowTests(TestCase):
             )
             t.assertEqual(ret, (f'tidy stopped: {stop}\n', asked))
 
-        for label, entry in (
-            ('without a year', show(1009, 'Show', None)),
-            ('that does not load', show(1009, 'Show', 2001) | {'facts': {}}),
+        for label, entry, asked in (
+            (
+                'without a year',
+                show(1009, 'Show', None),
+                'the year word of a folder does not tell its show: ',
+            ),
+            (
+                'that does not load',
+                show(1009, 'Show', 2001) | {'facts': {}},
+                'the cache holds no single show',
+            ),
         ):
             with t.subTest(f'an entry of the words {label}'):
                 base = t.base / label.replace(' ', '-')
@@ -445,7 +453,7 @@ class IdentityShowTests(TestCase):
 
                 ret = tidied(base, 'show.2001')
 
-                t.assertIn('question: the cache holds no single show', ret)
+                t.assertIn(f'question: {asked}', ret)
 
         with t.subTest('a title that holds a season word'):
             base = t.base / 'season-title'

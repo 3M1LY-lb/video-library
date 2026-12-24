@@ -448,6 +448,98 @@ class WaysOutTests(TestCase):
 
         t.assert_settled(ret)
 
+    def test_identify_show_season_year(t) -> None:
+        shows = [show(7, 'Show X', None)]
+        arrival = ('Show.X.2002.S02', '--type', 'series', '--id', '7')
+        for label, commands in (
+            ('the id alone', []),
+            ('a pin', ['lookup pin --kind tv --name show.x --id 7']),
+        ):
+            with t.subTest(label):
+                write_library(t.base, ['show.x.2001'], shows)
+                for command in commands:
+                    t.enter(command)
+
+                # Two cycles, because the remedy changes the library.
+                asked = t.identify(*arrival)
+                tidied = t.tidy('show.x.2001')
+
+                t.assertIn(
+                    'another name: run tidy on it first\tpath=shows/show.x.2001',
+                    asked.stdout,
+                )
+                t.assert_settled(tidied)
+
+                write_library(t.base, ['show.x'], shows)
+                ret = t.identify(*arrival)
+
+                t.assert_settled(ret)
+
+    def test_identify_show_years(t) -> None:
+        shows = [show(7, 'Show X', None)]
+        write_library(t.base, ['show.x.2001', 'show.x.2011'], shows)
+        t.enter('lookup pin --kind tv --name show.x --id 7')
+        flags = ('--type', 'series', '--id', '7')
+
+        # Two cycles, because the remedy changes the arrival.
+        asked = t.identify('Show.X.2002.S02', *flags)
+
+        t.assertEqual(
+            re.findall('another name: (.*)\tpath=shows/(.*)', asked.stdout),
+            [
+                ('give the arrival name the year of the folder', folder)
+                for folder in ('show.x.2001', 'show.x.2011')
+            ],
+        )
+
+        ret = t.identify('Show.X.2001.S02', *flags)
+
+        t.assert_settled(ret)
+
+    def test_identify_show_pin(t) -> None:
+        shows = [show(7, 'Show X', None), show(8, 'Show X', None)]
+        write_library(t.base, ['show.x.2001'], shows)
+        arrival = ('Show.X.2002.S02', '--type', 'series', '--id', '7')
+        for ident, step in (('7', 'run tidy on it first'), ('8', '')):
+            with t.subTest(ident):
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+
+                # Two cycles, because the printed command changes the cache.
+                asked = t.identify(*arrival)
+                [command] = pins(asked.stdout)
+                t.enter(command.replace('--id 7', f'--id {ident}'))
+                ret = t.identify(*arrival)
+
+                t.assertEqual(
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
+                    [step] if step else [],
+                )
+
+    def test_identify_show_pin_of_another_year(t) -> None:
+        shows = [
+            show(7, 'Show X', None),
+            show(8, 'Show X', 2011),
+            show(9, 'Show X', None),
+        ]
+        write_library(t.base, ['show.x.2001'], shows)
+        arrival = ('Show.X.S02', '--type', 'series', '--id', '7')
+        for ident, step in (('7', 'run tidy on it first'), ('9', '')):
+            with t.subTest(ident):
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+                t.enter('lookup pin --kind tv --name show.x --id 8')
+
+                # Two cycles, because the printed command changes the cache.
+                asked = t.identify(*arrival)
+                [command] = pins(asked.stdout)
+                typed = t.enter(command.replace('--id 7', f'--id {ident}'))
+                ret = t.identify(*arrival)
+
+                t.assertEqual(typed.returncode, 0, typed.stdout)
+                t.assertEqual(
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
+                    [step] if step else [],
+                )
+
     def test_identify_show_merge(t) -> None:
         shows = [show(7, 'Show X', 2001)]
         folders = ['Show X', 'show.x.2001']

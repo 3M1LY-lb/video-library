@@ -723,6 +723,8 @@ class IdentityTests(TestCase):
         ):
             with t.subTest(label):
                 vars(t.identity).pop('_show_folders', None)
+                vars(t.identity).pop('_title_folders', None)
+                vars(t.identity).pop('_undated_years', None)
                 show_folder.side_effect = lambda name, _: Mock(
                     spec=['holds'],
                     holds=Mock(spec=[], return_value=name == 's1'),
@@ -741,6 +743,43 @@ class IdentityTests(TestCase):
                 ret = t.identity._show_folders
 
                 t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__show_folders_of_a_year(t, folder_name: Mock) -> None:
+        years = {'s1': None, 's1.2001': 2001, 's1.2011': 2011, 's2.2011': 2011}
+        folder_name.side_effect = lambda name: Mock(
+            spec=['year'], year=years[name]
+        )
+        t.identity._title_folders = {
+            's1': True,
+            's1.2001': True,
+            's1.2011': True,
+            's2.2011': None,
+        }
+        for label, stated, year, expected in (
+            ('takes the folder of the arrival year', None, 2001, False),
+            ('keeps each folder at another year', None, 2002, True),
+            ('keeps each folder without a year', None, None, True),
+            ('keeps each folder with a cache year', 1999, 2001, True),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_show_folders', None)
+                vars(t.identity).pop('_undated_years', None)
+                entry = Mock(spec=identity.Entry, year=stated)
+                t.identity._answer = identity._Answer([], entry, '')
+                t.identity._year = year
+
+                ret = t.identity._show_folders
+
+                t.assertEqual(
+                    ret,
+                    {
+                        's1': True,
+                        's1.2001': True,
+                        's1.2011': expected,
+                        's2.2011': None,
+                    },
+                )
 
     def test__library_shows(t) -> None:
         t.tree.sub_folders = {
@@ -761,21 +800,6 @@ class IdentityTests(TestCase):
 
         t.assertEqual(ret, {'title', 'original', 'pin'})
         t.cache.pin_names.assert_called_once_with('tv', 1001)
-
-    def test__show_year(t) -> None:
-        for label, stated, year, expected in (
-            ('takes the year of the cache entry', 2002, 2001, 2002),
-            ('takes the year of the name', None, 2001, 2001),
-        ):
-            with t.subTest(label):
-                vars(t.identity).pop('_show_year', None)
-                entry = Mock(spec=identity.Entry, year=stated)
-                t.identity._answer = identity._Answer([], entry, '')
-                t.identity._year = year
-
-                ret = t.identity._show_year
-
-                t.assertEqual(ret, expected)
 
     def test__table(t) -> None:
         with t.subTest('returns the table of the keys'):
@@ -1935,7 +1959,8 @@ class IdentityTests(TestCase):
         ):
             with t.subTest(label):
                 vars(t.identity).pop('_year_tells', None)
-                t.identity._show_year = show_year
+                entry = Mock(spec=identity.Entry, year=show_year)
+                t.identity._answer = identity._Answer([], entry, '')
                 t.identity._own_years = years
 
                 ret = t.identity._year_tells
@@ -1965,13 +1990,17 @@ class IdentityTests(TestCase):
             '(for another show, its id), then --id 1001'
         )
         year_word = 'question: the year word'
-        for label, words, question, expected in (
-            ('asks for a pin of a title', 's1', '', pin.format('s1')),
-            ('asks for a pin of the name', 's', '', pin.format('s.1999')),
-            ('asks for the show of a year word', 's1', year_word, year_word),
+        whole = pin.format('s.1999')
+        again = pin.format('s1 --replace')
+        for label, words, pinned, question, expected in (
+            ('asks for a pin of a title', 's1', False, '', pin.format('s1')),
+            ('asks for a pin of the name', 's', False, '', whole),
+            ('replaces a held pin', 's1', True, '', again),
+            ('asks for the year word', 's1', False, year_word, year_word),
         ):
             with t.subTest(label):
                 show_folder.reset_mock()
+                t.cache.is_pinned.return_value = pinned
                 show_folder.return_value.question = question
                 folder_name.return_value.words = words
 
@@ -1979,6 +2008,8 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 show_folder.assert_called_once_with('S (1999)', t.cache)
+
+        t.cache.is_pinned.assert_called_with('tv', 's1')
 
     def test__unclear_shows(t) -> None:
         t.identity._show_folders = {'own': True, 'other': False, 'plain': None}

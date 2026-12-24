@@ -394,6 +394,19 @@ class Cache:
             raise Miss(*(entry.candidate for entry in fresh))
         return fresh[0].id
 
+    def named(self, kind: str, name: str) -> list['Entry']:
+        """Return each entry of `kind` that is not expired and has the slug
+        of `name` as a name. An entry that does not load is skipped.
+
+        Raises
+        ------
+        OSError
+            The folder of `kind` cannot be read.
+        ValueError
+            The folder of `kind` is a symbolic link.
+        """
+        raise NotImplementedError
+
     def pin(
         self, kind: str, name: str, ident: int, replace: bool
     ) -> list[str]:
@@ -1072,10 +1085,17 @@ class Pins:
         )
 
 
-def pin_command(name: str, ident: int | str = '<id>', kind: str = 'tv') -> str:
+def pin_command(
+    name: str,
+    ident: int | str = '<id>',
+    kind: str = 'tv',
+    *,
+    replace: bool = False,
+) -> str:
     """Return the `lookup pin` command of the title `name` of the kind `kind`,
     `tv` or `film`, and the TMDb id `ident`; without an id, `<id>` stands for
-    the id to give."""
+    the id to give. `replace` adds the flag that a held pin of the name
+    needs."""
     return f'lookup pin --kind {kind} --name {slug(name)} --id {ident}'
 
 

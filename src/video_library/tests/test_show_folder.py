@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import Mock, PropertyMock, call, patch
+from unittest.mock import ANY, Mock, PropertyMock, call, patch
 
 from video_library import show_folder
 
@@ -22,83 +22,64 @@ class ShowFolderTests(TestCase):
         t.assertIs(ret, only_id.return_value)
         only_id.assert_called_once_with(t.cache, {'s1': 1001})
 
+    @patch(f'{SRC}.held_id', autospec=True)
     @patch(f'{SRC}._show_ids', autospec=True)
-    def test__ids(t, show_ids: Mock) -> None:
+    def test__ids(t, show_ids: Mock, held_id: Mock) -> None:
         ret = t.show_folder._ids
 
         t.assertIs(ret, show_ids.return_value)
-        show_ids.assert_called_once_with(t.cache, [('s1', 1999)])
+        show_ids.assert_called_once_with(t.cache, [('s1', 1999)], ANY)
+
+        find = show_ids.call_args.args[2]
+        ret = find('tv', 's1', 1999)
+
+        t.assertIs(ret, held_id.return_value)
+        held_id.assert_called_once_with(t.cache, 'tv', 's1', 1999)
 
     def test_year(t) -> None:
         ret = t.show_folder.year
         t.assertEqual(ret, 1999)
 
-    @patch(f'{SRC}.ShowFolder._same_year', autospec=True)
-    @patch(f'{SRC}.ShowFolder.id', new_callable=PropertyMock)
-    @patch(f'{SRC}.ShowFolder.year', new_callable=PropertyMock)
-    def test_holds(
-        t, folder_year: PropertyMock, ident: PropertyMock, same_year: Mock
-    ) -> None:
-        entry = Mock(spec=show_folder.Entry, id=1001, year=None)
+    @patch(f'{SRC}.held_by_year', autospec=True)
+    @patch(f'{SRC}.ShowFolder._ids', new_callable=PropertyMock)
+    def test_holds(t, ids: PropertyMock, held_by_year: Mock) -> None:
+        own = Mock(spec=show_folder.Entry, id=1001)
         miss = show_folder.Miss('miss: tv s1')
         shows = show_folder.Miss('candidate 1', 'candidate 2')
-        clash = ValueError('pin tv:s1 holds id 1002 of year 2011')
-        for label, found, year, same, arrival_year, expected in (
-            ('the id of another show', [1002], 2001, True, 2001, False),
-            ('the id of the show', [1001], 2001, True, 2001, True),
-            ('the id and another year', [1001], 2001, False, 2011, False),
-            ('the id and a year word', [1001], 2001, None, 2011, None),
-            ('the id after a pin', [1001], 2001, None, 2001, True),
-            ('a show without a year', [1001], 2001, None, None, True),
-            ('the id by the whole name', [1001], None, None, 2011, True),
-            ('no id and the year of the show', miss, 0, True, 2001, True),
-            ('no id and another year', miss, 0, False, 2011, False),
-            ('no id and a year not clear', miss, 0, None, 2001, None),
-            ('2 shows of the year of the show', shows, 0, True, 2001, None),
-            ('2 shows of another year', shows, 0, False, 2011, False),
-            ('a pin of another year', clash, 0, True, 2001, True),
+        clash = show_folder.OtherYear('pin tv:s1 holds id 1002 of year 2011')
+        bad = ValueError('bad pin file')
+        for label, found, title, year, expected in (
+            ('the id of another show', [{'s1': 1002}], 's1', None, False),
+            ('the id of the show', [{'s1': 1001}], 's1', 2011, True),
+            ('no id and the year of the show', miss, 's1', 1999, True),
+            ('no id and another year', miss, 's1', 2011, False),
+            ('no id and no year', miss, 's1', None, None),
+            ('no id and another title', miss, 's2', 1999, None),
+            ('2 shows of the year of the show', shows, 's1', 1999, None),
+            ('2 shows of another year', shows, 's1', 2011, False),
+            ('a bad pin file', bad, 's1', 1999, True),
+            ('a pin of another year and title', clash, 's2', None, None),
         ):
             with t.subTest(label):
-                same_year.reset_mock()
-                folder_year.return_value = year
-                ident.side_effect = found
-                same_year.return_value = same
+                own.names = {title}
+                own.year = year
+                ids.side_effect = found
 
-                ret = t.show_folder.holds(entry, arrival_year)
-
-                t.assertIs(ret, expected)
-                same_year.assert_called_once_with(
-                    t.show_folder, entry, arrival_year
-                )
-
-        with t.subTest('the id of a show with a year in the cache'):
-            entry.year = 2011
-            folder_year.return_value = 2001
-            ident.side_effect = [1001]
-            same_year.return_value = False
-
-            ret = t.show_folder.holds(entry, None)
-
-            t.assertIs(ret, True)
-
-    @patch(f'{SRC}.ShowFolder._folder_name', new_callable=PropertyMock)
-    def test__same_year(t, folder_name: PropertyMock) -> None:
-        entry = Mock(spec=show_folder.Entry, names={'title'})
-        for label, words, year, show_year, expected in (
-            ('the year of the show', 'title', 2001, 2001, True),
-            ('another year', 'title', 2011, 2001, False),
-            ('a folder without a year', 'title', None, 2001, None),
-            ('a show without a year', 'title', 2001, None, None),
-            ('a name that is no title', 'pin', 1999, 2001, None),
-        ):
-            with t.subTest(label):
-                folder_name.return_value = Mock(
-                    spec=['words', 'year'], words=words, year=year
-                )
-
-                ret = t.show_folder._same_year(entry, show_year)
+                ret = t.show_folder.holds(own)
 
                 t.assertIs(ret, expected)
+
+        held_by_year.assert_not_called()
+
+        with t.subTest('a pin of another year'):
+            own.names = {'s1'}
+
+            ret = t.show_folder.holds(own)
+
+            t.assertIs(ret, held_by_year.return_value)
+            held_by_year.assert_called_once_with(
+                t.cache, 'tv', 's1', 1999, own
+            )
 
     @patch(f'{SRC}.ShowTitle', autospec=True)
     def test_library_name(t, show_title: Mock) -> None:
@@ -149,7 +130,7 @@ class ShowIdTests(TestCase):
         ret = show_folder.show_id(cache, [('s1', 1999)])
 
         t.assertIs(ret, only_id.return_value)
-        show_ids.assert_called_once_with(cache, [('s1', 1999)])
+        show_ids.assert_called_once_with(cache, [('s1', 1999)], cache.find)
         only_id.assert_called_once_with(cache, show_ids.return_value)
 
 
@@ -199,7 +180,9 @@ class ShowIdsTests(TestCase):
                 t.cache.find.reset_mock()
                 t.cache.find.side_effect = found
 
-                ret = show_folder._show_ids(t.cache, [('s1', 1999)])
+                ret = show_folder._show_ids(
+                    t.cache, [('s1', 1999)], t.cache.find
+                )
 
                 t.assertEqual(ret, expected)
                 t.assertEqual(
@@ -227,7 +210,9 @@ class ShowIdsTests(TestCase):
                 t.cache.find.side_effect = found
 
                 with t.assertRaises(ValueError) as caught:
-                    show_folder._show_ids(t.cache, [('s1', 1999)])
+                    show_folder._show_ids(
+                        t.cache, [('s1', 1999)], t.cache.find
+                    )
 
                 t.assertIs(caught.exception, stop)
 
