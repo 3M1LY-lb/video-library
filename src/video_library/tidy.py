@@ -258,6 +258,9 @@ _MOVIE_NFO = 'movie.nfo'
 # plan target only in letter case.
 _CASE_NAME = 'differs from the target only in case'
 
+# The way out of a folder name whose year is not the year of a film.
+_YEAR_WAY = 'correct the year of the folder name'
+
 
 class _Tidy:
     """The parts of the tidy of 1 title folder of a library that a show
@@ -2376,7 +2379,7 @@ class FilmTidy(_Tidy):
             if self._film_folder.candidates:
                 return self._candidates_question
             if self._other_films:
-                return self._year_question(self._other_films)
+                return self._year_question(self._other_films, _YEAR_WAY)
             fields = record_fields(
                 'question: the cache holds no single film for the folder: '
                 f"look up the film '{slug(self._read_title)}'{self._of_year} "
@@ -2396,7 +2399,8 @@ class FilmTidy(_Tidy):
             if self._year_film:
                 return self._year_film_question
             return self._year_question(
-                f"the film '{escaped(self._entry.title)}'{self._other_year}"
+                f"the film '{escaped(self._entry.title)}'{self._other_year}",
+                self._year_way,
             )
         if self._name_owner:
             fields = record_fields(
@@ -2578,31 +2582,40 @@ class FilmTidy(_Tidy):
             f'{self._other_year}, and the cache holds the film '
             f"'{self._year_film.title}' of {self._year}: when the folder holds "
             f"the film of {self._year}, give the name to it with '{pin}'; else "
-            f'rename the folder by hand to {self._movie}'
+            f'{self._name_way}'
         )
         return printed(record_fields(question, path=self._folder))
 
     @property
     def _name_way(self) -> str:
-        """The step that gives the film of the folder a name of its own.
+        """The step that gives the film of the folder a name of its own: its
+        library name, or a name by hand, which needs the year of the film.
         Raises as `_entry` does."""
-        raise NotImplementedError
+        if not self._needs_hand_name:
+            return f'rename the folder by hand to {self._movie}'
+        if self._entry.year is None:
+            return (
+                'look up the film with its year, hand over the answer with '
+                f"'lookup take', {self._hand_way}"
+            )
+        return self._hand_way
 
     @property
     def _year_way(self) -> str:
         """The way out of a folder name with another year than its film.
         Raises as `_entry` does."""
-        raise NotImplementedError
+        if self._movie == slug(self._name):
+            return _YEAR_WAY
+        return f'when the folder holds the cached film, {self._name_way}'
 
-    def _year_question(self, others: str) -> str:
+    def _year_question(self, others: str, way: str) -> str:
         """Return the question of a folder name with a year of which the
         cache holds no film, where `others` names the cached films of the
-        title."""
+        title, and `way` is the way out without a look-up."""
         return (
             f'question: the cache holds no film of {self._year} for '
             f'{escaped(self._folder)}, but {others}: look up the film of '
-            f"{self._year} and hand over the answer with 'lookup take', or "
-            'correct the year of the folder name'
+            f"{self._year} and hand over the answer with 'lookup take', or {way}"
         )
 
     @property

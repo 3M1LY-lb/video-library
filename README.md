@@ -4792,9 +4792,11 @@ year, the question names each film with its year. It also does so for 1
 film whose title differs from the folder name only in its word breaks,
 such as `Film X` for the folder `FilmX (2001)`. A pin of the title does
 not end these 2 questions: hand over the film of that year with
-`lookup take`, or correct the year of the folder name. The command
-also writes no catalog when the cache title holds no Latin letter and
-no digit, so that it gives no folder name.
+`lookup take`, or correct the year of the folder name. When the line gives a new
+name, and the folder holds the film of the line, take that whole name: the film
+`Tale 2001` of 2010 gets `tale.2001.2010`. The command also
+writes no catalog when the cache title holds no Latin letter and no digit, so
+that it gives no folder name.
 
 When 2 or more films of the cache fit the name of the folder, `tidy` names each
 film with its id and asks for a pin of the whole folder name. A pin to 1 of them
@@ -4804,7 +4806,11 @@ ends the question. A folder with more words in its name, such as
 When a pin gives a folder to a film of another year, and the cache also holds
 the film of the year in the name, `tidy` asks which film the folder holds. Run
 the `lookup pin` command of the line when it holds the film of that year, or
-else rename the folder by hand to the name in the line.
+else rename the folder by hand to the name in the line. When Kodi does not read
+the library name of the film whole, the line asks for a name by hand in place of
+that rename: follow the 3 steps above for such a name. When the cache also holds
+no year of it, the line first asks for a look-up of the film with its year,
+because the name by hand holds the year.
 
 On another miss, hand over the TMDb answer with `lookup take`, or pin 1 film
 with the `lookup pin` command of the line, where `<id>` stands for the
