@@ -51,6 +51,8 @@ description: Read this guide before the first video-library command of a run.
   then prints the `plan` command; give the `--texts` folder in place of
   `<texts>`. A cache miss prints `question:` and exits 0. A show takes
   its year only beside a namesake or after a year word.
+  `--titles held` keeps held episode titles of a show and marks its
+  `INFO.yaml`; `--titles database` ends that.
   `tidy movies/<x>` plans 1 film folder, named `<title>.<year>`, the same way.
   Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule on it.
 - Branch on the exit code:
@@ -201,7 +203,7 @@ Rule keys:
 - `tmdb`: the TMDb id of the show or film, for its `INFO.yaml`. It needs
   `show` or `movie`, without `film_folder`.
 - `held_titles`: `true` marks a show's `INFO.yaml` for held titles,
-  `false` unmarks it. Only with `show`, not `movie`. `tidy` ignores it.
+  `false` unmarks it. Only with `show`, not `movie`.
 
 Ruling keys:
 

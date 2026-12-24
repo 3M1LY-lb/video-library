@@ -122,6 +122,11 @@ TIDY_OUT_HELP = (
     'The new folder of listing.tsv, catalog.toml, and the inputs of plan '
     'without a row.'
 )
+TITLES_HELP = (
+    'The episode titles of the show: held keeps the titles of its file '
+    'names, and database takes the titles of the cache. The plan records '
+    'the choice in the INFO.yaml of the show.'
+)
 TIDY_NOTE = (
     f'note: {PLAN_FILES["streams"]}, {PLAN_FILES["damage"]} and '
     f'{PLAN_FILES["crc32"]} hold no row: a video without an entry in the '
@@ -315,6 +320,9 @@ def _parser() -> ArgumentParser:
     )
     tidy.add_argument('--batch', type=_batch, required=True, help=LIBRARY_HELP)
     tidy.add_argument('--cache', type=Path, help=CACHE_HELP)
+    tidy.add_argument(
+        '--titles', choices=('held', 'database'), help=TITLES_HELP
+    )
     tidy.add_argument('--out', type=Path, required=True, help=TIDY_OUT_HELP)
     commands.add_parser('skill', help='print the guide for an agent')
     return parser
@@ -831,10 +839,9 @@ def _tidy(arguments: Namespace) -> int:
     without a traceback. Print the `plan` command only when the plan of
     the catalog does not stop, because that `plan` stops with the same
     text. Write each `skipped:` line of the cache to the standard error."""
-    kind = FilmTidy if arguments.folder.partition('/')[0] == 'movies' else Tidy
     try:
         cache = _cache(arguments.cache)
-        tidy = kind(arguments.folder, arguments.batch, cache)
+        tidy = _folder_tidy(arguments, cache)
         tidy.write(arguments.out)
         _print_skipped(cache)
         if tidy.question:
@@ -863,6 +870,26 @@ def _tidy(arguments: Namespace) -> int:
         _print(f'tidy stopped: {stop}')
         return 1
     return 0
+
+
+def _folder_tidy(arguments: Namespace, cache: Cache) -> Tidy | FilmTidy:
+    """Return the tidy of the folder of `arguments` with the TMDb cache
+    `cache`.
+
+    Raises
+    ------
+    ValueError
+        `--titles` names the episode titles of a film folder.
+    """
+    folder, batch, titles = arguments.folder, arguments.batch, arguments.titles
+    if folder.partition('/')[0] != 'movies':
+        return Tidy(folder, batch, cache, titles=titles)
+    if titles:
+        raise ValueError(
+            '--titles is for a show, and a film has no episode title: run '
+            f'tidy on {escaped(folder)} again without --titles'
+        )
+    return FilmTidy(folder, batch, cache)
 
 
 def _print_question(line: str) -> None:

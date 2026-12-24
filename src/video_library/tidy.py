@@ -18,11 +18,12 @@ from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .catalog_text import entries_line, key_lines, match_line, toml_value
 from .controls import escaped
+from .episode_name import EpisodeName
 from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
-from .kodi import clean_title
+from .kodi import clean_title, episodes
 from .library import (
     IMAGE_FOLLOWERS,
     Library,
@@ -1487,7 +1488,9 @@ class Tidy(_Tidy):
         ):
             return _Step('keep', _KEEP)
         if is_video(path):
-            return self._video_step(path, placement)
+            return self._held_title_step(path, placement) or self._video_step(
+                path, placement
+            )
         if self._follows_held(path):
             return _Step('keep', _KEEP)
         if placement.kind == 'unplanned':
@@ -1531,17 +1534,38 @@ class Tidy(_Tidy):
         self, path: str, placement: Placement
     ) -> '_Step | None':
         """Return the step of the video `path` of `placement` with its held
-        title."""
-        raise NotImplementedError
+        title, or None when the show does not keep its held titles or the
+        video holds no title. A code that the cache lacks keeps its ruling,
+        because the number of the episode is still in doubt."""
+        held = self._held_title(path, placement) if self._keeps_titles else ''
+        if not held:
+            return None
+        keys = self._title_keys(path, held)
+        if all(code in self._episodes for code in episode_codes(placement)):
+            return _Step('title', keys, title=held)
+        return _Step('ruling', keys, 'missing-code', held)
 
     @property
     def _keeps_titles(self) -> bool:
         """Whether the show keeps its held titles."""
-        raise NotImplementedError
+        return self._title_choice == 'held'
 
     def _held_title(self, path: str, placement: Placement) -> str:
-        """Return the held title of the video `path` of `placement`."""
-        raise NotImplementedError
+        """Return the held title of the video `path` of `placement`: the
+        words of its file name after the code. It is '' for a name out of
+        the library form, and for a code other than the code of `placement`.
+        It is '' for words with a letter that the name drops
+        (`_drops_sign`), and for words without a letter or a digit. It is
+        '' for words that make Kodi read another episode or a part of one
+        from the new name, because `plan` or `check` refuses that name."""
+        name = EpisodeName(path.rpartition('/')[2])
+        if placement.episode is None or name.codes != episode_codes(placement):
+            return ''
+        words = name.words or ''
+        if _drops_sign(words) or not slug(words):
+            return ''
+        _, read = episodes(f'{self._show}.{name.code}.{slug(words)}.mkv')
+        return words if read == [(*code, 0) for code in name.codes] else ''
 
     def _video_step(self, path: str, placement: Placement) -> '_Step':
         """Return the step of the video `path` from its `placement` under
@@ -1803,13 +1827,18 @@ class Tidy(_Tidy):
 
     @cached_property
     def _show_keys(self) -> str:
-        """The `show_keys` of the show as TOML text, 1 line each."""
-        return key_lines(show_keys(self._show, self._entry))
+        """The `show_keys` of the show and `_held_key` as TOML text, 1
+        line each."""
+        keys = key_lines(show_keys(self._show, self._entry))
+        return f'{keys}{self._held_key}'
 
     @property
     def _held_key(self) -> str:
-        """The key `held_titles` of the show keys."""
-        raise NotImplementedError
+        """The line of the key `held_titles`, which records the choice of
+        the titles in the new INFO.yaml, or '' without a choice."""
+        if self._keeps_titles:
+            return 'held_titles = true\n'
+        return 'held_titles = false\n' if self._title_choice else ''
 
     @cached_property
     def _show(self) -> str:
@@ -2267,7 +2296,7 @@ class FilmTidy(_Tidy):
 class _Step(NamedTuple):
     """What the catalog does with 1 saved file: the word of its record,
     the keys of its own rule or '', the case of its ruling or '', the
-    cache title of the key `title` or '', and the count of the episodes
+    title of the key `title` or '', and the count of the episodes
     whose part markers that title leaves out."""
 
     rule: str
@@ -2429,7 +2458,7 @@ def _rename_question(folder: str) -> str:
 
 def _drops_sign(words: str) -> bool:
     """Return whether a library name has no form for a letter of `words`."""
-    raise NotImplementedError
+    return any(sign.isalpha() and not slug(sign) for sign in words)
 
 
 def _no_text(path: str, limit: int | None = None) -> str:
