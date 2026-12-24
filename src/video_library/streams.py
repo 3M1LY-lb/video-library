@@ -1,5 +1,6 @@
 """Stream data of the video files, as `mediainfo` reports it."""
 
+import re
 from collections import defaultdict
 from functools import cached_property
 from typing import NamedTuple
@@ -18,6 +19,7 @@ HDR_NAMES = {
 }
 FORMAT_NAMES = {'MLP FBA': 'TrueHD'}
 LAYOUTS = {1: '1.0', 2: '2.0', 6: '5.1', 8: '7.1'}
+_NUMBER = re.compile(r'[0-9]{1,9}')
 
 
 class Track(NamedTuple):
@@ -108,7 +110,7 @@ class StreamTable:
                 f'the streams file names a path twice: {escaped(path)}; keep '
                 f'1 of line {first} and line {second}'
             )
-        return ''
+        return self._row_faults[0] if self._row_faults else ''
 
     @cached_property
     def _return_lines(self) -> list[int]:
@@ -186,7 +188,11 @@ class StreamTable:
     @cached_property
     def _row_faults(self) -> list[str]:
         """Each fault of each row, with the line number of the row."""
-        raise NotImplementedError
+        return [
+            f'line {number} of the streams file {fault}'
+            for number, row in self._unchecked_rows.items()
+            for fault in row.faults
+        ]  # fmt: skip
 
     @cached_property
     def _unchecked_rows(self) -> dict[int, 'StreamRow']:
@@ -211,17 +217,34 @@ class StreamRow:
     @property
     def faults(self) -> list[str]:
         """What is out of form in the row, none for a row in form."""
-        raise NotImplementedError
+        return [*self._number_faults, *self._size_faults]
 
     @property
     def _number_faults(self) -> list[str]:
         """The fault of each number field that holds another text."""
-        raise NotImplementedError
+        return [
+            f'holds a {name} that is not a number of 1 to 9 digits: '
+            f'{escaped(self._fields[name])}, for {escaped(self.path)}; '
+            f'correct it, or leave {empty} empty'
+            for name, empty in (
+                ('width', 'width and height'),
+                ('height', 'width and height'),
+                ('bit_depth', 'bit_depth'),
+            )
+                if self._fields[name]
+                and not _NUMBER.fullmatch(self._fields[name])
+        ]  # fmt: skip
 
     @property
     def _size_faults(self) -> list[str]:
         """The fault of a width without a height, or the reverse."""
-        raise NotImplementedError
+        return [
+            f'holds a {name} without a {other}: '
+            f'{escaped(self._fields[name])}, for {escaped(self.path)}; give '
+            'both or leave both empty'
+            for name, other in (('width', 'height'), ('height', 'width'))
+                if self._fields[name] and not self._fields[other]
+        ]  # fmt: skip
 
     @property
     def container(self) -> str:
