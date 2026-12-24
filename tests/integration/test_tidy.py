@@ -2635,6 +2635,40 @@ class TidyFilmPlanTests(TestCase):
                     run.printed.splitlines(), [f'tidy stopped: {stop}']
                 )
 
+    def test_old_year(t) -> None:
+        for year, folder in (
+            (1895, 'movies/Film One'),
+            (2150, 'movies/Film One'),
+            (1895, 'movies/Film One (1895)'),
+        ):
+            with t.subTest(folder, year=year):
+                films = [film_document({'title': 'Film One', 'year': year})]
+                if folder.endswith(')'):
+                    films.append(
+                        film_document(
+                            {'title': 'Film One', 'year': 1950}, 1002
+                        )
+                    )
+                base = t.base / f'{year} {len(films)}'
+                new = f'movies/film.one.{year}/film.one.{year}.mkv'
+                first = film_run(
+                    base, folder, [f'{folder}/a.mkv'], {}, films=films
+                )
+                t.assertEqual(first.codes, [0, 0, 0], first.printed)
+                t.assertIn(new, [row[2] for row in first.rows])
+
+                # The next run reads the folder name that the first run wrote.
+                after = film_run(
+                    t.base / f'{base.name} after',
+                    new.rpartition('/')[0],
+                    [new],
+                    {},
+                    films=films,
+                )
+
+                t.assertEqual(after.codes, [0, 0, 0], after.printed)
+                t.assertEqual(after.kept, [new])
+
     def test_picture_in_place(t) -> None:
         for label, picture in (
             ('at its new path', 'film.x.2001.jpg'),

@@ -12,6 +12,7 @@ class FilmFolderTests(TestCase):
     def setUp(t) -> None:
         t.cache = Mock(spec=film_folder.Cache)
         t.cache.is_pinned.return_value = False
+        t.cache.named.return_value = []
         t.film_folder = film_folder.FilmFolder('F1 (2001)', t.cache)
 
     def test_title(t) -> None:
@@ -37,6 +38,41 @@ class FilmFolderTests(TestCase):
                 ret = t.film_folder.year
 
                 t.assertEqual(ret, year)
+
+    @patch(f'{SRC}.held_id', autospec=True)
+    def test__dated_id(t, held_id: Mock) -> None:
+        miss = film_folder.Miss('miss: movie f1.1895')
+        films = film_folder.Miss('candidate 1', 'candidate 2')
+        old, other, twin = (
+            Mock(spec=['id', 'year'], id=ident, year=year)
+            for ident, year in ((1001, 1895), (1002, 1950), (1003, 1895))
+        )
+        t.film_folder._name_read = ('F1 1895', '')
+        with t.subTest('finds the film whose year ends the title'):
+            held_id.side_effect = miss
+            t.cache.named.return_value = [old, other]
+
+            ret = t.film_folder._dated_id
+
+            t.assertEqual(ret, 1001)
+            held_id.assert_called_with(t.cache, 'movie', 'F1 1895', None)
+            t.cache.named.assert_called_with('movie', 'f1')
+
+        for label, text, stop, named in (
+            ('misses 2 films of that year', '', miss, [old, twin]),
+            ('misses films of other years', '', miss, [other]),
+            ('misses 2 films of the whole title', '', films, [old]),
+            ('misses beside a year word', '2001', miss, [old]),
+        ):
+            with t.subTest(label):
+                held_id.side_effect = stop
+                t.cache.named.return_value = named
+                t.film_folder._name_read = ('F1 1895', text)
+
+                with t.assertRaises(film_folder.Miss) as caught:
+                    t.film_folder._dated_id
+
+                t.assertIs(caught.exception, stop)
 
     @patch(f'{SRC}.held_id', autospec=True)
     def test_id(t, held_id: Mock) -> None:
