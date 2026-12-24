@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _parser() -> ArgumentParser:
     """Return the parser of the two commands."""
-    parser = ArgumentParser(prog='video-library')
+    parser = _CommandParser(prog='video-library')
     commands = parser.add_subparsers(dest='command', required=True)
     plan = commands.add_parser('plan', help='write a rename plan')
     _add_listing(plan)
@@ -302,7 +302,7 @@ class _CommandParser(ArgumentParser):
     def error(self, message: str) -> NoReturn:
         """Print the usage and `message` in its escape form, and exit
         with 2."""
-        raise NotImplementedError
+        super().error(escaped(message))
 
 
 def _add_listing(command: ArgumentParser) -> None:
