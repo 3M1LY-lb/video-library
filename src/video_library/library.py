@@ -267,10 +267,18 @@ class Library:
         Raises
         ------
         ValueError
-            More than one row takes one new path.
+            More than one row takes one new path, or a `keep` rule holds a
+            file whose video takes a new name.
         """
         if self._shared_problems:
             raise ValueError('; '.join(self._shared_problems))
+        if self._split_names:
+            raise ValueError(
+                'keep rule of a file whose video takes a new name: '
+                f'{first_of(self._split_names, KEY_COUNT)}; take each of '
+                'these rules out of the catalog, so that the file follows '
+                'its video, or give the video a rule that keeps its name'
+            )
         return self._rows
 
     @cached_property
@@ -436,26 +444,96 @@ class Library:
         return f'{row.old}{kept}{by}'
 
     @cached_property
+    def _split_names(self) -> list[str]:
+        """Each file of `_split_files` and its video, as a stop line shows
+        them."""
+        return [
+            f'{quoted_if_needed(path)} of {quoted_if_needed(video)}'
+            for path, video in self._split_files.items()
+        ]
+
+    @cached_property
     def _split_files(self) -> dict[str, str]:
         """The video of each file that a `keep` rule parts from it, by the
-        old path of the file, in order."""
-        raise NotImplementedError
+        old path of the file, in order. A file of an extra is not here,
+        because `tidy` writes a `keep` rule for a file of `extras/` that the
+        plan cannot place."""
+        return {
+            path: video
+            for path, rule in sorted(self._rules.items())
+                if rule
+                and rule.action == 'keep'
+                and (video := self._renamed_videos.get(self._video_stem(path)))
+                and self._placements[video].kind != 'extra'
+                and self._follows(path, video)
+        }  # fmt: skip
 
     @cached_property
     def _renamed_videos(self) -> dict[str, str]:
         """The first video of each old stem whose videos all take another
-        stem, by that path without extension."""
-        raise NotImplementedError
+        stem, by that path without extension. A stem of a kept video is not
+        here, because its kept files follow that video."""
+        return {
+            stem: videos[0]
+            for stem, videos in self._videos_by_stem.items()
+                if stem not in self._kept_stems
+                and all(
+                    self._video_targets[video].rsplit('.', 1)[0] != stem
+                    for video in videos
+                )
+        }  # fmt: skip
+
+    @cached_property
+    def _kept_stems(self) -> set[str]:
+        """The path without extension of each kept video."""
+        return {
+            path.rsplit('.', 1)[0]
+            for videos in self._kept_videos.values()
+            for path in videos
+        }
 
     def _video_stem(self, path: str) -> str:
         """Return the longest path without extension of a listed video that
         starts `path` before a `.` or `-` of its file name, or ''."""
-        raise NotImplementedError
+        stems = [
+            path[:at]
+            for at, char in enumerate(path)
+                if char in '.-'
+                and at > path.rfind('/')
+                and path[:at] in self._listed_videos
+        ]  # fmt: skip
+        return max(stems, key=len, default='')
 
     def _follows(self, path: str, video: str) -> bool:
         """Return whether the file at `path` would follow `video` under the
-        rule of `video`."""
-        raise NotImplementedError
+        rule of `video`. The `.nfo` file of an episode has exactly the stem
+        of its video."""
+        rule = self._rules[video]
+        placement = Placement(
+            path,
+            rule,
+            movie_nfo=path.lower().endswith('.nfo')
+            and self._is_kodi_nfo(path, rule),
+            listed_videos=self._listed_videos,
+        )
+        name, stem = path.rsplit('.', 1)[0], video.rsplit('.', 1)[0]
+        if placement.kind in IMAGE_FOLLOWERS:
+            return placement.image_owner == stem
+        if placement.kind == 'nfo' and rule.show:
+            return name == stem
+        if placement.kind in ('subtitle', 'nfo'):
+            return starts_with_stem(name, stem)
+        return placement.kind == 'artwork'
+
+    def _is_kodi_nfo(self, path: str, rule: Rule) -> bool:
+        """Return whether the text of the kept `.nfo` file at `path` has a
+        root element that Kodi reads under `rule`. A text that is missing,
+        or that the plan refuses, has none."""
+        try:
+            values = self._nfo_text(path).values
+        except (OSError, ValueError):
+            return False
+        return values.root in _kodi_roots(rule, path)
 
     @cached_property
     def _rows(self) -> list[Row]:

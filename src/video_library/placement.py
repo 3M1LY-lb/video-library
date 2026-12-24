@@ -967,12 +967,19 @@ def other_target(path: str, rule: Rule, extension: str) -> str:
     Raises
     ------
     ValueError
+        The match of the rule finds nothing in the path.
         The new name has no stem.
         The match ends inside the file name.
         A new folder has no name.
         The match ends inside a folder name.
     """
-    end = rule.match.search(path).end()
+    found = rule.match.search(path)
+    if not found:
+        raise ValueError(
+            f'no match of the rule {escaped(repr(rule.match.pattern))}: '
+            f'{escaped(path)}'
+        )
+    end = found.end()
     remainder = path[end:]
     *folders, name = remainder.split('/')
     old_stem = name.rsplit('.', 1)[0]
