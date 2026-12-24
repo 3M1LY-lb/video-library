@@ -378,107 +378,112 @@ class Carryover:
         return frozenset(unkeyed)
 
     @cached_property
-    def untaken_keys(self) -> dict[tuple[str, str], list[str]]:
-        """The old paths of the placed copies that take no value of a wide
-        key, because the old file does not say which video the key names
-        (`_sole_videos`), of the videos of 2 numbers in a range key
-        (`_old_codes`), and of the videos that pass such a key over
-        (`_passed_key`), by the library folder and the key. A key that the
-        folder keeps and a key without a value do not count."""
-        shared = [
-            (
-                folder,
-                key,
-                [
-                    path
-                    for path in paths
-                        if path in self._copy_cases
-                        and path not in self._sole_videos
-                        or code
-                        and not self._old_codes(path)
-                ],
-            )
-            for (folder, key, code), paths in self._wide_key_videos.items()
-        ]  # fmt: skip
-        passed = [
-            (
-                self._tree.place(path).folder,
-                self._passed_key(path, info),
-                [path],
-            )
-            for path, info in self._old_video_infos.items()
-        ]
-        untaken: dict[tuple[str, str], list[str]] = {}
-        for folder, key, copies in [*shared, *passed]:
-            kept = self._kept_entries.get(folder, {})
-            if (
-                copies
-                and key is not None
-                and key not in kept
-                and self.old_infos[folder].attributes[key]
-            ):
-                untaken.setdefault((folder, key), []).extend(copies)
-        return untaken
-
-    def _passed_key(self, path: str, info: InfoText) -> str | None:
-        """Return the wide key (`wide_key`) that one video passes over,
-        because it shares its code key with another video, or None."""
-        keys = info.attributes
-        key = self._code_key(path, keys)
-        if (
-            key is None
-            or self._has_own_key(path, keys)
-            or self._takes_alone(path, key, keys)
-        ):
-            return None
-        return wide_key(keys, self._old_item(path)._replace(copy=False))
-
-    @cached_property
-    def code_key_sharers(self) -> list[str]:
-        """The listed videos that share a key of `lost_code_keys`
-        (`_code_videos`), in sorted order."""
-        sharers: set[str] = set()
-        for folder, key in self.lost_code_keys:
-            info = self.old_infos[folder]
-            for keys in (info.entries, info.crc32):
-                videos = self._code_videos(folder, key, keys)
-                if key in keys and len(videos) > 1:
-                    sharers.update(videos)
-        return sorted(sharers)
-
-    @cached_property
     def lost_keys(self) -> list[tuple[str, str]]:
         """The library folder and the key of each `_open_keys` outside
-        `refused_keys`."""
-        raise NotImplementedError
+        `refused_keys`, which give the reason of the loss."""
+        return [key for key in self._open_keys if key not in self.refused_keys]
 
     @cached_property
     def refused_keys(self) -> dict[tuple[str, str], list[str]]:
-        """The videos that do not take the values of the key that held them,
-        by the library folder and the key."""
-        raise NotImplementedError
+        """The old paths of the placed videos that do not take the values of
+        the key that held them (`_held_key`, `_taken_key`), by the library
+        folder and the key. A key of `_unkept_values` counts, also when
+        another video takes its values."""
+        refused: dict[tuple[str, str], list[str]] = {}
+        for folder, info in self.old_infos.items():
+            unkept = self._unkept_values(folder, info)
+            sections = [*zip((info.entries, info.crc32), unkept, strict=True)]
+            for path in self._placed_videos(folder):
+                held = [
+                    key
+                    for keys, values in sections
+                    for key in [self._held_key(path, keys)]
+                        if key in values
+                        and self._taken_key(path, keys) is None
+                ]  # fmt: skip
+                for key in dict.fromkeys(held):
+                    refused.setdefault((folder, key), []).append(path)
+        return refused
 
     @cached_property
     def _open_keys(self) -> list[tuple[str, str]]:
         """The library folder and each key of an old INFO.yaml with a value
-        that goes to no new file."""
-        raise NotImplementedError
+        that goes to no new file: each of `_unkept_values` that no video of
+        `_placed_videos` takes (`_taken_entries`, `_crc32_key`). A kept file
+        that the plan renames takes its CRC32 value along only beside kept
+        entries (`_moved_crc32`). A key of `_removed_keys` does not
+        count."""
+        found: list[tuple[str, str]] = []
+        for folder, info in self.old_infos.items():
+            placed = self._placed_videos(folder)
+            renamed = [
+                path
+                for path in self._reflowed
+                    if folder in self._kept_infos
+                    and self._tree.place(path).folder == folder
+            ]  # fmt: skip
+            taken = self._taken_entries.get(folder, set())
+            moved = {
+                self._crc32_key(path, info) for path in [*placed, *renamed]
+            }
+            entries, crc32 = self._unkept_values(folder, info)
+            removed = self._removed_keys(folder, info)
+            keys = [
+                *(key for key in entries if key not in taken),
+                *(key for key in crc32 if key not in moved),
+            ]
+            found += [
+                (folder, key)
+                for key in dict.fromkeys(keys)
+                    if key not in removed
+            ]  # fmt: skip
+        return found
 
     def _unkept_values(
         self, folder: str, info: InfoText
     ) -> tuple[list[str], list[str]]:
-        """Return the keys with a value that the plan does not keep."""
-        raise NotImplementedError
+        """Return the keys of the old INFO.yaml `info` of `folder` whose
+        entry holds a value, and those with a CRC32 value, without the values
+        that stay under their key (`_kept_entries`, `_old_crc32`)."""
+        entries = self._kept_entries.get(folder, {})
+        crc32 = self._old_crc32.get(folder, {})
+        return (
+            [
+                key
+                for key, lines in info.entries.items()
+                    if '\n' in lines
+                    and key not in entries
+            ],
+            [key for key in info.crc32 if key not in crc32],
+        )  # fmt: skip
 
     def _placed_videos(self, folder: str) -> list[str]:
-        """Return the videos of a library folder that stay in the library."""
-        raise NotImplementedError
+        """Return the old path of each placed video of a library folder that
+        stays in the library."""
+        return [
+            path
+            for path, new in zip(self._videos, self.new_folders, strict=True)
+                if new
+                and self._tree.place(path).folder == folder
+        ]  # fmt: skip
 
     def _removed_keys(self, folder: str, info: InfoText) -> frozenset[str]:
         """Return the keys of the old INFO.yaml `info` of `folder` that name
-        a video (`naming_keys`), and each such video leaves through a
-        `remove` rule."""
-        raise NotImplementedError
+        only videos that a `remove` rule takes out (`naming_keys`). A key
+        that names no video is not among them."""
+        removed: set[str] = set()
+        staying: set[str] = set()
+        for path, placement in self._placements.items():
+            if (
+                placement.extension not in VIDEOS
+                or self._tree.place(path).folder != folder
+            ):
+                continue
+            found = removed if placement.kind == 'remove' else staying
+            item = self._old_item(path)
+            for keys in (info.entries, info.crc32):
+                found.update(naming_keys(keys, item))
+        return frozenset(removed - staying)
 
     def given_by(self, path: str) -> dict[str, str]:
         """Return the source of each attribute of one video that an input
@@ -924,53 +929,13 @@ class Carryover:
             return None
         return key if self._takes_alone(path, key, info.crc32) else None
 
-    @cached_property
-    def lost_code_keys(self) -> list[tuple[str, str]]:
-        """The library folder and the key of each episode code in an old
-        INFO.yaml whose entry with a value or whose CRC32 value reaches no
-        new file. The values of a key leave with its videos when each of them
-        leaves the library, and do not count. A CRC32 value under a range key
-        counts too, because no new file takes it."""
-        lost: list[tuple[str, str]] = []
-        for folder, info in self.old_infos.items():
-            kept = self._kept_entries.get(folder, {})
-            keys = [
-                key
-                for key, lines in info.entries.items()
-                    if '\n' in lines
-                    and key_codes(key)
-                    and key not in kept
-                    and self._loses(folder, key, info.entries)
-            ]  # fmt: skip
-            # A rule with kept_entries keeps each CRC32 value of a code key.
-            if folder not in self._kept_infos:
-                keys += [
-                    key
-                    for key in info.crc32
-                        if names_episodes(key)
-                        and self._loses(folder, key, info.crc32)
-                ]  # fmt: skip
-            lost += [(folder, key) for key in dict.fromkeys(keys)]
-        return lost
-
-    def _loses(self, folder: str, key: str, keys: Collection[str]) -> bool:
-        """Return whether the values of `key` of `keys` go to no video: no
-        video takes them alone (`_takes_alone`), and they do not leave the
-        library with each video of the key."""
-        videos = self._code_videos(folder, key, keys)
-        if len(videos) == 1 and self._takes_alone(videos[0], key, keys):
-            return False
-        return not videos or any(
-            self._tree.place(self._targets[path]).folder for path in videos
-        )
-
     def _takes_alone(self, path: str, key: str, keys: Collection[str]) -> bool:
         """Return whether one video takes the values of the code key `key`
-        of `keys`: the plan places it as an episode, its rule and its old
-        name give the same number (`_old_codes`), and no other video answers
+        of `keys`: the plan places it as an episode, its old name and its
+        rule give the same number (`_readings`), and no other video answers
         the key (`_code_videos`)."""
-        episodic = self._placements[path].kind == 'episode'
-        if not episodic or not self._old_codes(path):
+        named, ruled = self._readings(path)
+        if self._placements[path].kind != 'episode' or named != ruled:
             return False
         folder = self._tree.place(path).folder
         return self._code_videos(folder, key, keys) == [path]
@@ -1519,13 +1484,6 @@ class Carryover:
         if pairs or place.sub not in keys or names_episodes(place.sub):
             return pairs
         return [(place.sub, None)]
-
-    def _old_codes(self, path: str) -> list[Code]:
-        """Return the episodes of the old name of a listed video, or none
-        when its rule gives it another number (`_readings`). The old file does
-        not say which of the 2 numbers its keys use."""
-        named, ruled = self._readings(path)
-        return named if named == ruled else []
 
     def _readings(self, path: str) -> tuple[list[Code], list[Code]]:
         """Return the episodes of a listed video by its old name and by its

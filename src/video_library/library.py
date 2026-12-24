@@ -352,8 +352,8 @@ class Library:
         files to the width of the folder. Then one line for the `.nfo` files
         without an XML root element that the plan removes. Then one line
         for the videos whose entry in a new INFO.yaml holds no value, for
-        the episode-code keys that the plan drops, and for the copies that
-        take no value of a wide key. Then
+        the old keys whose values the plan drops, and for the videos that do
+        not take the values of their old key. Then
         one line for the new README.md files with a source that does not
         decode, and one line for those with a source that does not decode
         after its byte order mark."""
@@ -1230,19 +1230,14 @@ class Library:
     @cached_property
     def _valueless_notes(self) -> list[str]:
         """One line with the count of the videos whose entry in a new
-        INFO.yaml holds no value, with the episode-code keys that the plan
-        drops, and with the copies that take no value of a wide key, or no
-        line without such a video or key."""
+        INFO.yaml holds no value, with the old keys whose values the plan
+        drops, and with the videos that do not take the values of their old
+        key, or no line without such a video or key."""
         clauses = []
-        if self._carryover.lost_code_keys:
-            clauses.append(
-                _lost_clause(
-                    self._carryover.lost_code_keys,
-                    self._carryover.code_key_sharers,
-                )
-            )
-        if self._carryover.untaken_keys:
-            clauses.append(_untaken_clause(self._carryover.untaken_keys))
+        if self._carryover.lost_keys:
+            clauses.append(_lost_clause(self._carryover.lost_keys))
+        if self._carryover.refused_keys:
+            clauses.append(_refused_clause(self._carryover.refused_keys))
         if clauses:
             clauses.append(
                 'write each value that a video needs under its file name, and '
@@ -2546,24 +2541,20 @@ def _rootless_note(count: int, empty: int) -> str:
     )
 
 
-def _lost_clause(keys: list[tuple[str, str]], sharers: list[str]) -> str:
-    """Return the clause of the note on the episode-code keys that the plan
-    drops (`Carryover.lost_code_keys`), with the videos that share one of
-    them (`Carryover.code_key_sharers`)."""
-    shared = f', and {_first_names(sharers)} share a key' if sharers else ''
+def _lost_clause(keys: list[tuple[str, str]]) -> str:
+    """Return the clause of the note on the old keys whose values the plan
+    drops (`Carryover.lost_keys`)."""
     return (
-        f'plan drops the entry or the CRC32 value of {_old_keys(keys)}: only '
-        'a placed video that alone has exactly the episodes of a key, in its '
-        f'name and in its rule, takes its values{shared}'
+        f'plan drops the entry or the CRC32 value of {_old_keys(keys)}, which '
+        'no placed video takes'
     )
 
 
 def _old_keys(keys: Iterable[tuple[str, str]]) -> str:
-    """Return the first 3 old keys, each with the INFO.yaml of its library
-    folder (`_first_names`)."""
-    return _first_names(
-        [f'{key} of {Layout.of(folder).info}' for folder, key in keys]
-    )
+    """Return each old key with the INFO.yaml of its library folder,
+    escaped."""
+    names = [f'{key} of {Layout.of(folder).info}' for folder, key in keys]
+    return ', '.join(map(escaped, names))
 
 
 def _first_names(names: list[str]) -> str:
@@ -2583,25 +2574,19 @@ def _valueless_note(count: int) -> str:
     )
 
 
-def _untaken_clause(untaken: dict[tuple[str, str], list[str]]) -> str:
-    """Return the clause of the note on the copies that take no value of a
-    wide key (`Carryover.untaken_keys`)."""
-    copies = sorted({
-        path
-        for paths in untaken.values()
-        for path in paths
-    })  # fmt: skip
-    return (
-        f'no value of {_old_keys(untaken)} goes to {_first_names(copies)}: '
-        'each of them shares an old key with another video or takes another '
-        'number from its rule'
-    )
-
-
 def _refused_clause(refused: dict[tuple[str, str], list[str]]) -> str:
     """Return the clause of the note on the old keys whose values do not go
     to the videos that they held (`Carryover.refused_keys`)."""
-    raise NotImplementedError
+    videos = sorted({
+        path
+        for paths in refused.values()
+        for path in paths
+    })  # fmt: skip
+    return (
+        f'no value of {_old_keys(refused)} goes to {_first_names(videos)}: '
+        'each of them shares an old key with another video or takes another '
+        'number from its rule'
+    )
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:

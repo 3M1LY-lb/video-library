@@ -2268,7 +2268,7 @@ changes no mode and no owner.
   The old name alone gives the entry of a
   video, and a video that does not take that entry takes no wider one.
   A key with a part letter, such as `s01e02a`, is no episode code: its values go
-  to no video, and no message names it.
+  to no video.
   An episode code names exactly its own episodes. `s01e02e03` is the key of a
   video of episodes 2 and 3 and of no other video, and `s01e01e05` does not
   name an episode between 1 and 5. A video takes the entry of its episode code
@@ -2276,6 +2276,11 @@ changes no mode and no owner.
   that the plan keeps or removes counts too, but not a file in a type that the
   tool does not list as a video, such as `.webm`. With 2 or more such videos, no
   video takes the entry or a wider one.
+  In a folder with a video that stays in the library, each value of an old file
+  has 1 end: a video that its key named takes it, `kept_entries` keeps it under
+  its key, each video that the key names leaves through a `remove` rule, or the
+  note on the dropped keys covers the key. The values of a folder that leaves
+  whole, by a rule with `other` or by `remove` rules, end without a line.
   The first key found gives the whole entry: a narrower entry
   replaces a wider one, and the two do not merge. A copy of an episode
   without the key of its file name takes a range key or the key of its folder
@@ -2301,8 +2306,7 @@ changes no mode and no owner.
   episode code, carries with the `crc32_verified` date of its old
   file. A value under an episode code goes only to the 1 video that has
   exactly the episodes of the key, as an entry does. A value under a range key
-  or the key of a folder goes to no placed video. The note on the dropped keys
-  includes such a range key, and no message names the key of the folder. A
+  or the key of a folder goes to no placed video. A
   value under a key of `kept_entries` stays under that key, also when a placed
   video has the episodes of the key.
   Beside a carried value, and when its kept values come with two or
@@ -2843,13 +2847,11 @@ keeps its extension
 note: plan removes <count> .nfo files without an XML root element
 (<count> empty): a damaged file looks the same; see the remove rows
 note: plan writes an INFO.yaml entry without a value for <count> videos; plan
-drops the entry or the CRC32 value of <key> of <INFO.yaml>: only a placed
-video that alone has exactly the episodes of a key, in its name and in its
-rule, takes its values, and <paths> share a key; no value of <key> of
-<INFO.yaml> goes to <paths>: each of them shares an old key with another video
-or takes another number from its rule; write each value that a video needs
-under its file name, and take each of these keys out of the old file and its
-copy, then scan the drive again
+drops the entry or the CRC32 value of <key> of <INFO.yaml>, which no placed
+video takes; no value of <key> of <INFO.yaml> goes to <paths>: each of them
+shares an old key with another video or takes another number from its rule;
+write each value that a video needs under its file name, and take each of these
+keys out of the old file and its copy, then scan the drive again
 note: the source of <count> README.md files holds bytes that do not decode,
 such as <old path>: set encoding = 'cp437' or 'cp1252' in the readme rule of
 the source
@@ -2913,19 +2915,15 @@ mark that does not decode, such as <old path>
   names. A video that a rule keeps does not count. A copy that stays under
   a kept range key does not count. A video whose old entry the plan carries
   into the new `INFO.yaml` as it stands does not count, also when that
-  entry holds no value. The part from `plan drops` names the old keys with
-  the form of an episode code, such as `s01e02`, whose entry or CRC32 value no
-  new `INFO.yaml` holds. An entry without a value does not count, and neither
-  does a key whose videos all leave the library with the plan. The paths are
-  the videos that share such a key, when 2 or more do. The part from `no value
-  of` names each range key or folder key whose values 1 or more copies do not
-  take, because the old file does not say which video the key names, and it
-  names those copies. It also names such a key of a placed video that shares
-  its episode-code key with another video, and names that video. A range key
-  of a video whose rule gives it another number than its name does is such a
-  key too. Each list
-  shows its first 3 names, then the count of the others. Each part stands
-  without the other ones when only its case occurs.
+  entry holds no value. The part from `plan drops` names each other old
+  key with an entry or a CRC32 value that no new `INFO.yaml` holds. An entry
+  without a value does not count, and neither does a key when a `remove` rule
+  takes out each video that the key names. The
+  part from `no value of` names each old key that held a placed video and whose
+  values do not go to that video, and it names those videos: the first 3, then
+  the count of the others. Another video can take the values of such a key. No
+  key stands in both parts. Each part stands without the other one when only its
+  case occurs.
 - The fourteenth note is 1 line in all with the count of the new `README.md`
   files whose text copy holds a byte that does not decode, and with the old
   path of the first such copy. The `README.md` holds U+FFFD there. The key
