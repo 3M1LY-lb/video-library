@@ -1456,6 +1456,29 @@ class PlanCommandTests(TestCase):
 
                 t.assertEqual(ret.returncode, 0, ret.stdout)
 
+    def test_plan_crc32_double_path(t) -> None:
+        header = t.inputs['crc32'].read_text()
+        episode = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+        mismatch = f'{episode}\t10\t0\t1\tmismatch\n'
+
+        # Two cycles, because the way out changes the table.
+        t.inputs['crc32'].write_text(
+            f'{header}{mismatch}{episode}\t10\t0\t0\tok\n'
+        )
+        stopped = run(*t.plan_arguments)
+
+        t.assertEqual(stopped.returncode, 1, stopped.stderr)
+        t.assertEqual(
+            stopped.stdout,
+            f'plan stopped: the crc32 file names a path twice: {episode}; '
+            'keep 1 of line 2 and line 3\n',
+        )
+
+        t.inputs['crc32'].write_text(f'{header}{mismatch}')
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+
     def test_plan_episode_thumb(t) -> None:
         old = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP'
         advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-www.x.example'

@@ -86,6 +86,16 @@ class Crc32Table:
         return header_fault('crc32', self._lines, _CRC32_COLUMNS)
 
     @cached_property
+    def _double_path_fault(self) -> str:
+        """The stop text of a path that more than 1 row names, or empty."""
+        raise NotImplementedError
+
+    @cached_property
+    def _paths_by_line(self) -> dict[int, str]:
+        """The path of each row, by line number."""
+        raise NotImplementedError
+
+    @cached_property
     def _fields(self) -> dict[int, list[str]]:
         """The fields of each row, by line number. An empty line is no row."""
         return row_fields(self._lines)

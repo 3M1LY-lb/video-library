@@ -95,6 +95,7 @@ class Crc32TableTests(TestCase):
             t.assertEqual(ret, 'header fault')
 
         t.crc32_table._header_fault = ''
+        t.crc32_table._double_path_fault = ''
         row = ['a', '1', '0', '0', 'ok']
         for label, fields, expected in (
             (
@@ -124,6 +125,31 @@ class Crc32TableTests(TestCase):
                 ret = t.crc32_table._fault
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('gives the fault of a double path last'):
+            t.crc32_table.__dict__.pop('_fault', None)
+            t.crc32_table._fields = {2: row, 3: row}
+            t.crc32_table._double_path_fault = 'double path'
+
+            ret = t.crc32_table._fault
+
+            t.assertEqual(ret, 'double path')
+
+    @patch(f'{SRC}.double_path_fault', autospec=True)
+    def test__double_path_fault(t, double_path_fault: Mock) -> None:
+        t.crc32_table._paths_by_line = {2: 'a', 4: 'b'}
+
+        ret = t.crc32_table._double_path_fault
+
+        t.assertEqual(ret, double_path_fault.return_value)
+        double_path_fault.assert_called_once_with('crc32', {2: 'a', 4: 'b'})
+
+    def test__paths_by_line(t) -> None:
+        t.crc32_table._fields = {2: ['a', '1'], 4: ['b', '1']}
+
+        ret = t.crc32_table._paths_by_line
+
+        t.assertEqual(ret, {2: 'a', 4: 'b'})
 
     @patch(f'{SRC}.header_fault', autospec=True)
     def test__header_fault(t, header_fault: Mock) -> None:
