@@ -290,7 +290,8 @@ video-library check --listing listing.tsv --plan out/plan.tsv \
   it, so their pass does not cover these videos: do not apply a plan that
   `check --library` refuses.
 
-A line that starts with `note:` names a test that `check` cannot run. A
+A line that starts with `note:` names a test that `check` cannot run, or
+gives the count of the videos that it reads and counts from `--library`. A
 note does not change the exit code. Each other line before the result
 is one problem. The result is `check passed: <n> rows`,
 `check failed: <n> problems`, or `check stopped: <reason>`.

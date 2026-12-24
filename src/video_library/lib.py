@@ -18,6 +18,7 @@ from .health import Crc32Table, DamageRecord
 from .identity import known_root
 from .library import Library
 from .listing import DriveListing, Listing
+from .paths import read_path
 from .plan_rows import PlanRows, table_rows
 from .reading import DriveScan, RootFolder
 from .records import page
@@ -233,7 +234,8 @@ def check_plan(
         The listing reader refuses the listing, `SaveFile` refuses the save
         file, a table or the catalog is not UTF-8, `Catalog` refuses the TOML
         text or a table of the catalog, `resolve_preview` refuses `preview`, or
-        the save file of `library` cannot be read or is not valid.
+        the save file of `library` cannot be read, is not valid, or lists
+        no file below `shows/` or `movies/`.
     """
     if plan.is_dir():
         raise IsADirectoryError(
@@ -265,12 +267,18 @@ def _read_library(library: SaveFile) -> None:
     Raises
     ------
     ValueError
-        The save file cannot be read, or `SaveFile` refuses it.
+        The save file cannot be read, `SaveFile` refuses it, or it lists
+        no file below `shows/` or `movies/`.
     """
     try:
-        _ = library.files
+        files = library.files
     except (OSError, ValueError) as error:
         raise ValueError(f'--library: {error}') from error
+    if not any(read_path(listed.path.casefold()).top for listed in files):
+        raise ValueError(
+            f'--library: no file below shows/ or movies/: {library.name}; '
+            'make the save file from the folder that holds shows/ and movies/'
+        )
 
 
 def import_listing(listing: Path, batch: Path) -> SaveFile:

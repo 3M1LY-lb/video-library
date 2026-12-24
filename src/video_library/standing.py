@@ -4,7 +4,7 @@ from functools import cached_property
 
 from .library import folders_of
 from .listing import DriveListing
-from .paths import read_path
+from .paths import is_video, read_path
 from .plan_rows import PlanRows
 
 
@@ -54,13 +54,17 @@ class Standing:
     @property
     def videos(self) -> list[str]:
         """The path of each video below `shows/` or `movies/`."""
-        raise NotImplementedError
+        return [
+            path
+            for path in self._files
+                if is_video(path) and read_path(path.casefold()).side
+        ]  # fmt: skip
 
     def holds(self, path: str) -> bool:
         """Return whether the library lists `path`, with case ignored."""
         return path.casefold() in map(str.casefold, self._files)
 
-    @property
+    @cached_property
     def _files(self) -> list[str]:
         """The path of each file of the library."""
         return [listed.path for listed in self._library.files]

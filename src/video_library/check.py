@@ -48,6 +48,7 @@ from .paths import (
     collection_folders,
     collections_of,
     in_removed,
+    is_video,
     nomedia_extras,
     read_path,
     single_film_folders,
@@ -1223,10 +1224,10 @@ class PlanCheck:
 
     @property
     def notes(self) -> list[str]:
-        """Each test that the check skips, and the folders that the second
-        preview folder covers, as one line of text each. A note does not
-        refuse the plan."""
-        return self._cover_notes + self._catalog_notes
+        """Each test that the check skips, the folders that the second
+        preview folder covers, and the count of the library videos, as one
+        line of text each. A note does not refuse the plan."""
+        return self._cover_notes + self._catalog_notes + self._library_notes
 
     @property
     def _cover_notes(self) -> list[str]:
@@ -1255,6 +1256,19 @@ class PlanCheck:
                 'note: no catalog: INFO.yaml entry of kept videos not tested'
             ]
         return []
+
+    @property
+    def _library_notes(self) -> list[str]:
+        """The count of the videos below `shows/` or `movies/` in the save
+        file, and of the videos of them that the plan leaves in its
+        folders."""
+        if self._standing is None:
+            return []
+        read = counted(len(self._standing.videos), 'video')
+        beside = sum(map(is_video, self._standing.paths))
+        return [
+            f'note: --library: {read} read, {beside} counted beside the plan'
+        ]
 
     @cached_property
     def _folders_without_info(self) -> list[str]:
