@@ -26,8 +26,7 @@ class PlanAdditionTests(TestCase):
     def setUp(t) -> None:
         targets = (
             'Library', 'Catalog', 'StreamTable', 'DamageRecord', 'Crc32Table',
-            '_write_plan', 'realpath', 'lexists', 'rmtree', 'Listing',
-            'escaped', 'mkdir',
+            '_write_plan', 'realpath', 'lexists', 'Listing', 'escaped',
         )  # fmt: skip
         for target in targets:
             patcher = patch(f'{SRC}.{target}', autospec=True)
@@ -65,7 +64,6 @@ class PlanAdditionTests(TestCase):
                 ['path\tsize\texpected\tactual\tresult'],
                 Path('out/crc32.tsv'),
             )
-            t.mkdir.assert_called_once_with(Path('out'))
             t._write_plan.assert_called_once_with(
                 t.Library.return_value,
                 Path('out'),
@@ -73,6 +71,7 @@ class PlanAdditionTests(TestCase):
                     'listing.tsv': 'd\t0\tin/f1\nf\t10\tin/f1/f1.mkv\n',
                     'catalog.toml': 'k',
                 },
+                new=True,
             )
 
         for label, out in (
@@ -99,7 +98,7 @@ class PlanAdditionTests(TestCase):
 
         with t.subTest('refuses an --out that exists'):
             t.Library.reset_mock()
-            t.mkdir.reset_mock()
+            t._write_plan.reset_mock()
             t.escaped.reset_mock()
             t.lexists.return_value = True
 
@@ -112,25 +111,7 @@ class PlanAdditionTests(TestCase):
             )
             t.escaped.assert_called_once_with('out')
             t.Library.assert_not_called()
-            t.mkdir.assert_not_called()
-            t.lexists.return_value = False
-
-        for label, stop in (
-            ('removes the folder after an OSError', OSError('full')),
-            ('removes the folder after a ValueError', ValueError('x')),
-            ('removes the folder after an interrupt', KeyboardInterrupt()),
-        ):
-            with t.subTest(label):
-                t.rmtree.reset_mock()
-                t._write_plan.side_effect = stop
-
-                with t.assertRaises(type(stop)):
-                    plan_addition(t.addition, Path('out'))
-
-                t.rmtree.assert_called_once_with(
-                    Path('out'), ignore_errors=True
-                )
-                t._write_plan.side_effect = None
+            t._write_plan.assert_not_called()
 
 
 class WritePlanTests(TestCase):
@@ -207,6 +188,7 @@ class WritePlanTests(TestCase):
                 'DISAGREEMENTS.txt': t.disagreements_text.return_value,
             },
             preview=sentinel.created,
+            new=False,
         )
         t.rulings_text.assert_called_once_with(
             sentinel.rulings, sentinel.ruled

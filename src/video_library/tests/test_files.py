@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, Mock, call, patch
 from video_library.files import (
     BadFile,
     LimitError,
+    PlanFolder,
     TextCopies,
     _check_inside,
     catalog_text,
@@ -420,6 +421,108 @@ class FolderBelowTests(TestCase):
                     f'path leaves the root: <{path}>; a path below the root',
                 )
                 t.assertEqual(os.mock_calls, [])
+
+
+class PlanFolderTests(TestCase):
+    """Unit tests for video_library.files.PlanFolder."""
+
+    def setUp(t) -> None:
+        t.path = MagicMock(spec=Path)
+        t.plan_folder = PlanFolder(t.path)
+
+    @patch(f'{SRC}.shutil', autospec=True)
+    @patch(f'{SRC}._check_inside', autospec=True)
+    @patch.object(PlanFolder, '_fill', autospec=True)
+    def test_write(
+        t, _fill: MagicMock, _check_inside: MagicMock, shutil: Mock
+    ) -> None:
+        files, preview = {'plan.tsv': 'a'}, {'x/INFO.yaml': 'b'}
+        with t.subTest('default parameters'):
+            t.plan_folder.write(files, preview)
+
+            t.assertEqual(
+                _check_inside.mock_calls,
+                [call('plan.tsv', 'plan'), call('x/INFO.yaml', 'plan')],
+            )
+            t.path.mkdir.assert_called_once_with(exist_ok=True)
+            _fill.assert_called_once_with(t.plan_folder, files, preview)
+
+        with t.subTest('refuses a folder that exists with new'):
+            t.path.reset_mock()
+
+            t.plan_folder.write(files, preview, new=True)
+
+            t.path.mkdir.assert_called_once_with(exist_ok=False)
+
+        with t.subTest('makes no folder for a path that leaves it'):
+            t.path.reset_mock()
+            _check_inside.side_effect = ValueError('x')
+
+            with t.assertRaises(ValueError):
+                t.plan_folder.write(files, preview)
+
+            t.path.mkdir.assert_not_called()
+            _check_inside.side_effect = None
+
+        for label, stop in (
+            ('removes a new folder after an OSError', OSError('full')),
+            ('removes a new folder after a ValueError', ValueError('x')),
+            ('removes a new folder after an interrupt', KeyboardInterrupt()),
+        ):
+            with t.subTest(label):
+                shutil.reset_mock()
+                _fill.side_effect = stop
+
+                with t.assertRaises(type(stop)):
+                    t.plan_folder.write(files, preview, new=True)
+
+                shutil.rmtree.assert_called_once_with(
+                    t.path, ignore_errors=True
+                )
+
+        with t.subTest('keeps the folder after a stop without new'):
+            shutil.reset_mock()
+
+            with t.assertRaises(KeyboardInterrupt):
+                t.plan_folder.write(files, preview)
+
+            shutil.rmtree.assert_not_called()
+
+    @patch(f'{SRC}.escaped', autospec=True, return_value='<plan>')
+    @patch(f'{SRC}._open_folder', autospec=True)
+    @patch.object(PlanFolder, '_write', autospec=True)
+    @patch.object(PlanFolder, '_check_folders', autospec=True)
+    def test__fill(
+        t,
+        _check_folders: MagicMock,
+        _write: MagicMock,
+        _open_folder: MagicMock,
+        escaped: MagicMock,
+    ) -> None:
+        _open_folder.return_value.__enter__.return_value = 3
+        steps = Mock(spec=['_check_folders', '_write'])
+        steps.attach_mock(_check_folders, '_check_folders')
+        steps.attach_mock(_write, '_write')
+        files, preview = {'plan.tsv': 'a'}, {'x/INFO.yaml': 'b'}
+        with t.subTest('tests the folders before the write'):
+            t.plan_folder._fill(files, preview)
+
+            _open_folder.assert_called_once_with(t.path)
+            t.assertEqual(
+                steps.mock_calls,
+                [
+                    call._check_folders(t.plan_folder, 3, preview),
+                    call._write(t.plan_folder, 3, files, preview),
+                ],
+            )
+
+        with t.subTest('names the plan folder in the stop of a refusal'):
+            _write.side_effect = BadFile('x')
+
+            with t.assertRaises(BadFile) as caught:
+                t.plan_folder._fill(files, preview)
+
+            t.assertEqual(str(caught.exception), 'bad plan folder <plan>: x')
 
 
 class CheckInsideTests(TestCase):

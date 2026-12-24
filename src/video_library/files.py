@@ -338,11 +338,29 @@ class PlanFolder:
     def __init__(self, path: Path) -> None:
         self._path = path
 
-    def write(self, files: dict[str, str], preview: dict[str, str]) -> None:
+    def write(
+        self,
+        files: dict[str, str],
+        preview: dict[str, str],
+        new: bool = False,
+    ) -> None:
         """Write the plan files and replace the preview tree.
+
+        Parameters
+        ----------
+        files
+            The text of each plan file by its path below the plan folder.
+        preview
+            The text of each preview file by its path below `preview`.
+        new
+            Whether the plan folder must not exist yet. A failed write then
+            removes the folder. By default the write also takes a folder
+            that exists.
 
         Raises
         ------
+        FileExistsError
+            `new` is true, and the plan folder exists.
         ValueError
             A path leaves the plan folder, or a folder of the preview tree
             is a link or lies on another device than the plan folder. The
@@ -350,7 +368,17 @@ class PlanFolder:
         """
         for path in [*files, *preview]:
             _check_inside(path, 'plan')
-        self._path.mkdir(exist_ok=True)
+        self._path.mkdir(exist_ok=not new)
+        try:
+            self._fill(files, preview)
+        except BaseException:
+            if new:
+                shutil.rmtree(self._path, ignore_errors=True)
+            raise
+
+    def _fill(self, files: dict[str, str], preview: dict[str, str]) -> None:
+        """Write the plan files and the preview tree into the plan folder.
+        The stop of a refusal names the folder."""
         try:
             with _open_folder(self._path) as root:
                 self._check_folders(root, preview)

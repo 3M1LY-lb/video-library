@@ -1,10 +1,8 @@
 """The functions of the tool: write a plan, and check a plan."""
 
 from importlib.resources import files
-from os import mkdir
 from os.path import lexists, realpath
 from pathlib import Path
-from shutil import rmtree
 
 from .addition import Addition
 from .apply import DriveRun
@@ -90,10 +88,12 @@ def _listed(listing: Path | SaveFile) -> DriveListing:
     return Listing(table_lines(listing))
 
 
-def _write_plan(library: Library, out: Path, inputs: dict[str, str]) -> None:
+def _write_plan(
+    library: Library, out: Path, inputs: dict[str, str], new: bool = False
+) -> None:
     """Write the plan files of `library`, the text of each input file of
     `inputs` by its name, and the preview tree into the plan folder
-    `out`."""
+    `out`, which must not exist yet when `new` is true."""
     PlanFolder(out).write(
         {
             'plan.tsv': plan_table(library.rows),
@@ -108,6 +108,7 @@ def _write_plan(library: Library, out: Path, inputs: dict[str, str]) -> None:
             **inputs,
         },
         preview=library.created,
+        new=new,
     )
 
 
@@ -164,12 +165,7 @@ def plan_addition(addition: Addition, out: Path) -> Library:
         'listing.tsv': ''.join(f'{line}\n' for line in addition.listing),
         'catalog.toml': addition.catalog,
     }
-    mkdir(out)
-    try:
-        _write_plan(library, out, inputs)
-    except BaseException:
-        rmtree(out, ignore_errors=True)
-        raise
+    _write_plan(library, out, inputs, new=True)
     return library
 
 
