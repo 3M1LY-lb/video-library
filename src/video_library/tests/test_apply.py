@@ -494,24 +494,27 @@ class DriveRunTests(TestCase):
                 ret = t.drive_run._refusal(row)
                 t.assertEqual(ret, expected)
 
-    @patch.object(apply.DriveRun, '_inside', autospec=True)
-    def test__root_refusal(t, inside: MagicMock) -> None:
-        for name, row, answers, expected in (
-            ('refuses an old path that leaves the root', MOVE, [False],
-             'path leaves the root: old/moved.mkv'),
-            ('refuses a new path that leaves the root', MOVE,
-             [True, False], 'path leaves the root: new/moved.mkv'),
-            ('passes a move inside the root', MOVE, [True, True], ''),
-            ('tests the one path of a create row', CREATED, [True], ''),
+    def test__root_refusal(t) -> None:
+        refusal = t.drive_run._drive.refusal
+        old, new = call('old/moved.mkv'), call('new/moved.mkv')
+        for name, row, answers, expected, calls in (
+            ('takes the refusal of the old path', MOVE, ['old refusal'],
+             'old refusal', [old]),
+            ('takes the refusal of the new path', MOVE, ['', 'new refusal'],
+             'new refusal', [old, new]),
+            ('passes a move that the drive takes', MOVE, ['', ''], '',
+             [old, new]),
+            ('tests the one path of a create row', CREATED, [''], '',
+             [call('new/INFO.yaml')]),
         ):  # fmt: skip
             with t.subTest(name):
-                inside.reset_mock()
-                inside.side_effect = answers
+                refusal.reset_mock()
+                refusal.side_effect = answers
 
                 ret = t.drive_run._root_refusal(row)
 
                 t.assertEqual(ret, expected)
-                t.assertEqual(inside.call_count, len(answers))
+                t.assertEqual(refusal.mock_calls, calls)
 
     @patch.object(apply.DriveRun, '_path', autospec=True)
     @patch.object(apply.DriveRun, '_deleted', autospec=True)

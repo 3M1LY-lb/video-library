@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
+from tests.integration.test_files import other_device
 from video_library.apply import DriveRun, Row, RunStopped
 from video_library.drive import Drive
 from video_library.journal import Journal, JournalError
@@ -202,6 +203,22 @@ def on_other_device(folder: Path) -> AbstractContextManager[object]:
     return patch.object(os, 'stat', autospec=True, side_effect=stand_in)
 
 
+def folder_link(folder: str) -> str:
+    """Return the refusal of a path below a linked `folder`."""
+    return (
+        f'folder {folder} is a symbolic link; put the folder itself in place '
+        'of the link, then run the command again'
+    )
+
+
+def path_link(path: str) -> str:
+    """Return the refusal of a link at `path`."""
+    return (
+        f'path {path} is a symbolic link; put the file or the folder itself '
+        'in place of the link, then run the command again'
+    )
+
+
 def entry_line(state: str, row: Row) -> str:
     """Return the journal line of one entry."""
     return f'{state}\t{row.action}\t{row.old}\t{row.new}\n'
@@ -304,6 +321,21 @@ class DriveRunTests(TestCase):
         )
         t.assertEqual(snapshot(t.base), before)
 
+    def assert_refused(t, row: Row, line: str) -> None:
+        """Assert that preflight, a dry run and a real run of `row` each
+        refuse it with `line` and change nothing."""
+        before = tree(t.base)
+        run = t.make([row])
+
+        failures = run.failures
+        t.assertEqual(failures, [line])
+
+        for real in (False, True):
+            with t.assertRaises(RunStopped) as caught:
+                list(run.apply(real=real))
+            t.assertEqual(str(caught.exception), line)
+        t.assertEqual(tree(t.base), before)
+
     def test_step_count(t) -> None:
         with t.subTest('counts every step of a full run'):
             ret = t.drive_run.step_count
@@ -340,7 +372,10 @@ class DriveRunTests(TestCase):
                     'size 6, listing says 4: Old/a.mkv',
                     'new path exists: shows/x/x.s01e01.en.srt',
                     'old path missing: Old/gone.mkv',
-                    'path leaves the root: ../outside.mkv',
+                    (
+                        'path leaves the root: ../outside.mkv; a path below '
+                        'the root, then run the command again'
+                    ),
                     (
                         'row has an open ruling: Old/a.srt; '
                         "ruling 'case' is open in the plan"
@@ -450,7 +485,15 @@ class DriveRunTests(TestCase):
 
             ret = t.make([*ROWS, outside]).failures
 
-            t.assertEqual(ret, ['path leaves the root: ../outside.mkv'])
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'path leaves the root: ../outside.mkv; a path below '
+                        'the root, then run the command again'
+                    )
+                ],
+            )
 
         with t.subTest('a scoped preflight tests the kept files of its scope'):
             gone = [
@@ -944,52 +987,81 @@ class DriveRunTests(TestCase):
         t.assertEqual(moved.read_bytes(), b'grown')
 
     def test_apply_link_inside_root(t) -> None:
-        # No rule for a link below the root: a later change refuses each move.
-        new = t.root / 'shows/x/x.mkv'
-        for name, link, target, old, held, arrives_as_link in (
-            ('takes the file out of the folder behind a linked old folder',
-             'Linked', 'Old', 'Linked/a.mkv',
-             ['a.srt', 'junk.nfo'], False),
-            ('puts the file into the folder behind a linked new folder',
-             'shows/x', '../Old', 'Bad/bad.mkv',
-             ['a.mkv', 'a.srt', 'junk.nfo', 'x.mkv'], False),
-            ('moves a link at the old path, and its target stays',
-             'Old/link.mkv', 'a.mkv', 'Old/link.mkv',
-             ['a.mkv', 'a.srt', 'junk.nfo'], True),
+        for name, link, target, row, line in (
+            ('a move from a linked folder', 'Linked', 'Old',
+             Row('move', 'Linked/a.mkv', 'shows/x/x.mkv', ''),
+             folder_link('Linked')),
+            ('a move into a linked folder', 'shows/x', '../Old',
+             Row('move', 'Bad/bad.mkv', 'shows/x/x.mkv', ''),
+             folder_link('shows/x')),
+            ('a move of a link', 'Old/link.mkv', 'a.mkv',
+             Row('move', 'Old/link.mkv', 'shows/x/x.mkv', ''),
+             path_link('Old/link.mkv')),
+            ('a new file in a linked folder', 'shows', 'Old', ROWS[4],
+             folder_link('shows')),
+            ('a removal of a folder in a linked folder', 'Linked', 'Old',
+             Row('rmdir', 'Linked/Empty', '', ''), folder_link('Linked')),
+            ('a removal of a link to a folder', 'Linked', 'Old',
+             Row('rmdir', 'Linked', '', ''), path_link('Linked')),
         ):  # fmt: skip
             with t.subTest(name):
                 t.reset()
+                (t.root / 'Old/Empty').mkdir()
                 (t.root / link).parent.mkdir(exist_ok=True)
                 (t.root / link).symlink_to(target)
-                t.sizes[old] = (t.root / old).stat().st_size
-                run = t.make([Row('move', old, 'shows/x/x.mkv', '')])
-                failures = run.failures
+                t.sizes.setdefault(row.old, 4)
 
-                ret = list(run.apply(real=True))
+                t.assert_refused(row, line)
 
-                t.assertEqual(failures, [])
-                t.assertEqual(ret, [f'move: {old} -> shows/x/x.mkv'])
-                t.assertEqual(tree(t.root / 'Old'), held)
-                t.assertTrue(os.path.lexists(new))
-                t.assertEqual(new.is_symlink(), arrives_as_link)
+    def test_apply_dry_run_linked_new_folder(t) -> None:
+        other = t.root / 'movies/other'
+        for row in (
+            Row('move', 'Old/a.mkv', 'movies/new/a.mkv', ''),
+            Row('create', '', 'movies/new/INFO.yaml', ''),
+        ):
+            with t.subTest(row.action):
+                t.reset()
+                other.mkdir(parents=True)
+                (t.root / 'movies/new').symlink_to(other)
+                run = t.make([row])
+                lines: list[str] = []
+
+                with t.assertRaises(RunStopped) as caught:
+                    lines.extend(run.apply(real=False))
+
+                t.assertEqual(str(caught.exception), folder_link('movies/new'))
+                t.assertEqual(lines, [])
+                t.assertEqual(tree(other), [])
+
+    def test_apply_unreadable_folder(t) -> None:
+        (t.root / 'Old').chmod(0o311)
+        t.addCleanup((t.root / 'Old').chmod, 0o755)
+        t.assert_refused(
+            ROWS[0],
+            'folder Old does not open: Permission denied; give the folder '
+            'read permission, then run the command again',
+        )
 
     def test_apply_link_without_target(t) -> None:
-        # Preflight does not name a link without a target: a later change does.
         new = t.root / 'shows/x/x.s01e01.mkv'
         new.parent.mkdir(parents=True)
         new.symlink_to('nowhere')
-        run = t.make(ROWS[:1])
-        failures = run.failures
-
-        with t.assertRaises(RunStopped) as caught:
-            list(run.apply(real=True))
-
-        t.assertEqual(failures, [])
-        t.assertEqual(
-            str(caught.exception), 'new path exists: shows/x/x.s01e01.mkv'
-        )
-        t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'aaaa')
+        t.assert_refused(ROWS[0], path_link('shows/x/x.s01e01.mkv'))
         t.assertEqual(new.readlink(), Path('nowhere'))
+
+    def test_apply_other_device(t) -> None:
+        line = (
+            'other device: Old; put the folder on the device of the folder '
+            'above it, then run the command again'
+        )
+        for name, row in (
+            ('a move from the folder', ROWS[0]),
+            ('a move into the folder',
+             Row('move', 'Bad/bad.mkv', 'Old/x.mkv', '')),
+            ('a new file in the folder', Row('create', '', 'Old/x.yaml', '')),
+        ):  # fmt: skip
+            with t.subTest(name), other_device(t.root / 'Old'):
+                t.assert_refused(row, line)
 
     def test_apply_folder_swap(t) -> None:
         # The step does not test its folder again: a later change refuses it.
@@ -1154,9 +1226,7 @@ class DriveRunTests(TestCase):
         with t.assertRaises(RunStopped) as caught:
             list(run.apply(real=False))
 
-        t.assertEqual(
-            str(caught.exception), 'path leaves the root: shows/x/INFO.yaml'
-        )
+        t.assertEqual(str(caught.exception), folder_link('shows'))
 
     def test_apply_scope(t) -> None:
         rows = [*ROWS, Row('move', 'Old/junk.nfo', 'movies/m/m.nfo', '')]
@@ -1423,93 +1493,34 @@ class DriveRunTests(TestCase):
                 t.assertEqual(str(caught.exception), line)
                 t.assertEqual(snapshot(t.base), before)
 
-    def test_undo_link_inside_root(t) -> None:
-        # No rule for a link below the root: a later change refuses each step.
-        rows = [
-            Row('create', '', 'shows/x/INFO.yaml', ''),
-            Row('move', 'Bad/bad.mkv', 'shows/x/x.mkv', ''),
-            Row('rmdir', 'shows/Empty', '', ''),
-        ]
-        files = ['a.mkv', 'a.srt', 'junk.nfo']
-        for name, row, line, held, undo_lines in (
-            ('a new file and its folder', rows[0],
-             'create: shows/x/INFO.yaml',
-             ['Empty/', *files, 'x/', 'x/INFO.yaml'],
-             ['remove new file: shows/x/INFO.yaml',
-              'remove new folder: shows/x']),
-            ('a moved file and its folder', rows[1],
-             'move: Bad/bad.mkv -> shows/x/x.mkv',
-             ['Empty/', *files, 'x/', 'x/x.mkv'],
-             ['move back: shows/x/x.mkv -> Bad/bad.mkv',
-              'remove new folder: shows/x']),
-            ('a removed folder', rows[2],
-             'removed folder: shows/Empty', files,
-             ['make folder: shows/Empty']),
-        ):  # fmt: skip
+    def test_undo_link_swap(t) -> None:
+        for name, target in (
+            ('a link to a folder outside the root', 'outside'),
+            ('a link to a folder inside the root', 'root/inside'),
+        ):
             with t.subTest(name):
                 t.reset()
-                (t.root / 'Old/Empty').mkdir()
-                (t.root / 'shows').symlink_to('Old')
-                before = snapshot(t.root)
-                failures = t.make([row]).failures
+                list(t.drive_run.apply(real=True))
+                behind = t.base / target
+                old_folder = Row('rmdir', 'Old', '', '')
+                swap = swap_after(
+                    'undone', old_folder, t.root / 'shows/x', behind
+                )
 
-                # The undo needs the run that comes before it.
-                applied = list(t.make([row]).apply(real=True))
-                t.assertEqual(failures, [])
-                t.assertEqual(applied, [line])
-                t.assertEqual(tree(t.root / 'Old'), held)
+                with (
+                    patch.object(
+                        Journal, 'record', autospec=True, side_effect=swap
+                    ),
+                    t.assertRaises(RunStopped) as caught,
+                ):
+                    list(t.make(ROWS).undo(real=True))
 
-                undone = list(t.make([row]).undo(real=True))
-                t.assertEqual(undone, undo_lines)
-                t.assertEqual(snapshot(t.root), before)
-
-        with t.subTest('a move back makes its missing old folder'):
-            t.reset()
-            (t.root / 'shows').symlink_to('Old')
-            (t.root / 'Old/Gone').mkdir()
-            (t.root / 'Old/a.mkv').rename(t.root / 'Old/Gone/a.mkv')
-            t.sizes['shows/Gone/a.mkv'] = 4
-            row = Row('move', 'shows/Gone/a.mkv', 'a.mkv', '')
-            list(t.make([row]).apply(real=True))
-            (t.root / 'Old/Gone').rmdir()
-
-            ret = list(t.make([row]).undo(real=True))
-
-            t.assertEqual(ret, ['move back: a.mkv -> shows/Gone/a.mkv'])
-            t.assertEqual(tree(t.root / 'Old/Gone'), ['a.mkv'])
-
-        with t.subTest('a rerun removes a partly written file'):
-            t.reset()
-            (t.root / 'shows').symlink_to('Old')
-            (t.root / 'Old/x').mkdir()
-            partial = t.root / 'Old/x/.INFO.yaml.video-library-partial'
-            partial.write_bytes(b'fil')
-            t.paths['journal'].write_text(entry_line('start', rows[0]))
-
-            ret = list(t.make(rows[:1]).apply(real=True))
-
-            t.assertEqual(ret, ['create: shows/x/INFO.yaml'])
-            t.assertEqual(tree(t.root / 'Old/x'), ['INFO.yaml'])
-
-    def test_undo_link_swap(t) -> None:
-        list(t.make(ROWS).apply(real=True))
-        outside = t.base / 'outside'
-        old_folder = Row('rmdir', 'Old', '', '')
-        swap = swap_after('undone', old_folder, t.root / 'shows/x', outside)
-
-        with (
-            patch.object(Journal, 'record', autospec=True, side_effect=swap),
-            t.assertRaises(RunStopped) as caught,
-        ):
-            list(t.make(ROWS).undo(real=True))
-
-        t.assertEqual(
-            str(caught.exception), 'path leaves the root: shows/x/INFO.yaml'
-        )
-        t.assertEqual(
-            tree(outside), ['INFO.yaml', 'x.s01e01.en.srt', 'x.s01e01.mkv']
-        )
-        t.assertTrue((t.root / 'Old').is_dir())
+                t.assertEqual(str(caught.exception), folder_link('shows/x'))
+                t.assertEqual(
+                    tree(behind),
+                    ['INFO.yaml', 'x.s01e01.en.srt', 'x.s01e01.mkv'],
+                )
+                t.assertTrue((t.root / 'Old').is_dir())
 
     def test_undo_folder_swap(t) -> None:
         # The step does not test its folder again: a later change refuses it.
@@ -1783,7 +1794,10 @@ class DriveRunTests(TestCase):
                         'fails: row has an open ruling: Old/a.mkv; '
                         "ruling 'case' is open in the plan"
                     ),
-                    'fails: path leaves the root: ../outside.mkv',
+                    (
+                        'fails: path leaves the root: ../outside.mkv; a path '
+                        'below the root, then run the command again'
+                    ),
                 ],
             )
             t.assertEqual(len(run.delete_failures), 4)
@@ -1833,17 +1847,19 @@ class DriveRunTests(TestCase):
             t.assertEqual(snapshot(t.base), before)
 
     def test_delete_link_inside_root(t) -> None:
-        # No rule for a link below the root: a later change refuses it.
         (t.root / 'Linked').symlink_to('Old')
         t.sizes['Linked/a.mkv'] = 4
         run = t.make([Row('delete', 'Linked/a.mkv', '', '')])
-        failures = run.delete_failures
+        deletions = run.deletions
 
-        ret = list(run.delete())
+        with t.assertRaises(RunStopped) as caught:
+            list(run.delete())
 
-        t.assertEqual(failures, [])
-        t.assertEqual(ret, ['deleted: Linked/a.mkv'])
-        t.assertEqual(tree(t.root / 'Old'), ['a.srt', 'junk.nfo'])
+        t.assertEqual(deletions, [f'fails: {folder_link("Linked")}'])
+        t.assertEqual(
+            str(caught.exception), 'delete not started: 1 row fails the check'
+        )
+        t.assertEqual(tree(t.root / 'Old'), ['a.mkv', 'a.srt', 'junk.nfo'])
 
     def test_delete_folder_swap(t) -> None:
         # The step does not test its folder again: a later change refuses it.
