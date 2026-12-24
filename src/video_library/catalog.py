@@ -48,6 +48,9 @@ _NAME_FORM = (
 # The layout words of a 3D label, in the order of the stop line that lists
 # them. The 3D part of a label is the word `3d` and one layout word.
 LAYOUT_WORDS = ('hsbs', 'htab', 'sbs', 'tab')
+# A layout word of a file name, in words joined by dots: a half word, then
+# the kind of the layout.
+LAYOUT = r'(h(?:alf)?\.?)?(sbs|tab|ou)(?![^.])'
 # The over-under words, which the 3D part of a rule label cannot take. A
 # 3D label in the old order `<word>.3d` takes one of them in the place of
 # a layout word, such as `ou.3d`, so that a library name with such a

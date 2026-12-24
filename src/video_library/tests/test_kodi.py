@@ -6,8 +6,11 @@ from video_library.kodi import (
     _stack,
     _walk,
     clean_title,
+    dated_text,
     episodes,
     holds_sub_episode,
+    kept_title,
+    spaced,
     stacks,
 )
 
@@ -110,6 +113,52 @@ class CleanTitleTests(TestCase):
         ):
             with t.subTest(name):
                 ret = clean_title(name)
+                t.assertEqual(ret, expected)
+
+
+class DatedTextTests(TestCase):
+    """Unit tests for video_library.kodi.dated_text."""
+
+    def test_text_and_year(t) -> None:
+        for name, expected in (
+            ('Tale.Extended.2001.1080p', ('Tale.Extended', '2001')),
+            ('Tale 2049 (2017)', ('Tale 2049', '2017')),
+            ('tale.extended', ('tale.extended', '')),
+            ('2001', ('2001', '')),
+        ):
+            with t.subTest(name):
+                ret = dated_text(name)
+
+                t.assertEqual(ret, expected)
+
+
+class KeptTitleTests(TestCase):
+    """Unit tests for video_library.kodi.kept_title."""
+
+    def test_cut_words(t) -> None:
+        for text, expected in (
+            ('Tale.Extended.Two', 'Tale'),
+            ('tale.opus', 'tale'),
+            ('tale.2049', 'tale 2049'),
+            ('extended.tale', 'extended tale'),
+        ):
+            with t.subTest(text):
+                ret = kept_title(text)
+
+                t.assertEqual(ret, expected)
+
+
+class SpacedTests(TestCase):
+    """Unit tests for video_library.kodi.spaced."""
+
+    def test_separators(t) -> None:
+        for text, expected in (
+            ('Tale.Two', 'Tale Two'),
+            ('Mr. Tale_Two ', 'Mr. Tale Two'),
+        ):
+            with t.subTest(text):
+                ret = spaced(text)
+
                 t.assertEqual(ret, expected)
 
 

@@ -260,10 +260,42 @@ def clean_title(name: str) -> tuple[str, str]:
     tuple
         The cleaned title and the year, or an empty year.
     """
-    title, year = name, ''
-    dated = YEAR.search(title)
-    if dated:
-        title, year = dated.group(1), dated.group(2)
+    text, year = dated_text(name)
+    return kept_title(text), year
+
+
+def dated_text(name: str) -> tuple[str, str]:
+    """Return the text of a movie name before its year, and the year.
+
+    Parameters
+    ----------
+    name
+        A file or folder name.
+
+    Returns
+    -------
+    tuple
+        The text and the year, or the whole name and an empty year.
+    """
+    dated = YEAR.search(name)
+    return (dated.group(1), dated.group(2)) if dated else (name, '')
+
+
+def kept_title(text: str) -> str:
+    """Return the title that Kodi reads from the text before a year.
+
+    Parameters
+    ----------
+    text
+        The text of a movie name before its year, or a name without a year.
+
+    Returns
+    -------
+    str
+        The words before the first word that Kodi cuts, without a video
+        extension at the end of `text`.
+    """
+    title = text
     dot = title.rfind('.')
     extension = title[dot:].lower() if dot >= 0 else ''
     if '/' not in extension and extension in VIDEO_EXTENSIONS:
@@ -272,9 +304,27 @@ def clean_title(name: str) -> tuple[str, str]:
         token = cleanup.search(title)
         if token and token.start() > 0:
             title = title[: token.start()]
-    if ' ' not in title:
-        title = title.replace('.', ' ')
-    return title.replace('_', ' ').strip(), year
+    return spaced(title)
+
+
+def spaced(text: str) -> str:
+    """Return the words of a name with spaces between them, as Kodi shows
+    them.
+
+    Parameters
+    ----------
+    text
+        A name, or a part of it.
+
+    Returns
+    -------
+    str
+        `text` without `_` between its words, and without a dot between them
+        when it holds no space.
+    """
+    if ' ' not in text:
+        text = text.replace('.', ' ')
+    return text.replace('_', ' ').strip()
 
 
 def stacks(names: Iterable[str]) -> list[list[str]]:

@@ -88,3 +88,16 @@ class MisreadQuestionTests(TestCase):
             ret = film_title.misread_question(entry, 'tale.2001', '')
 
             t.assertEqual(ret, '')
+
+
+class YearWordsTests(TestCase):
+    """Unit tests for video_library.film_title.year_words."""
+
+    def test_year(t) -> None:
+        for year, expected in ((2001, ' of 2001'), (None, ' without a year')):
+            with t.subTest(year=year):
+                entry = Mock(spec=film_title.Entry, year=year)
+
+                ret = film_title.year_words(entry)
+
+                t.assertEqual(ret, expected)

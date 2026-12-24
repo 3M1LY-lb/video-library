@@ -13,6 +13,7 @@ from .carryover import Carryover
 from .catalog import (
     ENCODINGS,
     LABEL_3D_PART,
+    LAYOUT,
     LAYOUT_WORDS,
     OVER_UNDER_WORDS,
     Catalog,
@@ -75,10 +76,9 @@ _README_WAYS = (
 )
 # A layout word in a form of a release name: an optional half word, such as
 # the `half` of `half.sbs`, then the layout, in words joined by dots.
-_LAYOUT = r'(h(?:alf)?\.?)?(sbs|tab|ou)(?![^.])'
-_LAYOUT_FORM = re.compile(rf'(?<![^.]){_LAYOUT}')
+_LAYOUT_FORM = re.compile(rf'(?<![^.]){LAYOUT}')
 # The `3d` that a name joins to a layout word, such as `3dsbs`.
-_JOINED_3D = re.compile(rf'(?<![^.])3d(?={_LAYOUT})')
+_JOINED_3D = re.compile(rf'(?<![^.])3d(?={LAYOUT})')
 # A half word before a full layout word that is also a word of titles.
 _TITLE_HALF = re.compile(r'(?<![^.])h(?:alf)?\.(?=(?:tab|ou)(?![^.]))')
 _HALF_WORDS = frozenset(('hsbs', 'htab'))

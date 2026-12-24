@@ -23,7 +23,7 @@ from .controls import escaped
 from .episode_name import EpisodeName, episode_words
 from .film import Film
 from .film_folder import FilmFolder, film_videos
-from .film_title import misread_question
+from .film_title import misread_question, year_words
 from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
 from .info import HELD_LINE
@@ -2435,7 +2435,7 @@ class FilmTidy(_Tidy):
         question = (
             f'question: a pin gives the name {slug(self._name)} to the film '
             f"'{self._entry.title}', and it is the name of the film "
-            f"'{self._name_film.title}'{_film_year(self._name_film)}: when "
+            f"'{self._name_film.title}'{year_words(self._name_film)}: when "
             f"the folder holds '{self._name_film.title}', give the name to it "
             f"with '{self._name_pin}'; else {self._hand_rule}, pin that name "
             "with 'lookup pin --kind film --name <movie> --id "
@@ -2529,7 +2529,7 @@ class FilmTidy(_Tidy):
         """The question of a folder that can hold 2 or more films: a pin of
         its whole name tells the film."""
         films = ' or '.join(
-            f"the film '{film.title}'{_film_year(film)} (id {film.id})"
+            f"the film '{film.title}'{year_words(film)} (id {film.id})"
             for film in self._film_folder.candidates
         )
         question = (
@@ -2549,7 +2549,7 @@ class FilmTidy(_Tidy):
         ):
             return ''
         return ' and '.join(
-            f"'{escaped(film.title)}'{_film_year(film)}"
+            f"'{escaped(film.title)}'{year_words(film)}"
             for film in self._titled_films
         )
 
@@ -2762,7 +2762,7 @@ class FilmTidy(_Tidy):
             return ''
         if self._entry.year is None and self._fits_name:
             return ''
-        return _film_year(self._entry)
+        return year_words(self._entry)
 
     @property
     def _fits_name(self) -> bool:
@@ -3174,12 +3174,6 @@ def _shared_way(
 def _is_year(year: int | None, entry: Entry) -> bool:
     """Return whether `year` is a year, and the year of `entry`."""
     return year is not None and year == entry.year
-
-
-def _film_year(film: Entry) -> str:
-    """Return the words ` of <year>` of the cached film `film`, or
-    ` without a year`."""
-    return ' without a year' if film.year is None else f' of {film.year}'
 
 
 def _film_pin(title: str) -> str:

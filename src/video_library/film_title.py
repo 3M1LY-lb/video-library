@@ -78,3 +78,19 @@ def misread_question(entry: Entry, name: str, label: str) -> str:
         'and no 3D part, and that Kodi reads whole, then pin that name with '
         f"'lookup pin --kind film --name <movie> --id {entry.id}'"
     )
+
+
+def year_words(entry: Entry) -> str:
+    """Return the words of a question for the year of a title.
+
+    Parameters
+    ----------
+    entry
+        The cache entry of the title.
+
+    Returns
+    -------
+    str
+        ` of <year>`, or ` without a year`.
+    """
+    return f' of {entry.year}' if entry.year else ' without a year'
