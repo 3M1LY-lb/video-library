@@ -28,6 +28,7 @@ class PlanAdditionTests(TestCase):
         targets = (
             'Library', 'Catalog', 'StreamTable', 'DamageRecord', 'Crc32Table',
             '_write_plan', 'realpath', 'lexists', 'Listing', 'escaped',
+            'RootFolder', 'shown',
         )  # fmt: skip
         for target in targets:
             patcher = patch(f'{SRC}.{target}', autospec=True)
@@ -42,6 +43,8 @@ class PlanAdditionTests(TestCase):
         t.realpath.side_effect = str
         t.escaped.return_value = 'shown'
         t.lexists.return_value = False
+        t.root = t.RootFolder.return_value.__enter__.return_value
+        t.root.holds.return_value = False
 
     def test_plan_addition(t) -> None:
         with t.subTest('writes the plan, the listing and the catalog'):
@@ -112,6 +115,25 @@ class PlanAdditionTests(TestCase):
             t.escaped.assert_called_once_with('out')
             t.Library.assert_not_called()
             t._write_plan.assert_not_called()
+
+    def test_refuses_a_plan_folder_below_another_name_of_the_root(t) -> None:
+        t.realpath.side_effect = lambda path: f'/real/{path}'
+        t.root.holds.return_value = True
+        t.shown.return_value = 'cut'
+
+        with t.assertRaises(ValueError) as caught:
+            plan_addition(t.addition, Path('second/plan'))
+
+        t.assertEqual(
+            str(caught.exception),
+            '--out lies in the root by another name: cut; give a plan folder '
+            'outside the library',
+        )
+        t.RootFolder.assert_called_once_with('/real/r')
+        t.root.holds.assert_called_once_with(Path('/real/second/plan'))
+        t.shown.assert_called_once_with('second/plan', 200)
+        t.Library.assert_not_called()
+        t._write_plan.assert_not_called()
 
 
 class WritePlanTests(TestCase):

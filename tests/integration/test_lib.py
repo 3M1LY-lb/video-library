@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from tests.integration.text_copies import write_plan
 from video_library.apply import RunStopped
@@ -8682,6 +8682,7 @@ class PlanAdditionTests(TestCase):
             addition = Mock(spec=['listing', 'root'])
             addition.listing = ['x']
             addition.root = Path(folder.name) / 'root'
+            addition.root.mkdir()
 
             with t.assertRaises(ValueError) as caught:
                 plan_addition(addition, out)
@@ -8692,3 +8693,26 @@ class PlanAdditionTests(TestCase):
                 'separated by tabs',
             )
             t.assertFalse(out.exists())
+
+    def test_stops_at_a_second_name_of_the_root(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        root = Path(folder.name) / 'root'
+        (root / 'movies').mkdir(parents=True)
+        second = Path(folder.name) / 'second'
+        second.symlink_to(root)
+        addition = Mock(spec=['listing', 'root'], listing=['x'], root=root)
+        for name in ('plan', 'movies/plan', 'none/plan'):
+            with t.subTest(out=name):
+                with (
+                    # As for a second mount, no path test finds the root.
+                    patch('video_library.lib.realpath', str),
+                    t.assertRaises(ValueError) as caught,
+                ):
+                    plan_addition(addition, second / name)
+
+                t.assertRegex(
+                    str(caught.exception),
+                    '^--out lies in the root by another name: ',
+                )
+                t.assertFalse((second / name).exists())
