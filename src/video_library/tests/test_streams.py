@@ -40,6 +40,80 @@ class StreamRowTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch.object(StreamRow, '_size_faults', new=['b'])
+    @patch.object(StreamRow, '_number_faults', new=['a'])
+    def test_faults(t) -> None:
+        ret = t.stream_row.faults
+
+        t.assertEqual(ret, ['a', 'b'])
+
+    def test__number_faults(t) -> None:
+        for name, value, shown, empty in (
+            ('width', '1920 pixels', '1920 pixels', 'width and height'),
+            ('height', '-1', '-1', 'width and height'),
+            ('bit_depth', '1234567890', '1234567890', 'bit_depth'),
+            ('width', '\u0661', '\u0661', 'width and height'),
+            ('height', '1080\x1b', '1080\\x1b', 'width and height'),
+        ):
+            with t.subTest('names a value that is not a number', value=value):
+                t.stream_row._fields = fields(path='a\x1b', **{name: value})
+
+                ret = t.stream_row._number_faults
+
+                t.assertEqual(
+                    ret,
+                    [
+                        (
+                            f'holds a {name} that is not a number of 1 to 9 '
+                            f'digits: {shown}, for a\\x1b; correct it, or '
+                            f'leave {empty} empty'
+                        )
+                    ],
+                )
+
+        with t.subTest('takes numbers and empty fields'):
+            t.stream_row._fields = fields(width='1920', height='123456789')
+
+            ret = t.stream_row._number_faults
+
+            t.assertEqual(ret, [])
+
+    def test__size_faults(t) -> None:
+        for label, width, height, expected in (
+            (
+                'names a width alone',
+                '19\x1b',
+                '',
+                [
+                    (
+                        'holds a width without a height: 19\\x1b, for a\\x1b; '
+                        'give both or leave both empty'
+                    )
+                ],
+            ),
+            (
+                'names a height alone',
+                '',
+                '1080',
+                [
+                    (
+                        'holds a height without a width: 1080, for a\\x1b; give '
+                        'both or leave both empty'
+                    )
+                ],
+            ),
+            ('takes both', '1920', '1080', []),
+            ('takes neither', '', '', []),
+        ):
+            with t.subTest(label):
+                t.stream_row._fields = fields(
+                    path='a\x1b', width=width, height=height
+                )
+
+                ret = t.stream_row._size_faults
+
+                t.assertEqual(ret, expected)
+
     def test_container(t) -> None:
         with t.subTest('returns the container'):
             ret = t.stream_row.container
@@ -223,6 +297,7 @@ class StreamTableTests(TestCase):
 
         t.stream_table._pathless_rows = []
         t.stream_table._double_rows = []
+        t.stream_table._row_faults = []
         for label, names, returns, missing, short, expected in (
             (
                 'gives the columns to an empty first line',
@@ -293,6 +368,15 @@ class StreamTableTests(TestCase):
                 'the streams file names a path twice: a\\x1b; keep 1 of line '
                 '2 and line 4',
             )
+
+        with t.subTest('gives the first fault of a row'):
+            vars(t.stream_table).pop('_fault', None)
+            t.stream_table._double_rows = []
+            t.stream_table._row_faults = ['fault 1', 'fault 2']
+
+            ret = t.stream_table._fault
+
+            t.assertEqual(ret, 'fault 1')
 
     def test__return_lines(t) -> None:
         for label, lines, expected in (
@@ -402,6 +486,24 @@ class StreamTableTests(TestCase):
         ret = t.stream_table._row_numbers
 
         t.assertEqual(ret, {'a': [2, 5], 'b': [4]})
+
+    def test__row_faults(t) -> None:
+        t.stream_table._unchecked_rows = {
+            2: Mock(spec=['faults'], faults=[]),
+            4: Mock(spec=['faults'], faults=['holds x', 'holds y']),
+            5: Mock(spec=['faults'], faults=['holds z']),
+        }
+
+        ret = t.stream_table._row_faults
+
+        t.assertEqual(
+            ret,
+            [
+                'line 4 of the streams file holds x',
+                'line 4 of the streams file holds y',
+                'line 5 of the streams file holds z',
+            ],
+        )
 
     @patch(f'{SRC}.StreamRow', autospec=True)
     def test__unchecked_rows(t, stream_row: Mock) -> None:

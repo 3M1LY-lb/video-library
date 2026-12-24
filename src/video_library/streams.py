@@ -184,6 +184,11 @@ class StreamTable:
         return numbers
 
     @cached_property
+    def _row_faults(self) -> list[str]:
+        """Each fault of each row, with the line number of the row."""
+        raise NotImplementedError
+
+    @cached_property
     def _unchecked_rows(self) -> dict[int, 'StreamRow']:
         """The stream rows by line number, before the checks."""
         return {
@@ -202,6 +207,21 @@ class StreamRow:
     def path(self) -> str:
         """The path of the video file, empty in a row that ends before it."""
         return self._fields.get('path', '')
+
+    @property
+    def faults(self) -> list[str]:
+        """What is out of form in the row, none for a row in form."""
+        raise NotImplementedError
+
+    @property
+    def _number_faults(self) -> list[str]:
+        """The fault of each number field that holds another text."""
+        raise NotImplementedError
+
+    @property
+    def _size_faults(self) -> list[str]:
+        """The fault of a width without a height, or the reverse."""
+        raise NotImplementedError
 
     @property
     def container(self) -> str:
