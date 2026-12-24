@@ -25,7 +25,7 @@ _NUMBER = re.compile(r'[0-9]{1,9}')
 class Track(NamedTuple):
     language: str
     format: str
-    channels: int
+    channels: int | None
     title: str
 
 
@@ -288,7 +288,7 @@ class StreamRow:
     def audio(self) -> str:
         """The distinct audio formats with their channel layouts."""
         audio = [_track_audio(track) for track in self._tracks]
-        return ', '.join(dict.fromkeys(audio))
+        return ', '.join(dict.fromkeys(filter(None, audio)))
 
     @property
     def languages(self) -> str:
@@ -379,7 +379,7 @@ class StreamRow:
         cells = filter(None, self._fields['audio'].split(' | '))
         parts = (cell.split(':', 3) for cell in cells)
         return [
-            Track(language, name, int(channels), title)
+            Track(language, name, _channel_count(channels), title)
             for language, name, channels, title in parts
         ]
 
@@ -387,7 +387,7 @@ class StreamRow:
 def _channel_count(value: str) -> int | None:
     """Return the first number of a channel value such as `8 / 6`, or None
     for an empty one."""
-    raise NotImplementedError
+    return int(value.split(' / ')[0]) if value else None
 
 
 def _hdr_held(name: str, formats: list[str]) -> bool:
@@ -398,8 +398,11 @@ def _hdr_held(name: str, formats: list[str]) -> bool:
 
 
 def _track_audio(track: Track) -> str:
-    """Return the format and the channel layout of one audio track."""
+    """Return the format and the channel layout of one audio track, or the
+    format alone without a channel count."""
     name = FORMAT_NAMES.get(track.format, track.format)
     layout = LAYOUTS.get(track.channels, f'{track.channels}ch')
     atmos = ' Atmos' if 'atmos' in track.title.lower() else ''
+    if track.channels is None:
+        return f'{name}{atmos}'
     return f'{name} {layout}{atmos}'
