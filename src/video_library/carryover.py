@@ -1253,7 +1253,7 @@ def old_info(
             'file from the drive again, or remove an empty file from the '
             'drive and scan the drive again'
         )
-    return InfoText(text, path)
+    return InfoText(text, path, f'; correct the line in {OLD_FILES}')
 
 
 def _covered_error(

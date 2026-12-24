@@ -1100,7 +1100,7 @@ class InfoText:
                     'each copy of it, then scan the drive again',
                 )
             key = line.partition(':')[0]
-            way_out = _HELD_WAY if key == 'held_titles' else ''
+            way_out = _HELD_WAY if key == 'held_titles' else self._way_out
             if line.startswith(' '):
                 lines.append(line)
             elif key in sections:
