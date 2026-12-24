@@ -13,8 +13,8 @@ from .controls import escaped
 from .nfo import NFO_LIMIT
 from .wholefile import write_whole
 
-# The folders of a plan are group-writable, so each member of the group
-# can add files.
+# Each folder that a plan makes is group-writable, so each member of the
+# group can add files.
 FOLDER_MODE = 0o775
 UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
 _FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY
@@ -229,10 +229,11 @@ def _named(path: Path) -> Iterator[None]:
 
 
 @contextmanager
-def _open_folder(path: Path) -> Iterator[int]:
-    """Open the folder at `path`, which can be a link, and yield its
-    descriptor for the length of a `with` block."""
-    descriptor = os.open(path, _FOLDER_FLAGS)
+def _open_folder(path: Path, flags: int = 0) -> Iterator[int]:
+    """Open the folder at `path`, which can be a link unless `flags` hold
+    `O_NOFOLLOW`, and yield its descriptor for the length of a `with`
+    block."""
+    descriptor = os.open(path, _FOLDER_FLAGS | flags)
     try:
         yield descriptor
     finally:
@@ -364,13 +365,15 @@ class PlanFolder:
         ValueError
             A path leaves the plan folder, or a folder of the preview tree
             is a link or lies on another device than the plan folder. The
-            plan folder itself can be a link.
+            plan folder itself can be a link when it exists before the
+            write. Another folder that holds an entry takes the place of
+            the plan folder that the write made.
         """
         for path in [*files, *preview]:
             _check_inside(path, 'plan')
-        self._path.mkdir(exist_ok=not new)
+        made = self._make(new)
         try:
-            self._fill(files, preview, made=False)
+            self._fill(files, preview, made)
         except BaseException:
             if new:
                 shutil.rmtree(self._path, ignore_errors=True)
@@ -379,7 +382,13 @@ class PlanFolder:
     def _make(self, new: bool) -> bool:
         """Make the plan folder, and return whether this run made it. A
         folder that exists stops the run when `new` is true."""
-        raise NotImplementedError
+        try:
+            self._path.mkdir()
+        except FileExistsError:
+            if new or not self._path.is_dir():
+                raise
+            return False
+        return True
 
     def _fill(
         self, files: dict[str, str], preview: dict[str, str], made: bool
@@ -389,7 +398,11 @@ class PlanFolder:
         place, and takes the shared folder mode before the first file. The
         stop of a refusal names the folder."""
         try:
-            with _open_folder(self._path) as root:
+            with _open_folder(
+                self._path, os.O_NOFOLLOW if made else 0
+            ) as root:
+                if made:
+                    self._share(root)
                 self._check_folders(root, preview)
                 self._write(root, files, preview)
         except BadFile as error:
@@ -401,7 +414,12 @@ class PlanFolder:
         """Give the open plan folder `root`, which this run made, the shared
         folder mode. Raise BadFile when it holds an entry, because then it is
         not the folder that this run made."""
-        raise NotImplementedError
+        if os.listdir(root):
+            raise BadFile(
+                'another folder took its place; run the command again'
+            )
+        with _named(self._path):
+            os.fchmod(root, os.fstat(root).st_mode | FOLDER_MODE)
 
     def _check_folders(self, root: int, preview: dict[str, str]) -> None:
         """Raise BadFile when the preview folder, or a folder of a path of
@@ -426,7 +444,6 @@ class PlanFolder:
         The removal of the old preview tree does not test the device, as
         only root or the owner of a folder can mount a disk there.
         """
-        self._folder(root, PurePosixPath())
         for name, text in files.items():
             self._file(root, PurePosixPath(name), text, 'plan file')
         shutil.rmtree(_PREVIEW, ignore_errors=True, dir_fd=root)
@@ -441,18 +458,21 @@ class PlanFolder:
         """Make the folder at `path` below `root` with the shared folder
         mode.
 
-        The mode adds bits and does not clear any, so a folder keeps the
-        group bit of its parent folder.
+        The mode adds bits and does not clear any, so a new folder keeps
+        the group bit of its parent folder. A folder that exists keeps its
+        mode.
         """
         with _named(self._path / path):
-            with (
-                folder_below(root, path.parent) as above,
-                suppress(FileExistsError),
-            ):
-                # The plan folder itself has no name below `root`.
-                os.mkdir(path.name or '.', dir_fd=above)
+            made = True
+            with folder_below(root, path.parent) as above:
+                try:
+                    os.mkdir(path.name, dir_fd=above)
+                except FileExistsError:
+                    made = False
             with folder_below(root, path) as folder:
-                os.fchmod(folder, os.fstat(folder).st_mode | FOLDER_MODE)
+                if made:
+                    mode = os.fstat(folder).st_mode | FOLDER_MODE
+                    os.fchmod(folder, mode)
 
     def _file(
         self, root: int, path: PurePosixPath, text: str, noun: str
