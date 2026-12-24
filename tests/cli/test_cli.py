@@ -4007,6 +4007,27 @@ class ApplyCommandTests(TestCase):
                 ).exists()
             )
 
+    def test_apply_dry_run_reports_each_refused_row(t) -> None:
+        old = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+        (t.root / old).write_bytes(b'grown')
+
+        dry = run('apply', *t.common)
+        real = run('apply', *t.common, '--real')
+
+        *lines, last = dry.stdout.splitlines()
+        *refusals, real_last = real.stdout.splitlines()
+        count = real_last.removeprefix('run not started: ')
+        t.assertEqual((dry.returncode, real.returncode), (1, 1), dry.stderr)
+        t.assertEqual(
+            last, f'run stopped: dry run found {count}, nothing changed'
+        )
+        t.assertEqual([line for line in lines if line in refusals], refusals)
+        t.assertIn(f'size 5, listing says 10: {old}', refusals)
+        t.assertIn(f'row has an open ruling: {FILM}/notes.txt', dry.stdout)
+        t.assertIn('create: shows/show.one/INFO.yaml', lines)
+        t.assertNotIn(f'move: {old} -> ', dry.stdout)
+        t.assertFalse((t.root / 'shows').exists())
+
     def test_undo_dry_run_stops_at_a_problem(t) -> None:
         run('apply', *t.common, *t.scope, '--real')
         new = 'shows/show.one/show.one.s01e02.mkv'
@@ -4467,10 +4488,9 @@ class ApplyCommandTests(TestCase):
             )
             t.assertEqual(ret.stderr, '')
 
-        # The dry run of apply does not read the journal.
         for command in (
-            ('preflight',), ('apply', '--real'), ('verify',), ('undo',),
-            ('delete',),
+            ('preflight',), ('apply',), ('apply', '--real'), ('verify',),
+            ('undo',), ('delete',),
         ):  # fmt: skip
             with t.subTest('a FIFO stops the command', command=command):
                 journal.unlink(missing_ok=True)

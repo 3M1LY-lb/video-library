@@ -7,7 +7,7 @@ journal outside the drive records each step before and after it runs.
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 from tempfile import mkstemp
@@ -33,7 +33,7 @@ class DriveRun:
 
     def __init__(
         self,
-        drive: Drive,
+        drive: 'Drive | _DriveModel',
         rows: list[Row],
         sizes: dict[str, int],
         preview: Path,
@@ -112,6 +112,31 @@ class DriveRun:
             else:
                 self._refuse(row)
                 yield from self._take(row)
+
+    def _dry_apply(self) -> Iterator[str]:
+        """List each step of this run as a model of the drive takes it, or
+        each failure of its row.
+
+        The model takes each step before the tests of the next one, because
+        a step can depend on an earlier one.
+
+        Raises
+        ------
+        RunStopped
+            The real run refuses a row, the root or the journal.
+        """
+        raise NotImplementedError
+
+    @property
+    def _leftovers(self) -> list[str]:
+        """The scratch path of each create row that a stop can leave, which
+        the resume of a real run empties."""
+        raise NotImplementedError
+
+    def _model_step(self, row: Row) -> list[str]:
+        """Take one step in the model of a dry run, after each read test of
+        a real run, and return its lines."""
+        raise NotImplementedError
 
     @property
     def deletions(self) -> list[str]:
@@ -901,16 +926,19 @@ def _failing_rows_text(failures: list[str]) -> str:
 
 
 class _DriveModel:
-    """The paths of a drive as the reversed steps of a dry run leave them.
+    """The paths of a drive as the steps of a dry run leave them.
 
-    The model starts equal to the drive, and `reverse` changes only the
-    model.
+    The model starts equal to the drive without the `freed` paths. `take`
+    and `reverse` change only the model, which gives no root to write to.
     """
 
-    def __init__(self, drive: Drive) -> None:
+    def __init__(
+        self, drive: 'Drive | _DriveModel', freed: Iterable[str] = ()
+    ) -> None:
         self._drive = drive
-        self._freed: set[str] = set()
+        self._freed = set(freed)
         self._filled: dict[str, str] = {}
+        self._made: dict[str, DriveEntry] = {}
 
     def entry(self, path: str) -> DriveEntry | None:
         """Return the facts of the file or folder at a path, or None."""
@@ -925,6 +953,14 @@ class _DriveModel:
             for name in self._drive.names(self._place(folder))
                 if f'{folder}/{name}' not in self._freed
         ]  # fmt: skip
+
+    def content(self, path: str, most: int) -> bytes:
+        """Return the first `most` bytes of a file."""
+        raise NotImplementedError
+
+    def take(self, row: Row) -> None:
+        """Take one step of `apply` in the model."""
+        raise NotImplementedError
 
     def reverse(self, row: Row) -> None:
         """Take the reversal of one step in the model."""

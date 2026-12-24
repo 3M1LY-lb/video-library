@@ -280,10 +280,20 @@ class DriveRunTests(TestCase):
 
     def dry_undo(t, rows: list[Row]) -> tuple[list[str], str]:
         """Return the lines of a dry run of undo, and its stop or ''."""
+        return t.lines_and_stop(t.make(rows).undo(real=False))
+
+    def dry_apply(
+        t, rows: list[Row], scope: str = ''
+    ) -> tuple[list[str], str]:
+        """Return the lines of a dry run of apply, and its stop or ''."""
+        return t.lines_and_stop(t.make(rows, scope).apply(real=False))
+
+    def lines_and_stop(t, run: Iterator[str]) -> tuple[list[str], str]:
+        """Return the lines of a run, and its stop or ''."""
         lines: list[str] = []
         try:
-            lines.extend(t.make(rows).undo(real=False))
-        except RunStopped as stop:
+            lines.extend(run)
+        except (RunStopped, DriveRefusal, OSError) as stop:
             return lines, str(stop)
         return lines, ''
 
@@ -391,10 +401,14 @@ class DriveRunTests(TestCase):
         failures = run.failures
         t.assertEqual(failures, [line])
 
-        for real in (False, True):
-            with t.assertRaises(RunStopped) as caught:
-                list(run.apply(real=real))
-            t.assertEqual(str(caught.exception), line)
+        dry = t.dry_apply([row])
+        t.assertEqual(
+            dry, ([line], 'dry run found 1 problem, nothing changed')
+        )
+
+        with t.assertRaises(RunStopped) as caught:
+            list(run.apply(real=True))
+        t.assertEqual(str(caught.exception), line)
         t.assertEqual(tree(t.base), before)
 
     def test_step_count(t) -> None:
@@ -736,16 +750,19 @@ class DriveRunTests(TestCase):
             )
 
         with t.subTest('a dry run does not count the move out as done'):
-            ret = list(t.make(rows, scope='_removed').apply(real=False))
+            ret = t.dry_apply(rows, scope='_removed')
             t.assertEqual(
                 ret,
-                [
-                    'remove: shows/x/INFO.yaml -> _removed/shows/x/INFO.yaml',
-                    (
-                        'remove: shows/x/x.s01e01.mkv -> '
-                        '_removed/shows/x/x.s01e01.mkv'
-                    ),
-                ],
+                (
+                    [
+                        (
+                            'remove: shows/x/INFO.yaml -> '
+                            '_removed/shows/x/INFO.yaml'
+                        ),
+                        'new path exists: _removed/shows/x/x.s01e01.mkv',
+                    ],
+                    'dry run found 1 problem, nothing changed',
+                ),
             )
 
     def test_replace_moved_out_file_gone(t) -> None:
@@ -867,9 +884,11 @@ class DriveRunTests(TestCase):
                 ],
             )
 
-        with t.subTest('a dry run lists the create row'):
-            ret = list(t.drive_run.apply(real=False))
-            t.assertIn('create: shows/x/INFO.yaml', ret)
+        with t.subTest('a dry run reports the create row'):
+            ret, stop = t.dry_apply(ROWS)
+            t.assertIn(f'preview file missing: {preview}', ret)
+            t.assertNotIn('create: shows/x/INFO.yaml', ret)
+            t.assertEqual(stop, 'dry run found 2 problems, nothing changed')
 
     def test_failures_preview_link(t) -> None:
         preview = t.paths['preview'] / 'shows/x/INFO.yaml'
@@ -883,10 +902,10 @@ class DriveRunTests(TestCase):
             ret = t.drive_run.failures
             t.assertEqual(ret, [line])
 
-        with t.subTest('a dry run stops at it'):
-            with t.assertRaises(RunStopped) as caught:
-                list(t.drive_run.apply(real=False))
-            t.assertEqual(str(caught.exception), line)
+        with t.subTest('a dry run reports it'):
+            ret, stop = t.dry_apply(ROWS)
+            t.assertIn(line, ret)
+            t.assertEqual(stop, 'dry run found 1 problem, nothing changed')
 
         with t.subTest('a real run stops at it before a write'):
             before = snapshot(t.base)
@@ -1100,14 +1119,16 @@ class DriveRunTests(TestCase):
                 t.reset()
                 other.mkdir(parents=True)
                 (t.root / 'movies/new').symlink_to(other)
-                run = t.make([row])
-                lines: list[str] = []
 
-                with t.assertRaises(RunStopped) as caught:
-                    lines.extend(run.apply(real=False))
+                ret = t.dry_apply([row])
 
-                t.assertEqual(str(caught.exception), folder_link('movies/new'))
-                t.assertEqual(lines, [])
+                t.assertEqual(
+                    ret,
+                    (
+                        [folder_link('movies/new')],
+                        'dry run found 1 problem, nothing changed',
+                    ),
+                )
                 t.assertEqual(tree(other), [])
 
     def test_root_replaced(t) -> None:
@@ -1507,12 +1528,159 @@ class DriveRunTests(TestCase):
         (outside / 'x').mkdir(parents=True)
         (outside / 'x/INFO.yaml').write_text('files:\n')
         (t.root / 'shows').symlink_to(outside)
-        run = t.make([Row('create', '', 'shows/x/INFO.yaml', '')])
 
-        with t.assertRaises(RunStopped) as caught:
-            list(run.apply(real=False))
+        ret = t.dry_apply([ROWS[4]])
 
-        t.assertEqual(str(caught.exception), folder_link('shows'))
+        t.assertEqual(
+            ret,
+            (
+                [folder_link('shows')],
+                'dry run found 1 problem, nothing changed',
+            ),
+        )
+
+    def test_apply_dry_run_refused_rows(t) -> None:
+        held = Row('move', 'Old/a.srt', 'shows/x/x.s01e01.en.srt', 'case')
+        rows = [ROWS[0], held, ROWS[2], ROWS[4]]
+        (t.root / 'Old/a.mkv').write_bytes(b'grown')
+        before = snapshot(t.base)
+
+        ret = t.dry_apply(rows)
+
+        t.assertEqual(
+            ret,
+            (
+                [
+                    'size 5, listing says 4: Old/a.mkv',
+                    (
+                        'row has an open ruling: Old/a.srt; ruling '
+                        "'case' is open in the plan"
+                    ),
+                    'remove: Old/junk.nfo -> _removed/Old/junk.nfo',
+                    'create: shows/x/INFO.yaml',
+                ],
+                'dry run found 2 problems, nothing changed',
+            ),
+        )
+        t.assertEqual(snapshot(t.base), before)
+
+    def test_apply_dry_run_step_tests(t) -> None:
+        # Preflight passes each of these rows. The test of the step in the
+        # real run, after the earlier steps, refuses it.
+        scratch = 'shows/x/.INFO.yaml.video-library-partial'
+        preview = 'preview/shows/x/INFO.yaml'
+        file_and_folder = [
+            Row('move', 'Old/a.mkv', 'shows/x', ''),
+            Row('move', 'Old/a.srt', 'shows/x/a.srt', ''),
+        ]
+        folder_and_file = [
+            Row('move', 'Old/a.srt', 'shows/x/a.srt', ''),
+            Row('move', 'Old/a.mkv', 'shows/x', ''),
+        ]
+        for name, change, rows, line in (
+            ('a file at the scratch path',
+             lambda: ((t.root / 'shows/x').mkdir(parents=True),
+                      (t.root / scratch).write_bytes(b'mine')),
+             [ROWS[4]], f'scratch path exists: {scratch}'),
+            ('a preview file that does not open',
+             lambda: (t.base / preview).chmod(0), [ROWS[4]],
+             f"[Errno 13] Permission denied: '{t.base / preview}'"),
+            ('an old folder that does not open',
+             lambda: (t.root / 'Full').chmod(0o311), [ROWS[7]],
+             ('folder Full does not open: Permission denied; give the folder '
+             'read permission, then run the command again')),
+            ('a folder at the file of an earlier step', lambda: None,
+             file_and_folder, 'new folder is a file: shows/x'),
+            ('a file at the folder of an earlier step', lambda: None,
+             folder_and_file, 'new path exists: shows/x'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                change()
+
+                failures = t.make(rows).failures
+                dry, stop = t.dry_apply(rows)
+                _, real_stop = t.lines_and_stop(t.make(rows).apply(real=True))
+                (t.root / 'Full').chmod(0o755)
+
+                t.assertEqual(failures, [])
+                t.assertEqual(dry[-1], line)
+                t.assertEqual(stop, 'dry run found 1 problem, nothing changed')
+                t.assertEqual(real_stop, line)
+
+    def test_apply_dry_run_replacement(t) -> None:
+        with t.subTest('a new copy that is gone is no done step'):
+            rows = replacement_drive(t.root, new=b'NEW!')
+            t.sizes = {**REPLACEMENT_SIZES, 'New/x.s01e01.mkv': 4}
+            (t.root / 'New/x.s01e01.mkv').unlink()
+            line = 'old path missing: New/x.s01e01.mkv'
+
+            dry, stop = t.dry_apply(rows)
+            _, real_stop = t.lines_and_stop(t.make(rows).apply(real=True))
+
+            t.assertIn(line, dry)
+            t.assertEqual(stop, 'dry run found 1 problem, nothing changed')
+            t.assertEqual(real_stop, line)
+
+        with t.subTest('an equal new file is made again after its move out'):
+            t.reset()
+            rows = replacement_drive(t.root)
+            t.sizes = {**REPLACEMENT_SIZES, 'shows/x/INFO.yaml': 7}
+            (t.root / 'shows/x/INFO.yaml').write_text('files:\n')
+
+            ret = t.dry_apply(rows)
+
+            t.assertEqual(
+                ret,
+                (
+                    [
+                        (
+                            'remove: shows/x/INFO.yaml -> '
+                            '_removed/shows/x/INFO.yaml'
+                        ),
+                        (
+                            'remove: shows/x/x.s01e01.mkv -> '
+                            '_removed/shows/x/x.s01e01.mkv'
+                        ),
+                        'move: New/x.s01e01.mkv -> shows/x/x.s01e01.mkv',
+                        'create: shows/x/INFO.yaml',
+                        'remove folder if empty: New',
+                    ],
+                    '',
+                ),
+            )
+
+    def test_apply_dry_run_journal(t) -> None:
+        with t.subTest('a scratch file that a stop left is no problem'):
+            scratch = t.root / 'shows/x/.INFO.yaml.video-library-partial'
+            scratch.parent.mkdir(parents=True)
+            scratch.write_bytes(b'fil')
+            t.paths['journal'].write_text(entry_line('start', ROWS[4]))
+            before = snapshot(t.base)
+
+            ret = t.dry_apply([ROWS[4]])
+
+            t.assertEqual(ret, (['create: shows/x/INFO.yaml'], ''))
+            t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('a journal line of another plan is a problem'):
+            t.reset()
+            journal = t.paths['journal']
+            journal.write_text(entry_line('done', ROWS[1]))
+
+            dry, stop = t.dry_apply([ROWS[0]])
+
+            t.assertEqual(
+                dry,
+                [
+                    (
+                        'journal line 1 matches no row of the plan: move '
+                        f'Old/a.srt shows/x/x.s01e01.en.srt; journal {journal}'
+                    ),
+                    'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
+                ],
+            )
+            t.assertEqual(stop, 'dry run found 1 problem, nothing changed')
 
     def test_apply_scope(t) -> None:
         rows = [*ROWS, Row('move', 'Old/junk.nfo', 'movies/m/m.nfo', '')]
@@ -1550,6 +1718,11 @@ class DriveRunTests(TestCase):
         )
 
     def test_apply_keep(t) -> None:
+        for path in ('Kept/k.mkv', 'shows/x/k.mkv'):
+            (t.root / path).parent.mkdir(parents=True)
+            (t.root / path).write_bytes(b'k')
+            t.sizes[path] = 1
+
         with t.subTest('a dry run lists no step of a keep row'):
             run = t.make([*ROWS, KEEP])
 
@@ -1563,9 +1736,9 @@ class DriveRunTests(TestCase):
                     'move: Old/a.srt -> shows/x/x.s01e01.en.srt',
                     'remove: Old/junk.nfo -> _removed/Old/junk.nfo',
                     'create: shows/x/INFO.yaml',
-                    'remove folder if empty: Bad',
+                    'not empty: Bad',
                     'remove folder if empty: Old',
-                    'remove folder if empty: Full',
+                    'not empty: Full',
                 ],
             )
             t.assertEqual(count, 7)
