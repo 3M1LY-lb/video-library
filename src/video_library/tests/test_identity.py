@@ -807,15 +807,19 @@ class IdentityTests(TestCase):
 
         folder_name.assert_called_with('S1 (2001)')
 
-    def test__known_names(t) -> None:
+    @patch(f'{SRC}.joined', autospec=True, return_value='pinx')
+    def test__known_names(t, joined: Mock) -> None:
         t.identity._kind = SERIES
-        entry = Mock(spec=identity.Entry, id=1001, names={'title', 'original'})
+        entry = Mock(
+            spec=identity.Entry, id=1001, joined_names={'title', 'original'}
+        )
         t.identity._answer = identity._Answer([], entry, '')
-        t.cache.pin_names.return_value = ['pin']
+        t.cache.pin_names.return_value = ['pin.x']
 
         ret = t.identity._known_names
 
-        t.assertEqual(ret, {'title', 'original', 'pin'})
+        t.assertEqual(ret, {'title', 'original', 'pinx'})
+        joined.assert_called_once_with('pin.x')
         t.cache.pin_names.assert_called_once_with('tv', 1001)
 
     def test__table(t) -> None:

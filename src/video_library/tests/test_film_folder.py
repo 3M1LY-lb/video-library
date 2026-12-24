@@ -106,7 +106,9 @@ class FilmFolderTests(TestCase):
             ('tells such a title of another year', {'f1'}, 2002, False),
         ):
             with t.subTest(label):
-                entry = Mock(spec=film_folder.Entry, names=names, year=2001)
+                entry = Mock(
+                    spec=film_folder.Entry, joined_names=names, year=2001
+                )
                 t.film_folder._name_read = ('F1', year)
 
                 ret = t.film_folder.holds(entry)

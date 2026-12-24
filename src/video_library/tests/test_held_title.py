@@ -113,3 +113,21 @@ class HeldEntriesTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 cache.named.assert_called_with('tv', 'S1')
+
+    def test_joined(t) -> None:
+        cache = Mock(spec=held_title.Cache)
+        own = Mock(spec=held_title.Entry, names={'wordword'}, year=2011)
+        joins = Mock(spec=held_title.Entry, names={'word.word'}, year=2001)
+        plain = Mock(spec=held_title.Entry, names={'word.word'}, year=None)
+        other = Mock(spec=held_title.Entry, names={'wor.dword'}, year=None)
+        for label, named, year, expected in (
+            ('the name of 1 title', [joins, plain, own], 2001, [joins]),
+            ('the name and the words', [plain, own], 2011, [plain, own]),
+            ('a year of 1 of 2 titles', [joins, other], 2001, [joins, other]),
+        ):
+            with t.subTest(label):
+                cache.named.return_value = named
+
+                ret = held_title.held_entries(cache, 'tv', 'Wordword', year)
+
+                t.assertEqual(ret, expected)

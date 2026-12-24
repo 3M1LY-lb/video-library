@@ -799,9 +799,9 @@ class CacheTests(TestCase):
     @patch.object(tmdb.Cache, '_expired', autospec=True)
     @patch.object(tmdb.Cache, '_entries', autospec=True)
     def test_named(t, entries: Mock, expired: Mock) -> None:
-        held = Mock(spec=tmdb.Entry, names={'x.y', 'z'})
-        other = Mock(spec=tmdb.Entry, names={'z'})
-        old = Mock(spec=tmdb.Entry, names={'x.y'})
+        held = Mock(spec=tmdb.Entry, joined_names={'xy', 'z'})
+        other = Mock(spec=tmdb.Entry, joined_names={'z'})
+        old = Mock(spec=tmdb.Entry, joined_names={'xy'})
         entries.return_value = [held, other, old]
         expired.side_effect = lambda _, entry: entry is old
 
@@ -1464,6 +1464,12 @@ class EntryTests(TestCase):
                 ret = t.entry.names
 
                 t.assertEqual(ret, names)
+
+    @patch(f'{SRC}.Entry._titles', new_callable=PropertyMock)
+    def test_joined_names(t, titles: PropertyMock) -> None:
+        titles.return_value = ('Word Word', '')
+        ret = t.entry.joined_names
+        t.assertEqual(ret, {'wordword'})
 
     def test__titles(t) -> None:
         rows = (

@@ -61,7 +61,7 @@ class ShowFolderTests(TestCase):
             ('a pin of another year and title', clash, 's2', None, None),
         ):
             with t.subTest(label):
-                own.names = {title}
+                own.joined_names = {title}
                 own.year = year
                 ids.side_effect = found
 
@@ -72,7 +72,7 @@ class ShowFolderTests(TestCase):
         held_by_year.assert_not_called()
 
         with t.subTest('a pin of another year'):
-            own.names = {'s1'}
+            own.joined_names = {'s1'}
 
             ret = t.show_folder.holds(own)
 

@@ -292,6 +292,127 @@ class WaysOutTests(TestCase):
                 t.assert_settled(ret)
                 t.assert_film_settled(['movies/film.x.2001'], facts=facts)
 
+    def test_identify_film_joined(t) -> None:
+        facts = {'title': 'Word$Word', 'year': 2001}
+        arrival = ('Word.Word.2001', '--label', 'extended')
+        for name in ('wordword.2001', 'Wordword'):
+            with t.subTest(name):
+                t.write_films([f'movies/{name}'], [film_document(facts)])
+
+                # Two cycles, because the remedy changes the library.
+                asked = t.identify(*arrival)
+                refused = t.add(*arrival)
+                tidied = t.tidy_film(name)
+
+                t.assertIn(
+                    f'another name: run tidy on it first\tpath=movies/{name}\t',
+                    asked.stdout,
+                )
+                t.assertIn(
+                    '1 arrival with a question; no plan', refused.stdout
+                )
+                t.assertFalse(Path(refused.args[-1]).exists())
+                t.assert_settled(tidied)
+
+                t.write_films(
+                    ['movies/word.word.2001'], [film_document(facts)]
+                )
+                ret = t.add(*arrival)
+
+                t.assert_settled(ret)
+
+    def test_identify_show_joined(t) -> None:
+        shows = [show(7, 'Word$Word', 2001)]
+        write_library(t.base, ['wordword'], shows)
+        arrival = ('Word.Word.S02', '--type', 'series')
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.identify(*arrival)
+        tidied = t.tidy('wordword')
+
+        t.assertIn(
+            'another name: run tidy on it first\tpath=shows/wordword',
+            asked.stdout,
+        )
+        t.assert_settled(tidied)
+
+        write_library(t.base, ['word.word'], shows)
+        ret = t.identify(*arrival)
+
+        t.assert_settled(ret)
+
+    def test_joined_name_of_2_films(t) -> None:
+        films = [
+            film_document({'title': 'Word Word', 'year': 2001}, 1001),
+            film_document({'title': 'Wor Dword', 'year': 2001}, 1002),
+        ]
+        write_titles(t.base, ['movies/wordword.2001'], films)
+        arrival = ('Word.Word.2001', '--label', 'extended')
+        for ident, step in (('1001', 'run tidy on it first'), ('1002', '')):
+            with t.subTest(ident):
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+
+                # Two cycles, because the printed command changes the cache.
+                asked = t.identify(*arrival)
+                [command] = pins(asked.stdout)
+                [same] = pins(t.tidy_film('wordword.2001').stdout)
+                t.enter(command.replace('1001', ident))
+                ret = t.identify(*arrival)
+
+                t.assertEqual(same, command.replace('1001', '<id>'))
+                t.assertEqual(
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
+                    [step] if step else [],
+                )
+                t.assert_settled(t.tidy_film('wordword.2001'))
+
+    def test_joined_name_of_2_films_and_1_year(t) -> None:
+        films = [
+            film_document({'title': 'Word Word'}, 1001),
+            film_document({'title': 'Wor Dword', 'year': 2001}, 1002),
+        ]
+        write_titles(t.base, ['movies/wordword.2001'], films)
+        arrival = ('Word.Word.2001', '--id', '1001')
+        rename = 'rename its folder by hand to word.word.2001'
+        for ident, step in (('1001', rename), ('1002', '')):
+            with t.subTest(ident):
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+
+                # Two cycles, because the printed command changes the cache.
+                asked = t.identify(*arrival)
+                [command] = pins(asked.stdout)
+                [same] = pins(t.tidy_film('wordword.2001').stdout)
+                t.enter(command.replace('1001', ident))
+                ret = t.identify(*arrival)
+
+                t.assertEqual(same, command.replace('1001', '<id>'))
+                t.assertEqual(
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
+                    [step] if step else [],
+                )
+
+    def test_joined_name_of_2_shows(t) -> None:
+        shows = [show(7, 'Word Word', 2001), show(8, 'Wor Dword', 2001)]
+        write_library(t.base, ['wordword'], shows)
+        arrival = ('Word.Word.S02', '--type', 'series')
+        for ident, step in (('7', 'run tidy on it first'), ('8', '')):
+            with t.subTest(ident):
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+
+                # Two cycles, because the printed command changes the cache.
+                asked = t.identify(*arrival)
+                [command] = pins(asked.stdout)
+                [same] = pins(t.tidy('wordword').stdout)
+                t.enter(command.replace('--id 7', f'--id {ident}'))
+                ret = t.identify(*arrival)
+
+                t.assertEqual(same, command.replace('--id 7', '--id <id>'))
+                t.assertEqual(
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
+                    [step] if step else [],
+                )
+                t.assert_settled(t.tidy('wordword'))
+
     def test_identify_show_suffix(t) -> None:
         shows = [show(7, 'Show X', 2001)]
         write_library(t.base, ['Show.X.2001.1080p'], shows)

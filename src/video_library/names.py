@@ -43,6 +43,23 @@ def slug(text: str) -> str:
     return '.'.join(words.split())
 
 
+def joined(text: str) -> str:
+    """Return the words of `text` without a break between them.
+
+    Parameters
+    ----------
+    text
+        Free text, such as a title.
+
+    Returns
+    -------
+    str
+        The `slug` of `text` without its dots, such as `wordword`. 2 names
+        that break the words of 1 title in other places are equal in it.
+    """
+    raise NotImplementedError
+
+
 def _breaks(char: str) -> bool:
     """Return whether `char` is a symbol, or a dash other than `-`."""
     return _is_symbol(char) or (category(char) == 'Pd' and char != '-')

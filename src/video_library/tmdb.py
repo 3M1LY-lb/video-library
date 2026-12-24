@@ -971,6 +971,12 @@ class Entry:
         return {slug(title) for title in self._titles} - {''}
 
     @property
+    def joined_names(self) -> set[str]:
+        """The `joined` form of each title of `names`. Raises as `kind`
+        does."""
+        raise NotImplementedError
+
+    @property
     def _titles(self) -> tuple[str, str]:
         """The title and the original title, or an empty text."""
         return (self._facts['title'], self._facts.get('original_title', ''))

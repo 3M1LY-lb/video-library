@@ -5,6 +5,7 @@ from video_library.names import (
     _lost_symbols,
     broken_name,
     holds_sample,
+    joined,
     long_names,
     name_size,
     padded,
@@ -13,6 +14,17 @@ from video_library.names import (
 )
 
 SRC = 'video_library.names'
+
+
+class JoinedTests(TestCase):
+    """Unit tests for video_library.names.joined."""
+
+    @patch(f'{SRC}.slug', autospec=True, return_value='word.word-x.2')
+    def test_joins_the_words_of_a_slug(t, slug: Mock) -> None:
+        ret = joined('Word$Word-X 2')
+
+        t.assertEqual(ret, 'wordword-x2')
+        slug.assert_called_once_with('Word$Word-X 2')
 
 
 class SlugTests(TestCase):

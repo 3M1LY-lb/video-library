@@ -60,7 +60,7 @@ class FolderNameTests(TestCase):
 
         ret = t.folder_name.forms
 
-        t.assertEqual(ret, {'show.x.1080p.2001', 'show.x.1080p', 'show.x'})
+        t.assertEqual(ret, {'showx1080p2001', 'showx1080p', 'showx'})
         clean_title.assert_called_once_with('Show X (2001)')
 
     def test_order(t) -> None:
