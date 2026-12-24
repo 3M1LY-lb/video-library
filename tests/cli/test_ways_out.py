@@ -84,6 +84,7 @@ class WaysOutTests(TestCase):
         base = t.base / name
         base.mkdir()
         inputs = listed_inputs(base, files, list(files), catalog)
+        list_copies(inputs['listing'], inputs['texts'])
         tables = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
         options = [
             part
@@ -1861,3 +1862,93 @@ class WaysOutTests(TestCase):
         ret = t.tidy('show.x.2011')
 
         t.assert_settled(ret)
+
+    def test_check_library_width(t) -> None:
+        staged = {'staging/X.S01E100.B.mkv': ''}
+        videos = {
+            'shows/x/x.s01e99.a.mkv': '',
+            'shows/x/x.s01e98.mkv': '',
+            'shows/x/X.S01E97.mkv': '',
+            'shows/x/extras/X.Trailer.mkv': '',
+        }
+        info = {
+            'shows/x/INFO.yaml': 'files:\n  x.s01e99.a.mkv:\n    source: old\n'
+        }
+        show = "show = 'x'\nregular_seasons = 1\n\n"
+        rule = f"[[rule]]\nmatch = '^staging/'\n{show}"
+        keep = "action = 'keep'\n\n"
+        # Beside the rules of the line, extras/ takes a keep rule.
+        for name, held, rules, way_out in (
+            ('with an INFO.yaml', info | videos,
+             ("[[rule]]\nmatch = '^shows/x/INFO[.]yaml$'\naction = 'remove'\n"
+              "kept_entries = ['x.s01e99.a.mkv']\n\n"
+              f"[[rule]]\nmatch = '^shows/x/(X|x[.]s01e98)'\n{show}"
+              f"[[rule]]\nmatch = '^shows/x/(x[.]s01e99|extras/)'\n{keep}"),
+             ('INFO.yaml a remove rule with kept_entries, each video outside '
+              'extras/ with a capital letter in its name or without an entry '
+              'a rule with the show, and each other file a keep rule')),
+            ('without an INFO.yaml', videos,
+             (f"[[rule]]\nmatch = '^shows/x/[^/]+$'\n{show}"
+              f"[[rule]]\nmatch = '^shows/x/extras/'\n{keep}"),
+             ('each file of shows/x outside extras/ a rule with the show, not '
+              'a keep rule')),
+        ):  # fmt: skip
+            library = t.library_of(held)
+
+            with t.subTest(f'refuses 2 widths in a folder {name}'):
+                t.plan(f'staged {name}', staged, rule)
+
+                ret = t.check(f'staged {name}', library)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertIn(
+                    '; --library holds videos of 2 digits: list all files of '
+                    'shows/x and the new videos in 1 listing, give '
+                    f'{way_out}, and run plan again\n',
+                    ret.stdout,
+                )
+
+            with t.subTest(f'passes the plan of the whole folder {name}'):
+                t.plan(f'whole {name}', held | staged, rules + rule)
+
+                ret = t.check(f'whole {name}', library)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+
+    def test_check_library_width_of_the_library(t) -> None:
+        staged = {'staging/X.S01E02.B.mkv': ''}
+        rule = (
+            "[[rule]]\nmatch = '^staging/'\nshow = 'x'\nregular_seasons = 1\n"
+        )
+        library = t.library_of({'shows/x/x.s01e001.a.mkv': ''})
+        for name, keys, code in (
+            ('refuses 2 digits beside 3 digits', '', 1),
+            ('passes with episode_digits = 3', 'episode_digits = 3\n', 0),
+        ):
+            with t.subTest(name):
+                t.plan(f'plan-{code}', staged, rule + keys)
+                ret = t.check(f'plan-{code}', library)
+                t.assertEqual(ret.returncode, code, ret.stdout + ret.stderr)
+
+    def library_of(t, files: dict[str, str]) -> str:
+        """Return the path of a new save file that lists `files`."""
+        listing = t.base / 'library.tsv'
+        listing.write_text(''.join(f'f\t9\t{path}\n' for path in files))
+        batch = t.base / 'library.json'
+        batch.unlink(missing_ok=True)
+        ret = run(
+            'inspect', 'import', '--listing', str(listing),
+            '--batch', str(batch),
+        )  # fmt: skip
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        return str(batch)
+
+    def check(t, name: str, library: str) -> CompletedProcess[str]:
+        """Run check with the save file `library` on the plan in the folder
+        `name`."""
+        base = t.base / name
+        return run(
+            'check', '--listing', f'{base}/listing.tsv',
+            '--plan', f'{base}/plan/plan.tsv',
+            '--catalog', f'{base}/catalog.toml', '--library', library,
+        )  # fmt: skip

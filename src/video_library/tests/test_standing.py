@@ -33,6 +33,16 @@ class StandingTests(TestCase):
             ret, ['shows/x/x.s01e01.mkv', 'shows/x/s02/x.s02e01.mkv']
         )
 
+    def test_holds(t) -> None:
+        t.library.files = [Mock(spec=['path'], path='shows/X/INFO.yaml')]
+        for path, expected in (
+            ('shows/x/INFO.yaml', True),
+            ('shows/y/INFO.yaml', False),
+        ):
+            with t.subTest(path):
+                ret = t.standing.holds(path)
+                t.assertIs(ret, expected)
+
     def test__files(t) -> None:
         t.library.files = [Mock(spec=['path'], path='a.mkv')]
         ret = t.standing._files

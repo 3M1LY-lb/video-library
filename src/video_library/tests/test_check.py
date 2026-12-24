@@ -2629,11 +2629,16 @@ class PlanCheckTests(TestCase):
             },
         )
 
+    @patch.object(PlanCheck, '_width_way_out', autospec=True)
     @patch.object(PlanCheck, '_new_folders', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_episode_widths', new_callable=PropertyMock)
     def test__width_problems(
-        t, episode_widths: PropertyMock, new_folders: PropertyMock
+        t,
+        episode_widths: PropertyMock,
+        new_folders: PropertyMock,
+        width_way_out: Mock,
     ) -> None:
+        width_way_out.return_value = '; way out'
         with t.subTest('refuses two widths in a folder with a new episode'):
             episode_widths.return_value = {
                 'shows/show.one/s01': {
@@ -2652,8 +2657,17 @@ class PlanCheckTests(TestCase):
                         'episode numbers of 2 and 3 digits in '
                         'shows/show.one/s01: '
                         'show.one.s01e01.kept.mkv, show.one.s01e002.new.mkv'
+                        '; way out'
                     )
                 ],
+            )
+            width_way_out.assert_called_once_with(
+                t.plan_check,
+                'shows/show.one/s01',
+                {
+                    2: 'show.one.s01e01.kept.mkv',
+                    3: 'show.one.s01e002.new.mkv',
+                },
             )
 
         with t.subTest('accepts one width in a folder with a new episode'):
@@ -2679,6 +2693,44 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check._width_problems
 
             t.assertEqual(ret, [])
+
+    def test__width_way_out(t) -> None:
+        folder = 'shows/show.one/s01'
+        names = {2: 'show.one.s01e01.mkv', 3: 'show.one.s01e002.mkv'}
+
+        with t.subTest('returns no text without a library video'):
+            ret = t.plan_check._width_way_out(folder, names)
+            t.assertEqual(ret, '')
+
+        for name, listed, rules in (
+            ('names the rules of a folder with an INFO.yaml', True,
+             ('INFO.yaml a remove rule with kept_entries, each video outside '
+              'extras/ with a capital letter in its name or without an entry '
+              'a rule with the show, and each other file a keep rule')),
+            ('names the rule of a folder without an INFO.yaml', False,
+             ('each file of shows/show.one outside extras/ a rule with the '
+              'show, not a keep rule')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.plan_check._standing = Mock(
+                    spec=['paths', 'holds'],
+                    paths=['shows/show.one/s01/show.one.s01e01.mkv'],
+                )
+                t.plan_check._standing.holds.return_value = listed
+
+                ret = t.plan_check._width_way_out(folder, names)
+
+                t.assertEqual(
+                    ret,
+                    (
+                        '; --library holds videos of 2 digits: list all files '
+                        'of shows/show.one and the new videos in 1 listing, '
+                        f'give {rules}, and run plan again'
+                    ),
+                )
+                t.plan_check._standing.holds.assert_called_once_with(
+                    'shows/show.one/INFO.yaml'
+                )
 
     @patch(f'{SRC}._widths_by_folder', autospec=True)
     def test__episode_widths(t, widths_by_folder: Mock) -> None:
