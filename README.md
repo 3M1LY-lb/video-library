@@ -857,7 +857,10 @@ changes no mode and no owner.
   `match = '^staging/kit/Talk\.'` stops with `match ends inside the file
   name in the rule '^staging/kit/Talk\\.': staging/kit/Talk.avi; end the
   match at a /`.
-  At this stop and at the stem stop, `plan` lists a file that is not a
+  A match that ends inside a folder name stops too: `match = '^stag'` stops
+  at `staging/kit/Talk.avi` with `match ends inside a folder name in the rule
+  '^stag': staging/kit/Talk.avi; end the match at a /`.
+  At these stops and at the stem stop, `plan` lists a file that is not a
   video under `unplanned files`, and with `rest = 'remove'` it gives the
   file a `_removed/` row.
   `plan` also stops at a folder after the match whose name keeps no ASCII
@@ -1179,8 +1182,9 @@ changes no mode and no owner.
   the label follows the title. An episode without a title takes the
   label directly after the episode code, such as `x.s01e01.ja.mkv`. A
   rule without `title` takes the title of the old name, so `plan` stops
-  when that title starts or ends with the words of the label, or when a title
-  follows those words directly after the episode code (see Labels). The parts
+  when that title starts with the words of the label, when it ends with the
+  first word or words of the label, or when a title follows the words of the
+  label directly after the episode code (see Labels). The parts
   of an episode name stand in this order: the show, the episode code, the
   title, the edition or version, the language, and the 3D part, such as
   `x.s01e01.pilot.extended.ja.3d.hsbs.mkv`. The parts of a film name stand in
@@ -2560,14 +2564,18 @@ a copy that breaks this rule:
 
 `plan` also stops at a placed episode whose rule holds a label and no
 `title`, when the pattern of the rule finds no group `title` and the
-old name holds the label beside its title: `episode name that holds the
-label of its rule: <old path>: set the key title in the rule`. The tool
-reads the title of such an episode from the old name: the words after
-the episode code, up to the first tag. The plan stops in two cases:
+old name holds the label, or its first words, beside its title: `episode
+name that holds the label of its rule: <old path>: set the key title in the
+rule`. The tool reads the title of such an episode from the old name: the
+words after the episode code, up to the first tag. The plan stops in two
+cases:
 
-- The title starts or ends with the words of the label, such as
-  `x.s01e01.en.pilot.mkv` with the label `en`. The new name would hold
-  the label twice. The plan also stops when the label is a real word of
+- The title starts with the words of the label, such as
+  `x.s01e01.en.pilot.mkv` with the label `en`, or it ends with the first word
+  or words of the label, such as `x.s01e01.pilot.en.mkv` with the label
+  `en.3d.hsbs`. The new name would hold these words twice. Give the rule a
+  `title` without these words, or a label without them, such as `3d.hsbs`.
+  The plan also stops when the label is a real word of
   the title, such as `x.s01e01.one.last.time.mkv` with the label `one`.
 - The words of the label follow the episode code directly, and a title
   follows them, such as `x.s01e01.extended.pilot.mkv` with the label
