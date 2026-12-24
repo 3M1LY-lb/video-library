@@ -72,11 +72,46 @@ class _TidyTests(TestCase):
     def setUp(t) -> None:
         t.tidy = tidy._Tidy('shows/Show.X', sentinel.batch, sentinel.cache)
 
+    @patch(f'{SRC}._Tidy._pin_question', 'question: p')
+    def test_question_of_a_pin(t) -> None:
+        ret = t.tidy.question
+
+        t.assertEqual(ret, 'question: p')
+
+    def test__pin_question(t) -> None:
+        t.tidy._folder = 'shows/x'
+        t.tidy._entry = sentinel.entry
+        t.tidy._hand_way = 'h'
+        t.tidy._library_name = Mock(
+            spec=['is_of_other', 'pin', 'pinned_id'], pinned_id=1001
+        )
+        t.tidy._library_name.pin.return_value = 'p'
+        question = (
+            'question: a pin gives the new name of this folder to another '
+            'title (id 1001): when the folder of that pin is gone or has '
+            'another name, give the name to the title of this folder with '
+            "'p', then run tidy again; else h; tidy asks again while the old "
+            'pin stays\tpath=shows/x'
+        )
+        for label, is_other, expected in (
+            ('asks who has the name', True, question),
+            ('asks nothing without such a pin', False, ''),
+        ):
+            with t.subTest(label):
+                t.tidy._library_name.is_of_other.return_value = is_other
+
+                ret = t.tidy._pin_question
+
+                t.assertEqual(ret, expected)
+        t.tidy._library_name.is_of_other.assert_called_with(sentinel.entry)
+        t.tidy._library_name.pin.assert_called_once_with(sentinel.entry)
+
     @patch(f'{SRC}._Tidy._info_question', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._split_text', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._target_in_scan', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._clash', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._split_folders', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._pin_question', '')
     def test_question(
         t,
         _split_folders: PropertyMock,
@@ -1588,6 +1623,7 @@ class TidyTests(TestCase):
     )
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._undecided', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._pin_question', '')
     def test_question(
         t,
         _undecided: PropertyMock,
@@ -1696,6 +1732,26 @@ class TidyTests(TestCase):
                 'because a video keeps its name: give the file the stem of '
                 "its video, then run 'inspect scan' and 'tidy' again",
             )
+
+    @patch(f'{SRC}.Tidy._show', 'show.x')
+    @patch(f'{SRC}.LibraryName', autospec=True)
+    def test__library_name(t, library_name: Mock) -> None:
+        ret = t.tidy._library_name
+
+        t.assertIs(ret, library_name.return_value)
+        library_name.assert_called_once_with('show.x', 'tv', t.tidy._cache)
+
+    @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    def test__hand_way(t, _entry: PropertyMock) -> None:
+        _entry.return_value = Mock(spec=['id'], id=7)
+
+        ret = t.tidy._hand_way
+
+        t.assertEqual(
+            ret,
+            'write the rule of the show by hand, with another show name, and '
+            "pin that name with 'lookup pin --kind tv --name <show> --id 7'",
+        )
 
     @patch(f'{SRC}.Tidy._is_one_show', sentinel.certain)
     @patch(f'{SRC}.Tidy._namesake_show', new_callable=PropertyMock)
@@ -4446,6 +4502,7 @@ class FilmTidyTests(TestCase):
     )
     @patch(f'{SRC}.FilmTidy._owner_way', 'w')
     @patch(f'{SRC}.FilmTidy._taken_question', '')
+    @patch(f'{SRC}._Tidy._pin_question', '')
     def test_question(
         t,
         _bare_3d: PropertyMock,
@@ -4737,6 +4794,28 @@ class FilmTidyTests(TestCase):
             'write the rule of the film by hand, with l and another movie '
             'name that holds the year and no 3D part, and that Kodi reads '
             'whole',
+        )
+
+    @patch(f'{SRC}.LibraryName', autospec=True)
+    def test__library_name(t, library_name: Mock) -> None:
+        t.tidy._movie = 'film.x'
+
+        ret = t.tidy._library_name
+
+        t.assertIs(ret, library_name.return_value)
+        library_name.assert_called_once_with('film.x', 'movie', t.cache)
+
+    @patch(f'{SRC}.FilmTidy._hand_rule', 'h')
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__hand_way(t, _entry: PropertyMock) -> None:
+        _entry.return_value = Mock(spec=['id'], id=1002)
+
+        ret = t.tidy._hand_way
+
+        t.assertEqual(
+            ret,
+            "h, and pin that name with 'lookup pin --kind film --name <movie> "
+            "--id 1002'",
         )
 
     def test__name_pin(t) -> None:

@@ -1825,6 +1825,30 @@ class SharedNameTests(TestCase):
         tidy = FilmTidy if folder.startswith('movies/') else Tidy
         return tidy(folder, SaveFile(t.base / 'lib.json'), t.cache).question
 
+    def freed(
+        t, kind: str, name: str, ident: int, folder: str, old: int
+    ) -> str:
+        """Return the question of a pin that gives the new name `name` of
+        `folder`, which holds the title `ident`, to the title `old`."""
+        rule, key = 'show by hand, with another show name', 'show'
+        if kind == 'film':
+            rule = (
+                'film by hand, with another movie name that holds the year '
+                'and no 3D part, and that Kodi reads whole'
+            )
+            key = 'movie'
+        return (
+            'question: a pin gives the new name of this folder to another '
+            f'title (id {old}): when the folder of that pin is gone or has '
+            'another name, give the name to the title of this folder with '
+            "'lookup pin "
+            f"--kind {kind} --name {name} --replace --id {ident}', then run "
+            f'tidy again; else write the rule of the {rule}, and pin that '
+            f"name with 'lookup pin --kind {kind} --name <{key}> --id "
+            f"{ident}'; tidy asks again while the old pin stays"
+            f'\tpath={folder}'
+        )
+
     def test_shows_of_1_name(t) -> None:
         held = ('shows/Show X', 'shows/show.x.2001')
         head = 'question: the show takes the name show.x.2001 of another show '
@@ -1871,7 +1895,39 @@ class SharedNameTests(TestCase):
             'answer its question or apply its plan, then run tidy again'
             f'\tpath={held[0]}\tother={held[1]}',
         )
-        t.assertEqual((other, ret), ('', ''))
+        t.assertEqual(other, '')
+        t.assertEqual(ret, t.freed('tv', 'show.x.2001', 7, held[0], 8))
+
+        # The last cycles follow the first way out of that question.
+        t.pin('tv', 'show.x.2001', 7)
+        given = t.ask(held[0])
+        t.hold('shows/show.x.2001', 'shows/show.x.2011')
+        settled = t.ask('shows/show.x.2001')
+
+        t.assertEqual((given, settled), ('', ''))
+
+    def test_2_films_of_1_name(t) -> None:
+        held = ('movies/Old Name (2001)', 'movies/tale.2001')
+        t.take('movie', 1002, 'Tale', 2001)
+        t.take('movie', 1003, 'Third', 2001)
+        t.pin('movie', 'old.name.2001', 1002)
+        t.pin('movie', 'tale.2001', 1003)
+        t.hold(*held)
+
+        # Each cycle follows the way out of the question before it.
+        asked = t.ask(held[0])
+        other = t.ask(held[1])
+        t.hold(held[0], 'movies/third.2001')
+        freed = t.ask(held[0])
+        t.pin('movie', 'tale.2001', 1002)
+        given = t.ask(held[0])
+        t.hold('movies/tale.2001', 'movies/third.2001')
+        settled = [t.ask(f'movies/{name}.2001') for name in ('tale', 'third')]
+
+        t.assertIn('that folder holds another film: run tidy on it', asked)
+        t.assertEqual(other, '')
+        t.assertEqual(freed, t.freed('film', 'tale.2001', 1002, held[0], 1003))
+        t.assertEqual((given, settled), ('', ['', '']))
 
     def test_films_of_1_name(t) -> None:
         held = ('movies/Old Name (2001)', 'movies/tale.2001')

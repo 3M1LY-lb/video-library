@@ -2033,6 +2033,48 @@ class WaysOutTests(TestCase):
         t.assertNotIn('question:', added)
         t.assertNotIn('note: the film keeps', added)
 
+    def test_tidy_pin_of_another_title(t) -> None:
+        for ident, title in ((1002, 'Tale'), (1003, 'Third')):
+            facts = {'title': title, 'year': 2001}
+            store(t.base / 'cache', film_document(facts, ident))
+        t.enter('lookup pin --kind film --name old.name.2001 --id 1002')
+        t.enter('lookup pin --kind film --name tale.2001 --id 1003')
+        old, new = 'Old Name (2001)', 'tale.long.2001'
+
+        # The rule by hand comes first, because the first command ends the
+        # question.
+        out, asked = t.tidy_3d(old, 'v')
+        give, _ = re.findall("'(lookup pin [^']*)'", asked)
+        (out / 'catalog.toml').write_text(
+            "[[rule]]\nmatch = '^movies/Old Name \\(2001\\)/'\n"
+            f'movie = "{new}"\ntmdb = 1002\n'
+        )
+        t.assert_planned(out, f'movies/{new}/{new}.mkv')
+        typed = t.enter(give)
+        _, settled = t.tidy_3d(old, 'v')
+        _, renamed = t.tidy_3d('tale.2001', 'tale.2001')
+
+        t.assertIn('question: a pin gives the new name of this folder', asked)
+        t.assertEqual(typed.returncode, 0, typed.stdout)
+        t.assertNotIn('question:', settled + renamed)
+
+    def test_tidy_show_pin_of_another_title(t) -> None:
+        shows = [show(7, 'Show X', 2001), show(8, 'Third', 2001)]
+        write_library(t.base, ['old.name'], shows)
+        t.enter('lookup pin --kind tv --name old.name --id 7')
+        t.enter('lookup pin --kind tv --name show.x --id 8')
+
+        # Two cycles, because the printed command changes the cache.
+        asked = t.tidy('old.name')
+        give, _ = re.findall("'(lookup pin [^']*)'", asked.stdout)
+        t.enter(give)
+        ret = t.tidy('old.name')
+
+        t.assertIn(
+            'question: a pin gives the new name of this folder', asked.stdout
+        )
+        t.assert_settled(ret)
+
     def test_tidy_film_layout(t) -> None:
         facts = {'title': 'Tale & Tab', 'year': 2001}
         store(t.base / 'cache', film_document(facts))

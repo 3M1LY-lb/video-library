@@ -447,6 +447,12 @@ class _Tidy:
         )
 
     @property
+    def _pin_question(self) -> str:
+        """The question of a new name of the target folder that a pin gives to
+        another title, or ''. Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
     def _split_folders(self) -> list[tuple[str, str]]:
         """Each pair of a saved folder and the name of a folder of
         `_new_folders`, in sorted order: the 2 paths differ only in letter
