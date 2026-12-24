@@ -169,9 +169,24 @@ class Video(NamedTuple):
     def ruled(self) -> frozenset[int]:
         """The episodes that the rule gives a moved video before its offset:
         as many as the name states, unless the rule counts them. Another
-        video keeps those of its name."""
-        if self.state != 'moved':
+        video keeps those of its name, and so does a video of `drops`."""
+        if self.state != 'moved' or self.drops:
             return self.named
+        return self._given
+
+    @property
+    def drops(self) -> bool:
+        """Whether the rule gives a moved video only the first episodes of
+        its name."""
+        return (
+            self.state == 'moved'
+            and self._given < self.named
+            and min(self.named) in self._given
+        )
+
+    @property
+    def _given(self) -> frozenset[int]:
+        """The episodes by the number and the count of the rule."""
         first = self.rule or min(self.named)
         count = self.count or max(self.form.count, 1)
         return frozenset(range(first, first + count))
@@ -345,8 +360,12 @@ class Folder(NamedTuple):
         """Whether the values of `holder` follow a moved video. A file name
         always follows. A video whose rule gives another number takes only
         the folder key, and only when no code and no range names one of its
-        numbers. A code key, and a wider key of 1 of 2 copies, must have no
-        second video. No CRC32 value under a wider key follows."""
+        numbers. A code key, a wider key of 1 of 2 copies, and the range key
+        of a video of `drops` must have no second video. No CRC32 value under
+        a wider key follows."""
+        copied = copied or (
+            video.drops and self.holder(video, section).kind == 'range'
+        )
         key = self.holder(video, section)
         if key is None or key.kind == 'name':
             return key is not None

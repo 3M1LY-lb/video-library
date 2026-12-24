@@ -2271,7 +2271,10 @@ class CarryoverTests(TestCase):
     ) -> None:
         t.carryover._copy_cases = {'copy': '', 'sole': ''}
         t.carryover._sole_videos = frozenset({'sole'})
+        t.carryover._dropping_sharers = frozenset({'drops'})
         for name, path, held, own, alone, doubt, expected in (
+            ('a wide key that another video shares', 'drops', 's01-s02',
+             False, False, False, None),
             ('no key held the video', 'a', None, False, True, False, None),
             ('its file name', 'copy', 'copy', True, False, True, 'copy'),
             ('a code key that it takes alone', 'a', 's01e02', False, True,
@@ -2580,7 +2583,57 @@ class CarryoverTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    def test__dropping_sharers(t) -> None:
+        one, two = [(1, 1)], [(1, 1), (1, 2)]
+        t.carryover._placements = {
+            path: Mock(
+                spec=['old_codes', 'ruled_codes'],
+                old_codes=named,
+                ruled_codes=ruled,
+            )
+            for path, named, ruled in (
+                ('drops', two, one),
+                ('second', one, one),
+                ('alone', two, one),
+                ('in folder', two, one),
+                ('beside it', one, one),
+            )
+        }
+        t.carryover._wide_key_videos = {
+            ('shows/x', 's01e01-s01e02', (1, 1)): ['drops'],
+            ('shows/x', 's01e01-s01e02', (1, 2)): ['drops', 'second'],
+            ('shows/y', 's01e01-s01e02', (1, 1)): ['alone'],
+            ('shows/x', 's01', None): ['in folder', 'beside it'],
+        }
+
+        ret = t.carryover._dropping_sharers
+
+        t.assertEqual(ret, frozenset({'drops'}))
+
     def test__readings(t) -> None:
+        one, two = [(1, 2)], [(1, 2), (1, 3)]
+        for name, named, ruled, expected in (
+            ('the first episode of the name', two, one, (two, two)),
+            ('the second episode of the name', two, [(1, 3)],
+             (two, [(1, 3)])),
+            ('more episodes than the name', one, two, (one, two)),
+            ('no episode of the rule', two, [], (two, [])),
+            ('no episode of the name', [], one, ([], one)),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover._placements = {
+                    'shows/x/a.mkv': Mock(
+                        spec=['kind', 'old_codes', 'ruled_codes'],
+                        kind='episode',
+                        old_codes=named,
+                        ruled_codes=ruled,
+                    )
+                }
+
+                ret = t.carryover._readings('shows/x/a.mkv')
+
+                t.assertEqual(ret, expected)
+
         both, none = ([(1, 2)], [(1, 3)]), ([], [])
         named = [(1, 2)], [(1, 2)]
         for name, path, kind, expected in (
