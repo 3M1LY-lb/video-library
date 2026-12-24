@@ -347,7 +347,6 @@ class NextCommandsTests(TestCase):
                 t.assertEqual(code, 0, printed.getvalue())
                 t.assertEqual(
                     printed.getvalue().splitlines()[-1],
-                    'note: --out or the root holds a backslash or a '
-                    'character that does not print: add prints no next '
-                    'command',
+                    'note: --out or the root holds a backslash or a hidden '
+                    'character: add prints no next command',
                 )

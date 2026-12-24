@@ -1367,7 +1367,7 @@ class TidyTests(TestCase):
                 flags=O_NOFOLLOW,
             )
 
-        with t.subTest('stops on a character of --out that does not print'):
+        with t.subTest('stops on a hidden character of --out'):
             out = MagicMock(spec=Path)
             out.__str__.return_value = 'a\x1bb'
 
@@ -1376,8 +1376,8 @@ class TidyTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                '--out holds a character that does not print: a\\x1bb; '
-                'choose an --out path of printing characters',
+                '--out holds a hidden character: a\\x1bb; choose an --out '
+                'path without a hidden character',
             )
             out.mkdir.assert_not_called()
 

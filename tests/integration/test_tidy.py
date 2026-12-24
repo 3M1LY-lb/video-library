@@ -139,7 +139,7 @@ class TidyTests(TestCase):
                 'outside it',
             )
 
-        with t.subTest('stops on a character of --out that does not print'):
+        with t.subTest('stops on a hidden character of --out'):
             out = t.base / 'a\x1bb'
 
             with t.assertRaises(ValueError) as caught:
@@ -147,9 +147,8 @@ class TidyTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                '--out holds a character that does not print: '
-                f'{t.base}/a\\x1bb; choose an --out path of printing '
-                'characters',
+                f'--out holds a hidden character: {t.base}/a\\x1bb; choose '
+                'an --out path without a hidden character',
             )
             t.assertFalse(out.exists())
 

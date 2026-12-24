@@ -1830,7 +1830,7 @@ class AddPlanTests(TestCase):
 
         for label, commands in (
             (
-                'prints a note for a line that does not print',
+                'prints a note for a hidden character',
                 ['check a', 'apply o\xa0b'],
             ),
             (
@@ -1855,9 +1855,8 @@ class AddPlanTests(TestCase):
                 t.assertEqual(
                     t.stdout.getvalue(),
                     'note: no --streams file: the plan holds no stream facts\n'
-                    'note: --out or the root holds a backslash or a '
-                    'character that does not print: add prints no next '
-                    'command\n',
+                    'note: --out or the root holds a backslash or a hidden '
+                    'character: add prints no next command\n',
                 )
                 t.next_commands.return_value = []
 

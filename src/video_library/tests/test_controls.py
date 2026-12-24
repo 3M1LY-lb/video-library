@@ -1,6 +1,15 @@
+from sys import maxunicode
+from unicodedata import category
+from unicodedata import name as unicode_name
 from unittest import TestCase
 
 from video_library.controls import controls_escaped, escaped
+
+# Each is a punctuation mark or a symbol with a visible mark, so it shows
+# as it stands, although its Unicode name holds FILLER or BLANK.
+VISIBLE_MARKS = (
+    '\u2422\ua8f9\U00010af6\U0001144e\U00011945\U00011c44\U00011c45\U00011f48'
+)
 
 
 class EscapedTests(TestCase):
@@ -28,12 +37,33 @@ class EscapedTests(TestCase):
              '\u115f\u1160\u3164\uffa0\ufe00\ufe0f\U000e0100\U000e01ef',
              ('\\u115f\\u1160\\u3164\\uffa0\\ufe00\\ufe0f\\U000e0100'
               '\\U000e01ef')),
+            ('escapes the other characters that show as nothing or a blank',
+             ('\u034f\u17b4\u17b5\u180b\u180c\u180d\u180f\u2800'
+              '\U00013441\U00013442\U00016fe4\U0001d159'),
+             ('\\u034f\\u17b4\\u17b5\\u180b\\u180c\\u180d\\u180f\\u2800'
+              '\\U00013441\\U00013442\\U00016fe4\\U0001d159')),
             ('keeps other text', 'Café e\u0301 \\x1b \\ "\'',
              'Café e\u0301 \\x1b \\ "\''),
         ):  # fmt: skip
             with t.subTest(name):
                 ret = escaped(text)
                 t.assertEqual(ret, expected)
+
+    def test_escapes_each_filler_and_each_blank(t) -> None:
+        named = [
+            char
+            for char in map(chr, range(maxunicode + 1))
+                if 'FILLER' in unicode_name(char, '')
+                or 'BLANK' in unicode_name(char, '')
+        ]  # fmt: skip
+        for char in named:
+            with t.subTest(unicode_name(char)):
+                ret = escaped(char)
+                if char in VISIBLE_MARKS:
+                    t.assertEqual(ret, char)
+                    t.assertIn(category(char), ('Po', 'So'))
+                else:
+                    t.assertNotEqual(ret, char)
 
 
 class ControlsEscapedTests(TestCase):
