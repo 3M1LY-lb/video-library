@@ -98,6 +98,7 @@ Purpose: `tidy` reads the episode titles of show Y from the cache.
 ### 5. Plan leg 1
 
 ```bash
+chmod 644 inputs/streams.tsv
 vl plan --listing listing1.tsv --streams inputs/streams.tsv \
   --damage inputs/damage.tsv --crc32 inputs/crc32.tsv --texts texts1 \
   --catalog inputs/catalog.toml --verified-on 2001-02-03 --out plan1
@@ -108,7 +109,8 @@ rows: 30
 rulings: 1
 ```
 
-Purpose: the subtitle of case b opens a ruling.
+Purpose: the subtitle of case b opens a ruling. `plan` takes a streams file
+that only your account can write.
 
 ### 6. Settle the ruling and plan again
 

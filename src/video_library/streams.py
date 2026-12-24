@@ -1,11 +1,14 @@
 """Stream data of the video files, as `mediainfo` reports it."""
 
+import os
 import re
 from collections import Counter
 from functools import cached_property
+from pathlib import Path
 from typing import NamedTuple
 
 from .controls import CONTROLS
+from .files import TABLE_LIMIT
 from .table import double_path_fault, header_fault, row_fields
 from .wholefile import SHOWN_PATH, shown
 
@@ -24,6 +27,12 @@ LAYOUTS = {1: '1.0', 2: '2.0', 6: '5.1', 8: '7.1'}
 _UNFIT = re.compile(rf'{CONTROLS.pattern}|[\ud800-\udfff]')
 """Each character that a field cannot hold: a control character or a lone
 surrogate, which has no UTF-8 form."""
+_OTHER_WRITERS = (
+    'the owner or the mode of the streams file lets another account write '
+    'it, so its rows can be false; when your account owns the file and no '
+    'other account wrote it, take the write access of group and others away '
+    'with chmod go-w, else make the table again with inspect streams'
+)
 _NUMBER = re.compile(r'[0-9]{1,9}')
 _TRACK = re.compile(r'[^:]*:[^:]*:([0-9]{1,9}( / [0-9]{1,9})?)?:.*')
 
@@ -33,6 +42,44 @@ class Track(NamedTuple):
     format: str
     channels: int | None
     title: str
+
+
+def trusted_lines(
+    path: Path, limit: int = TABLE_LIMIT, stop: str = _OTHER_WRITERS
+) -> list[str]:
+    """Return the lines of a streams table that the account of the run owns
+    and that the group and others cannot write.
+
+    Parameters
+    ----------
+    path
+        The streams table.
+    limit
+        The most bytes that the read takes.
+    stop
+        The stop at a table that another account owns or can write, without
+        the path.
+
+    Returns
+    -------
+    list
+        The lines, as `table_lines` gives them.
+
+    Raises
+    ------
+    OSError
+        The file cannot be read.
+    ValueError
+        Another account owns the table or can write it, or `table_lines`
+        refuses the file.
+    """
+    raise NotImplementedError
+
+
+def _check_writers(path: Path, stop: str, status: os.stat_result) -> None:
+    """Raise ValueError with `stop` when `status`, of the open table at
+    `path`, is of a file that another account owns or can write."""
+    raise NotImplementedError
 
 
 class StreamTable:

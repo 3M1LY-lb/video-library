@@ -1714,6 +1714,7 @@ def proof_run(
     (base / 'streams.tsv').write_text(
         '\n'.join([STREAM_HEADER, *streams]) + '\n'
     )
+    (base / 'streams.tsv').chmod(0o600)
     list_copies(base / 'lib.json', base / 'texts')
     (base / 'damage.tsv').write_text('')
     (base / 'crc32.tsv').write_text('path\tsize\texpected\tactual\tresult\n')
@@ -2860,6 +2861,7 @@ def film_run(
     (base / 'streams.tsv').write_text(
         '\n'.join([STREAM_HEADER, *streams]) + '\n'
     )
+    (base / 'streams.tsv').chmod(0o600)
     list_copies(base / 'lib.json', base / 'texts')
     (base / 'damage.tsv').write_text('')
     (base / 'crc32.tsv').write_text('path\tsize\texpected\tactual\tresult\n')

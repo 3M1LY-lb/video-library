@@ -858,8 +858,8 @@ class StreamsFileTests(TestCase):
         t.addCleanup(patcher.stop)
         t.state.return_value = None
 
-    @patch(f'{SRC}.table_lines', autospec=True)
-    def test_load(t, table_lines: Mock) -> None:
+    @patch(f'{SRC}.trusted_lines', autospec=True)
+    def test_load(t, trusted_lines: Mock) -> None:
         with t.subTest('gives no row without a file'):
             ret = t.streams_file.load()
             t.assertEqual(ret, [])
@@ -878,20 +878,25 @@ class StreamsFileTests(TestCase):
         t.state.return_value = (1, 2, 3)
         with t.subTest('gives each row in form'):
             kept = row('a.mkv')
-            table_lines.return_value = [HEADER, kept.line, 'a\tb']
+            trusted_lines.return_value = [HEADER, kept.line, 'a\tb']
 
             ret = t.streams_file.load()
 
             t.assertEqual(ret, [kept])
-            table_lines.assert_called_once_with(
-                Path('out.tsv'), check=t.streams_file._check_writers
+            trusted_lines.assert_called_once_with(
+                Path('out.tsv'),
+                stop='another account can write the streams file, so its rows '
+                'can be false; give a new --out in a folder that only your '
+                'account can write, on a drive that holds modes, or, when no '
+                'other account wrote the file, take the write access of group '
+                'and others away with chmod go-w',
             )
         for label, lines in (
             ('an empty file', []),
             ('another header', [HEADER.rpartition('\t')[0]]),
         ):
             with t.subTest('raises ValueError', file=label):
-                table_lines.return_value = lines
+                trusted_lines.return_value = lines
 
                 with t.assertRaises(ValueError) as caught:
                     t.streams_file.load()
@@ -902,40 +907,8 @@ class StreamsFileTests(TestCase):
                     'out.tsv; give another --out, or remove the file',
                 )
 
-    @patch(f'{SRC}.os.geteuid', autospec=True, return_value=7)
-    def test__check_writers(t, geteuid: Mock) -> None:
-        t.streams_file._path = Path(f'o\x1b{"x" * 200}')
-        for label, owner, mode in (
-            ('another owner', 8, 0o100600),
-            ('the group can write', 7, 0o100620),
-            ('others can write', 7, 0o100602),
-        ):
-            with t.subTest('raises ValueError', table=label):
-                status = Mock(
-                    spec=['st_uid', 'st_mode'], st_uid=owner, st_mode=mode
-                )
-
-                with t.assertRaises(ValueError) as caught:
-                    t.streams_file._check_writers(status)
-
-                t.assertEqual(
-                    str(caught.exception),
-                    'another account can write the streams file, so its rows '
-                    'can be false; give a new --out in a folder that only '
-                    'your account can write, on a drive that holds modes, or, '
-                    'when no other account wrote the file, take the write '
-                    'access of group and others away with chmod go-w: '
-                    f'o\\x1b{"x" * 195}...',
-                )
-        with t.subTest('takes a table that only the account can write'):
-            status = Mock(
-                spec=['st_uid', 'st_mode'], st_uid=7, st_mode=0o100644
-            )
-            t.streams_file._check_writers(status)
-            geteuid.assert_called_with()
-
     @patch.object(Path, 'is_dir', autospec=True, return_value=False)
-    @patch(f'{SRC}.table_lines', autospec=True, return_value=[])
+    @patch(f'{SRC}.trusted_lines', autospec=True, return_value=[])
     def test_each_stop_cuts_a_long_path(t, *_: Mock) -> None:
         t.streams_file._path = Path(f'/{"x" * 200}')
         for label, state, stopped in (

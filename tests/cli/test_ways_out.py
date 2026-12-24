@@ -1693,6 +1693,7 @@ class WaysOutTests(TestCase):
             f'{STREAM_HEADER}\n{video}\t1\tMatroska\t60\t\tAVC\t\t1280\t720'
             '\t8\t\t\ten:AAC:2:\t\t\n'
         )
+        (t.base / 'streams.tsv').chmod(0o600)
         out = Path(mkdtemp(dir=t.base)) / 'tidy'
         ret = run(
             'tidy', f'movies/{name}', '--batch', f'{t.base}/lib.json',

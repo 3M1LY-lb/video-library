@@ -49,6 +49,9 @@ def run_case(case: Path) -> dict[str, bytes]:
     with TemporaryDirectory() as temp:
         work = Path(temp).resolve()
         copytree(case, work, ignore=_CASE_ONLY, dirs_exist_ok=True)
+        streams = work / 'streams.tsv'
+        if streams.exists():
+            streams.chmod(0o600)
         (work / 'texts').mkdir(exist_ok=True)
         if not (work / 'plan.tsv').exists():
             list_copies(work / 'listing.tsv', work / 'texts')

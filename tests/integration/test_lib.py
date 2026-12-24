@@ -1482,11 +1482,51 @@ def replacement_inputs(base: Path) -> dict[str, Path]:
         f'{STREAM_HEADER}\n'
         f'{NEW}\t5\tMatroska\t60\t\tAVC\t\t1920\t1080\t8\t\t\ten:AAC:2:\t\t\n'
     )
+    paths['streams'].chmod(0o600)
     paths['damage'].write_text('')
     paths['crc32'].write_text('path\tsize\texpected\tactual\tresult\n')
     paths['catalog'].write_text(CATALOG)
     paths['texts'].mkdir()
     return paths
+
+
+class StreamsFileTests(TestCase):
+    """Integration tests for the owner and the mode of the streams file of
+    video_library.lib.write_plan."""
+
+    @patch('video_library.streams.os.geteuid', autospec=True)
+    def test_takes_a_file_of_the_account_alone(t, geteuid: Mock) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        inputs = replacement_inputs(Path(folder.name))
+        old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
+        account = os.getuid()
+        for label, mode, owner in (
+            ('the group can write', 0o620, account),
+            ('others can write', 0o602, account),
+            ('another account owns', 0o600, account + 1),
+        ):
+            with t.subTest('stops', file=label):
+                out = Path(folder.name) / label
+                inputs['streams'].chmod(mode)
+                geteuid.return_value = owner
+
+                with t.assertRaisesRegex(
+                    ValueError,
+                    '^the owner or the mode of the streams file lets .* '
+                    f'chmod go-w, else .* streams: {inputs["streams"]}$',
+                ):
+                    write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                t.assertFalse(out.exists())
+        with t.subTest('takes a file that others can read'):
+            out = Path(folder.name) / 'plan'
+            inputs['streams'].chmod(0o644)
+            geteuid.return_value = account
+
+            write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+            t.assertTrue((out / 'plan.tsv').exists())
 
 
 def old_info_copy(texts: Path, path: str) -> None:

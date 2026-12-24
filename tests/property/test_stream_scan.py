@@ -122,6 +122,7 @@ class StreamScanTests(TestCase):
         table and the reports hold."""
         out = t.folder / 'streams.tsv'
         out.write_bytes('\n'.join([_HEADER, *lines, '']).encode())
+        out.chmod(0o600)
         printed: list[str] = []
 
         with patch(

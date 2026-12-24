@@ -522,6 +522,7 @@ class Show(NamedTuple):
             target.write_bytes(data)
         (work / 'listing.tsv').write_text(listing_of(library))
         (work / 'streams.tsv').write_text(self.streams)
+        (work / 'streams.tsv').chmod(0o600)
         (work / 'damage.tsv').write_text(self.damage_table)
         (work / 'crc32.tsv').write_text(self.crc32_table)
         (work / 'catalog.toml').write_text(self.catalog)

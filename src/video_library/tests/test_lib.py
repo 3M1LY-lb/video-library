@@ -153,8 +153,9 @@ class WritePlanTests(TestCase):
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
 
+    @patch(f'{SRC}.trusted_lines', autospec=True)
     @patch(f'{SRC}.catalog_text', autospec=True)
-    def test_write_plan(t, catalog_text: Mock) -> None:
+    def test_write_plan(t, catalog_text: Mock, trusted_lines: Mock) -> None:
         library = t.Library.return_value
         library.rows = sentinel.rows
         library.rulings = sentinel.rulings
@@ -166,7 +167,6 @@ class WritePlanTests(TestCase):
         library.created = sentinel.created
         t.table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
-            sentinel.streams: sentinel.stream_lines,
             sentinel.damage: sentinel.damage_lines,
             sentinel.crc32: sentinel.crc32_lines,
         }.get
@@ -193,7 +193,8 @@ class WritePlanTests(TestCase):
             '2001-02-03',
         )
         t.Listing.assert_called_once_with(sentinel.listing_lines)
-        t.StreamTable.assert_called_once_with(sentinel.stream_lines)
+        t.StreamTable.assert_called_once_with(trusted_lines.return_value)
+        trusted_lines.assert_called_once_with(sentinel.streams)
         t.DamageRecord.assert_called_once_with(sentinel.damage_lines)
         t.Crc32Table.assert_called_once_with(
             sentinel.crc32_lines, sentinel.crc32

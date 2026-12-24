@@ -413,8 +413,8 @@ class AdditionTests(TestCase):
         t.assertIs(ret, stream_table.return_value)
         stream_table.assert_called_once_with(['path'])
 
-    @patch(f'{SRC}.table_lines', autospec=True)
-    def test__stream_lines(t, table_lines: Mock) -> None:
+    @patch(f'{SRC}.trusted_lines', autospec=True)
+    def test__stream_lines(t, trusted_lines: Mock) -> None:
         with t.subTest('reads the streams file up to 1 MiB'):
             added = addition.Addition(
                 t.save_file, [], Path('/r'), Path('s.tsv')
@@ -422,8 +422,8 @@ class AdditionTests(TestCase):
 
             ret = added._stream_lines
 
-            t.assertIs(ret, table_lines.return_value)
-            table_lines.assert_called_once_with(Path('s.tsv'), 1_048_576)
+            t.assertIs(ret, trusted_lines.return_value)
+            trusted_lines.assert_called_once_with(Path('s.tsv'), 1_048_576)
 
         with t.subTest('gives the header line alone without a streams file'):
             ret = t.addition._stream_lines

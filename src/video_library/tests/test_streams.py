@@ -1,13 +1,16 @@
+from pathlib import Path
 from unittest import TestCase
-from unittest.mock import Mock, call, patch, sentinel
+from unittest.mock import ANY, Mock, call, patch, sentinel
 
 from video_library.streams import (
     StreamRow,
     StreamTable,
     Track,
     _channel_count,
+    _check_writers,
     _track_cell,
     stream_line,
+    trusted_lines,
 )
 
 SRC = 'video_library.streams'
@@ -404,6 +407,80 @@ class ChannelCountTests(TestCase):
                 ret = _channel_count(value)
 
                 t.assertEqual(ret, expected)
+
+
+class TrustedLinesTests(TestCase):
+    """Unit tests for video_library.streams.trusted_lines."""
+
+    @patch(f'{SRC}._check_writers', autospec=True)
+    @patch(f'{SRC}.table_lines', autospec=True)
+    def test_tests_the_open_file(
+        t, table_lines: Mock, check_writers: Mock
+    ) -> None:
+        path = Path('s.tsv')
+        for arguments, limit, stop in (
+            (
+                (path,),
+                33_554_432,
+                (
+                    'the owner or the mode of the streams file lets another '
+                    'account write it, so its rows can be false; when your '
+                    'account owns the file and no other account wrote it, '
+                    'take the write access of group and others away with '
+                    'chmod go-w, else make the table again with inspect '
+                    'streams'
+                ),
+            ),
+            ((path, 9, 'a stop'), 9, 'a stop'),
+        ):
+            with t.subTest(limit=limit):
+                table_lines.reset_mock()
+                check_writers.reset_mock()
+
+                ret = trusted_lines(*arguments)
+
+                t.assertIs(ret, table_lines.return_value)
+                table_lines.assert_called_once_with(path, limit, ANY)
+                check_writers.assert_not_called()
+
+                # The read gives the status of the open file to its check.
+                table_lines.call_args.args[2](sentinel.status)
+
+                check_writers.assert_called_once_with(
+                    path, stop, sentinel.status
+                )
+
+
+class CheckWritersTests(TestCase):
+    """Unit tests for video_library.streams._check_writers."""
+
+    @patch(f'{SRC}.os.geteuid', autospec=True, return_value=7)
+    def test_takes_a_table_of_the_account_alone(t, geteuid: Mock) -> None:
+        path = Path(f'o\x1b{"x" * 200}')
+        for label, owner, mode in (
+            ('another owner', 8, 0o100600),
+            ('the group can write', 7, 0o100620),
+            ('others can write', 7, 0o100602),
+        ):
+            with t.subTest('raises ValueError', table=label):
+                status = Mock(
+                    spec=['st_uid', 'st_mode'], st_uid=owner, st_mode=mode
+                )
+
+                with t.assertRaises(ValueError) as caught:
+                    _check_writers(path, 'a stop', status)
+
+                t.assertEqual(
+                    str(caught.exception), f'a stop: o\\x1b{"x" * 195}...'
+                )
+        with t.subTest('others can read'):
+            status = Mock(
+                spec=['st_uid', 'st_mode'], st_uid=7, st_mode=0o100644
+            )
+
+            _check_writers(path, 'a stop', status)
+
+            geteuid.assert_called_with()
 
 
 class StreamTableTests(TestCase):

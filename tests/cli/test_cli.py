@@ -316,6 +316,7 @@ def write_drive(root: Path) -> dict[str, Path]:
         for path, container, video, width, height, depth, audio in STREAMS
     ]
     paths['streams'].write_text('\n'.join([STREAM_HEADER, *stream_lines]))
+    paths['streams'].chmod(0o600)
     paths['damage'].write_text(
         f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv\t10\tpath\t'
         '/x [compare.txt:1 TRUNCATED]\n'
@@ -480,6 +481,7 @@ def _write_films(inputs: dict[str, Path], listing: str, catalog: str) -> None:
     inputs['streams'].write_text(
         _FILM_STREAM_HEADER + ''.join(f'{v}{_FILM_STREAM}' for v in videos)
     )
+    inputs['streams'].chmod(0o600)
     inputs['damage'].write_text('')
     inputs['catalog'].write_text(catalog)
 
@@ -801,6 +803,22 @@ class PlanCommandTests(TestCase):
             " 10-bit'\n",
             (movie / 'INFO.yaml').read_text(),
         )
+
+    def test_plan_stops_at_a_streams_file_that_others_can_write(t) -> None:
+        t.inputs['streams'].chmod(0o602)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'plan stopped: the owner or the mode of the streams file lets '
+            'another account write it, so its rows can be false; when your '
+            'account owns the file and no other account wrote it, take the '
+            'write access of group and others away with chmod go-w, else make '
+            f'the table again with inspect streams: {t.inputs["streams"]}\n',
+        )
+        t.assertFalse(t.out.exists())
 
     def test_plan_bracket_run(t) -> None:
         name = f'{SHOW}/Show.One.S01E03.{"[" * 4096}.mkv'
@@ -6766,6 +6784,7 @@ class AddCommandTests(TestCase):
         with t.subTest('writes the stream facts of an arrival file'):
             out = t.base / 'plan'
             streams.write_text(f'{header}{video}{facts}')
+            streams.chmod(0o600)
 
             ret = run(
                 'add', '--plan', str(t.arrival), '--batch', str(t.batch),
@@ -6806,6 +6825,25 @@ class AddCommandTests(TestCase):
                     'a file of an arrival: movies/g.1999/g.1999.mkv\n'
                 ),
                 ret.stdout,
+            )
+            t.assertFalse(out.exists())
+
+        with t.subTest('stops at a file that the group can write'):
+            out = t.base / 'shared'
+            streams.write_text(f'{header}{video}{facts}')
+            streams.chmod(0o620)
+
+            ret = run(
+                'add', '--plan', str(t.arrival), '--batch', str(t.batch),
+                '--out', str(out), '--cache', str(t.cache),
+                '--streams', str(streams),
+            )  # fmt: skip
+
+            t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+            t.assertRegex(
+                ret.stdout,
+                '\nplan stopped: the owner or the mode of the streams file '
+                f'lets .* chmod go-w, else .* inspect streams: {streams}\n$',
             )
             t.assertFalse(out.exists())
 
