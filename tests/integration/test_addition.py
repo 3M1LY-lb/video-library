@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock
 
+from tests.integration.test_show_title import scratch
 from tests.integration.test_tidy import film_document, store
 from video_library.addition import Addition
 from video_library.catalog import Catalog
@@ -282,6 +283,38 @@ class AddPlanTests(TestCase):
                 ]  # fmt: skip
                 t.assertEqual(code, expected, printed.getvalue())
                 t.assertEqual(found, notes)
+
+    def test_marked_row(t) -> None:
+        base = scratch(t)
+        arrival = base / 'root/in/f1'
+        arrival.mkdir(parents=True)
+        (arrival / 'x.mkv').write_bytes(b'x')
+        store(base / 'cache', film_document())
+        (base / 'streams.tsv').write_text(
+            'path\tcontainer\tvideo_format\twidth\theight\tbit_depth\t'
+            'hdr_format\taudio\n'
+            '\ufeffin/f1/x.mkv\t\t\t\t\t\t\t\n'
+        )
+        with redirect_stdout(StringIO()):
+            main(['inspect', 'scan', '--root', f'{base}/root',
+                  '--batch', f'{base}/batch.json'])  # fmt: skip
+
+        with redirect_stdout(StringIO()) as printed:
+            code = main(
+                ['add', '--plan', str(arrival), '--id', '1001',
+                 '--batch', f'{base}/batch.json',
+                 '--cache', f'{base}/cache',
+                 '--streams', f'{base}/streams.tsv', '--out', f'{base}/out']
+            )  # fmt: skip
+
+        t.assertEqual(code, 1, printed.getvalue())
+        t.assertEqual(
+            printed.getvalue().splitlines()[-1],
+            'plan stopped: line 2 of the streams file holds a path that '
+            'starts with a byte order mark; save the table again without '
+            'the mark, or make it again with inspect streams',
+        )
+        t.assertFalse((base / 'out').exists())
 
 
 class NextCommandsTests(TestCase):
