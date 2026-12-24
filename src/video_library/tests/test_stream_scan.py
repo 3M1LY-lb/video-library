@@ -677,32 +677,33 @@ class RowOfTests(TestCase):
                 )
                 t.assertIs(caught.exception.late, cause == late)
 
-    @patch(f'{SRC}.os.pread', autospec=True)
-    def test_reads_the_first_bytes_without_a_container(t, pread: Mock) -> None:
-        with t.subTest('a row with a container needs no read'):
+    @patch(f'{SRC}._check_start', autospec=True)
+    def test_checks_the_start_without_a_container(
+        t, check_start: Mock
+    ) -> None:
+        with t.subTest('a row with a container needs no check'):
             ret = stream_scan._row_of(listed('a.mkv'), t.reader, t.root)
 
             t.assertEqual(ret, _VideoRow('a.mkv', CELLS, '5', '77'))
-            pread.assert_not_called()
+            check_start.assert_not_called()
         empty = CELLS._replace(container='')
         t.reader.read.return_value.cells = empty
-        with t.subTest('gives the row after a read'):
+        with t.subTest('gives the row after the check'):
             t.state_of.side_effect = [('5', '77'), ('5', '77')]
 
             ret = stream_scan._row_of(listed('a.mkv'), t.reader, t.root)
 
             t.assertEqual(ret, _VideoRow('a.mkv', empty, '5', '77'))
-            pread.assert_called_once_with(7, 4096, 0)
-        with t.subTest('raises the cause of a failed read'):
+            check_start.assert_called_once_with(7)
+        with t.subTest('raises the failure of the check'):
             t.state_of.side_effect = [('5', '77'), ('5', '77')]
-            pread.side_effect = OSError(5, 'I/O error')
+            failure = stream_scan._FailedRead('cause')
+            check_start.side_effect = failure
 
             with t.assertRaises(stream_scan._FailedRead) as caught:
                 stream_scan._row_of(listed('a.mkv'), t.reader, t.root)
 
-            t.assertEqual(str(caught.exception), 'I/O error')
-            t.assertTrue(caught.exception.of_drive)
-            t.assertTrue(caught.exception.of_video)
+            t.assertIs(caught.exception, failure)
 
 
 class StateOfTests(TestCase):
@@ -718,6 +719,25 @@ class StateOfTests(TestCase):
 
         t.assertEqual(ret, ('5', '77'))
         os.fstat.assert_called_once_with(7)
+
+
+@patch(f'{SRC}.os', autospec=True)
+class CheckStartTests(TestCase):
+    """Unit tests for video_library.stream_scan._check_start."""
+
+    def test_reads_the_first_bytes(t, os: Mock) -> None:
+        stream_scan._check_start(7)
+        os.pread.assert_called_once_with(7, 4096, 0)
+
+    def test_raises_the_cause_of_a_failed_read(t, os: Mock) -> None:
+        os.pread.side_effect = OSError(5, 'I/O error')
+
+        with t.assertRaises(stream_scan._FailedRead) as caught:
+            stream_scan._check_start(7)
+
+        t.assertEqual(str(caught.exception), 'I/O error')
+        t.assertTrue(caught.exception.of_drive)
+        t.assertTrue(caught.exception.of_video)
 
 
 @patch(f'{SRC}._drive_answers', autospec=True)
