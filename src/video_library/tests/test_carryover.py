@@ -714,114 +714,23 @@ class CarryoverTests(TestCase):
                 t.assertEqual(ret, [])
                 t.read_text.assert_not_called()
 
-    @patch.object(Carryover, '_owns', autospec=True)
-    def test__id_folders(t, owns: Mock) -> None:
-        owns.side_effect = lambda library, path: path != 'shows/x/x.s01e02.mkv'
-        old_infos = {
-            'movies/f1.2001': Mock(spec=['tmdb'], tmdb=7),
-            'shows/x': Mock(spec=['tmdb'], tmdb=8),
-            'shows/y': Mock(spec=['tmdb'], tmdb=None),
-        }
-        moves = {
-            'movies/f1.2001/f1.2001.mkv': ('movies/f1.2001', 'movies/f1'),
-            'shows/x/x.s01e01.mkv': ('shows/x', 'shows/z'),
-            'shows/x/x.s01e02.mkv': ('shows/x', 'shows/w'),
-            'shows/y/y.s01e01.mkv': ('shows/y', 'shows/v'),
-        }
-        news = frozenset({'movies/f1', 'shows/z', 'shows/w', 'shows/v'})
-
-        with t.subTest('carries each id with a video of a folder that goes'):
-            t.carryover.old_infos = old_infos
-            t.carryover._retargeted_folders = moves
-            t.carryover.info_folders = news
-            t.carryover._kept_videos = {}
-            t.carryover._collection_folders = frozenset()
-
-            ret = t.carryover._id_folders
-
-            t.assertEqual(
-                ret,
-                {
-                    'movies/f1.2001': {'movies/f1.2001', 'movies/f1'},
-                    'shows/x': {'shows/x', 'shows/z'},
-                },
-            )
-
-        with t.subTest('keeps each id in a folder that gets a new file'):
-            vars(t.carryover).pop('_id_folders', None)
-            t.carryover.old_infos = old_infos
-            t.carryover._retargeted_folders = moves
-            t.carryover.info_folders = frozenset(
-                {'movies/f1.2001', 'movies/f1', 'shows/z'}
-            )
-            t.carryover._kept_videos = {}
-            t.carryover._collection_folders = frozenset()
-
-            ret = t.carryover._id_folders
-
-            t.assertEqual(
-                ret,
-                {
-                    'movies/f1.2001': {'movies/f1.2001'},
-                    'shows/x': {'shows/x', 'shows/z'},
-                },
-            )
-
-        with t.subTest('keeps each id in a folder that keeps a video'):
-            vars(t.carryover).pop('_id_folders', None)
-            t.carryover.old_infos = old_infos
-            t.carryover._retargeted_folders = moves
-            t.carryover.info_folders = news
-            t.carryover._kept_videos = {'shows/x': ['shows/x/x.s01e03.mkv']}
-            t.carryover._collection_folders = frozenset()
-
-            ret = t.carryover._id_folders
-
-            t.assertEqual(
-                ret,
-                {
-                    'movies/f1.2001': {'movies/f1.2001', 'movies/f1'},
-                    'shows/x': {'shows/x'},
-                },
-            )
-
-        with t.subTest('carries no id to a collection folder'):
-            vars(t.carryover).pop('_id_folders', None)
-            t.carryover.old_infos = old_infos
-            t.carryover._retargeted_folders = {
-                'movies/f1.2001/extras/b.mkv': ('movies/f1.2001', 'movies/c'),
+    @patch.object(Carryover, '_reached_folders', autospec=True)
+    def test__id_folders(t, reached_folders: Mock) -> None:
+        with t.subTest('takes the folders that each id reaches'):
+            t.carryover.old_infos = {
+                'shows/x': Mock(spec=['tmdb'], tmdb=8),
+                'shows/y': Mock(spec=['tmdb'], tmdb=None),
             }
-            t.carryover.info_folders = frozenset({'movies/c'})
-            t.carryover._kept_videos = {}
             t.carryover._collection_folders = frozenset({'movies/c'})
 
             ret = t.carryover._id_folders
 
-            t.assertEqual(
-                ret,
-                {'movies/f1.2001': {'movies/f1.2001'}, 'shows/x': {'shows/x'}},
-            )
-
-        with t.subTest('raises ValueError on one old id for two new files'):
-            vars(t.carryover).pop('_id_folders', None)
-            t.carryover.old_infos = {'shows/x\ty': Mock(spec=['tmdb'], tmdb=8)}
-            t.carryover._retargeted_folders = {
-                'shows/x\ty/x.s01e01.mkv': ('shows/x\ty', 'shows/z'),
-                'shows/x\ty/x.s01e03.mkv': ('shows/x\ty', 'shows/w\tv'),
-            }
-            t.carryover.info_folders = frozenset({'shows/z', 'shows/w\tv'})
-            t.carryover._kept_videos = {}
-            t.carryover._collection_folders = frozenset()
-
-            with t.assertRaises(ValueError) as caught:
-                t.carryover._id_folders
-
-            t.assertEqual(
-                str(caught.exception),
-                'TMDb id 8 of shows/x\\ty/INFO.yaml reaches 2 new files: '
-                'shows/w\\tv/INFO.yaml, shows/z/INFO.yaml; take the tmdb '
-                'line out of the old file and its copy, and give each rule '
-                'its tmdb',
+            t.assertIs(ret, reached_folders.return_value)
+            reached_folders.assert_called_once_with(
+                t.carryover,
+                {'shows/x': 'TMDb id 8'},
+                'tmdb',
+                frozenset({'movies/c'}),
             )
 
         with t.subTest('raises ValueError on an id of a collection folder'):
@@ -829,9 +738,6 @@ class CarryoverTests(TestCase):
             t.carryover.old_infos = {
                 'movies/c\td': Mock(spec=['tmdb'], tmdb=7)
             }
-            t.carryover._retargeted_folders = {}
-            t.carryover.info_folders = frozenset()
-            t.carryover._kept_videos = {}
             t.carryover._collection_folders = frozenset({'movies/c\td'})
 
             with t.assertRaises(ValueError) as caught:
@@ -842,6 +748,102 @@ class CarryoverTests(TestCase):
                 'TMDb id 7 of movies/c\\td/INFO.yaml: a collection folder '
                 'holds no id; take the tmdb line out of the old file and its '
                 'copy',
+            )
+
+    @patch.object(Carryover, '_owns', autospec=True)
+    def test__reached_folders(t, owns: Mock) -> None:
+        owns.side_effect = lambda library, path: path != 'shows/x/x.s01e02.mkv'
+        facts = {'movies/f1.2001': 'fact 7', 'shows/x': 'fact 8'}
+        moves = {
+            'movies/f1.2001/f1.2001.mkv': ('movies/f1.2001', 'movies/f1'),
+            'shows/x/x.s01e01.mkv': ('shows/x', 'shows/z'),
+            'shows/x/x.s01e02.mkv': ('shows/x', 'shows/w'),
+            'shows/y/y.s01e01.mkv': ('shows/y', 'shows/v'),
+        }
+        news = frozenset({'movies/f1', 'shows/z', 'shows/w', 'shows/v'})
+
+        with t.subTest('carries each fact with a video of a folder that goes'):
+            t.carryover._retargeted_folders = moves
+            t.carryover.info_folders = news
+            t.carryover._kept_videos = {}
+
+            ret = t.carryover._reached_folders(facts, 'key', frozenset())
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/f1.2001': {'movies/f1.2001', 'movies/f1'},
+                    'shows/x': {'shows/x', 'shows/z'},
+                },
+            )
+
+        with t.subTest('keeps each fact in a folder that gets a new file'):
+            t.carryover._retargeted_folders = moves
+            t.carryover.info_folders = frozenset(
+                {'movies/f1.2001', 'movies/f1', 'shows/z'}
+            )
+            t.carryover._kept_videos = {}
+
+            ret = t.carryover._reached_folders(facts, 'key', frozenset())
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/f1.2001': {'movies/f1.2001'},
+                    'shows/x': {'shows/x', 'shows/z'},
+                },
+            )
+
+        with t.subTest('keeps each fact in a folder that keeps a video'):
+            t.carryover._retargeted_folders = moves
+            t.carryover.info_folders = news
+            t.carryover._kept_videos = {'shows/x': ['shows/x/x.s01e03.mkv']}
+
+            ret = t.carryover._reached_folders(facts, 'key', frozenset())
+
+            t.assertEqual(
+                ret,
+                {
+                    'movies/f1.2001': {'movies/f1.2001', 'movies/f1'},
+                    'shows/x': {'shows/x'},
+                },
+            )
+
+        with t.subTest('carries no fact to a barred folder'):
+            t.carryover._retargeted_folders = {
+                'movies/f1.2001/extras/b.mkv': ('movies/f1.2001', 'movies/c'),
+            }
+            t.carryover.info_folders = frozenset({'movies/c'})
+            t.carryover._kept_videos = {}
+
+            ret = t.carryover._reached_folders(
+                facts, 'key', frozenset({'movies/c'})
+            )
+
+            t.assertEqual(
+                ret,
+                {'movies/f1.2001': {'movies/f1.2001'}, 'shows/x': {'shows/x'}},
+            )
+
+        with t.subTest('raises ValueError on one fact for two new files'):
+            t.carryover._retargeted_folders = {
+                'shows/x\ty/x.s01e01.mkv': ('shows/x\ty', 'shows/z'),
+                'shows/x\ty/x.s01e03.mkv': ('shows/x\ty', 'shows/w\tv'),
+            }
+            t.carryover.info_folders = frozenset({'shows/z', 'shows/w\tv'})
+            t.carryover._kept_videos = {}
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover._reached_folders(
+                    {'shows/x\ty': 'fact 8'}, 'key', frozenset()
+                )
+
+            t.assertEqual(
+                str(caught.exception),
+                'fact 8 of shows/x\\ty/INFO.yaml reaches 2 new files: '
+                'shows/w\\tv/INFO.yaml, shows/z/INFO.yaml; take the key '
+                'line out of the old file and its copy, and give each rule '
+                'its key',
             )
 
     @patch(f'{SRC}.InfoText', autospec=True)
@@ -2425,15 +2427,25 @@ class CarryoverTests(TestCase):
 
         t.assertEqual(ret, frozenset({'shows/a', 'shows/b'}))
 
-    def test__lost_folders(t) -> None:
-        t.carryover._id_folders = {
-            'shows/d': {'shows/d'},
-            'shows/a': {'shows/a', 'shows/c'},
-            'shows/b': {'shows/b'},
-        }
-        t.carryover._file_folders = frozenset({'shows/c'})
+    @patch.object(Carryover, '_lost_in', autospec=True)
+    def test__lost_folders(t, lost_in: Mock) -> None:
+        t.carryover._id_folders = sentinel.id_folders
 
         ret = t.carryover._lost_folders
+
+        t.assertIs(ret, lost_in.return_value)
+        lost_in.assert_called_once_with(t.carryover, sentinel.id_folders)
+
+    def test__lost_in(t) -> None:
+        t.carryover._file_folders = frozenset({'shows/c'})
+
+        ret = t.carryover._lost_in(
+            {
+                'shows/d': {'shows/d'},
+                'shows/a': {'shows/a', 'shows/c'},
+                'shows/b': {'shows/b'},
+            }
+        )
 
         t.assertEqual(ret, ['shows/b', 'shows/d'])
 

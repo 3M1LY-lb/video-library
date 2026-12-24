@@ -1,6 +1,6 @@
 """The old `INFO.yaml` values that the new files of a plan carry."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Container, Iterable, Mapping
 from datetime import date
 from functools import cached_property
 from typing import NamedTuple
@@ -566,11 +566,16 @@ class Carryover:
     @cached_property
     def _lost_folders(self) -> list[str]:
         """The folder of each old INFO.yaml whose TMDb id reaches none of
-        `_file_folders`, in sorted order."""
+        `_file_folders` (`_lost_in`)."""
+        return self._lost_in(self._id_folders)
+
+    def _lost_in(self, reached: Mapping[str, set[str]]) -> list[str]:
+        """Return the folder of each old INFO.yaml of `reached` whose title
+        fact reaches none of `_file_folders`, in sorted order."""
         return [
             folder
-            for folder, reached in sorted(self._id_folders.items())
-                if not reached & self._file_folders
+            for folder, folders in sorted(reached.items())
+                if not folders & self._file_folders
         ]  # fmt: skip
 
     @cached_property
@@ -733,9 +738,7 @@ class Carryover:
     @cached_property
     def _id_folders(self) -> dict[str, set[str]]:
         """The library folders that take the TMDb id of each old INFO.yaml
-        with an id, by the folder of that file: that folder, and the new
-        folder of each renamed or moved video that owns its old file name
-        when its old folder gets no new INFO.yaml and keeps no video. No
+        with an id, by the folder of that file (`_reached_folders`). No
         collection folder takes an id.
 
         Raises
@@ -744,25 +747,43 @@ class Carryover:
             The old INFO.yaml of a collection folder holds a TMDb id.
             The TMDb id of an old file reaches two new files.
         """
-        folders = {
-            folder: {folder}
+        facts = {
+            folder: f'TMDb id {info.tmdb}'
             for folder, info in self.old_infos.items()
                 if info.tmdb
         }  # fmt: skip
-        for folder in sorted(folders):
+        for folder in sorted(facts):
             if folder in self._collection_folders:
                 raise ValueError(
-                    f'TMDb id {self.old_infos[folder].tmdb} of '
+                    f'{facts[folder]} of '
                     f'{escaped(Layout.of(folder).info)}: a collection folder '
                     'holds no id; take the tmdb line out of the old file '
                     'and its copy'
                 )
+        return self._reached_folders(facts, 'tmdb', self._collection_folders)
+
+    def _reached_folders(
+        self, facts: Mapping[str, str], key: str, barred: Container[str]
+    ) -> dict[str, set[str]]:
+        """Return the library folders that take a title fact of the old
+        INFO.yaml of each folder of `facts`, by that folder: that folder,
+        and the new folder of each renamed or moved video that owns its old
+        file name when its old folder gets no new INFO.yaml and keeps no
+        video. No folder of `barred` takes the fact of another folder.
+        `facts` holds the words of each fact, and `key` names its line.
+
+        Raises
+        ------
+        ValueError
+            The fact of an old file reaches two new files.
+        """
+        folders = {folder: {folder} for folder in facts}
         for path, (old, new) in self._retargeted_folders.items():
             if (
                 old in folders
                 and old not in self.info_folders
                 and old not in self._kept_videos
-                and new not in self._collection_folders
+                and new not in barred
                 and self._owns(path)
             ):
                 folders[old].add(new)
@@ -774,11 +795,10 @@ class Carryover:
             if len(files) > 1:
                 names = escaped(', '.join(files))
                 raise ValueError(
-                    f'TMDb id {self.old_infos[old].tmdb} of '
-                    f'{escaped(Layout.of(old).info)} '
-                    f'reaches {len(files)} new files: {names}; take the tmdb '
-                    'line out of the old file and its copy, and give each '
-                    'rule its tmdb'
+                    f'{facts[old]} of {escaped(Layout.of(old).info)} '
+                    f'reaches {len(files)} new files: {names}; take the '
+                    f'{key} line out of the old file and its copy, and give '
+                    f'each rule its {key}'
                 )
         return folders
 
