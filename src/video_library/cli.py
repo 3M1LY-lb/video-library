@@ -20,6 +20,7 @@ from .addition import Addition, Arrival
 from .apply import DriveRun, RunStopped, counted
 from .batch import SaveFile
 from .controls import escaped
+from .drive import DriveRefusal
 from .files import table_lines
 from .identity import KINDS, Identity, identities
 from .journal import JournalError
@@ -51,7 +52,7 @@ DRIVE_INPUTS = ('listing', 'plan', 'root', 'journal')
 SCOPED = frozenset(('preflight', 'apply'))
 REAL = frozenset(('apply', 'undo', 'delete'))
 CHECKED = frozenset(('preflight', 'apply', 'delete'))
-STOPS = (RunStopped, JournalError, OSError)
+STOPS = (RunStopped, DriveRefusal, JournalError, OSError)
 PLAN_STOPS = (ValueError, OSError, PatternError)
 CHECK_STOPS = (ValueError, OSError)
 DRIVE_COMMANDS = {

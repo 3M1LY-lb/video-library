@@ -10,6 +10,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from video_library.apply import DriveRun, Row, RunStopped
+from video_library.drive import Drive
 from video_library.journal import Journal, JournalError
 
 FILES = {'Old/a.mkv': b'aaaa', 'Old/a.srt': b'ss', 'Old/junk.nfo': b'n'}
@@ -222,15 +223,16 @@ class DriveRunTests(TestCase):
     def make(t, rows: list[Row], scope: str = '') -> DriveRun:
         """Return a run of `rows` on the test drive."""
         return DriveRun(
-            t.root, rows, t.sizes, t.paths['preview'], t.paths['journal'],
-            scope=scope,
+            t.enterContext(Drive(t.root)), rows, t.sizes, t.paths['preview'],
+            t.paths['journal'], scope=scope,
         )  # fmt: skip
 
     def reset(t) -> None:
-        """Write the test drive again, without a journal."""
+        """Write the test drive again, without a journal, and open it."""
         rmtree(t.base)
         t.base.mkdir()
         t.paths = drive(t.base)
+        t.drive_run = t.make(ROWS)
 
     def dry_undo(t, rows: list[Row]) -> tuple[list[str], str]:
         """Return the lines of a dry run of undo, and its stop or ''."""
@@ -1738,7 +1740,8 @@ class DriveRunTests(TestCase):
 
         with t.subTest('undo refuses a journal on the drive'):
             journal = t.root / 'journal.tsv'
-            run = DriveRun(t.root, ROWS, t.sizes, t.paths['preview'], journal)
+            t.paths['journal'] = journal
+            run = t.make(ROWS)
             with t.assertRaises(RunStopped) as caught:
                 list(run.undo(real=True))
             t.assertEqual(
@@ -1817,7 +1820,8 @@ class DriveRunTests(TestCase):
         with t.subTest('refuses a journal on the drive'):
             t.reset()
             journal = t.root / 'journal.tsv'
-            run = DriveRun(t.root, rows, t.sizes, t.paths['preview'], journal)
+            t.paths['journal'] = journal
+            run = t.make(rows)
             before = snapshot(t.base)
             for command in (lambda: run.deletions, lambda: list(run.delete())):
                 with t.assertRaises(RunStopped) as caught:

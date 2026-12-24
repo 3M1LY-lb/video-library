@@ -9,10 +9,10 @@ journal outside the drive records each step before and after it runs.
 import os
 from collections.abc import Iterator
 from functools import cached_property
-from os.path import realpath
 from pathlib import Path
 from tempfile import mkstemp
 
+from .drive import Drive
 from .journal import Entry, Journal
 from .library import Row, folders_of, resolves_inside
 from .noreplace import rename
@@ -33,14 +33,14 @@ class DriveRun:
 
     def __init__(
         self,
-        root: Path,
+        drive: Drive,
         rows: list[Row],
         sizes: dict[str, int],
         preview: Path,
         journal: Path,
         scope: str = '',
     ) -> None:
-        self._root = root
+        self._drive = drive
         self._rows = rows
         self._sizes = sizes
         self._preview = preview
@@ -57,8 +57,8 @@ class DriveRun:
         """Each preflight failure of the steps and the keep rows of this
         run."""
         failures = []
-        if not os.access(self._root, os.W_OK):
-            failures.append(f'root is not writable: {self._root}')
+        if not self._drive.writable:
+            failures.append(f'root is not writable: {self._drive.root}')
         failures.extend(self._journal_failures)
         failures.extend(
             f'unknown action {row.action}: {row.old or row.new}'
@@ -176,7 +176,7 @@ class DriveRun:
         if real:
             self._probe()
             self._resume()
-        drive = _DriveModel(self._root)
+        drive = _DriveModel(self._drive.root)
         problems = 0
         for row in self._undo_rows:
             self._refuse(row)
@@ -394,8 +394,7 @@ class DriveRun:
         """Each reason that the journal cannot serve a run."""
         failures = []
         journal = self._journal.path
-        # On Python 3.12, Path.resolve raises RuntimeError at a link loop.
-        if Path(realpath(journal)).is_relative_to(self._root.resolve()):
+        if self._drive.holds(journal):
             failures.append(f'journal lies on the drive: {journal}')
         failures.extend(
             f'journal line {entry.number} matches no row of the plan: '
@@ -459,7 +458,7 @@ class DriveRun:
 
     def _scratch_file(self) -> Path:
         """Make an empty scratch file of the probe under the root."""
-        descriptor, name = mkstemp(prefix=PROBE_PREFIX, dir=self._root)
+        descriptor, name = mkstemp(prefix=PROBE_PREFIX, dir=self._drive.root)
         os.close(descriptor)
         return Path(name)
 
@@ -636,7 +635,7 @@ class DriveRun:
         """Return whether a relative path resolves under the root."""
         if Path(path).is_absolute() or '..' in path.split('/'):
             return False
-        root = self._root.resolve()
+        root = self._drive.root.resolve()
         return (root / path).resolve().is_relative_to(root)
 
     def _done(self, row: Row) -> bool:
@@ -649,7 +648,7 @@ class DriveRun:
             return self._created(row)
         if not self._moved_out(row):
             return False
-        return not self._new_failure(row, _DriveModel(self._root))
+        return not self._new_failure(row, _DriveModel(self._drive.root))
 
     def _created(self, row: Row) -> bool:
         """Return whether a new file holds its preview file unchanged."""
@@ -694,7 +693,7 @@ class DriveRun:
             raise RunStopped(f'old path missing: {row.old}')
         partial = self._partial(row)
         if row.action == 'create' and partial.exists():
-            scratch = partial.relative_to(self._root)
+            scratch = partial.relative_to(self._drive.root)
             raise RunStopped(f'scratch path exists: {scratch}')
         self._make_folders(row)
         self._journal.record('start', row)
@@ -773,7 +772,7 @@ class DriveRun:
 
     def _path(self, path: str) -> Path:
         """Return the drive path of a relative plan path."""
-        return self._root / path
+        return self._drive.root / path
 
     def _device(self, path: Path) -> int:
         """Return the device of `path`, or of its nearest parent."""

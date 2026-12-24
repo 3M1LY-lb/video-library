@@ -648,6 +648,14 @@ that it took and the reason, and exits with 1. A stopped `apply` then
 verifies the done rows. A step whose result is already on the drive counts
 as done.
 
+Each drive command opens the root before it reads the drive. A root that
+does not open stops the command:
+`run stopped: root does not open: <root>: <cause>; connect the drive, or
+fix --root`. At a root without read permission, or below a folder without
+search permission, the line ends with `Permission denied; give the folder
+read permission and each folder above it search permission, then run the
+command again`.
+
 A rename never replaces a file: the kernel refuses an existing target in
 the same call as the rename. The tool refuses a row with an open ruling, a
 path that leaves the root, an unknown action, a new folder that is a file,

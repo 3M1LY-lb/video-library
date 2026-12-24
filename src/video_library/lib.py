@@ -12,6 +12,7 @@ from .batch import ListingFile, SaveFile
 from .catalog import Catalog
 from .check import PlanCheck, resolve_preview
 from .controls import escaped
+from .drive import Drive
 from .files import PlanFolder, TextCopies, catalog_text, table_lines
 from .health import Crc32Table, DamageRecord
 from .identity import known_root
@@ -362,16 +363,27 @@ def drive_run(
     ------
     DriveRun
         The run, which has taken no step yet.
+
+    Raises
+    ------
+    DriveRefusal
+        The root does not open.
+    OSError
+        The listing or the plan table cannot be read.
+    ValueError
+        The listing reader or the plan reader refuses its table.
     """
     files = Listing(table_lines(listing)).files
-    yield DriveRun(
-        root,
-        rows_of(table_lines(plan)),
-        {listed.path: listed.size for listed in files},
-        plan.parent / 'preview',
-        journal,
-        scope=scope,
-    )
+    rows = rows_of(table_lines(plan))
+    with Drive(root) as drive:
+        yield DriveRun(
+            drive,
+            rows,
+            {listed.path: listed.size for listed in files},
+            plan.parent / 'preview',
+            journal,
+            scope=scope,
+        )
 
 
 def read_guide() -> str:

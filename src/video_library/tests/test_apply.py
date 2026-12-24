@@ -28,7 +28,7 @@ class DriveRunTests(TestCase):
 
     def setUp(t) -> None:
         t.drive_run = apply.DriveRun(
-            Path('root'),
+            create_autospec(apply.Drive, instance=True, root=Path('root')),
             [],
             {},
             Path('preview'),
@@ -542,11 +542,8 @@ class DriveRunTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    @patch.object(apply, 'realpath', autospec=True)
     @patch.object(apply.DriveRun, '_known', autospec=True)
-    def test__journal_failures(
-        t, known: MagicMock, realpath: MagicMock
-    ) -> None:
+    def test__journal_failures(t, known: MagicMock) -> None:
         drive_journal = create_autospec(apply.Journal, instance=True)
         drive_journal.path = Path('drive-journal.tsv')
         drive_journal.entries = [
@@ -554,20 +551,19 @@ class DriveRunTests(TestCase):
             apply.Entry(2, 'done', OTHER_MOVE),
         ]
         t.drive_run._journal = drive_journal
-        t.drive_run._root = Mock(spec=Path)
-        t.drive_run._root.resolve.return_value = Path('/drive')
-        for name, real, foreign, expected in (
-            ('names the journal at a line that matches no row',
-             '/plans/journal.tsv', [OTHER_MOVE],
+        holds = t.drive_run._drive.holds
+        for name, inside, foreign, expected in (
+            ('names the journal at a line that matches no row', False,
+             [OTHER_MOVE],
              [('journal line 2 matches no row of the plan: move old/other.mkv '
                'new/other.mkv; journal drive-journal.tsv')]),
-            ('names a journal on the drive', '/drive/journal.tsv', [],
+            ('names a journal on the drive', True, [],
              ['journal lies on the drive: drive-journal.tsv']),
-            ('passes a journal whose lines match the plan',
-             '/plans/journal.tsv', [], []),
+            ('passes a journal whose lines match the plan', False, [], []),
         ):  # fmt: skip
             with t.subTest(name):
-                realpath.side_effect = {drive_journal.path: real}.get
+                holds.reset_mock()
+                holds.return_value = inside
                 known.side_effect = [
                     row not in foreign for row in (MOVE, OTHER_MOVE)
                 ]
@@ -575,6 +571,7 @@ class DriveRunTests(TestCase):
                 ret = t.drive_run._journal_failures
 
                 t.assertEqual(ret, expected)
+                holds.assert_called_once_with(drive_journal.path)
 
     @patch.object(apply.DriveRun, '_path', autospec=True)
     @patch.object(apply.DriveRun, '_moved_out', autospec=True)
