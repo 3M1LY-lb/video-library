@@ -2541,7 +2541,8 @@ class PlanCommandTests(TestCase):
     def test_plan_table_control_characters(t) -> None:
         t.inputs['catalog'].write_text(
             CATALOG.replace(
-                "movie = 'film.title.2001'\n\n[[ruling]]",
+                "Title\\.'\nmovie = 'film.title.2001'\n\n[[ruling]]",
+                "Title\\.[^/]+/'\n"
                 'other = "clips/a\\t\\ncreate\\t\\tzz"\n\n[[ruling]]',
             )
         )
@@ -2552,7 +2553,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             'plan stopped: plan row 2 new field holds a control character: '
-            'clips/a\\t\\ncreate\\t\\tzz/2001.1080p.bluray.x264-mov/'
+            'clips/a\\t\\ncreate\\t\\tzz/'
             'film.title.2001.1080p.bluray.x264-mov.mkv\n',
         )
         t.assertFalse(t.out.exists())
