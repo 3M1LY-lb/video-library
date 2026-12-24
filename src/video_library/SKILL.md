@@ -37,7 +37,12 @@ description: Read this guide before the first video-library command of a run.
   `--show` for the show and read its node.
 - `inspect streams` writes the `--streams` table by `mediainfo`, or by
   `--reader </path>`. `--path <listed folder>` limits it; `--root <folder>`
-  serves an import. A `failed:` video gets no row: act on its cause.
+  serves an import. A `failed:` video gets no row, and the exit code is 1:
+  act on its cause, then run the command again. `plan` may run after that
+  exit code only when the last line counts videos `without a row`, each
+  `failed:` cause is `no answer after 120 seconds` or names the reader, its
+  output, or a limit of the table, and the person played each of these
+  videos. `plan` then runs without their rows.
 - `identify <folder>...` prints the records, questions and rule tables of
   arrivals below the root of the save file, or of `--root <folder>` for an
   import; each `match` starts at the arrival path below it. Each of `--id`,
@@ -65,7 +70,8 @@ description: Read this guide before the first video-library command of a run.
 
 ## The run in order
 
-Each step gives the line of a good result. Go on only after exit 0.
+Each step gives the line of a good result. Go on only after exit 0. The
+entry of `inspect streams` names its 1 exception.
 
 1. Make the inputs (see "Inputs").
 2. Optional: `inspect scan` or `inspect import` writes the save file. `tidy`

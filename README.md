@@ -3232,8 +3232,11 @@ it.` When the reader gave no facts of a video, also at its time limit,
 the line goes on after `read it`: `; if a read fails again, play that video;
 plan runs without its row.` When only a new save file ends a failure, the line is
 `inspect stopped: 1 video without a row; run inspect scan to a new save file,
-then this command with that file.` A stop never leaves a part of a table:
-the file at `--out` is the whole table of the last save, which `plan` reads.
+then this command with that file.` After exit code 1, `plan` may run only
+when the last line counts the videos `without a row`, the way on of each
+`failed:` cause in the list below is to play the video, and a person played
+each of these videos. A stop never leaves a part of a table: the file at
+`--out` is the whole table of the last save, which `plan` reads.
 
 The causes of a `failed:` line:
 
@@ -3250,7 +3253,7 @@ The causes of a `failed:` line:
   video`, `a report on another file`, `a report with another file size`,
   `more than 64 audio tracks`, `more than 8 KiB of stream facts`: the reader
   gave no facts that the table can hold. Run the command again. When the
-  cause stays, play the video to test it. `plan` runs without its row.
+  cause stays, play that video; `plan` runs without its row.
 - Any other cause is the text of a failed system call, such as `Permission
   denied`.
 
