@@ -917,47 +917,50 @@ class WaysOutTests(TestCase):
 
         t.assertIn('another name: run tidy on it first\t', ret.stdout)
 
+    def add_beside(t, name: str, stem: str, *arrival: str) -> str:
+        """Return the target of the video that add plans for `arrival`
+        beside the film folder `name` with the video `stem`."""
+        t.tidy_3d(name, stem)
+        rmtree(t.base / 'drive' / 'movies', ignore_errors=True)
+        video = t.base / 'drive' / 'movies' / name / f'{stem}.mkv'
+        video.parent.mkdir(parents=True)
+        video.write_bytes(b'x')
+
+        ret = t.add(*arrival)
+
+        t.assert_settled(ret)
+        rows = Path(ret.args[-1], 'plan.tsv').read_text().splitlines()
+        [target] = [
+            row.split('\t')[2]
+            for row in rows
+                if row.startswith('move\tin/')
+        ]  # fmt: skip
+        return target
+
     def test_identify_film_3d_title(t) -> None:
         facts = {'title': '3D Tab Tale', 'year': 2001}
         store(t.base / 'cache', film_document(facts))
         t.enter('lookup pin --kind film --name tale --id 1001')
-        held = 'tale.2001/tale.2001.3d.hsbs.mkv'
-        video = 'in/Tale.2001.1080p/v.mkv'
-        for flags, label, name in (
-            ((), '', 'tale.2001'),
-            (
-                ('--label', 'extended'),
-                'label = "extended"\n',
-                'tale.2001.extended',
-            ),
-        ):
-            with t.subTest(name):
-                out, printed = t.tidy_3d('tale.2001', 'tale.2001.3d.hsbs')
+        with t.subTest('a 3D copy with a name by hand'):
+            t.tidy_3d('tale.2001', 'tale.2001.3d.hsbs')
 
-                t.assertNotIn('question:', printed)
-                t.assertIn(f'path=movies/{held}\trule=movie', printed)
+            # Two cycles, because the label changes the command.
+            asked = t.identify('Tale.2001.1080p')
+            ret = t.add_beside(
+                'tale.2001', 'tale.2001.3d.hsbs',
+                'Tale.2001.1080p', '--label', 'extended',
+            )  # fmt: skip
 
-                # Two cycles, because the remedy is a rule by hand.
-                asked = t.identify('Tale.2001.1080p', *flags)
-
-                t.assertIn(
-                    'another name: write the rule by hand with movie = ',
-                    asked.stdout,
-                )
-
-                [movie] = re.findall('with (movie = .*)\tpath=', asked.stdout)
-                with (out / 'catalog.toml').open('a') as catalog:
-                    catalog.write(
-                        "\n[[rule]]\nmatch = '^in/'\n"
-                        f'{movie}\ntmdb = 1001\n{label}'
+            t.assertEqual(
+                re.findall('question: .*', asked.stdout),
+                [
+                    (
+                        'question: the library holds the title: --label <word>'
+                        '\tpath=movies/tale.2001\tholds=tale 2001'
                     )
-                with (out / 'listing.tsv').open('a') as listing:
-                    listing.write(f'f\t1\t{video}\n')
-                with (t.base / 'streams.tsv').open('r+') as streams:
-                    row = streams.read().splitlines()[-1]
-                    streams.write(row.replace(f'movies/{held}', video) + '\n')
-
-                t.assert_planned(out, f'movies/tale.2001/{name}.mkv')
+                ],
+            )
+            t.assertEqual(ret, 'movies/tale.2001/tale.2001.extended.mkv')
 
         with t.subTest('a plain copy, which tidy renames'):
             out, _ = t.tidy_3d('tale.2001', 'tale.2001')
@@ -968,6 +971,84 @@ class WaysOutTests(TestCase):
                 'movie = "3d.tab.tale.2001"\n',
                 (out / 'catalog.toml').read_text(),
             )
+
+    def test_identify_film_misread_name(t) -> None:
+        for title, reading in (('Tab-3D Tale', 'tab'), ('Tale Opus', 'tale')):
+            with t.subTest(title):
+                facts = {'title': title, 'year': 2001}
+                t.write_films(['movies/other.2001'], [film_document(facts)])
+                arrival = ('Tale.2001.1080p', '--id', '1001')
+
+                # Two cycles, because the way out changes the library.
+                asked = t.identify(*arrival)
+                refused = t.add(*arrival)
+
+                name = title.lower().replace(' ', '.')
+                t.assertEqual(
+                    re.findall('question: .*', asked.stdout),
+                    [
+                        (
+                            f"question: the database title '{title}' gives the "
+                            f"film the name {name}.2001, and Kodi reads '{reading}"
+                            "' 2001 from it: write the rule of the film by hand, "
+                            'with a movie name that holds the year and no 3D '
+                            'part, and that Kodi reads whole, then pin that name '
+                            "with 'lookup pin --kind film --name <movie> --id "
+                            "1001'"
+                        )
+                    ],
+                )
+                t.assertIn(
+                    '1 arrival with a question; no plan', refused.stdout
+                )
+                t.assertFalse(Path(refused.args[-1]).exists())
+
+                [pin] = re.findall("'(lookup pin .*)'", asked.stdout)
+                hand = 'tale.by.hand.2001'
+                t.enter(pin.replace('<movie>', hand))
+                ret = t.add_beside(hand, hand, *arrival, '--label', 'extended')
+
+                t.assertEqual(ret, f'movies/{hand}/{hand}.extended.mkv')
+
+    def test_identify_film_misread_folder(t) -> None:
+        facts = {'title': 'Tale Extended', 'year': 2001}
+        arrival = ('Tale.2001.1080p', '--id', '1001')
+        hand = 'tale.by.hand.2001'
+        label = ('--label', 'extended')
+        for held, flags in (
+            ('tale.extended.2001', ()),
+            ('tale.extended.2001', label),
+            ('tale.extended.2001', ('--replace',)),
+            ('Tale Extended (2001)', label),
+        ):
+            with t.subTest(held, flags=flags):
+                t.write_films([f'movies/{held}'], [film_document(facts)])
+                t.enter(
+                    'lookup pin --kind film --name tale.extended.2001 --id 1001'
+                )
+
+                # Three cycles, because the way out changes the library.
+                asked = t.identify(*arrival, *flags)
+                _, printed = t.tidy_3d(held, 'v')
+
+                t.assertEqual(
+                    re.findall('(question: .*)\tholds=', asked.stdout),
+                    [
+                        (
+                            'question: the library holds the film, and Kodi '
+                            'does not read its library name whole: run tidy '
+                            'on the folder and answer its question, then run '
+                            f'identify again\tpath=movies/{held}'
+                        )
+                    ],
+                )
+                t.assertEqual(asked.stdout.count('question: '), 1)
+
+                [pin] = re.findall("'(lookup pin .*)'", printed)
+                t.enter(pin.replace('<movie>', hand))
+                ret = t.add_beside(hand, hand, *arrival, *label)
+
+                t.assertEqual(ret, f'movies/{hand}/{hand}.extended.mkv')
 
     def test_identify_film_3d_title_of_another_year(t) -> None:
         facts = {'title': '3D Tab Tale', 'year': 2001}

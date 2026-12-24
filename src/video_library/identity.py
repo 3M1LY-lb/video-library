@@ -502,6 +502,23 @@ class Identity:
         ).name
 
     @cached_property
+    def _film_name(self) -> str:
+        """The name of the `FilmTitle` of the cache entry."""
+        raise NotImplementedError
+
+    @cached_property
+    def _hand_name(self) -> str:
+        """The first of `_held_names` with the year of `_film_name`, or an
+        empty text."""
+        raise NotImplementedError
+
+    @cached_property
+    def _held_names(self) -> dict[str, str]:
+        """The name by hand (`FilmFolder.hand_name`) of each folder that holds
+        the film, or an empty text, by its path."""
+        raise NotImplementedError
+
+    @cached_property
     def _other_shows(self) -> list[str]:
         """The name of each folder of `_show_folders` of another show."""
         return [
@@ -927,6 +944,13 @@ class Identity:
                 if question
         ]  # fmt: skip
 
+    @cached_property
+    def _misread_folders(self) -> list[str]:
+        """The path of each folder that holds the film and needs a name by
+        hand: Kodi does not read its library name whole. None when the copy
+        takes the `_hand_name` of another folder."""
+        raise NotImplementedError
+
     def _holder_question(self, folder: Folder) -> str:
         """Return the question of a folder that holds the film, or an empty
         text when `--label` settles it."""
@@ -1253,6 +1277,13 @@ class Identity:
                 )
             ]
         return []
+
+    @cached_property
+    def _misread_question(self) -> str:
+        """The `misread_question` of a film; an empty text for a show,
+        without a cache entry, and beside 1 of `_misread_folders`, whose
+        question comes first."""
+        raise NotImplementedError
 
     @cached_property
     def _path_questions(self) -> list[list[str]]:

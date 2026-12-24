@@ -669,18 +669,23 @@ class IdentityTests(TestCase):
                 t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.ShowTitle', autospec=True)
-    @patch(f'{SRC}.FilmTitle', autospec=True)
-    def test__name_form(t, film_title: Mock, show_title: Mock) -> None:
-        with t.subTest('a film takes the name of its FilmTitle'):
-            entry = Mock(spec=identity.Entry, title='f1', year=2002)
-            t.identity._answer = identity._Answer([], entry, '')
-            t.identity._kind = FILM
-            t.identity._year = 2001
+    def test__name_form(t, show_title: Mock) -> None:
+        entry = Mock(spec=identity.Entry, title='f1', year=2002)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._kind = FILM
+        t.identity._year = 2001
+        t.identity._film_name = 'f1.2002'
+        for label, hand_name, expected in (
+            ('a film takes the name of its title', '', 'f1.2002'),
+            ('a film takes the name by hand', 'hand.2002', 'hand.2002'),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_name_form', None)
+                t.identity._hand_name = hand_name
 
-            ret = t.identity._name_form
+                ret = t.identity._name_form
 
-            t.assertEqual(ret, film_title.return_value.name)
-            film_title.assert_called_once_with('f1', 2002, 2001)
+                t.assertEqual(ret, expected)
 
         with t.subTest('a show takes the name of its ShowTitle'):
             vars(t.identity).pop('_name_form', None)
@@ -702,6 +707,56 @@ class IdentityTests(TestCase):
             ret = t.identity._name_form
 
             t.assertEqual(ret, '')
+
+    @patch(f'{SRC}.FilmTitle', autospec=True)
+    def test__film_name(t, film_title: Mock) -> None:
+        entry = Mock(spec=identity.Entry, title='f1', year=2002)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._year = 2001
+
+        ret = t.identity._film_name
+
+        t.assertEqual(ret, film_title.return_value.name)
+        film_title.assert_called_once_with('f1', 2002, 2001)
+
+    def test__hand_name(t) -> None:
+        t.identity._film_name = 'f1.3d.2001'
+        for label, names, expected in (
+            ('the first name by hand', ['', 'a.2001', 'b.2001'], 'a.2001'),
+            ('a name of another year', ['', 'hand.2002'], ''),
+            ('no name by hand', ['', ''], ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_hand_name', None)
+                t.identity._held_names = {
+                    f'movies/{index}': name for index, name in enumerate(names)
+                }
+
+                ret = t.identity._hand_name
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.film_videos', autospec=True, return_value=['v'])
+    @patch(f'{SRC}.FilmFolder', autospec=True)
+    def test__held_names(t, film_folder: Mock, film_videos: Mock) -> None:
+        entry = Mock(spec=identity.Entry)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._listed_paths = ['movies/a']
+        held = 'movies/c/010.0.held'
+        t.identity._side_folders = {
+            held: 'held', 'movies/other': 'other', 'movies/unclear': 'unclear'
+        }  # fmt: skip
+        t.identity._film_folders = {
+            held: True, 'movies/other': False, 'movies/unclear': None
+        }  # fmt: skip
+        hand_name = film_folder.return_value.hand_name
+
+        ret = t.identity._held_names
+
+        t.assertEqual(ret, {held: hand_name.return_value})
+        film_folder.assert_called_once_with('held', t.cache)
+        hand_name.assert_called_once_with(entry, ['v'])
+        film_videos.assert_called_once_with(held, ['movies/a'])
 
     def test__other_shows(t) -> None:
         t.identity._show_folders = {'own': True, 'other': False, 'plain': None}
@@ -1418,24 +1473,49 @@ class IdentityTests(TestCase):
             spec=spec, path='movies/f1', key=('f1', None), question=''
         )
         t.identity.held = [folder, settled]
-        for label, kind, replaced, expected in (
-            (
-                'asks about each folder with a question',
-                FILM,
-                '',
-                [['q', 'path=movies/f1.2001', 'holds=f1 2001']],
-            ),
-            ('asks nothing of a series', SERIES, '', []),
-            ('skips the replaced film folder', FILM, 'movies/f1.2001', []),
+        path = 'movies/f1.2001'
+        asked = [['q', 'path=movies/f1.2001', 'holds=f1 2001']]
+        for label, kind, replaced, misread, expected in (
+            ('asks about each folder with a question', FILM, '', [], asked),
+            ('asks nothing of a series', SERIES, '', [], []),
+            ('skips the replaced film folder', FILM, path, [], []),
+            ('asks before it replaces a cut name', FILM, path, [path], asked),
         ):
             with t.subTest(label):
                 vars(t.identity).pop('_holder_questions', None)
                 t.identity._kind = kind
                 t.identity._replaced_folder = replaced
+                t.identity._misread_folders = misread
 
                 ret = t.identity._holder_questions
 
                 t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.FilmFolder', autospec=True)
+    def test__misread_folders(t, film_folder: Mock) -> None:
+        entry = Mock(spec=identity.Entry)
+        t.identity._answer = identity._Answer([], entry, '')
+        path = 'movies/c/010.0.F1'
+        t.identity._side_folders = {path: 'F1'}
+        library_name = film_folder.return_value.library_name
+        cut = 'f1.3d.2001'
+        for label, joined, held_name, name, expected in (
+            ('a cut library name', '', '', cut, [path]),
+            ('a library name that Kodi reads whole', '', '', 'f1.2001', []),
+            ('a name by hand of another year', '', 'f1.2002', cut, []),
+            ('beside the name by hand of the copy', 'f1.2001', '', cut, []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_misread_folders', None)
+                t.identity._hand_name = joined
+                t.identity._held_names = {path: held_name}
+                library_name.return_value = name
+
+                ret = t.identity._misread_folders
+
+                t.assertEqual(ret, expected)
+        film_folder.assert_called_with('F1', t.cache)
+        library_name.assert_called_with(entry)
 
     @patch.object(identity.Identity, '_film_question', autospec=True)
     def test__holder_question(t, film_question: Mock) -> None:
@@ -1476,6 +1556,22 @@ class IdentityTests(TestCase):
         )
         named = name_question.return_value
         t.cache.is_pinned.side_effect = [False, True]
+        tidy = (
+            'question: the library holds the film, and Kodi does not read its '
+            'library name whole: run tidy on the folder and answer its '
+            'question, then run identify again'
+        )
+        with t.subTest('asks for tidy, also at the rule'):
+            t.identity._name_form = 'f1'
+            t.identity.film_folder = 'movies/F1'
+            t.identity._film_folders = {'movies/F1': True}
+            t.identity._misread_folders = ['movies/F1']
+
+            ret = t.identity._film_question(folder)
+
+            t.assertEqual(ret, tidy)
+
+        t.identity._misread_folders = []
         for label, form, rule_folder, holds, expected in (
             ('asks nothing without a name form', '', '', True, ''),
             ('asks nothing at the rule', 'f1', 'movies/F1', True, ''),
@@ -1516,6 +1612,7 @@ class IdentityTests(TestCase):
         )
         name = 'f1.2001'
         t.identity._name_form = name
+        t.identity._hand_name = ''
         # The copy joins the folder of the rule, or a folder has the name.
         rule = 'rule'
         beside = 'beside'
@@ -1574,6 +1671,8 @@ class IdentityTests(TestCase):
         entry = Mock(spec=identity.Entry, year=None)
         t.identity._answer = identity._Answer([], entry, '')
         t.identity._name_form = 'f1.2002'
+        t.identity._hand_name = ''
+        t.identity._listed_paths = []
         head = 'question: the library holds the film at another name: '
         give = f'{head}give the arrival name the year of the folder'
         leave = f'{head}leave the year out of the arrival name'
@@ -1629,31 +1728,44 @@ class IdentityTests(TestCase):
     @patch.object(
         identity.Identity, '_name_taken', autospec=True, return_value=False
     )
-    def test__name_question_of_a_3d_title(
+    def test__name_question_of_a_name_by_hand(
         t, _name_taken: Mock, film_videos: Mock
     ) -> None:
         t.identity._listed_paths = ['movies/a']
         t.identity._keys = {}
-        t.identity._joins = False
         entry = Mock(spec=identity.Entry, year=2001)
         t.identity._answer = identity._Answer([], entry, '')
-        name = '3d.tab.f1.2001'
         hand = 'f1.2001'
+        part = '3d.tab.f1.2001'
+        cut = 'f1.3d.2001'
+        old = 'F1 (2001)'
         head = 'question: the library holds the film at another name: '
-        tidy = f'{head}run tidy on it first'
-        rule = f'{head}write the rule by hand with movie = "f1.2001"'
+        merge = f'{head}merge its 2 folders by hand'
         rename = f'{head}rename its folder by hand to '
-        for label, untagged, hand_name, top, videos, expected in (
-            ('names the rule', hand, hand, '', 1, rule),
-            ('names the rule for 2 videos', hand, hand, '', 2, rule),
-            ('asks for tidy', 'F1 (2001)', hand, '', 1, tidy),
-            ('renames the letter case', 'F1.2001', hand, '', 1, rename + hand),
-            ('renames 2 videos', 'F1 (2001)', hand, '', 2, rename + hand),
-            ('no name by hand', hand, '', '', 1, tidy),
-            ('in a collection', hand, hand, 'c', 1, rename + name),
+        flags = (
+            'question: the library holds the film in a collection: give the '
+            '--custom-collection of its path, and the --order where its name '
+            'has one'
+        )
+        for label, untagged, hand_name, joined, top, name, expected in (
+            ('names the flags', hand, hand, hand, 'c', part, flags),
+            ('merges the library name', part, '', hand, '', part, merge),
+            ('merges an old name', old, '', hand, '', cut, merge),
+            ('merges beside a collection', cut, '', hand, 'c', cut, merge),
+            (
+                'renames to the library name',
+                old,
+                '',
+                '',
+                'c',
+                part,
+                rename + part,
+            ),
         ):
             with t.subTest(label):
-                film_videos.return_value = ['v'] * videos
+                t.identity._hand_name = joined
+                t.identity._name_form = joined or name
+                t.identity._joins = bool(joined) and not top
                 folder = Mock(
                     spec=['path', 'place', 'untagged'],
                     path='movies/F1',
@@ -1675,6 +1787,10 @@ class IdentityTests(TestCase):
                 ret = t.identity._name_question(folder, film)
 
                 t.assertEqual(ret, expected)
+                film.hand_name.assert_called_once_with(
+                    entry, film_videos.return_value
+                )
+        film_videos.assert_called_with('movies/F1', ['movies/a'])
 
     def test__joins(t) -> None:
         t.tree.folders = {'movies/f1': None}
@@ -2289,6 +2405,7 @@ class IdentityTests(TestCase):
 
     def test__rule_questions(t) -> None:
         entry = Mock(spec=identity.Entry)
+        t.identity._misread_question = ''
         for label, found, form, refusal, expected in (
             (
                 'asks for a rule by hand',
@@ -2320,6 +2437,44 @@ class IdentityTests(TestCase):
                 ret = t.identity._rule_questions
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('asks for a name that Kodi reads whole'):
+            vars(t.identity).pop('_rule_questions', None)
+            t.identity._answer = identity._Answer([], entry, '')
+            t.identity._name_form = 'f1.3d.2001'
+            t.identity._misread_question = 'question: m'
+
+            ret = t.identity._rule_questions
+
+            t.assertEqual(ret, [['question: m']])
+
+    @patch(f'{SRC}.misread_question', autospec=True)
+    def test__misread_question(t, misread_question: Mock) -> None:
+        entry = Mock(spec=identity.Entry)
+        t.identity._name_form = 'f1.3d.2001'
+        asked = misread_question.return_value
+        held = ['movies/F1']
+        for label, kind, found, keys, misread, expected in (
+            ('a film', FILM, entry, {}, [], asked),
+            ('a film with a label', FILM, entry, LABEL, [], asked),
+            ('a show', SERIES, entry, {}, [], ''),
+            ('no cache entry', FILM, None, {}, [], ''),
+            ('a held folder needs a name first', FILM, entry, {}, held, ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_misread_question', None)
+                t.identity._answer = identity._Answer([], found, '')
+                t.identity._kind = kind
+                t.identity._keys = keys
+                t.identity._misread_folders = misread
+
+                ret = t.identity._misread_question
+
+                t.assertIs(ret, expected)
+        t.assertEqual(
+            misread_question.mock_calls,
+            [call(entry, 'f1.3d.2001', ''), call(entry, 'f1.3d.2001', 'x')],
+        )
 
     def test__path_questions(t) -> None:
         path = 'movies/f1/f1.mkv'
