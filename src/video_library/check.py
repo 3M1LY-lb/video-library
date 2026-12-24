@@ -113,6 +113,7 @@ class PlanCheck:
             *self._kodi_problems,
             *self._cover_problems,
             *self._repeated_key_problems,
+            *self._film_line_problems,
             *self._kept_key_problems,
             *self._both_preview_problems,
             *self._copy_problems,
@@ -698,7 +699,15 @@ class PlanCheck:
     def _film_line_problems(self) -> list[str]:
         """Planned `INFO.yaml` files below `movies/` in `_cover_infos` that
         hold the line `held_titles` of a show."""
-        raise NotImplementedError
+        return [
+            (
+                f'held_titles in the INFO.yaml of a film folder: {path}; '
+                'take the line out of the planned file'
+            )
+            for path, info in self._cover_infos.items()
+                if read_path(path).side == 'movies'
+                and info.held_titles
+        ]  # fmt: skip
 
     @property
     def _kept_key_problems(self) -> list[str]:

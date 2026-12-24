@@ -96,10 +96,10 @@ class InfoRenewal:
         kept entries carries none of them, kept entries or CRC32 values without
         a new file, a kept video that loses its old entry, the TMDb id of a
         collection folder, a TMDb id that reaches 2 new files, a TMDb id that
-        reaches no new file, a line `held_titles` that reaches 2 new files, a
-        line `held_titles` that reaches no new file, and a kept video that
-        loses its old entry without a new INFO.yaml; a stop of an old
-        INFO.yaml (a kept key
+        reaches no new file, the line `held_titles` of a film folder, a line
+        `held_titles` that reaches 2 new files, a line `held_titles` that
+        reaches no new file, and a kept video that loses its old entry without
+        a new INFO.yaml; a stop of an old INFO.yaml (a kept key
         without an entry, a size over the limit, or a CRC32 date of a carried
         or moved value that is no date or after the date of this run) comes
         where the plan first reads that value. The title facts stop in 1 pass:
@@ -130,6 +130,7 @@ class InfoRenewal:
             The old INFO.yaml of a collection folder holds a TMDb id.
             Two rules give two TMDb ids to one new file.
             A rule gives another TMDb id than the old file.
+            The old INFO.yaml of a film folder holds the line `held_titles`.
             The line `held_titles` of an old file reaches no new file.
             The line `held_titles` of an old file reaches two new files.
             Two rules give two values of `held_titles` to one new file.

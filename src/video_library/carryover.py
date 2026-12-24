@@ -136,6 +136,7 @@ class Carryover:
             The old INFO.yaml of a collection folder holds a TMDb id.
             The TMDb id of an old file reaches two new files.
             The TMDb id of an old file reaches no new file.
+            The old INFO.yaml of a film folder holds the line `held_titles`.
             The line `held_titles` of an old file reaches two new files.
             The line `held_titles` of an old file reaches no new file.
             A kept video loses its old entry without a new INFO.yaml.
@@ -791,6 +792,7 @@ class Carryover:
         Raises
         ------
         ValueError
+            The old INFO.yaml of a film folder holds the line.
             The line of an old file reaches two new files.
         """
         facts = {
@@ -798,6 +800,13 @@ class Carryover:
             for folder, info in self.old_infos.items()
                 if info.held_titles
         }  # fmt: skip
+        for folder in sorted(facts):
+            if folder in self._film_folders:
+                raise ValueError(
+                    f'held_titles of {escaped(Layout.of(folder).info)}: a '
+                    'film folder holds no held titles; take the held_titles '
+                    'line out of the old file and its copy'
+                )
         return self._reached_folders(facts, 'held_titles', self._film_folders)
 
     @cached_property
