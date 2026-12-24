@@ -1,0 +1,9 @@
+make folder: in
+changed since the run, kept: movies/film.x.2001/INFO.yaml
+move back: _removed/in/film.x.sample.mkv -> in/film.x.sample.mkv
+not empty, kept: _removed/in
+not empty, kept: _removed
+move back: movies/film.x.2001/film.x.2001.mkv -> in/film.x.mkv
+not empty, kept: movies/film.x.2001
+not empty, kept: movies
+undo done: 8 steps

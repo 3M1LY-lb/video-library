@@ -1,0 +1,9 @@
+make folder: in
+remove new file: movies/film.x.2001/INFO.yaml
+move back: movies/film.x.2001/film.x.2001.mkv -> in/film.x.mkv
+move back: _removed/movies/film.x.2001/film.x.2001.mkv -> movies/film.x.2001/film.x.2001.mkv
+move back: _removed/movies/film.x.2001/INFO.yaml -> movies/film.x.2001/INFO.yaml
+remove new folder: _removed/movies/film.x.2001
+remove new folder: _removed/movies
+remove new folder: _removed
+dry run: 8 steps, nothing changed

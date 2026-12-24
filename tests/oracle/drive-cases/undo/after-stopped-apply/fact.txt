@@ -1,0 +1,1 @@
+An undo after a stopped run reverses only the steps that are done.

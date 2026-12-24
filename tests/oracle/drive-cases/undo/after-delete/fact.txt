@@ -1,0 +1,1 @@
+An undo names a delete that it cannot reverse, and makes the removed folder of the deleted file again.

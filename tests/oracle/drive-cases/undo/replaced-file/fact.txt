@@ -1,0 +1,1 @@
+An undo moves the new file away, and moves the old file back to its path.

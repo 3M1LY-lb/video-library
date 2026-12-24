@@ -1,0 +1,7 @@
+old folder is a file: in; move the file away, then run the command again
+remove new folder: _removed/in
+remove new folder: _removed
+old folder is a file: in; move the file away, then run the command again
+remove new folder: movies/film.x.2001
+remove new folder: movies
+run stopped: dry run found 2 problems, nothing changed

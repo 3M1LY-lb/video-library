@@ -1,0 +1,1 @@
+A journal line with an unknown state stops the undo.

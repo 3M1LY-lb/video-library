@@ -1,0 +1,7 @@
+move back: _removed/in/film.x.sample.mkv -> in/film.x.sample.mkv
+remove new folder: _removed/in
+remove new folder: _removed
+move back: movies/film.x.2001/film.x.2001.mkv -> in/film.x.mkv
+remove new folder: movies/film.x.2001
+remove new folder: movies
+undo done: 6 steps

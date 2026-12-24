@@ -1,0 +1,1 @@
+A file that a change by hand put at the old path of a move refuses the undo.

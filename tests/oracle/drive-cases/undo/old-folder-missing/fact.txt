@@ -1,0 +1,1 @@
+An undo makes again an old folder that a change by hand removed, and prints no line for it.

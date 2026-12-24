@@ -1,0 +1,1 @@
+An undo after a stop between a move and its done line reverses the move.

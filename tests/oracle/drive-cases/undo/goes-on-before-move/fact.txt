@@ -1,0 +1,1 @@
+An undo goes on after a stop between the undo line of a move and its reversal.

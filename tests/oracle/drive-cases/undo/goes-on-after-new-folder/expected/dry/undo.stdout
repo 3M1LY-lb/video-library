@@ -1,0 +1,5 @@
+remove new folder: _removed
+move back: movies/film.x.2001/film.x.2001.mkv -> in/film.x.mkv
+remove new folder: movies/film.x.2001
+remove new folder: movies
+dry run: 4 steps, nothing changed

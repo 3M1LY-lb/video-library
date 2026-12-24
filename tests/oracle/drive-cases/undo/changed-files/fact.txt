@@ -1,0 +1,1 @@
+An undo keeps a created file that a change by hand altered, and each new folder that holds a file put there by hand.

@@ -1,0 +1,1 @@
+Only the dry run of an undo tests the size of a moved file, which a change by hand altered.
