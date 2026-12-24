@@ -2464,3 +2464,128 @@ class CarriedValuesTests(TestCase):
                 'shows/x/x\\xa0.s01e01.mkv; keep the old INFO.yaml',
             )
             t.assertFalse(out.exists())
+
+    def test_kept_episode_keys(t) -> None:
+        own = 'x.s01e02e03.mkv'
+        for name, video, keys, moved in (
+            ('a range key beside a code key', 'x.s01e02.mkv',
+             ('s01e02', 's01e01-s01e04'), 'S01E05'),
+            ('a folder key beside a code key', 's01/x.s01e02.mkv',
+             ('s01e02', 's01'), 'S01E05'),
+            ('a season range beside a range key', 'x.s01e02.mkv',
+             ('s01e01-s01e04', 's01-s02'), 'S03E05'),
+            ('a range key beside a file name', own,
+             (own, 's01e01-s01e04'), 'S01E05'),
+        ):  # fmt: skip
+            rules = KEPT_CATALOG.replace('S01E01-GRP', f'{moved}-GRP')
+            old = [entry(key, f'{n}p') for n, key in enumerate(keys, 1)]
+            pasted = 'kept_entries = ["{}", "{}"]'.format(*keys)
+            first, then = (
+                inputs_of(
+                    t.base / f'{n}.{name.replace(" ", "-")}',
+                    info_of(*old, crc32=''),
+                    rules.replace("kept_entries = ['s01e02']", kept),
+                    (
+                        'shows/x/INFO.yaml',
+                        f'shows/x/{video}',
+                        f'shows/x/Show.X.{moved}-GRP.mkv',
+                    ),
+                )
+                for n, kept in enumerate(
+                    (f"kept_entries = ['{keys[0]}']", pasted)
+                )
+            )
+            with t.subTest(f'the stop names {name}'):
+                with t.assertRaises(ValueError) as caught:
+                    plan_of(first, 'shows/x')
+
+                t.assertIn(
+                    f'leaves out an entry of each: {keys[1]}; give',
+                    str(caught.exception),
+                )
+                t.assertEqual(caught.exception.__notes__[-1], pasted)
+
+            with t.subTest(f'the printed rule keeps {name}'):
+                new, problems = plan_of(then, 'shows/x')
+
+                t.assertEqual(
+                    {key: new.entries.get(key) for key in keys},
+                    dict(zip(keys, old)),
+                )
+                t.assertEqual(problems, [])
+
+        for name, others, unheld, taken in (
+            ('takes', (), '', '2p'),
+            ('covers', (entry('s01e05', '3p'),),
+             ('; the rule cannot keep "s01e01-s01e09", which also covers a '
+              'video that the plan places'), '3p'),
+        ):  # fmt: skip
+            with t.subTest(f'the rule leaves out a key that a video {name}'):
+                info = info_of(
+                    entry('s01e02', '1p'),
+                    entry('s01e01-s01e09', '2p'),
+                    *others,
+                    crc32='',
+                )
+                rules = KEPT_CATALOG.replace('S01E01-GRP', 'S01E05-GRP')
+                first, then = (
+                    inputs_of(
+                        t.base / f'{name}.{n}',
+                        info,
+                        catalog,
+                        (
+                            'shows/x/INFO.yaml',
+                            'shows/x/x.s01e02.mkv',
+                            'shows/x/Show.X.S01E05-GRP.mkv',
+                        ),
+                    )
+                    for n, catalog in enumerate(
+                        (rules.replace("kept_entries = ['s01e02']", ''), rules)
+                    )
+                )
+
+                # The second plan takes the rule that the stop prints.
+                with t.assertRaises(ValueError) as caught:
+                    plan_of(first, 'shows/x')
+                new, problems = plan_of(then, 'shows/x')
+
+                t.assertTrue(
+                    str(caught.exception).endswith(
+                        f'above each rule that fits it{unheld}'
+                    ),
+                    caught.exception,
+                )
+                t.assertEqual(
+                    caught.exception.__notes__[-1],
+                    'kept_entries = ["s01e02"]',
+                )
+                t.assertEqual(
+                    new.attributes['x.s01e05.grp.mkv']['resolution'], taken
+                )
+                t.assertEqual(problems, [])
+
+        with t.subTest('a video whose kept entry follows it takes no key'):
+            name = 'Show.X.S01E01-GRP.mkv'
+            inputs = inputs_of(
+                t.base / 'follows',
+                info_of(
+                    entry('s01e05', '1p'),
+                    entry('s01', '2p'),
+                    crc32=f"crc32:\n  {name}: 'AAAAAAA1'\n",
+                ),
+                "[[rule]]\nmatch = 'S01E01-GRP'\nshow = 'x'\n"
+                'regular_seasons = 1\n'
+                + KEPT_CATALOG.replace("['s01e02']", f"['{name}', 's01e05']"),
+                (
+                    'shows/x/INFO.yaml',
+                    f'shows/x/s01/{name}',
+                    'shows/x/s01/x.s01e05.mkv',
+                ),
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                plan_of(inputs, 'shows/x')
+
+            t.assertIn(
+                'leaves out an entry of each: s01; give', str(caught.exception)
+            )

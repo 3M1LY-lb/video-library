@@ -898,13 +898,14 @@ def covers(keys: Collection[str], item: InfoItem) -> bool:
 def entry_keys(keys: Collection[str], item: InfoItem) -> list[str]:
     """Return each key of `keys` whose entry holds values of the file of
     `item`: the key of its name, else the code key of its episodes and of
-    each of them (`code_key`), then the keys of `wide_keys`. A file without
+    each of them (`code_key`), then its wide keys. A file without
     such a key takes the 1 key of `wide_key`."""
     if item.name in keys:
         return [item.name]
     alone = [[code] for code in item.codes]
     found = [code_key(keys, codes) for codes in (item.codes, *alone)]
-    found += wide_keys(keys, item)
+    if item.count > 1:
+        found += [key for key in keys if wide_key([key], item)]
     if not any(found):
         found = [wide_key(keys, item)]
     return [*dict.fromkeys(filter(None, found))]
@@ -938,13 +939,9 @@ def wide_key(keys: Collection[str], item: InfoItem) -> str | None:
     return None
 
 
-def wide_keys(keys: Collection[str], item: InfoItem) -> list[str]:
-    """Return each range key and the key of the folder of `keys` that hold
-    values of a file of 2 episodes or more (`wide_key`). A file of 1 episode,
-    and a file with a key of its name, take none."""
-    if item.count == 1 or item.name in keys:
-        return []
-    return [key for key in keys if wide_key([key], item)]
+def naming_keys(keys: Collection[str], item: InfoItem) -> list[str]:
+    """Return each key of `keys` that names the file of `item`."""
+    raise NotImplementedError
 
 
 def code_key(keys: Collection[str], codes: Iterable[Code]) -> str | None:

@@ -2368,24 +2368,29 @@ class WideKeyTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
-class WideKeysTests(TestCase):
-    """Unit tests for video_library.info.wide_keys."""
+class NamingKeysTests(TestCase):
+    """Unit tests for video_library.info.naming_keys."""
 
-    def test_wide_keys(t) -> None:
+    def test_naming_keys(t) -> None:
         keys = [
-            's01e02', 's01e02e03', 's01', 's01-s02', 's01e03-s01e04',
-            's01e04-s01e05', 's02',
+            's01', 's01-s02', 's01e03', 's01e02', 's01e02e03',
+            's01e03-s01e04', 's01e04-s01e05', 's02', 'x.mkv',
         ]  # fmt: skip
-        pair = InfoItem('x.s01e02e03.mkv', (1, 2), {}, '', False, 's01', 2)
-        for name, held, item, expected in (
-            ('takes each range key and the key of the folder', keys, pair,
-             ['s01', 's01-s02', 's01e03-s01e04']),
-            ('takes none for 1 episode', keys, pair._replace(count=1), []),
-            ('takes none beside a key of the name', [*keys, pair.name], pair,
-             []),
+        pair = InfoItem('x.mkv', (1, 2), {}, '', False, 's01', 2)
+        for name, item, expected in (
+            ('orders the keys from the name to the folder', pair,
+             ['x.mkv', 's01e02e03', 's01e02', 's01e03', 's01-s02',
+              's01e03-s01e04', 's01']),
+            ('takes each key of 1 episode',
+             pair._replace(name='y.mkv', count=1),
+             ['s01e02', 's01-s02', 's01']),
+            ('takes the folder key without a code',
+             InfoItem('y.mkv', None, {}, '', False, 's01'), ['s01']),
+            ('takes no key of another file',
+             InfoItem('y.mkv', (3, 1), {}, '', False), []),
         ):  # fmt: skip
             with t.subTest(name):
-                ret = info.wide_keys(held, item)
+                ret = info.naming_keys(keys, item)
 
                 t.assertEqual(ret, expected)
 

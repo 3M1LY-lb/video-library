@@ -521,6 +521,24 @@ class Carryover:
             for key in entry_keys(self._held_values(folder, info, item), item)
         ]  # fmt: skip
 
+    def _kept_keys(
+        self, folder: str, info: InfoText, item: InfoItem
+    ) -> list[str]:
+        """Return the keys that `kept_entries` must hold for 1 kept video."""
+        raise NotImplementedError
+
+    def _other_keys(
+        self, folder: str, info: InfoText, item: InfoItem
+    ) -> list[str]:
+        """Return the keys of 1 kept video beside its `entry_keys`."""
+        raise NotImplementedError
+
+    def _unheld_keys(
+        self, folder: str, info: InfoText, keys: Collection[str]
+    ) -> list[str]:
+        """Return the keys of the kept videos that a rule cannot keep."""
+        raise NotImplementedError
+
     def _held_values(
         self, folder: str, info: InfoText, item: InfoItem
     ) -> dict[str, str]:
