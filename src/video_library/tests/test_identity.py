@@ -1943,6 +1943,7 @@ class IdentityTests(TestCase):
         t, unclear_question: Mock, other_name_question: Mock
     ) -> None:
         t.identity._name_form = 's1'
+        t.identity._other_year_shows = []
         for label, folders, unclear, expected in (
             ('asks nothing for the name of the rule', {'s1': True}, [], []),
             ('asks nothing for another show', {'s1.2011': False}, [], []),
@@ -1984,6 +1985,32 @@ class IdentityTests(TestCase):
                 ret = t.identity._show_questions
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('asks about a show of another year'):
+            vars(t.identity).pop('_show_questions', None)
+            t.identity._show_folders = {'s1.2011': False}
+            t.identity._other_shows = ['s1.2011']
+            t.identity._unclear_shows = []
+            t.identity._other_year_shows = ['s1.2011']
+            entry = Mock(spec=identity.Entry, id=1001, year=2001)
+            t.identity._answer = identity._Answer([], entry, '')
+
+            ret = t.identity._show_questions
+
+            t.assertEqual(
+                ret,
+                [
+                    [
+                        (
+                            'question: the library holds a show of this title '
+                            'and another year: lookup pin --kind tv --name '
+                            's1.2011 --id 1001 for the same show (for another '
+                            'show, its id), then --id 1001'
+                        ),
+                        'path=shows/s1.2011',
+                    ]
+                ],
+            )
 
         with t.subTest('asks nothing without a name form'):
             vars(t.identity).pop('_show_questions', None)
@@ -2144,6 +2171,36 @@ class IdentityTests(TestCase):
                 show_folder.assert_called_once_with('S (1999)', t.cache)
 
         t.cache.is_pinned.assert_called_with('tv', 's1')
+
+    @patch(f'{SRC}.FolderName', autospec=True)
+    @patch(f'{SRC}.ShowFolder', autospec=True)
+    def test__other_year_shows(
+        t, show_folder: Mock, folder_name: Mock
+    ) -> None:
+        folder_name.return_value = Mock(spec=['year'], year=2011)
+        entry = Mock(spec=identity.Entry)
+        show_folder.side_effect = lambda name, _: Mock(
+            spec=['has_unknown_year'],
+            has_unknown_year=Mock(spec=[], return_value=name == 's1.2011'),
+        )
+        t.identity._other_shows = ['s1.2011', 's2']
+        pin = [['pin', 'kind=tv']]
+        for label, year, keys, records, expected in (
+            ('names the folder', None, {}, [['title']], ['s1.2011']),
+            ('tells another arrival year', 2001, {}, [], []),
+            ('takes the id', None, {'tmdb': 1001}, [], []),
+            ('takes the pin', None, {}, pin, []),
+            ('needs more at its year', 2011, {'tmdb': 1}, pin, ['s1.2011']),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_other_year_shows', None)
+                t.identity._year = year
+                t.identity._keys = keys
+                t.identity._answer = identity._Answer(records, entry, '')
+
+                ret = t.identity._other_year_shows
+
+                t.assertEqual(ret, expected)
 
     def test__unclear_shows(t) -> None:
         t.identity._show_folders = {'own': True, 'other': False, 'plain': None}

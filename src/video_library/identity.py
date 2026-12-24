@@ -1074,6 +1074,17 @@ class Identity:
         return [[question]]
 
     @cached_property
+    def _other_year_shows(self) -> list[str]:
+        """The name of each folder of the title with a year that the cache
+        does not know, where the arrival name can mean that year."""
+        raise NotImplementedError
+
+    def _other_year_question(self, name: str) -> str:
+        """Return the question of the folder `name` of `_other_year_shows`: a
+        pin of the whole name settles the folder."""
+        raise NotImplementedError
+
+    @cached_property
     def _show_questions(self) -> list[list[str]]:
         """The question of each folder of `_unclear_shows`, or else of each
         folder that holds the show at another name than the rule gives,

@@ -81,6 +81,26 @@ class ShowFolderTests(TestCase):
                 t.cache, 'tv', 's1', 1999, own
             )
 
+    @patch(f'{SRC}.ShowFolder.id', new_callable=PropertyMock)
+    def test_has_unknown_year(t, found: PropertyMock) -> None:
+        entry = Mock(spec=show_folder.Entry, joined_names={'s1'})
+        miss = show_folder.Miss('miss: tv s1')
+        clash = show_folder.OtherYear('pin of another year')
+        for label, year, ident, expected in (
+            ('a year that no entry fits', 2011, miss, True),
+            ('a year at a pin of another year', 2011, clash, True),
+            ('a folder of a known show', 2011, [1002], False),
+            ('the year of the show', 1999, miss, False),
+            ('a show without a year', None, miss, False),
+        ):
+            with t.subTest(label):
+                entry.year = year
+                found.side_effect = ident
+
+                ret = t.show_folder.has_unknown_year(entry)
+
+                t.assertIs(ret, expected)
+
     @patch(f'{SRC}.ShowTitle', autospec=True)
     def test_library_name(t, show_title: Mock) -> None:
         entry = Mock(spec=show_folder.Entry, title='S 1', year=2001)

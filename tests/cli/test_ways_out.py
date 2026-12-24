@@ -816,6 +816,90 @@ class WaysOutTests(TestCase):
 
                 t.assert_settled(ret)
 
+    def test_identify_show_without_a_year(t) -> None:
+        shows = [show(7, 'Show X', 2001)]
+        arrival = ('Show.X.S02', '--type', 'series')
+        question = (
+            'question: the library holds a show of this title and another '
+            'year: lookup pin --kind tv --name show.x.2002 --id 7 for the '
+            'same show (for another show, its id), then --id 7\t'
+            'path=shows/show.x.2002'
+        )
+        for label, commands, flags in (
+            ('an id', [], ['--id', '7']),
+            ('a pin', ['lookup pin --kind tv --name show.x --id 7'], []),
+            (
+                'a pin of the folder to another show',
+                ['lookup pin --kind tv --name show.x.2002 --id 9'],
+                ['--id', '7'],
+            ),
+        ):
+            with t.subTest(label):
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+                write_library(t.base, ['show.x.2002'], shows)
+
+                # Two cycles, because the way out changes the command.
+                asked = t.identify(*arrival)
+                refused = t.add(*arrival)
+
+                t.assertEqual(
+                    re.findall('question: .*', asked.stdout), [question]
+                )
+                t.assertNotIn('\nnew\t', asked.stdout)
+                t.assertIn(
+                    '1 arrival with a question; no plan', refused.stdout
+                )
+
+                for command in commands:
+                    t.enter(command)
+                ret = t.identify(*arrival, *flags)
+
+                t.assert_settled(ret)
+                t.assertIn(
+                    '\nnew\tpath=shows/show.x.2001\tfree=yes\n', ret.stdout
+                )
+
+    def test_identify_show_held_at_another_year(t) -> None:
+        shows = [show(7, 'Show X', 2001)]
+        for name in ('Show.X.S02', 'Show.X.2002.S02'):
+            with t.subTest(name):
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+                write_library(t.base, ['show.x.2002'], shows)
+                arrival = (name, '--type', 'series')
+
+                # Three cycles, because the printed command changes the
+                # cache, and tidy changes the library.
+                asked = t.identify(*arrival)
+                [command] = pins(asked.stdout)
+                t.enter(command)
+                pinned = t.identify(*arrival, '--id', '7')
+
+                t.assertEqual(
+                    re.findall('question: .*: (.*)\tpath=', pinned.stdout),
+                    ['run tidy on it first'],
+                )
+
+                t.assert_settled(t.tidy('show.x.2002'))
+                write_library(t.base, ['show.x'], shows)
+                ret = t.identify(*arrival, '--id', '7')
+
+                t.assert_settled(ret)
+                t.assertIn('\nnew\tpath=shows/show.x\tfree=no\n', ret.stdout)
+
+    def test_identify_show_beside_the_year_of_its_name(t) -> None:
+        write_library(t.base, ['show.x.2002'], [show(7, 'Show X', 2001)])
+        arrival = ('Show.X.2002.S02', '--type', 'series', '--id', '7')
+
+        # Two cycles, because the printed command changes the cache.
+        asked = t.identify(*arrival)
+        [command] = pins(asked.stdout)
+        t.enter(command.replace('--id 7', '--id 9'))
+        ret = t.identify(*arrival)
+
+        t.assertNotIn('\nnew\t', asked.stdout)
+        t.assert_settled(ret)
+        t.assertIn('\nnew\tpath=shows/show.x.2001\tfree=yes\n', ret.stdout)
+
     def test_identify_show_years(t) -> None:
         shows = [show(7, 'Show X', None)]
         write_library(t.base, ['show.x.2001', 'show.x.2011'], shows)

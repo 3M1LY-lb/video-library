@@ -102,6 +102,30 @@ class ShowFolder:
         """Return whether the words of the name are a title of `entry`."""
         return joined(self._folder_name.words) in entry.joined_names
 
+    def has_unknown_year(self, entry: Entry) -> bool:
+        """Return whether the words of the name are a title of a show, and
+        its year is one that no cache entry of that title fits.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the show.
+
+        Returns
+        -------
+        bool
+            Whether the name has a title and another year than `entry`, and
+            the cache does not tell which show has that year.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        raise NotImplementedError
+
     def library_name(self, entry: Entry, others: list[str]) -> str:
         """Return the name that the library gives the folder.
 
