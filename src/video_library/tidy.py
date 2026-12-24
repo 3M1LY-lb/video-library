@@ -1418,6 +1418,8 @@ class Tidy(_Tidy):
                 other=self._namesake,
             )
             return printed(fields)
+        if self._title_question:
+            return self._title_question
         if self._undecided:
             return (
                 'question: tidy cannot tell the video of '
@@ -1445,18 +1447,63 @@ class Tidy(_Tidy):
 
     @property
     def _title_question(self) -> str:
-        """The question of a show whose choice of the titles is open."""
-        raise NotImplementedError
+        """The question of a show whose held titles differ from the
+        database (`_other_titles`), or ''. The saved INFO.yaml can hold the
+        choice of the titles. The question asks for that choice when the run
+        neither has it nor reads the file."""
+        known = self._title_choice or self._read_text is not None
+        if (
+            known
+            or self._info_path not in self._files
+            or not self._other_titles
+        ):
+            return ''
+        return (
+            f'question: {self._differ_text} from the database, and tidy did '
+            'not read the INFO.yaml of the show: give --texts, or --titles '
+            'held, or --titles database'
+        )
 
     @property
     def _differ_text(self) -> str:
         """The count of the videos of `_other_titles` in words."""
-        raise NotImplementedError
+        count = len(self._other_titles)
+        noun = 'held title differs' if count == 1 else 'held titles differ'
+        return f'{count} {noun}'
 
     @cached_property
     def _other_titles(self) -> list[str]:
-        """The path of each video whose held title differs."""
-        raise NotImplementedError
+        """The path of each video of `_episode_videos` whose held title
+        differs from its database title (`_title_differs`)."""
+        return [
+            path
+            for path in self._episode_videos
+                if self._title_differs(path)
+        ]  # fmt: skip
+
+    @property
+    def _episode_videos(self) -> list[str]:
+        """The path of each saved video, but not of an extra or of a
+        sample."""
+        return [
+            path
+            for path in self._files
+                if is_video(path)
+                and not self._in_extras(path)
+                and not _in_folder(path, ('sample',))
+        ]  # fmt: skip
+
+    def _title_differs(self, path: str) -> bool:
+        """Return whether the video `path` holds a title other than the
+        library form of its database title. An empty database title differs
+        too. A code that the cache lacks has no title to compare, and the
+        choice of the titles changes no name that stays."""
+        if self._step(path).is_kept:
+            return False
+        placement = self._placement(path)
+        held = self._held_title(path, placement)
+        title = self._rule_title(placement) if held else None
+        return title is not None and slug(held) != slug(title)
 
     @cached_property
     def _entry(self) -> Entry:
@@ -1763,12 +1810,8 @@ class Tidy(_Tidy):
         """The count of the videos of each `_labelled_code`, without the
         videos of a sample folder and of `extras/`."""
         return Counter(
-            self._labelled_code(path)
-            for path in self._files
-                if is_video(path)
-                and not self._in_extras(path)
-                and not _in_folder(path, ('sample',))
-        )  # fmt: skip
+            self._labelled_code(path) for path in self._episode_videos
+        )
 
     def _follows_held(self, path: str) -> bool:
         """Return whether the saved file `path` other than a video names
