@@ -95,6 +95,15 @@ class Crc32TableTests(TestCase):
             t.assertEqual(ret, 'header fault')
 
         t.crc32_table._header_fault = ''
+        with t.subTest('gives the fault of the columns before a row'):
+            t.crc32_table.__dict__.pop('_fault', None)
+            t.crc32_table._columns_fault = 'columns fault'
+
+            ret = t.crc32_table._fault
+
+            t.assertEqual(ret, 'columns fault')
+
+        t.crc32_table._columns_fault = ''
         t.crc32_table._double_path_fault = ''
         row = ['a', '1', '0', '0', 'ok']
         for label, fields, expected in (
@@ -161,6 +170,38 @@ class Crc32TableTests(TestCase):
         header_fault.assert_called_once_with(
             'crc32', ['a'], ('path', 'size', 'expected', 'actual', 'result')
         )
+
+    @patch(f'{SRC}.shown', autospec=True, return_value='<line>')
+    def test__columns_fault(t, shown: Mock) -> None:
+        with t.subTest('is empty for the columns in their order'):
+            t.crc32_table._lines = ['path\tsize\texpected\tactual\tresult']
+
+            ret = t.crc32_table._columns_fault
+
+            t.assertEqual(ret, '')
+
+        for label, line in (
+            ('names a row', 'a.mkv\t1\t0\t1\tmismatch'),
+            ('names another order', 'path\tsize\tactual\texpected\tresult'),
+            (
+                'names a carriage return',
+                'path\tsize\texpected\tactual\tresult\r',
+            ),
+        ):
+            with t.subTest(label):
+                shown.reset_mock()
+                t.crc32_table.__dict__.pop('_columns_fault', None)
+                t.crc32_table._lines = [line, 'b.mkv\t1\t0\t0\tok']
+
+                ret = t.crc32_table._columns_fault
+
+                t.assertEqual(
+                    ret,
+                    'line 1 of the crc32 file is not the header line: <line>; '
+                    'correct it, or add the header line above it, with a tab '
+                    'between 2 columns: path, size, expected, actual, result',
+                )
+                shown.assert_called_once_with(line)
 
     @patch(f'{SRC}.row_fields', autospec=True)
     def test__fields(t, row_fields: Mock) -> None:

@@ -1409,8 +1409,8 @@ class PlanCommandTests(TestCase):
             'or ok'
         )
         for name, crc32_text, expected in (
-            ('CR LF line ends',
-             f'{crc32}{episode}\t10\t0\t0\tok\n'.replace('\n', '\r\n'),
+            ('a CR LF line end below the header line',
+             f'{crc32}{episode}\t10\t0\t0\tok\r\n',
              "bad CRC32 result: 'ok\\r'" + suffix),
             ('another word',
              f'{crc32}good.mkv\t10\t0\t0\tok\n{episode}\t10\t0\t0\tOK\n',
@@ -1432,6 +1432,11 @@ class PlanCommandTests(TestCase):
             ('an empty file', '', header,
              ('line 1 of the crc32 file is empty; give it the columns: path, '
               'size, expected, actual, result')),
+            ('no header line',
+             f'{row}\tmismatch\n', f'{header}{row}\tmismatch\n',
+             (f'line 1 of the crc32 file is not the header line: {row[:40]}'
+              '...; correct it, or add the header line above it, with a tab '
+              'between 2 columns: path, size, expected, actual, result')),
             ('a row with too few fields',
              f'{header}{row}\n', f'{header}{row}\tok\n',
              ('line 2 of the crc32 file lacks a field; give the row a field '
