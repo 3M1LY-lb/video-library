@@ -4348,6 +4348,11 @@ class FilmTidyTests(TestCase):
         return_value='question: q',
     )
     @patch(f'{SRC}.FilmTidy._name_owner', new_callable=PropertyMock)
+    @patch(
+        f'{SRC}.FilmTidy._other_films',
+        new_callable=PropertyMock,
+        return_value='',
+    )
     @patch(f'{SRC}.FilmTidy._other_year', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
     @patch(
@@ -4380,6 +4385,7 @@ class FilmTidyTests(TestCase):
         _year: PropertyMock,
         _movie: PropertyMock,
         _other_year: PropertyMock,
+        _other_films: PropertyMock,
         _name_owner: PropertyMock,
         base_question: PropertyMock,
     ) -> None:
@@ -4412,6 +4418,19 @@ class FilmTidyTests(TestCase):
                 ret = t.tidy.question
 
                 t.assertEqual(ret, question)
+
+        with t.subTest('asks for the year of a name beside other films'):
+            _other_films.return_value = "'Film X' of 1991"
+
+            ret = t.tidy.question
+
+            t.assertEqual(
+                ret,
+                'question: the cache holds no film of 2003 for movies/x, but '
+                "'Film X' of 1991: look up the film of 2003 and hand over the "
+                "answer with 'lookup take', or correct the year of the folder "
+                'name',
+            )
 
         with t.subTest('asks for another name of a title without a form'):
             _read_title.return_value = 'あ'
@@ -4679,6 +4698,41 @@ class FilmTidyTests(TestCase):
                 ret = t.tidy._other_year
 
                 t.assertEqual(ret, other)
+
+    @patch(f'{SRC}.FilmTidy._titled_films', new_callable=PropertyMock)
+    @patch(f'{SRC}.FilmTidy._year', new_callable=PropertyMock)
+    def test__other_films(
+        t, _year: PropertyMock, _titled_films: PropertyMock
+    ) -> None:
+        for label, year, years, others in (
+            (
+                'names each film',
+                2003,
+                [1991, None],
+                "'Film X' of 1991 and 'Film X' without a year",
+            ),
+            ('is empty beside a film of the year', 2003, [1991, 2003], ''),
+            ('is empty without a film', 2003, [], ''),
+            ('is empty for a name without a year', None, [1991], ''),
+        ):
+            with t.subTest(label):
+                _year.return_value = year
+                _titled_films.return_value = [
+                    entry_of('Film X', film_year) for film_year in years
+                ]
+
+                ret = t.tidy._other_films
+
+                t.assertEqual(ret, others)
+
+    @patch(f'{SRC}.FilmTidy._read_title', 'Film X')
+    def test__titled_films(t) -> None:
+        t.tidy._cache = Mock(spec=['named'])
+
+        ret = t.tidy._titled_films
+
+        t.assertEqual(ret, t.tidy._cache.named.return_value)
+        t.tidy._cache.named.assert_called_once_with('movie', 'Film X')
 
     @patch(
         f'{SRC}.FilmTidy._owner',

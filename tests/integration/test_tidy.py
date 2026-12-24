@@ -2422,11 +2422,11 @@ class TidyFilmPlanTests(TestCase):
                     film_document({'title': 'Film Q', 'year': 2005}, 1002),
                 ],
                 (
-                    'question: the cache holds no single film for the folder: '
-                    "look up the film 'film.q' of 2003 "
-                    "and hand over the answer with 'lookup take', or pin 1 "
-                    "film with 'lookup pin --kind film --name film.q --id "
-                    "<id>'\tpath=movies/Film Q (2003)"
+                    'question: the cache holds no film of 2003 for '
+                    "movies/Film Q (2003), but 'Film Q' of 1990 and 'Film Q' "
+                    'of 2005: look up the film of 2003 and hand over the '
+                    "answer with 'lookup take', or correct the year of the "
+                    'folder name'
                 ),
             ),
         ):
@@ -2445,6 +2445,32 @@ class TidyFilmPlanTests(TestCase):
                 t.assertEqual(run.codes, [0], run.printed)
                 t.assertEqual(run.printed.splitlines(), [question])
                 t.assertEqual(run.tables, {})
+
+        others = [
+            film_document({'title': 'Film Q', 'year': 1990}),
+            film_document({'title': 'Film Q', 'year': 2005}, 1002),
+        ]
+        taken = film_document({'title': 'Film Q', 'year': 2003}, 1003)
+        for label, films, year in (
+            ('(q) the film of the year after lookup take', [taken], 2003),
+            ('(q) the year of a cached film in the folder name', [], 1990),
+        ):
+            with t.subTest(label):
+                folder = f'movies/Film Q ({year})'
+
+                run = film_run(
+                    t.base / f'q{year}',
+                    folder,
+                    [f'{folder}/a.mkv'],
+                    {},
+                    films=[*others, *films],
+                )
+
+                t.assertEqual(run.codes, [0, 0, 0], run.printed)
+                t.assertIn(
+                    f'movies/film.q.{year}/film.q.{year}.mkv',
+                    [row[2] for row in run.rows],
+                )
 
         with t.subTest('(s) a cache title that gives no folder name'):
             names = [f'{OLD}/{VIDEO}.mkv']
