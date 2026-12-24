@@ -65,6 +65,9 @@ description: Read this guide before the first video-library command of a run.
   `--titles held` keeps held episode titles of a show and marks its
   `INFO.yaml`; `--titles database` ends that. `--texts` reads the mark.
   `tidy movies/<x>` plans 1 film folder, named `<title>.<year>`, the same way.
+  When Kodi does not read that name whole, such as `tale.3d.2001`, it asks for
+  a rule by hand with another `movie` name, and for a pin of that name. Later
+  runs keep the name of the folder.
   Each plan rewrites `INFO.yaml` where it places a video: no `keep` rule on it.
 - Branch on the exit code:
   - 0: the command passed or finished.

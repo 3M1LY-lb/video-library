@@ -4426,6 +4426,41 @@ and without a 3D part, and the video has the name `<folder>.<label>`:
 `tale.2001/tale.2001.3d.hsbs.mkv`. `tidy` then keeps that name of the film. It
 finds the film by a pin of the new name.
 
+Kodi cuts a film name at a word such as `3d`, `extended`, or `pal` after the
+first word, and it drops a last word that is a file extension, such as
+`opus`. So Kodi reads only `tale` from `tale.3d.2001`, the name of the film
+`Tale 3D`, and `check` refuses that name. `tidy` then prints 1 `question:`
+line and writes no catalog, for a 3D copy and for each other copy, also when
+the film has that name already. The line names the title of the database, the
+name of the film, and the title and the year that Kodi reads. To end the
+question:
+
+1. Write a `catalog.toml` by hand beside the `listing.tsv` that `tidy`
+   writes, with a film name that Kodi reads whole. The name holds the year and
+   no 3D part. A 3D copy also gets its `label`, as the line gives it:
+
+   ```toml
+   [[rule]]
+   match = '^movies/tale\.2001/'
+   movie = "tale.three-d.2001"
+   tmdb = 1001
+   ```
+
+2. Run `plan`, `check`, and `apply` with that catalog.
+3. Pin the name with the `lookup pin` command of the line, then run
+   `inspect scan` again.
+
+The folder name is the only record of the name by hand. `tidy` keeps it while
+the folder has a library name of that form, and the video has the name of the
+folder, with or without a 3D label. It then prints a `note:` line with the title
+of the database. The name by hand can be the words that Kodi reads, such as
+`tale.2001`. Kodi can then take the film for another film of that name. So can
+the tool: `identify` can file an arrival of that other film into the folder,
+and `tidy` can take a folder of that film for this film.
+
+The question covers only a name that Kodi cuts. `tidy` does not ask about a
+title that `check` refuses for another reason, such as the word `sample`.
+
 #### A film folder
 
 `tidy movies/<x>` plans 1 film folder: a folder directly in `movies/`
