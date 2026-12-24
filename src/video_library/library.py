@@ -332,7 +332,9 @@ class Library:
         the file that differs from the catalog, and one line for the values
         of the file that no collection checks. Then one line for each
         subtitle whose rule language replaces another language of its old
-        name. Then one line for each folder where the plan renames kept
+        name. Then one line for the subtitles that take `.ass` from their
+        content, and one line for the ASS scripts that keep another
+        extension. Then one line for each folder where the plan renames kept
         files to the width of the folder. Then one line for the `.nfo` files
         without an XML root element that the plan removes. Then one line
         for the videos whose entry in a new INFO.yaml holds no value."""
@@ -344,6 +346,7 @@ class Library:
             ]
             + self._nfo_notes
             + self._language_notes
+            + self._script_notes
             + self._reflow_notes
             + self._rootless_notes
             + self._valueless_notes
@@ -1069,19 +1072,33 @@ class Library:
         """One line with the count of the subtitles that take `.ass` in
         place of another extension, and one line with the count of the ASS
         scripts that keep their extension. A count of 0 gives no line."""
-        raise NotImplementedError
+        return [
+            note_of(count)
+            for note_of, count in (
+                (_script_note, self._script_count),
+                (_kept_script_note, self._kept_script_count),
+            )
+                if count
+        ]  # fmt: skip
 
     @cached_property
     def _script_count(self) -> int:
         """The count of the files of `_ass_scripts` that take `.ass`."""
-        raise NotImplementedError
+        return sum(
+            self._subtitles[path][0].endswith('.ass')
+            for path in self._ass_scripts
+        )
 
     @cached_property
     def _kept_script_count(self) -> int:
         """The count of the files of `_ass_scripts` that keep their extension
         because 2 files take one path with `.ass` (`_crowded_scripts`). A
         subtitle beside a held extra (`_stays`) does not count."""
-        raise NotImplementedError
+        return sum(
+            not self._subtitles[path][0].endswith('.ass')
+            and not self._stays(path, self._subtitle_videos[path])
+            for path in self._ass_scripts
+        )
 
     @cached_property
     def _ass_scripts(self) -> frozenset[str]:
@@ -2220,13 +2237,21 @@ def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
 def _script_note(count: int) -> str:
     """Return the note of the `count` subtitles that take `.ass` in place
     of another extension."""
-    raise NotImplementedError
+    subtitles = 'subtitle' if count == 1 else 'subtitles'
+    return (
+        f'note: plan gives .ass to {count} {subtitles} with an ASS script '
+        'under another extension'
+    )
 
 
 def _kept_script_note(count: int) -> str:
     """Return the note of the `count` subtitles with an ASS script that
     keep their extension."""
-    raise NotImplementedError
+    subtitles = 'subtitle' if count == 1 else 'subtitles'
+    return (
+        f'note: plan keeps the extension of {count} {subtitles} with an ASS '
+        'script: with .ass, 2 files take one name'
+    )
 
 
 def _starts_ass_script(text: str) -> bool:
