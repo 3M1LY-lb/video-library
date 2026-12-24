@@ -110,7 +110,7 @@ def identities(
     # The save file loads here, so that its stop ends the command and does
     # not become a question of each folder.
     _ = tree.folders
-    known = _known_root(save_file.root, root)
+    known = known_root(save_file.root, root)
     # Each identity reads the other identities of the call from this list,
     # which is full before the first read.
     call: list[Identity] = []
@@ -131,7 +131,7 @@ def identities(
     return call
 
 
-def _known_root(saved: str | None, given: Path | None) -> Path:
+def known_root(saved: str | None, given: Path | None) -> Path:
     """Return the root folder of the listed paths: the root of the save
     file, or else `--root`, as an absolute path without a `..` part.
 

@@ -2478,7 +2478,7 @@ class IdentityTests(TestCase):
 class IdentitiesTests(TestCase):
     """Unit tests for video_library.identity.identities."""
 
-    @patch(f'{SRC}._known_root', autospec=True)
+    @patch(f'{SRC}.known_root', autospec=True)
     @patch(f'{SRC}.Identity', autospec=True)
     @patch(f'{SRC}.LibraryTree', autospec=True)
     def test_identities(
@@ -2528,9 +2528,9 @@ class IdentitiesTests(TestCase):
 
 
 class KnownRootTests(TestCase):
-    """Unit tests for video_library.identity._known_root."""
+    """Unit tests for video_library.identity.known_root."""
 
-    def test__known_root(t) -> None:
+    def test_known_root(t) -> None:
         for label, saved, given, expected in (
             ('returns the root of the save file', '/d', None, Path('/d')),
             ('returns --root without a root of the save file', None, Path('/d'), Path('/d')),
@@ -2540,7 +2540,7 @@ class KnownRootTests(TestCase):
             ('drops a .. part of --root', None, Path('/d/x/..'), Path('/d')),
         ):  # fmt: skip
             with t.subTest(label):
-                ret = identity._known_root(saved, given)
+                ret = identity.known_root(saved, given)
 
                 t.assertEqual(ret, expected)
 
@@ -2554,7 +2554,7 @@ class KnownRootTests(TestCase):
         ):  # fmt: skip
             with t.subTest(label):
                 with t.assertRaises(ValueError) as caught:
-                    identity._known_root(saved, given)
+                    identity.known_root(saved, given)
 
                 t.assertEqual(str(caught.exception), expected)
 
