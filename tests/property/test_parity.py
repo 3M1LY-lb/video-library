@@ -5,7 +5,8 @@ harness."""
 import re
 import sys
 from pathlib import Path
-from subprocess import CalledProcessError
+from subprocess import CalledProcessError, check_output
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, call, patch
 
@@ -13,6 +14,7 @@ from hypothesis import example, given
 
 from tests.property.parity import (
     ROOT,
+    _check_main,
     git_environment,
     parity,
     reference_library,
@@ -209,6 +211,22 @@ PLACEMENT = 'class Film:\n    pass\n'
 LIBRARY = 'from .placement import Film\nclass Library:\n    film = Film\n'
 
 
+def git(repository: Path, *words: str) -> str:
+    """Return the output of a git command in a repository of a test, which
+    reads no configuration of the user."""
+    options = (
+        '-c', 'user.name=x', '-c', 'user.email=x@localhost',
+        '-c', 'commit.gpgsign=false',
+    )  # fmt: skip
+    return check_output(
+        ['git', *options, *words],
+        cwd=repository,
+        env=git_environment()
+        | {'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_NOSYSTEM': '1'},
+        text=True,
+    ).strip()
+
+
 class PlanParityTests(TestCase):
     """Property tests for video_library.cli.main, command `plan`: the
     candidate Library answers as the reference Library."""
@@ -277,12 +295,13 @@ class ReferenceLibraryTests(TestCase):
         with t.subTest('stops below another repository'):
             with (
                 patch('tests.property.parity.ROOT', ROOT / 'tests'),
+                patch('tests.property.parity.REFERENCE', 'HEAD'),
                 t.assertRaises(CalledProcessError) as caught,
             ):
                 reference_library.__wrapped__()
             t.assertIn('not a git repository', caught.exception.stderr)
         with t.subTest(
-            'reads the blobs of a commit hash, without replace refs'
+            'reads the blobs of a commit of main, without replace refs'
         ):
             live = sys.modules['video_library.placement']
             with (
@@ -291,8 +310,12 @@ class ReferenceLibraryTests(TestCase):
                 patch(
                     'tests.property.parity.git_environment', autospec=True
                 ) as environment,
+                patch(
+                    'tests.property.parity._check_main', autospec=True
+                ) as check,
                 patch.dict('sys.modules'),
             ):
+                check.side_effect = run.assert_not_called
                 run.side_effect = [
                     Mock(spec=['stdout'], stdout=PLACEMENT),
                     Mock(spec=['stdout'], stdout=LIBRARY),
@@ -303,6 +326,7 @@ class ReferenceLibraryTests(TestCase):
                 t.assertIs(sys.modules['video_library.placement'], live)
                 loaded = sys.modules['video_library.library_reference']
                 t.assertIs(loaded.Library, ret)
+                check.assert_called_once_with()
             t.assertEqual(ret.__name__, 'Library')
             t.assertEqual(
                 ret.film.__module__, 'video_library.placement_reference'
@@ -340,6 +364,98 @@ class ReferenceLibraryTests(TestCase):
                 "REFERENCE is not HEAD or a commit hash: 'HEAD~1'",
             )
             run.assert_not_called()
+
+    def test_refuses_a_reference_outside_main(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        repository = Path(folder.name)
+        package = repository / 'src' / 'video_library'
+        package.mkdir(parents=True)
+        (package / 'placement.py').write_text(PLACEMENT)
+        (package / 'library.py').write_text(LIBRARY)
+        git(repository, 'init', '--quiet', '--initial-branch=main')
+        git(repository, 'add', 'src')
+        git(repository, 'commit', '--quiet', '--message=base')
+        base = git(repository, 'rev-parse', 'HEAD')
+        git(repository, 'switch', '--quiet', '--create', 'other')
+        git(
+            repository, 'commit', '--quiet', '--allow-empty', '--message=other'
+        )
+        other = git(repository, 'rev-parse', 'HEAD')
+
+        with t.subTest('loads a commit of main'):
+            with (
+                patch('tests.property.parity.ROOT', repository),
+                patch('tests.property.parity.REFERENCE', base),
+                patch.dict('sys.modules'),
+            ):
+                ret = reference_library.__wrapped__()
+            t.assertEqual(ret.__module__, 'video_library.library_reference')
+
+        for label, reference in (
+            ('a commit of another branch', other),
+            ('a commit that the repository does not hold', COMMIT),
+        ):
+            with t.subTest(label):
+                with (
+                    patch('tests.property.parity.ROOT', repository),
+                    patch('tests.property.parity.REFERENCE', reference),
+                    patch.dict('sys.modules'),
+                    t.assertRaises(ValueError) as caught,
+                ):
+                    reference_library.__wrapped__()
+                t.assertEqual(
+                    str(caught.exception),
+                    f'REFERENCE is no commit of main: {reference}; set it to '
+                    'the base commit of the branch, and create or update '
+                    'the local branch main',
+                )
+
+
+class CheckMainTests(TestCase):
+    """Tests for tests.property.parity._check_main."""
+
+    @patch('tests.property.parity.REFERENCE', COMMIT)
+    @patch('tests.property.parity.git_environment', autospec=True)
+    @patch('tests.property.parity.run', autospec=True)
+    def test__check_main(t, run: MagicMock, environment: MagicMock) -> None:
+        with t.subTest('passes a commit of main'):
+            run.return_value = Mock(spec=['returncode'], returncode=0)
+
+            ret = _check_main()
+
+            t.assertIsNone(ret)
+            run.assert_called_once_with(
+                [
+                    'git',
+                    '--no-replace-objects',
+                    'merge-base',
+                    '--is-ancestor',
+                    COMMIT,
+                    'refs/heads/main',
+                ],
+                cwd=ROOT,
+                env=environment.return_value,
+                check=False,
+                capture_output=True,
+            )
+
+        for label, code in (
+            ('refuses a commit outside main', 1),
+            ('refuses a commit that git does not find', 128),
+        ):
+            with t.subTest(label):
+                run.return_value = Mock(spec=['returncode'], returncode=code)
+
+                with t.assertRaises(ValueError) as caught:
+                    _check_main()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'REFERENCE is no commit of main: {COMMIT}; set it to '
+                    'the base commit of the branch, and create or update '
+                    'the local branch main',
+                )
 
 
 class GitEnvironmentTests(TestCase):

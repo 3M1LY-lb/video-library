@@ -95,6 +95,12 @@ def reference_library() -> type:
     return library.Library
 
 
+def _check_main() -> None:
+    """Raise ValueError when `REFERENCE` is no commit in the history of the
+    local branch `main`."""
+    raise NotImplementedError
+
+
 def _reference_module(name: str) -> ModuleType:
     """Return the module `name` of the package at the commit `REFERENCE`,
     under a name of its own."""
