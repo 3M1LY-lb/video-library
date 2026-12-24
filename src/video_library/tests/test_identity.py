@@ -1520,6 +1520,7 @@ class IdentityTests(TestCase):
             ('renames in a collection', 'F1', 'c', '', {}, 2001, 1, rename),
             ('renames a folder of 2 videos', 'F1', '', '', {}, 1, 2, rename),
             ('renames without a year', 'F1', '', '', {}, None, 1, rename),
+            ('renames another year', 'F1', '', '', {}, 2002, 1, rename),
             ('renames the letter case', 'F1.2001', '', '', {}, 1, 1, rename),
         ):
             with t.subTest(label):
@@ -1656,6 +1657,8 @@ class IdentityTests(TestCase):
     @patch(f'{SRC}.film_videos', autospec=True)
     def test__hand_name(t, film_videos: Mock) -> None:
         t.identity._listed_paths = ['movies/a']
+        entry = Mock(spec=identity.Entry, year=2001)
+        t.identity._answer = identity._Answer([], entry, '')
         part = '3d.tab.f1.2001'
         hand = 'f1.2001'
         for label, untagged, name, stems, expected in (
@@ -1668,6 +1671,7 @@ class IdentityTests(TestCase):
             ('a word after it', hand, part, ['f1.2001.3d.hsbs.a'], ''),
             ('no 3D part', hand, 'f.1.2001', ['f1.2001.3d.hsbs'], ''),
             ('no year', 'f1', part, ['f1.3d.hsbs'], ''),
+            ('another year', 'f1.2002', part, ['f1.2002.3d.hsbs'], ''),
             ('a 3D part', '3d.sbs.2001', part, ['3d.sbs.2001.3d.hsbs'], ''),
         ):
             with t.subTest(label):
@@ -1683,6 +1687,18 @@ class IdentityTests(TestCase):
                 ret = t.identity._hand_name(folder, name)
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('no year in the cache'):
+            entry.year = None
+            folder = Mock(
+                spec=['path', 'untagged'], path='movies/F1', untagged=hand
+            )
+            film_videos.return_value = ['movies/F1/f1.2001.3d.hsbs.mkv']
+
+            ret = t.identity._hand_name(folder, part)
+
+            t.assertEqual(ret, hand)
+
         film_videos.assert_called_with('movies/F1', ['movies/a'])
 
     def test__joins(t) -> None:

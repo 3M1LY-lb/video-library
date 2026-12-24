@@ -872,6 +872,34 @@ class WaysOutTests(TestCase):
                 (out / 'catalog.toml').read_text(),
             )
 
+    def test_identify_film_3d_title_of_another_year(t) -> None:
+        facts = {'title': '3D Tab Tale', 'year': 2001}
+        store(t.base / 'cache', film_document(facts))
+        t.enter('lookup pin --kind film --name tale --id 1001')
+        named = '3d.tab.tale.2001'
+
+        def hold(name: str) -> None:
+            video = f'movies/{name}/{name}.3d.hsbs.mkv'
+            write_save_file(
+                t.base / 'lib.json',
+                t.base / 'drive',
+                [('d', f'movies/{name}'), ('f', video)],
+            )
+
+        # Two cycles, because the remedy changes the library.
+        hold('tale.2002')
+        asked = t.identify('Tale.2001.1080p')
+
+        t.assertEqual(
+            re.findall('question: .*: (.*)\tpath=', asked.stdout),
+            [f'rename its folder by hand to {named}'],
+        )
+
+        hold(named)
+        ret = t.identify('Tale.2001.1080p', '--label', 'extended')
+
+        t.assert_settled(ret)
+
     def test_identify_show_bad_pins(t) -> None:
         write_library(t.base, ['show.x.2001'], [show(7, 'Show X', 2001)])
         pin_file = t.base / 'cache' / 'pins.json'
