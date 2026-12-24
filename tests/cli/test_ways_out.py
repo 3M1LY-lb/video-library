@@ -292,6 +292,30 @@ class WaysOutTests(TestCase):
                 t.assert_settled(ret)
                 t.assert_film_settled(['movies/film.x.2001'], facts=facts)
 
+    def test_identify_film_year_word(t) -> None:
+        films = [film_document({'title': 'Film 2049', 'year': 2001})]
+        arrival = ('Film.2049.2001', '--label', 'extended')
+        for name in ('film.2049', 'Film.2049.1080p'):
+            with t.subTest(name):
+                t.write_films([f'movies/{name}'], films)
+
+                asked = t.identify(*arrival)
+                refused = t.add(*arrival)
+
+                t.assertIn(
+                    'another name: rename its folder by hand to '
+                    f'film.2049.2001\tpath=movies/{name}\t',
+                    asked.stdout,
+                )
+                t.assertIn(
+                    '1 arrival with a question; no plan', refused.stdout
+                )
+
+        t.write_films(['movies/film.2049.2001'], films)
+        ret = t.add(*arrival)
+
+        t.assert_settled(ret)
+
     def test_identify_film_joined(t) -> None:
         facts = {'title': 'Word$Word', 'year': 2001}
         arrival = ('Word.Word.2001', '--label', 'extended')

@@ -87,7 +87,6 @@ class FilmFolderTests(TestCase):
                 True,
             ),
             ('finds the film of an entry without a year', 1001, 1, None, True),
-            ('tells a film of another year', 1001, 2002, 2001, False),
             ('tells another film', 1002, 2001, 2001, False),
         ):
             with t.subTest(label):
@@ -103,7 +102,6 @@ class FilmFolderTests(TestCase):
         for label, names, year, holds in (
             ('does not know a title of the film', {'f1'}, 2001, None),
             ('tells a title of no entry', {'f2'}, 2001, False),
-            ('tells such a title of another year', {'f1'}, 2002, False),
         ):
             with t.subTest(label):
                 entry = Mock(
@@ -138,6 +136,38 @@ class FilmFolderTests(TestCase):
                 t.film_folder.holds(entry)
 
             t.assertIs(caught.exception, bad)
+
+        with t.subTest('reads a film of another year'):
+            other_year = t.enterContext(
+                patch.object(
+                    film_folder.FilmFolder, '_holds_other_year', autospec=True
+                )
+            )
+            t.film_folder._name_read = ('F1', 2002)
+
+            ret = t.film_folder.holds(entry)
+
+            t.assertIs(ret, other_year.return_value)
+            other_year.assert_called_once_with(t.film_folder, entry)
+
+    @patch(f'{SRC}.held_entries', autospec=True)
+    def test__holds_other_year(t, held_entries: Mock) -> None:
+        t.film_folder._name_read = ('F', 2049)
+        entry = Mock(spec=film_folder.Entry, id=1001, year=2001)
+        for label, names, fits, holds in (
+            ('reads the year word as a word', {'f2049'}, [], True),
+            ('takes a film of the year first', {'f2049'}, [entry], False),
+            ('tells a film of another year', {'f'}, [], False),
+        ):
+            with t.subTest(label):
+                entry.joined_names = names
+                held_entries.return_value = fits
+
+                ret = t.film_folder._holds_other_year(entry)
+
+                t.assertIs(ret, holds)
+
+        held_entries.assert_called_with(t.cache, 'movie', 'F', 2049)
 
     @patch(f'{SRC}.FilmTitle', autospec=True)
     def test_library_name(t, film_title: Mock) -> None:
