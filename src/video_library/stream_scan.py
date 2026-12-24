@@ -145,6 +145,11 @@ class StreamScan:
                 'the root'
             )
 
+    def _check_out(self, root: RootFolder) -> None:
+        """Raise ValueError for an `--out` below another name of the
+        root."""
+        raise NotImplementedError
+
     @cached_property
     def _videos(self) -> list[ListedFile]:
         """The videos in scope."""

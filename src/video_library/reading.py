@@ -43,6 +43,7 @@ from datetime import (
 from errno import ELOOP
 from functools import cached_property
 from os.path import abspath
+from pathlib import Path
 from stat import (
     S_ISDIR,
     S_ISLNK,
@@ -110,6 +111,22 @@ class RootFolder:
         a bad path."""
         os.close(self._descriptor)
         del self._descriptor
+
+    def holds(self, path: Path) -> bool:
+        """Return whether a folder above `path` is the root folder, by its
+        device and inode number. A folder that does not exist is not.
+
+        Parameters
+        ----------
+        path
+            An absolute path without a symbolic link.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails.
+        """
+        raise NotImplementedError
 
     def read(self, path: str) -> dict[str, Any]:
         """Return the facts of the read of the listed file at `path`.

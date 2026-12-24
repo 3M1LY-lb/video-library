@@ -78,6 +78,41 @@ class RootFolderTests(TestCase):
             t.assertEqual(t.root_folder._raw_path, '<root>')
             t.assertEqual(t.root_folder._chunk, 4)
 
+    @patch(f'{SRC}.samestat', autospec=True)
+    def test_holds(t, samestat: Mock) -> None:
+        t.os.fstat.return_value = sentinel.root_status
+        for label, statuses, same, held in (
+            ('the folder is the root', ['m/x'], [True], True),
+            (
+                'a folder above a missing folder is the root',
+                [FileNotFoundError, 'm'],
+                [True],
+                True,
+            ),
+            (
+                'no folder is the root',
+                ['m/x', 'm', '/'],
+                [False, False, False],
+                False,
+            ),
+        ):
+            with t.subTest(label):
+                t.os.stat.reset_mock()
+                t.os.stat.side_effect = statuses
+                samestat.side_effect = same
+
+                ret = t.root_folder.holds(Path('/m/x/out.tsv'))
+
+                t.assertIs(ret, held)
+                samestat.assert_called_with(statuses[-1], sentinel.root_status)
+                t.assertEqual(
+                    t.os.stat.mock_calls,
+                    [call(Path(p)) for p in ('/m/x', '/m', '/')][
+                        : len(statuses)
+                    ],
+                )
+        t.os.fstat.assert_called_with(sentinel.root)
+
     def test___enter__(t) -> None:
         with t.subTest('opens the root folder'):
             t.os.open.return_value = sentinel.opened

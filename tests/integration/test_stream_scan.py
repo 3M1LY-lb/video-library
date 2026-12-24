@@ -219,6 +219,22 @@ class StreamScanTests(TestCase):
             t.assertRegex(ret, r'^the root holds a control .*/dri\\x1bve; ')
         t.drive.stream_reader.assert_not_called()
 
+    def test_stops_at_a_second_name_of_the_root(t) -> None:
+        t.drive.write('movies/a.mkv')
+        second = t.drive.folder / 'second'
+        second.symlink_to(t.drive.root)
+        for name in ('streams.tsv', 'movies/streams.tsv', 'none/streams.tsv'):
+            with (
+                t.subTest(out=name),
+                # As for a second mount, no path test finds the root.
+                patch('video_library.stream_scan.realpath', str),
+            ):
+                ret = t.drive.scan(out=second / name)
+
+                t.assertRegex(ret, '^--out lies in the root by another name: ')
+                t.assertEqual(t.drive.reads, [])
+                t.assertFalse((second / name).exists())
+
 
 class RerunTests(TestCase):
     """Integration tests for the rows that a rerun of

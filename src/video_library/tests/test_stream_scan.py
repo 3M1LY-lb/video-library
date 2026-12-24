@@ -43,6 +43,7 @@ class StreamScanTests(TestCase):
             t.addCleanup(patcher.stop)
         t.reader = t.StreamReader.return_value.__enter__.return_value
         t.reader.version = '24.01'
+        t.root = t.RootFolder.return_value.__enter__.return_value
         t.table = t._StreamsFile.return_value
         t.lines = []
         t.stream_scan = StreamScan(
@@ -54,32 +55,52 @@ class StreamScanTests(TestCase):
             t.lines.append,
         )
 
+    @patch.object(StreamScan, '_check_out', autospec=True)
     @patch.object(StreamScan, '_check_root', autospec=True)
     @patch.object(StreamScan, '_read_video', autospec=True)
     @patch.object(StreamScan, '_unread', autospec=True)
     def test_run_keeps_rows(
-        t, unread: Mock, read_video: Mock, check_root: Mock
+        t, unread: Mock, read_video: Mock, check_root: Mock, _: Mock
     ) -> None:
         video = listed('b.mkv')
         t.stream_scan._videos = [listed('a.mkv'), video]
         t.stream_scan._rows = {'a.mkv': row('a.mkv'), 'b.mkv': row('b.mkv')}
         unread.return_value = [video]
         read_video.return_value = None
-        root = t.RootFolder.return_value.__enter__.return_value
 
         t.stream_scan.run()
 
         check_root.assert_called_once_with(t.stream_scan)
         t.assertEqual(t.lines[2], 'videos: 2; read before: 1; to read: 1')
-        unread.assert_called_once_with(t.stream_scan, root)
+        unread.assert_called_once_with(t.stream_scan, t.root)
         read_video.assert_called_once_with(
-            t.stream_scan, video, t.reader, root
+            t.stream_scan, video, t.reader, t.root
         )
 
     @patch.object(StreamScan, '_check_root', autospec=True)
+    @patch.object(StreamScan, '_check_out', autospec=True)
+    def test_run_checks_the_out_before_the_reader(
+        t, check_out: Mock, check_root: Mock
+    ) -> None:
+        check_out.side_effect = ValueError('refused')
+        t.stream_scan._videos = []
+        t.stream_scan._rows = {}
+
+        with t.assertRaises(ValueError) as caught:
+            t.stream_scan.run()
+
+        t.assertIs(caught.exception, check_out.side_effect)
+        check_root.assert_called_once_with(t.stream_scan)
+        check_out.assert_called_once_with(t.stream_scan, t.root)
+        t.reader.test.assert_not_called()
+
+    @patch.object(StreamScan, '_check_out', autospec=True)
+    @patch.object(StreamScan, '_check_root', autospec=True)
     @patch.object(StreamScan, '_read_video', autospec=True)
     @patch.object(StreamScan, '_unread', autospec=True)
-    def test_run(t, unread: Mock, read_video: Mock, check_root: Mock) -> None:
+    def test_run(
+        t, unread: Mock, read_video: Mock, check_root: Mock, _: Mock
+    ) -> None:
         videos = [listed('a.mkv'), listed('b.mkv')]
         t.stream_scan._videos = videos
         unread.return_value = videos
@@ -150,11 +171,12 @@ class StreamScanTests(TestCase):
 
             t.assertEqual(t.table.save.call_count, 2)
 
+    @patch.object(StreamScan, '_check_out', autospec=True)
     @patch.object(StreamScan, '_check_root', autospec=True)
     @patch.object(StreamScan, '_save', autospec=True)
     @patch.object(StreamScan, '_read_videos', autospec=True)
     def test_run_saves_before_a_stop(
-        t, read_videos: Mock, save: Mock, check_root: Mock
+        t, read_videos: Mock, save: Mock, check_root: Mock, _: Mock
     ) -> None:
         t.stream_scan._videos = []
         t.stream_scan._rows = {}
@@ -321,6 +343,28 @@ class StreamScanTests(TestCase):
             t.stream_scan._check_root()
 
             t.assertEqual(realpath.call_count, 2)
+
+    @patch(f'{SRC}.realpath', autospec=True, return_value='/second/out.tsv')
+    def test__check_out(t, realpath: Mock) -> None:
+        out = Path(f'o\x1b{"x" * 200}')
+        t.stream_scan._out = out
+        with t.subTest('raises ValueError below a second name of the root'):
+            t.root.holds.return_value = True
+
+            with t.assertRaises(ValueError) as caught:
+                t.stream_scan._check_out(t.root)
+
+            t.assertEqual(
+                str(caught.exception),
+                '--out lies in the root by another name: '
+                f'o\\x1b{"x" * 195}...; give a file in a folder outside the '
+                'library',
+            )
+            realpath.assert_called_once_with(out)
+            t.root.holds.assert_called_once_with(Path('/second/out.tsv'))
+        with t.subTest('passes an --out outside the root'):
+            t.root.holds.return_value = False
+            t.stream_scan._check_out(t.root)
 
     def test__videos(t) -> None:
         t.stream_scan._listed = [
