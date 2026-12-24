@@ -37,6 +37,7 @@ from .paths import (
 )
 from .placement import (
     LANGUAGE_NAME,
+    TEXT_SUBTITLES,
     TOOL_TAGS,
     Media,
     Placement,
@@ -85,6 +86,8 @@ _LABEL_3D = re.compile(rf'(?:\.[^.]+)*\.(?:{"|".join(OVER_UNDER_WORDS)})\.3d')
 # word, of 2 characters or more.
 _LABEL_WORDS = re.compile(r'(\.[^.]{2,})(?:\.[^.]+)*')
 _SUBTITLE_NUMBERS = range(1, 100)
+# The most bytes that the plan reads of the text copy of a subtitle.
+_SUBTITLE_START = 4096
 ACTIONS = {
     'delete': 'delete',
     'remove': 'remove',
@@ -214,7 +217,12 @@ class _TextReader(Protocol):
     """The read of the text copy of a file at its old path."""
 
     def __call__(
-        self, path: str, limit: int = NFO_LIMIT, size: int | None = None
+        self,
+        path: str,
+        limit: int = NFO_LIMIT,
+        size: int | None = None,
+        *,
+        cut: bool = False,
     ) -> str: ...
 
 
@@ -1060,18 +1068,32 @@ class Library:
     def _ass_scripts(self) -> frozenset[str]:
         """The old path of each subtitle of `TEXT_SUBTITLES` whose text copy
         starts as an ASS script."""
-        raise NotImplementedError
+        return frozenset(
+            path
+            for path, start in self._subtitle_starts.items()
+                if start
+                and _starts_ass_script(start)
+        )  # fmt: skip
 
     @cached_property
     def _subtitle_starts(self) -> dict[str, str | None]:
         """The start of the text copy of each subtitle of `TEXT_SUBTITLES`
         (`_subtitle_start`), by its old path."""
-        raise NotImplementedError
+        return {
+            path: self._subtitle_start(path)
+            for path in self._subtitle_videos
+                if self._placements[path].extension in TEXT_SUBTITLES
+        }  # fmt: skip
 
     def _subtitle_start(self, path: str) -> str | None:
         """Return the start of the text copy of the subtitle at `path`, an
         empty text without a copy, or None for a copy that does not read."""
-        raise NotImplementedError
+        try:
+            return self._read_text(path, _SUBTITLE_START, cut=True)
+        except (FileNotFoundError, NotADirectoryError):
+            return ''
+        except (OSError, ValueError):
+            return None
 
     @cached_property
     def _reflow_notes(self) -> list[str]:
@@ -1150,7 +1172,8 @@ class Library:
     @cached_property
     def _follower_targets(self) -> dict[str, str]:
         """The new path of each subtitle that follows its video: the new
-        stem of the video, the tags of the old name, and the extension.
+        stem of the video, the tags of the old name, and the subtitle
+        extension. A script of `_crowded_scripts` keeps its extension.
 
         A follower lies beside its video in a library folder. Its old stem
         is the old stem of the video and then tags that the tool writes.
@@ -1178,19 +1201,30 @@ class Library:
                 and not sets_key
             ):
                 stem = self._video_targets[video].rsplit('.', 1)[0]
-                extension = self._subtitle_placements[path].extension
+                extension = self._subtitle_placements[path].subtitle_extension
                 targets[path] = f'{stem}{tags}.{extension}'
-        return targets
+        return targets | self._crowded_scripts(targets)
 
     def _crowded_scripts(self, targets: dict[str, str]) -> dict[str, str]:
         """Return the new path with the old extension of each ASS script
         of `targets` that takes `.ass` there, when another path of `targets`
         or a kept file takes that path, letter case ignored."""
-        raise NotImplementedError
+        kept = map(self._kept_target, self._kept_paths)
+        taken = Counter(
+            target.casefold() for target in [*targets.values(), *kept]
+        )
+        return {
+            path: target.removesuffix('ass') + self._placements[path].extension
+            for path, target in targets.items()
+                if path in self._ass_scripts
+                and target.endswith('.ass')
+                and taken[target.casefold()] > 1
+        }  # fmt: skip
 
     @property
     def _subtitle_groups(self) -> dict[_SubtitleKey, list[str]]:
-        """The subtitles of each video, language, region, role and extension.
+        """The subtitles of each video, language, region, role and subtitle
+        extension.
 
         A tagless subtitle takes no language, region or role, even when its
         old name carries a tag or a role word. A subtitle that follows its
@@ -1216,7 +1250,7 @@ class Library:
                 language,
                 region,
                 role,
-                placement.extension,
+                placement.subtitle_extension,
             )
             groups.setdefault(key, []).append(path)
         return groups
@@ -1307,7 +1341,12 @@ class Library:
         """The placement of each subtitle, given the stem of the old file
         name of its video."""
         return {
-            path: Placement(path, self._rules[path], PurePosixPath(video).stem)
+            path: Placement(
+                path,
+                self._rules[path],
+                PurePosixPath(video).stem,
+                ass_script=path in self._ass_scripts,
+            )
             for path, video in self._subtitle_videos.items()
         }
 
@@ -2162,7 +2201,8 @@ def _kodi_roots(rule: Rule, path: str) -> tuple[str, ...]:
 def _starts_ass_script(text: str) -> bool:
     """Return whether the first line of `text` that is not empty is the
     first section name of an ASS script, after a byte order mark."""
-    raise NotImplementedError
+    lines = text.removeprefix('\ufeff').splitlines()
+    return next(filter(str.strip, lines), '').strip() == '[Script Info]'
 
 
 def _rootless_note(count: int, empty: int) -> str:

@@ -137,7 +137,10 @@ video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
   content. `result` is `ok` or `mismatch`.
 - `--texts <folder>`: a copy of each small text file of the batch, such
   as release notes, `.nfo`, `.sfv`, `.txt`, `.md`, and `.xml`, at its
-  old path below the folder.
+  old path below the folder. Copy the first 4096 bytes of each `.srt`,
+  `.sub`, and `.smi` file too, because `plan` gives `.ass` to an ASS
+  script among them. Copy regular files only and no link. A `.sub` file
+  beside an `.idx` file holds images and needs no copy.
 - `--catalog <file>`: the TOML catalog (see "Catalog keys").
 - `--verified-on <date>`: the date of the CRC32 test.
 

@@ -39,6 +39,7 @@ class PlacementTests(TestCase):
             # Default: video_stem='',
             # Default: movie_nfo=False,
             # Default: listed_videos=frozenset(),
+            # Default: ass_script=False,
         )
 
     def test_kind(t) -> None:

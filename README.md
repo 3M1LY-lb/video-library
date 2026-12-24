@@ -869,7 +869,8 @@ changes no mode and no owner.
 - Each read of a table, of the catalog or of a text copy stops at a
   symbolic link and at a file that is not a regular file. A table and the
   catalog hold at most 32 MiB each. The streams file of `add` holds at most
-  1 MiB, and a text copy holds at most 1 MiB. A stop names the file, such
+  1 MiB, and a text copy holds at most 1 MiB. The read of the start of a
+  subtitle stops no plan (see below). A stop names the file, such
   as `bad table listing.tsv: a symbolic link; put the file itself in place
   of the link`. The stop at a table or a catalog that is not UTF-8 also
   names its first line that is not UTF-8. The read of a text copy also stops
@@ -881,7 +882,8 @@ changes no mode and no owner.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
   `README.md`. `plan` also reads the copy of each `.nfo` file of a film or
-  of a show (see "Kodi .nfo files"). `plan` reads a text copy
+  of a show (see "Kodi .nfo files"), and the start of the copy of each
+  subtitle that can be an ASS script (see below). `plan` reads a text copy
   as UTF-8, or as UTF-16 when the copy starts with a UTF-16 byte order
   mark, and it replaces each part that does not decode with U+FFFD.
   A rule with `readme` and without `action` puts the `README.md` in the
@@ -1542,6 +1544,25 @@ changes no mode and no owner.
   also holds the label of its rule, the label line comes first.
 - `plan` and `check` treat a file with the extension `srt`, `ass`, `ssa`,
   `sub`, `idx` or `smi` as a subtitle.
+- An ASS script under the extension `srt`, `sub` or `smi` takes `.ass`.
+  `plan` reads the first 4096 bytes of the text copy of each such subtitle
+  that it places. When the first line that is not empty is
+  `[Script Info]`, the file is an ASS script, and its new name ends in
+  `.ass`. This line alone decides, also when a later part does not decode.
+  The section name counts only in this letter case, as the ASS format
+  writes it. A byte order mark can stand before the line, and a copy in
+  UTF-16 without that mark keeps its extension. The extension stays
+  without a text copy. It also stays when the read refuses the copy, such
+  as at a link: this read stops no plan, and it takes a copy over 1 MiB.
+  A subtitle that a rule keeps, and a subtitle that keeps its path beside
+  a held extra, keep their extension. The new extension decides the group
+  of the subtitle (see below). A subtitle that follows its video in a
+  library folder takes `.ass` only when no other such subtitle and no kept
+  file takes that path, letter case ignored. Else it keeps its extension.
+  `check` and `tidy` do not read the text copies. `tidy` writes a `keep`
+  rule for a subtitle that already stands at its library name, and `plan`
+  then keeps its extension without a note. The file gets `.ass` when a
+  person removes that `keep` rule from the catalog.
 - A subtitle in a folder `Subs/<key>/` or `Subtitles/<key>/` joins the
   video in the folder above that has the key as its stem. When no stem is
   the key, it joins the video that has the season and the episode of the
@@ -3721,7 +3742,8 @@ command again. Each stop line and its remedy:
   the line names (see [Inputs](#inputs)).
 - `plan stopped: the streams file names a path that is not a file of an
   arrival: <path>`: remove the row, or give its arrival folder.
-- `plan stopped: <reason>`: a walk, a read, or the plan stops. Fix what
+- `plan stopped: <reason>`: a walk, a read, or the plan stops. The read
+  of the start of a subtitle stops nothing (see [Inputs](#inputs)). Fix what
   the line names. When the write of the plan folder fails, the command
   removes the files that it wrote. It then removes the folder when it is
   empty. A folder that holds another file stays, and 1 more line says so:

@@ -3834,7 +3834,7 @@ class TidyTests(TestCase):
                 t.assertIs(ret, drops)
 
     def test__no_text(t) -> None:
-        ret = tidy._no_text('shows/x/a.nfo', 10)
+        ret = tidy._no_text('shows/x/a.srt', 10, cut=True)
 
         t.assertEqual(ret, 'files:\n')
 

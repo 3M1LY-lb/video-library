@@ -23,6 +23,8 @@ from .paths import (
 from .release_name import ReleaseName
 
 SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx', 'smi'))
+# The subtitle extensions of a text format other than ASS and SSA.
+TEXT_SUBTITLES = frozenset(('srt', 'sub', 'smi'))
 IMAGES = frozenset(('jpg', 'png'))
 ALWAYS_REMOVED = frozenset(('nfo', 'sfv'))
 ADVERT_KINDS = frozenset(('txt', *IMAGES))
@@ -465,7 +467,7 @@ class Placement:
     def subtitle_extension(self) -> str:
         """The extension of a subtitle in its new name: `ass` for an ASS
         script, else the extension of its old name."""
-        raise NotImplementedError
+        return 'ass' if self._ass_script else self.extension
 
     @property
     def regular_seasons(self) -> int | None:

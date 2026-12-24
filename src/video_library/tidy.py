@@ -2782,7 +2782,11 @@ def _drops_sign(words: str) -> bool:
 
 
 def _no_text(
-    path: str, limit: int | None = None, size: int | None = None
+    path: str,
+    limit: int | None = None,
+    size: int | None = None,
+    *,
+    cut: bool = False,
 ) -> str:
     """Return the text of an INFO.yaml without an entry for the listed file
     at `path`: the plan of a tidy reads no file."""
