@@ -109,6 +109,7 @@ class StreamScan:
             StreamReader(self._program) as reader,
             RootFolder(self._root) as root,
         ):
+            self._check_out(root)
             reader.test()
             program = shown(self._program, SHOWN_PATH)
             self._say(f'reader: {program}, MediaInfoLib {reader.version}')
@@ -148,7 +149,17 @@ class StreamScan:
     def _check_out(self, root: RootFolder) -> None:
         """Raise ValueError for an `--out` below another name of the
         root."""
-        raise NotImplementedError
+        if root.holds(Path(realpath(self._out))):
+            raise ValueError(
+                '--out lies in the root by another name: '
+                f'{self._shown_out}; give a file in a folder outside the '
+                'library'
+            )
+
+    @property
+    def _shown_out(self) -> str:
+        """The path of the table for a stop line."""
+        return shown(str(self._out), SHOWN_PATH)
 
     @cached_property
     def _videos(self) -> list[ListedFile]:

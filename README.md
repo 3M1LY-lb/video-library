@@ -3276,6 +3276,11 @@ The stops, each after `inspect stopped:`
 - `the root holds a control character: <root>; rename the folder, then run
   inspect scan with a new save file`.
 - `--out lies in the root: <out>; give a file outside the root`.
+- `--out lies in the root by another name: <out>; give a file in a folder
+  outside the library`. The command compares each folder above `--out` with
+  the root by device and inode number. It does not find the root by a second
+  mount with its own device number, such as of a share, or by a mount of a
+  folder below the root.
 - `no listed folder <folder>; give --path as the save file lists it, such as
   shows/show.x`.
 - `no folder for the streams file <out>; make the folder, or give another

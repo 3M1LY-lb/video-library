@@ -42,7 +42,7 @@ from datetime import (
 )
 from errno import ELOOP
 from functools import cached_property
-from os.path import abspath
+from os.path import abspath, samestat
 from pathlib import Path
 from stat import (
     S_ISDIR,
@@ -126,7 +126,15 @@ class RootFolder:
         OSError
             A call of the system fails.
         """
-        raise NotImplementedError
+        return any(self._is_root(folder) for folder in path.parents)
+
+    def _is_root(self, folder: Path) -> bool:
+        """Return whether the folder at `folder` is the root folder."""
+        try:
+            status = os.stat(folder)
+        except FileNotFoundError:
+            return False
+        return samestat(status, os.fstat(self._descriptor))
 
     def read(self, path: str) -> dict[str, Any]:
         """Return the facts of the read of the listed file at `path`.
