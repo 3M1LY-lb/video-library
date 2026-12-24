@@ -457,8 +457,10 @@ class _StreamsFile:
 def _interrupt_held() -> Iterator[None]:
     """Hold an interrupt from the keyboard back until the end of the
     block."""
-    mask = pthread_sigmask(SIG_BLOCK, [SIGINT])
+    mask = pthread_sigmask(SIG_BLOCK, [])
     try:
+        # This call can block the signal and then raise an earlier interrupt.
+        pthread_sigmask(SIG_BLOCK, [SIGINT])
         yield
     finally:
         pthread_sigmask(SIG_SETMASK, mask)
