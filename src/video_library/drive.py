@@ -147,30 +147,19 @@ class Drive:
         OSError
             A call of the system fails.
         """
-        place = PurePosixPath(path)
-        try:
-            with (
-                self._refusals(path),
-                folder_below(self._descriptor, place.parent) as folder,
-            ):
-                check_search(folder, place.parent)
-                status = os.stat(
-                    # The path of the root itself has no last name.
-                    place.name or '.',
-                    dir_fd=folder,
-                    follow_symlinks=False,
+        with self._refusals(path):
+            status = self._status(path)
+            if status is None:
+                return None
+            if S_ISLNK(status.st_mode):
+                raise BadFile(
+                    f'path {escaped(path)} is a symbolic link; put the '
+                    'file or the folder itself in place of the link'
                 )
-                if S_ISLNK(status.st_mode):
-                    raise BadFile(
-                        f'path {escaped(path)} is a symbolic link; put the '
-                        'file or the folder itself in place of the link'
-                    )
-                is_folder = S_ISDIR(status.st_mode)
-                foreign = status.st_dev != self._device
-                if is_folder and foreign:
-                    raise other_device(escaped(path))
-        except (FileNotFoundError, NotADirectoryError):
-            return None
+            is_folder = S_ISDIR(status.st_mode)
+            foreign = status.st_dev != self._device
+            if is_folder and foreign:
+                raise other_device(escaped(path))
         return DriveEntry(
             is_file=S_ISREG(status.st_mode),
             is_folder=is_folder,
@@ -178,10 +167,52 @@ class Drive:
             other_device=foreign,
         )
 
+    def _status(self, path: str) -> os.stat_result | None:
+        """Return the facts that the system gives for the entry at a path,
+        or None when the path or a folder of it is missing."""
+        place = PurePosixPath(path)
+        try:
+            with folder_below(self._descriptor, place.parent) as folder:
+                check_search(folder, place.parent)
+                return os.stat(
+                    # The path of the root itself has no last name.
+                    place.name or '.',
+                    dir_fd=folder,
+                    follow_symlinks=False,
+                )
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+
     @property
     def _device(self) -> int:
         """The device of the open root folder."""
         return os.fstat(self._descriptor).st_dev
+
+    def scratch_refusal(self, path: str) -> str:
+        """Return why a run must not write or remove a scratch file at a
+        path, or ''. A free path and a regular file pass.
+
+        Parameters
+        ----------
+        path
+            The scratch path, relative to the root.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails.
+        """
+        try:
+            with self._refusals(path):
+                status = self._status(path)
+        except DriveRefusal as refusal:
+            return str(refusal)
+        if status is None or S_ISREG(status.st_mode):
+            return ''
+        return (
+            f'scratch path is not a regular file: {escaped(path)}; remove '
+            'that entry, then run the command again'
+        )
 
     def names(self, folder: str) -> list[str]:
         """Return the name of each entry of a folder.

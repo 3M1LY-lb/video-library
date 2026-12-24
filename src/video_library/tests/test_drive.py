@@ -308,6 +308,43 @@ class DriveTests(TestCase):
                 'bad drive file <a/b.yaml>: no regular file',
             )
 
+    @patch.object(drive.Drive, '_status', autospec=True)
+    @patch.object(drive.Drive, '_refusals', autospec=True)
+    def test_scratch_refusal(
+        t, refusals: MagicMock, status: MagicMock
+    ) -> None:
+        other = (
+            'scratch path is not a regular file: new/scratch; remove that '
+            'entry, then run the command again'
+        )
+        for name, mode, expected in (
+            ('passes a regular file', S_IFREG, ''),
+            ('refuses a link', S_IFLNK, other),
+            ('refuses a folder', S_IFDIR, other),
+            ('refuses a FIFO', S_IFIFO, other),
+        ):
+            with t.subTest(name):
+                status.return_value = Mock(spec=['st_mode'], st_mode=mode)
+
+                ret = t.drive.scratch_refusal('new/scratch')
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('passes a free path'):
+            status.return_value = None
+
+            ret = t.drive.scratch_refusal('new/scratch')
+
+            t.assertEqual(ret, '')
+            status.assert_called_with(t.drive, 'new/scratch')
+
+        with t.subTest('takes the refusal of the path'):
+            refusals.side_effect = drive.DriveRefusal('refusal')
+
+            ret = t.drive.scratch_refusal('new/scratch')
+
+            t.assertEqual(ret, 'refusal')
+
     @patch(f'{SRC}.named', autospec=True)
     @patch.object(drive.Drive, '_check_length', autospec=True)
     @patch(f'{SRC}.check_below', autospec=True)

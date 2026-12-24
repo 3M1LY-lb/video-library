@@ -908,7 +908,7 @@ class DriveRunTests(TestCase):
 
     @patch.object(apply.DriveRun, '_known', autospec=True)
     def test__scratch_refusal(t, known: MagicMock) -> None:
-        refusal = t.drive_run._drive.refusal
+        refusal = t.drive_run._drive.scratch_refusal
         refusal.return_value = 'scratch refusal'
         for name, state, in_plan, expected in (
             ('refuses a started create row', 'start', True,
@@ -1136,6 +1136,18 @@ class DriveModelTests(TestCase):
     def setUp(t) -> None:
         t.drive = create_autospec(apply.Drive, instance=True)
         t.drive_model = apply._DriveModel(t.drive)
+
+    def test_scratch_refusal(t) -> None:
+        t.drive.scratch_refusal.return_value = 'scratch refusal'
+        t.drive_model._freed = {'new/freed'}
+        for name, path, expected in (
+            ('passes a path that the model frees', 'new/freed', ''),
+            ('takes the refusal of the drive', 'new/scratch',
+             'scratch refusal'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = t.drive_model.scratch_refusal(path)
+                t.assertEqual(ret, expected)
 
     def test_entry(t) -> None:
         t.drive.entry.side_effect = {'new/moved.mkv': FILE}.get

@@ -554,7 +554,7 @@ class DriveRun:
         whose last journal entry is its start, or ''."""
         if not self._leaves_scratch(entry):
             return ''
-        return self._drive.refusal(self._scratch(entry.row))
+        return self._drive.scratch_refusal(self._scratch(entry.row))
 
     def _leaves_scratch(self, entry: Entry) -> bool:
         """Return whether a stop at the last journal entry of a step can
@@ -665,9 +665,16 @@ class DriveRun:
             state = self._resumed_state(entry)
             if state != entry.state:
                 self._begin(state, entry.row)
-            elif entry.state == 'start' and entry.row.action == 'create':
+            elif self._leaves_scratch(entry):
                 self._drive.check_root()
+                self._refuse_scratch(entry.row)
                 self._partial(entry.row).unlink(missing_ok=True)
+
+    def _refuse_scratch(self, row: Row) -> None:
+        """Raise RunStopped when the drive refuses the scratch path of a
+        create row."""
+        if refusal := self._drive.scratch_refusal(self._scratch(row)):
+            raise RunStopped(refusal)
 
     def _resumed_state(self, entry: Entry) -> str:
         """Return the state of a step after a resume: a started step that
@@ -718,7 +725,7 @@ class DriveRun:
         preview = self._preview_file(row)
         failures = [
             '' if preview.is_file() else f'preview file missing: {preview}',
-            self._drive.refusal(self._scratch(row)),
+            self._drive.scratch_refusal(self._scratch(row)),
         ]
         return [failure for failure in failures if failure]
 
@@ -908,9 +915,11 @@ class DriveRun:
             raise RunStopped(f'new path exists: {row.new}')
         if row.action in MOVES and self._moved_out(row):
             raise RunStopped(f'old path missing: {row.old}')
-        scratch = self._scratch(row)
-        if row.action == 'create' and self._exists(scratch):
-            raise RunStopped(f'scratch path exists: {scratch}')
+        if row.action == 'create':
+            self._refuse_scratch(row)
+            scratch = self._scratch(row)
+            if self._exists(scratch):
+                raise RunStopped(f'scratch path exists: {scratch}')
 
     def _check_row(self, row: Row) -> None:
         """Raise RunStopped when a read test of a step refuses its row."""
@@ -1060,6 +1069,12 @@ class _DriveModel:
         if path in self._made:
             return self._made[path]
         return self._drive.entry(self._place(path))
+
+    def scratch_refusal(self, path: str) -> str:
+        """Return why a run must not use a scratch path, or ''."""
+        if path in self._freed:
+            return ''
+        return self._drive.scratch_refusal(path)
 
     def names(self, folder: str) -> list[str]:
         """Return the name of each entry of a folder that no step frees."""

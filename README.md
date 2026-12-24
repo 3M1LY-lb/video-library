@@ -647,7 +647,8 @@ run or is missing, first put back its lines (see below). A new run writes each
 `done` or `undone` line that the stop left out, when the drive shows the step
 complete. Then it takes the steps that remain. A create writes its file
 under a scratch name and renames it into place, and a rerun removes the
-scratch file of a create that stopped during its write.
+scratch file of a create that stopped during its write. It removes only a
+regular file.
 
 A command stops before it changes anything when a journal line is torn or
 malformed, when a line matches no row of the plan, when the drive refuses a
@@ -757,6 +758,9 @@ without `--real`:
   journal holds a line, run undo --real with that journal first, with the
   version of the tool that wrote the line, then give a plan with a shorter
   name and a new journal, then run the command again`
+- `scratch path is not a regular file: <path>; remove that entry, then run the
+  command again`, at a link, a folder or another entry at the scratch path of
+  a `create` row
 
 The command then continues with the same journal. A new scan and a new
 plan also clear a refusal, but only before the first step of the plan: a new
@@ -770,6 +774,7 @@ So a real run stops at each of these:
 - A folder on another device.
 - A folder or a root without read or search permission.
 - A path or a name that is too long.
+- An entry at the scratch path of a new file that is not a regular file.
 - An `undo` of an older run that went through a link. Put the folder itself
   in place of the link, then run `undo` again.
 

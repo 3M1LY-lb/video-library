@@ -1,0 +1,7 @@
+journal line 13: scratch path is not a regular file: movies/film.x.2001/.INFO.yaml.video-library-partial; remove that entry, then run the command again; journal <work>/journal.tsv
+done before: in/film.x.mkv
+done before: in/film.x.sample.mkv
+scratch path is not a regular file: movies/film.x.2001/.INFO.yaml.video-library-partial; remove that entry, then run the command again
+not empty: bad
+remove folder if empty: in
+run stopped: dry run found 2 problems, nothing changed

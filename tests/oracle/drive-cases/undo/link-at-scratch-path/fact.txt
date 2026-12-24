@@ -1,0 +1,1 @@
+An undo after a stop in the write of a new file stops before a change at a link at the scratch path, and asks to remove it.

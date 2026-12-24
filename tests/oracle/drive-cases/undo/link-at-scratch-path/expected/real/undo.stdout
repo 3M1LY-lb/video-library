@@ -1,0 +1,1 @@
+run stopped: journal line 13: scratch path is not a regular file: movies/film.x.2001/.INFO.yaml.video-library-partial; remove that entry, then run the command again; journal <work>/journal.tsv
