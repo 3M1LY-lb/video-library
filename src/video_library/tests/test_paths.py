@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from video_library import paths
-from video_library.paths import Layout, LibraryPath
+from video_library.paths import Layout, LibraryPath, SubtitlePath
 
 
 class CollectionsOfTests(TestCase):
@@ -257,6 +257,29 @@ class LayoutTests(TestCase):
                 layout = Layout('shows', 'x')
                 ret = layout.season(season)
                 t.assertEqual(ret, expected)
+
+
+class SubtitlePathTests(TestCase):
+    """Unit tests for video_library.paths.SubtitlePath."""
+
+    def test_of(t) -> None:
+        for label, path, expected in (
+            ('beside its video', 'x/s1/a.srt', ('x/s1', '', False)),
+            ('in a subtitle folder', 'x/Subs/a.srt', ('x', '', True)),
+            ('in a key folder', 'x/SUBTITLES/k/a.srt', ('x', 'k', True)),
+            ('below a key folder', 'x/subs/k/b/a.srt', ('x', 'k', True)),
+            (
+                'in the last of 2',
+                'x/Subs/k/Subs/a.srt',
+                ('x/Subs/k', '', True),
+            ),
+            ('with the name of a subtitle folder', 'x/subs', ('x', '', False)),
+            ('without a folder', 'a.srt', ('', '', False)),
+            ('in a top subtitle folder', 'Subs/k/a.srt', ('', 'k', True)),
+        ):
+            with t.subTest(label):
+                ret = SubtitlePath.of(path)
+                t.assertEqual(ret, SubtitlePath(*expected))
 
 
 class IsVideoTests(TestCase):

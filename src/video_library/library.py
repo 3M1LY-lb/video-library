@@ -30,6 +30,7 @@ from .paths import (
     SHOW_NFO,
     VIDEOS,
     Layout,
+    SubtitlePath,
     in_removed,
     is_video,
     read_path,
@@ -76,7 +77,6 @@ _LABEL_3D = re.compile(rf'(?:\.[^.]+)*\.(?:{"|".join(OVER_UNDER_WORDS)})\.3d')
 # A label with the dot that joins it to a stem. Group 1 holds its first
 # word, of 2 characters or more.
 _LABEL_WORDS = re.compile(r'(\.[^.]{2,})(?:\.[^.]+)*')
-SUBTITLE_FOLDERS = frozenset(('subs', 'subtitles'))
 _SUBTITLE_NUMBERS = range(1, 100)
 ACTIONS = {
     'delete': 'delete',
@@ -1858,13 +1858,7 @@ class Library:
         ValueError
             No video matches the file.
         """
-        parts = path.split('/')
-        subtitle_indexes = [
-            index
-            for index, part in enumerate(parts[:-1])
-                if part.lower() in SUBTITLE_FOLDERS
-        ]  # fmt: skip
-        in_subs = bool(subtitle_indexes)
+        base, key, in_subs = SubtitlePath.of(path)
         rule = self._rules[path]
         by_episode = (
             not in_subs
@@ -1873,15 +1867,8 @@ class Library:
             and self._placements[path].kind == 'subtitle'
         )
         if by_episode:
-            subtitle_indexes.append(len(parts) - 2)
-        stem = parts[-1].rsplit('.', 1)[0]
-        key = ''
-        if subtitle_indexes:
-            index = subtitle_indexes[-1]
-            base = '/'.join(parts[:index])
-            key = parts[index + 1] if index + 2 < len(parts) else ''
-        else:
-            base = '/'.join(parts[:-1])
+            base = base.rpartition('/')[0]
+        stem = path.rpartition('/')[2].rsplit('.', 1)[0]
         videos = [
             video
             for video in self._videos

@@ -25,7 +25,6 @@ from .health import Crc32Table, DamageRecord
 from .kodi import clean_title
 from .library import (
     IMAGE_FOLLOWERS,
-    SUBTITLE_FOLDERS,
     Library,
     count_3d_parts,
     folders_of,
@@ -37,7 +36,7 @@ from .library import (
 )
 from .listing import Listing
 from .names import NAME_LIMIT, long_names, slug, symbol_note
-from .paths import SHOW_NFO, is_video
+from .paths import SHOW_NFO, SUBTITLE_FOLDERS, is_video
 from .placement import (
     ARTWORK,
     IMAGES,

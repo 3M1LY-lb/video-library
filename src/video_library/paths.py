@@ -10,6 +10,7 @@ from .catalog import LIBRARY_ROOTS
 REMOVED = '_removed/'
 VIDEOS = frozenset(('mkv', 'mp4', 'm4v', 'avi', 'wmv', 'flv', 'ts'))
 SHOW_NFO = 'tvshow.nfo'
+SUBTITLE_FOLDERS = frozenset(('subs', 'subtitles'))
 
 
 def collections_of(paths: Iterable[str]) -> frozenset[str]:
@@ -263,6 +264,53 @@ class Layout(NamedTuple):
             The path `<folder>/s<nn>`, with at least 2 digits.
         """
         return f'{self.folder}/s{season:02d}'
+
+
+class SubtitlePath(NamedTuple):
+    """The place of a file beside its video or in a subtitle folder: a
+    folder with a name of `SUBTITLE_FOLDERS`, in any letter case.
+
+    Attributes
+    ----------
+    base
+        The folder of the video: the folder above the last subtitle folder
+        of the path, or the folder of the file outside a subtitle folder.
+    key
+        The folder directly below that subtitle folder, such as `<key>` of
+        `Subs/<key>/a.srt`, or ''.
+    in_subs
+        Whether the file lies in a subtitle folder.
+    """
+
+    base: str
+    key: str
+    in_subs: bool
+
+    @classmethod
+    def of(cls, path: str) -> 'SubtitlePath':
+        """Return the place of a file.
+
+        Parameters
+        ----------
+        path
+            A relative path, such as `shows/x/Subs/<key>/a.srt`.
+
+        Returns
+        -------
+        SubtitlePath
+            The place of `path`.
+        """
+        folders = path.split('/')[:-1]
+        indexes = [
+            index
+            for index, folder in enumerate(folders)
+                if folder.lower() in SUBTITLE_FOLDERS
+        ]  # fmt: skip
+        if not indexes:
+            return cls('/'.join(folders), '', False)
+        below = folders[indexes[-1] + 1 :]
+        base = '/'.join(folders[: indexes[-1]])
+        return cls(base, below[0] if below else '', True)
 
 
 def is_video(path: str) -> bool:
