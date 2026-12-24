@@ -1332,8 +1332,8 @@ class InfoTitleTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'two old TMDb ids for movies/g\\t.2001/INFO.yaml: 1001, 1003; '
-                'correct each old file and its copy, then scan the drive '
-                'again',
+                'correct the rules, or each old file and its copy, then '
+                'scan the drive again',
             )
 
     @patch.object(info.InfoTitle, '_two_sets', autospec=True)
