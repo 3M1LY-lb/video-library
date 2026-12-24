@@ -526,7 +526,7 @@ PLAIN_AND_3D_FILM_CATALOG = """
 [[rule]]
 match = '^staging/Film\\.2001/Film\\.2001\\.3D\\.HSBS'
 movie = 'film.2001'
-label = 'hsbs.3d'
+label = '3d.hsbs'
 
 [[rule]]
 match = '^staging/'
@@ -820,12 +820,12 @@ match = '^staging/2d/'
 show = 'x'
 regular_seasons = 1
 {COPIES_RULING}"""
-PLAIN_AND_SBS_3D_EPISODE_CATALOG = f"""
+PLAIN_AND_3D_SBS_EPISODE_CATALOG = f"""
 [[rule]]
 match = '^staging/3d/'
 show = 'x'
 regular_seasons = 1
-label = 'sbs.3d'
+label = '3d.sbs'
 
 [[rule]]
 match = '^staging/2d/'
@@ -860,7 +860,7 @@ action = 'keep'
 match = '^staging/'
 show = 'x'
 regular_seasons = 1
-label = 'hsbs.3d'
+label = '3d.hsbs'
 {COPIES_RULING}"""
 PLAIN_AND_EDITION_EPISODE = (
     'staging/edition/Show.X.S01E01.Pilot.mkv',
@@ -4270,19 +4270,19 @@ class WritePlanTests(TestCase):
                     (
                         'move\tstaging/Film.2001/'
                         'Film.2001.3D.HSBS-poster.jpg\t'
-                        'movies/film.2001/film.2001.hsbs.3d-poster.jpg\t'
+                        'movies/film.2001/film.2001.3d.hsbs-poster.jpg\t'
                     ),
                     (
                         'move\tstaging/Film.2001/Film.2001.3D.HSBS.en.srt\t'
-                        'movies/film.2001/film.2001.hsbs.3d.en.srt\t'
+                        'movies/film.2001/film.2001.3d.hsbs.en.srt\t'
                     ),
                     (
                         'move\tstaging/Film.2001/Film.2001.3D.HSBS.mkv\t'
-                        'movies/film.2001/film.2001.hsbs.3d.mkv\t'
+                        'movies/film.2001/film.2001.3d.hsbs.mkv\t'
                     ),
                     (
                         'move\tstaging/Film.2001/Film.2001.3D.HSBS.nfo\t'
-                        'movies/film.2001/film.2001.hsbs.3d.nfo\t'
+                        'movies/film.2001/film.2001.3d.hsbs.nfo\t'
                     ),
                     (
                         'move\tstaging/Film.2001/Film.2001.en.srt\t'
@@ -4303,7 +4303,7 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(
                 info.read_text(),
-                'files:\n  film.2001.hsbs.3d.mkv:\n  film.2001.mkv:\n',
+                'files:\n  film.2001.3d.hsbs.mkv:\n  film.2001.mkv:\n',
             )
             t.assertEqual(problems, [])
 
@@ -4363,9 +4363,9 @@ class WritePlanTests(TestCase):
                 ],
             ),
             (
-                'an episode with the label sbs.3d',
+                'an episode with the label 3d.sbs',
                 PLAIN_AND_3D_EPISODE,
-                PLAIN_AND_SBS_3D_EPISODE_CATALOG,
+                PLAIN_AND_3D_SBS_EPISODE_CATALOG,
                 [
                     (
                         'move\tstaging/2d/Show.X.S01E01.Pilot.en.srt\t'
@@ -4377,11 +4377,11 @@ class WritePlanTests(TestCase):
                     ),
                     (
                         'move\tstaging/3d/Show.X.S01E01.Pilot.en.srt\t'
-                        'shows/x/x.s01e01.pilot.sbs.3d.en.srt\t'
+                        'shows/x/x.s01e01.pilot.3d.sbs.en.srt\t'
                     ),
                     (
                         'move\tstaging/3d/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.pilot.sbs.3d.mkv\t'
+                        'shows/x/x.s01e01.pilot.3d.sbs.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tstaging/2d\t\t',
@@ -4419,7 +4419,7 @@ class WritePlanTests(TestCase):
                     ),
                     (
                         'move\tstaging/Show.X.S01E01.Pilot.mkv\t'
-                        'shows/x/x.s01e01.pilot.hsbs.3d.mkv\t'
+                        'shows/x/x.s01e01.pilot.3d.hsbs.mkv\t'
                     ),
                     'create\t\tshows/x/INFO.yaml\t',
                     'rmdir\tstaging\t\t',

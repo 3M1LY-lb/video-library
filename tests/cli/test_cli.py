@@ -2450,7 +2450,7 @@ class PlanCommandTests(TestCase):
             )
         )
         t.inputs['damage'].write_text('')
-        for label in ('3d.hsbs', 'hsbs.3d'):
+        for label in ('3d.hsbs', 'ja.3d.hsbs'):
             with t.subTest(label):
                 t.inputs['catalog'].write_text(
                     "[[rule]]\nmatch = '^shows/x/'\nshow = 'x'\n"
