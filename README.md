@@ -3033,6 +3033,155 @@ name without a letter or a digit prints
 `inspect stopped: no word in the name: give a name with a letter or a digit`
 and exits with 1.
 
+### `inspect streams`
+
+`inspect streams` writes the table that `plan --streams` reads. It takes
+the listed videos from a save file, and starts `mediainfo` 1 time per video.
+
+```bash
+python3 -I bin/video-library inspect streams \
+  --batch <batch.json> \
+  --out <streams.tsv> \
+  [--path <listed folder>]... \
+  [--root <folder>] \
+  [--reader </absolute/path/of/mediainfo>]
+```
+
+- `--batch`: the save file. Each listed video is in scope, apart from the
+  videos in `_removed/`.
+- `--out`: the table, outside the root folder.
+- `--path`: a listed folder, such as `shows/show.x`. Only the videos below
+  it are in scope. Give the option more than once for more folders.
+- `--root`: the root folder of the listed paths, for a save file of
+  `inspect import`, which holds none.
+- `--reader`: the absolute path of `mediainfo`. The default is
+  `/usr/bin/mediainfo`.
+
+The command needs `mediainfo` with MediaInfoLib 18.03 or later, and `bwrap`
+of the package `bubblewrap`. A video can name other files, so the reader
+runs in a sandbox: it has no network, no home folder, and a read-only view
+of the 1 open video and of the libraries of the system. The sandbox depends
+on the kernel and on `bwrap`. The reader starts with a new, empty session
+keyring. A drive that takes its key from the login session does not work with
+this command. No option turns the sandbox off
+([0064](docs/decisions/0000-foundational/0019-untrusted-input/0064-stream-reader-in-a-sandbox.md)).
+A read ends after 120 seconds, or above 4 MiB of output. The command writes
+nothing below the root folder and keeps no output of the reader.
+
+The lines of a run, in order:
+
+- `reader: /usr/bin/mediainfo, MediaInfoLib 24.01`: the program and its
+  version.
+- `root: /drive`: the root folder. Check it before a long run.
+- `videos: 120; read before: 80; to read: 40`: the videos in scope, those
+  with a row that a rerun keeps, and the others.
+- `saved: 119 of 120`: a save during the run, with the count of the videos
+  in scope that have a row. The command saves the whole table after each 50
+  reads, and before a stop that ends the reads. A save finishes before an
+  interrupt ends the run.
+- `failed: <cause>: <path>`: a video that gets no row. `plan` then keeps the
+  stream keys of its old `INFO.yaml` entry.
+- `unreadable: <path>`: `mediainfo` read the file and found no container,
+  no video track, and no audio track. The row has an empty `container`,
+  which opens the case `stream-unreadable` in `plan`.
+- `streams file written to streams.tsv` and `rows: 119`: the table and the
+  count of all its rows.
+
+The exit code is 0 when each video in scope has a row. It is 1 at a stop,
+and when a video has no row. The last line is then, for example,
+`inspect stopped: 1 video without a row; run the same command again to read
+it.` When the reader gave no facts of a video, other than at its time limit,
+the line goes on after `read it`: `; if a read fails again, play that video;
+plan runs without its row.` When only a new save file ends a failure, the line is
+`inspect stopped: 1 video without a row; run inspect scan to a new save file,
+then this command with that file.` A stop never leaves a part of a table:
+the file at `--out` is the whole table of the last save, which `plan` reads.
+
+The causes of a `failed:` line:
+
+- `changed since the scan`: the file has another size than the save file
+  gives. Run `inspect scan` to a new save file, then this command with that
+  file.
+- `changed during the read`: the size or the time changed. Run the command
+  again when no program writes the file.
+- `missing`, `link`, `not a regular file`, `other device`, `bad path`: the
+  file is not the listed file of the scan. Run `inspect scan` to a new save
+  file, then this command with that file.
+- `no answer after 120 seconds`, `more than 4 MiB of output`, `the reader
+  or its sandbox ended with an error`, `output that is not a report on 1
+  video`, `a report on another file`, `a report with another file size`,
+  `more than 64 audio tracks`, `more than 8 KiB of stream facts`: the reader
+  gave no facts that the table can hold. Run the command again. When the
+  cause stays, play the video to test it. `plan` runs without its row.
+- Any other cause is the text of a failed system call, such as `Permission
+  denied`.
+
+A rerun with the same `--out` reads only what it needs. It keeps a row when
+the path is listed with the size of the row, the file on the drive has the
+size and the time of the row, and each cell has a form that the command
+writes. It reads each `unreadable:` video again. A run with another
+`--path` adds its rows, and keeps the rows of the other listed videos
+without a look at the drive. The row of a video that does not open stays
+until the read of that video fails, so a run without its drive does not
+empty the table.
+
+The table has 2 columns after those of [Inputs](#inputs): `size`, the size
+of the file in bytes, and `mtime_ns`, the time of its last change in
+nanoseconds. `plan` and `add` skip them. The table has mode 600, because it
+lists the titles.
+
+The stops, each after `inspect stopped:`
+
+- `no root in the save file; give --root <folder>`, and the other stops on
+  `--root` of [`identify`](#identify).
+- `the root holds a control character: <root>; rename the folder, then run
+  inspect scan with a new save file`.
+- `--out lies in the root: <out>; give a file outside the root`.
+- `no listed folder <folder>; give --path as the save file lists it, such as
+  shows/show.x`.
+- `no folder for the streams file <out>; make the folder, or give another
+  --out`.
+- `the file at --out is not a table of inspect streams: <out>; give another
+  --out, or remove the file`. The command does not replace a file with another
+  first line. An `--out` that is a link, is not a regular file, or holds more
+  than 32 MiB also stops it.
+- `another program changed the streams file: <out>; run the same command
+  again, or give another --out`. The command compares the file with its own
+  last save before each save.
+- `the streams table passes 33554432 bytes, the most that plan reads; give
+  --path and another --out for each part of the library`.
+- `3 failed reads in a row; act on their causes, then run the same command
+  again, or give --path for other folders`. Only `no answer after 120
+  seconds`, `missing`, and a failed system call count toward this stop. After
+  3 other failures in a row, the command tests the version of the reader
+  again, and goes on when the reader passes.
+- `3 failed reads in a row; if the drive is not mounted, mount it, then run
+  the same command again; if it is mounted, run inspect scan to a new save
+  file, then this command with that file`: the same stop, when 1 of the 3
+  needs a new scan.
+- `an interrupt from the keyboard; run the same command again to go on`.
+- `cannot open the reader program; install the package mediainfo, or give
+  --reader </absolute/path/of/mediainfo>: <cause>: <path>`. A `--reader` that
+  is not an absolute path or not a regular file also stops the command. So
+  does a program that gives no version within 10 seconds, more than 4 KiB for
+  its version, or a version before 18.03.
+- `the reader program belongs to another user; give --reader with a program
+  of root or of your account`, and `users other than its owner can write the
+  reader program; remove that right with chmod go-w`.
+- `no video was read: the tool knows the call for a new session keyring only
+  on x86_64 and aarch64 with 64 bits; run the command on such a machine`, and
+  `no video was read: the kernel gives no new session keyring; run the
+  command where the call keyctl is permitted`.
+- `cannot start the sandbox program; close other programs, then run the
+  command again`, `no sandbox program; install the package bubblewrap`, and
+  `the sandbox does not start; install a bubblewrap with the options
+  --ro-bind-fd and --disable-userns, and permit user name spaces for it`.
+- `the sandbox program is not a regular file of root that only root can write
+  and that has no setuid bit; install the package bubblewrap of the system
+  again`.
+- `a reader still runs 10 seconds after its kill; restart the mount of the
+  drive or the machine, then run the command again`.
+
 ### `identify`
 
 `identify` reads each arrival folder against the save file and the TMDb
