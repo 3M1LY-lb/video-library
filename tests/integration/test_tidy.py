@@ -1323,7 +1323,11 @@ class TidyPlanTests(TestCase):
                 )
 
                 after = info_run(
-                    base / 'after', [files[0], *new], run[3], document
+                    base / 'after',
+                    [files[0], *new],
+                    run[3],
+                    document,
+                    flags=('--titles', 'database'),
                 )
 
                 t.assertEqual(after[0], [0, 0, 0], after[1])
@@ -3399,6 +3403,43 @@ class HeldTitlesPlanTests(TestCase):
                     [ruling['id'] for ruling in catalog.get('ruling', [])],
                     cases,
                 )
+
+    def test_question(t) -> None:
+        files = [
+            f'{SHOW}/INFO.yaml',
+            f'{SHOW}/show.x.s01e01.a.tale.mkv',
+            f'{SHOW}/show.x.s01e02.mkv',
+        ]
+        question = (
+            'question: 1 held title differs from the database, and tidy did '
+            'not read the INFO.yaml of the show: give --texts, or --titles '
+            'held, or --titles database\n'
+        )
+
+        codes, printed, _, _ = info_run(
+            t.base / 'x', files, old_info(*files[1:]), proof_document()
+        )
+
+        written = [path.name for path in (t.base / 'x/tidy').iterdir()]
+        t.assertEqual((codes, printed), ([0], question))
+        t.assertEqual(written, ['listing.tsv'])
+
+        with t.subTest('asks nothing for a video that keeps its name'):
+            kept = [files[0], f'{SHOW}/show.x.s01e01.a.tale.3d.mkv']
+
+            _, printed, _, _ = info_run(
+                t.base / 'k', kept, HELD_LINE, proof_document()
+            )
+
+            t.assertNotRegex(printed, 'question:|held title')
+
+        with t.subTest('asks nothing for a show without an INFO.yaml'):
+            codes, printed, _, _ = info_run(
+                t.base / 'y', files[1:], '', proof_document()
+            )
+
+            t.assertEqual(codes[0], 0, printed)
+            t.assertNotIn('question:', printed)
 
     def test_held_label(t) -> None:
         first = 'show.x.s01e01'

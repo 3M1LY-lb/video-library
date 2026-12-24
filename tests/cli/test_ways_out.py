@@ -51,12 +51,13 @@ class WaysOutTests(TestCase):
             '--cache', f'{t.base}/cache',
         )  # fmt: skip
 
-    def tidy(t, folder: str) -> CompletedProcess[str]:
-        """Run tidy on the show folder `folder` into a new folder."""
+    def tidy(t, folder: str, *flags: str) -> CompletedProcess[str]:
+        """Run tidy with `flags` on the show folder `folder` into a new
+        folder."""
         out = Path(mkdtemp(dir=t.base)) / 'tidy'
         return run(
             'tidy', f'shows/{folder}', '--batch', f'{t.base}/lib.json',
-            '--cache', f'{t.base}/cache', '--out', str(out),
+            '--cache', f'{t.base}/cache', '--out', str(out), *flags,
         )  # fmt: skip
 
     def tidy_film(t, folder: str) -> CompletedProcess[str]:
@@ -1381,6 +1382,38 @@ class WaysOutTests(TestCase):
             ret = t.identify(*arrival)
 
             t.assert_settled(ret)
+
+    def test_tidy_titles(t) -> None:
+        folder = 'shows/show.x'
+        entries = [
+            ('d', folder),
+            ('f', f'{folder}/INFO.yaml'),
+            ('f', f'{folder}/show.x.s01e01.a.tale.mkv'),
+        ]
+        write_save_file(t.base / 'lib.json', t.base / 'drive', entries)
+        store(t.base / 'cache', show(7, 'Show X', 2001))
+        info = t.base / 'texts' / folder / 'INFO.yaml'
+        info.parent.mkdir(parents=True)
+        info.write_text('held_titles: true\n')
+
+        asked = t.tidy('show.x')
+        ways = re.findall(r'--titles \w+|--texts', asked.stdout)
+
+        t.assertEqual(asked.returncode, 0, asked.stdout)
+        t.assertEqual(ways, ['--texts', '--titles held', '--titles database'])
+
+        for way in ways:
+            with t.subTest(way):
+                value = [f'{t.base}/texts'] if way == '--texts' else []
+
+                ret = t.tidy('show.x', *way.split(), *value)
+
+                t.assert_settled(ret)
+                out = Path(ret.args[ret.args.index('--out') + 1])
+                catalog = (out / 'catalog.toml').read_text()
+                held = way != '--titles database'
+                t.assertEqual('title = "a.tale"\n' in catalog, held)
+                t.assertEqual('held_titles = true\n' in catalog, held)
 
     def test_tidy_film_pin(t) -> None:
         facts = {'title': 'Film X', 'year': 2001}

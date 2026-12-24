@@ -1443,6 +1443,21 @@ class Tidy(_Tidy):
                 return path
         return ''
 
+    @property
+    def _title_question(self) -> str:
+        """The question of a show whose choice of the titles is open."""
+        raise NotImplementedError
+
+    @property
+    def _differ_text(self) -> str:
+        """The count of the videos of `_other_titles` in words."""
+        raise NotImplementedError
+
+    @cached_property
+    def _other_titles(self) -> list[str]:
+        """The path of each video whose held title differs."""
+        raise NotImplementedError
+
     @cached_property
     def _entry(self) -> Entry:
         """The cache entry of the show of the target folder.
