@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from .apply import counted
 from .batch import SaveFile
-from .controls import CONTROLS, escaped
+from .controls import CONTROLS
 from .files import TABLE_LIMIT, table_lines
 from .listing import ListedFile
 from .paths import in_removed, is_video
@@ -136,13 +136,13 @@ class StreamScan:
         if CONTROLS.search(self._root):
             raise ValueError(
                 'the root holds a control character: '
-                f'{escaped(self._root)}; rename the folder, then run inspect '
-                'scan with a new save file'
+                f'{shown(self._root, SHOWN_PATH)}; rename the folder, then '
+                'run inspect scan with a new save file'
             )
         if Path(realpath(self._out)).is_relative_to(realpath(self._root)):
             raise ValueError(
-                f'--out lies in the root: {self._out}; give a file outside '
-                'the root'
+                f'--out lies in the root: {self._shown_out}; give a file '
+                'outside the root'
             )
 
     def _check_out(self, root: RootFolder) -> None:
@@ -410,15 +410,15 @@ class _StreamsFile:
         if self._last_state is None:
             if not self._path.parent.is_dir():
                 raise ValueError(
-                    f'no folder for the streams file {self._path}; make the '
-                    'folder, or give another --out'
+                    f'no folder for the streams file {self._shown_path}; make '
+                    'the folder, or give another --out'
                 )
             return []
         lines = table_lines(self._path, check=self._check_writers)
         if lines[:1] != [_HEADER]:
             raise ValueError(
                 'the file at --out is not a table of inspect streams: '
-                f'{self._path}; give another --out, or remove the file'
+                f'{self._shown_path}; give another --out, or remove the file'
             )
         rows = map(_VideoRow.of, lines[1:])
         return [row for row in rows if row is not None]
@@ -473,7 +473,7 @@ class _StreamsFile:
         if self._state != self._last_state:
             raise ValueError(
                 'another program changed the streams file: '
-                f'{self._path}; run the same command again, or '
+                f'{self._shown_path}; run the same command again, or '
                 'give another --out'
             )
         with _interrupt_held():

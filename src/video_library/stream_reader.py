@@ -212,7 +212,8 @@ class StreamReader:
     def _version_errors(self) -> str:
         """The error output of the version test for a stop line."""
         errors = self._version_answer.errors
-        return escaped(errors.decode('utf-8', 'backslashreplace').strip())
+        text = errors.decode('utf-8', 'backslashreplace').strip()
+        return shown(text, SHOWN_PATH)
 
     def _command(self, video_bind: str, request: str) -> list[str]:
         """Return the command of one run."""

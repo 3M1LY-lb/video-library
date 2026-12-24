@@ -5,8 +5,9 @@ from collections import Counter
 from functools import cached_property
 from typing import NamedTuple
 
-from .controls import CONTROLS, escaped
+from .controls import CONTROLS
 from .table import double_path_fault, header_fault, row_fields
+from .wholefile import SHOWN_PATH, shown
 
 COLUMNS = (
     'path', 'container', 'video_format', 'width', 'height', 'bit_depth',
@@ -102,7 +103,7 @@ class StreamTable:
                 'line 1 and give each row its field'
             )
         if self._double_columns:
-            names = ', '.join(map(escaped, self._double_columns))
+            names = shown(', '.join(self._double_columns), SHOWN_PATH)
             return (
                 f'the streams file names a column twice: {names}; keep 1 '
                 'column of each name, and remove each other one from line 1 '
@@ -216,7 +217,7 @@ class StreamTable:
     @cached_property
     def _double_path_fault(self) -> str:
         """The stop text of a path that more than 1 row names, or empty."""
-        return double_path_fault('streams', self._paths_by_line)
+        return double_path_fault('streams', self._paths_by_line, SHOWN_PATH)
 
     @cached_property
     def _paths_by_line(self) -> dict[int, str]:
@@ -268,7 +269,7 @@ class StreamRow:
         """The fault of each number field that holds another text."""
         return [
             f'holds a {name} that is not a number of 1 to 9 digits: '
-            f'{escaped(self._fields[name])}, for {escaped(self.path)}; '
+            f'{self._shown(name)}, for {self._shown("path")}; '
             f'correct it, or leave {empty} empty'
             for name, empty in (
                 ('width', 'width and height'),
@@ -279,12 +280,16 @@ class StreamRow:
                 and not _NUMBER.fullmatch(self._fields[name])
         ]  # fmt: skip
 
+    def _shown(self, name: str) -> str:
+        """Return the field `name` for a stop line."""
+        return shown(self._fields[name], SHOWN_PATH)
+
     @property
     def _size_faults(self) -> list[str]:
         """The fault of a width without a height, or the reverse."""
         return [
             f'holds a {name} without a {other}: '
-            f'{escaped(self._fields[name])}, for {escaped(self.path)}; give '
+            f'{self._shown(name)}, for {self._shown("path")}; give '
             'both or leave both empty'
             for name, other in (('width', 'height'), ('height', 'width'))
                 if self._fields[name] and not self._fields[other]
@@ -294,8 +299,9 @@ class StreamRow:
     def _track_faults(self) -> list[str]:
         """The fault of each audio track out of form."""
         return [
-            f'holds an audio track out of form: {escaped(cell)}, for '
-            f'{escaped(self.path)}; give each track as '
+            'holds an audio track out of form: '
+            f'{shown(cell, SHOWN_PATH)}, for {self._shown("path")}; give each '
+            'track as '
             '<Language>:<Format>:<Channels>:<Title>, with <Channels> as 6, '
             "as 8 / 6, or empty, and with ' | ' only between 2 tracks"
             for cell in self._track_cells

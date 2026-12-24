@@ -3269,7 +3269,11 @@ of the file in bytes, and `mtime_ns`, the time of its last change in
 nanoseconds. `plan` and `add` skip them. The table has mode 600, because it
 lists the titles.
 
-The stops, each after `inspect stopped:`
+The stops, each after `inspect stopped:`. Each stop of this list cuts `<out>`,
+`<root>`, `<folder>`, and the error output of the reader after 200 characters,
+and `...` marks the cut. The stops for an `--out` that is a link, is not a
+regular file, or holds more than 32 MiB print the full path instead. `plan`
+and `add` cut a field of the table in the same way.
 
 - `no root in the save file; give --root <folder>`, and the other stops on
   `--root` of [`identify`](#identify).

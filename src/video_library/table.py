@@ -4,6 +4,7 @@ the streams file and the crc32 file share."""
 from collections import defaultdict
 
 from .controls import escaped
+from .wholefile import shown
 
 
 def row_fields(lines: list[str]) -> dict[int, list[str]]:
@@ -77,8 +78,9 @@ def double_path_fault(
         numbers[path].append(number)
     for path, (first, *others) in numbers.items():
         if others:
+            name = escaped(path) if cut is None else shown(path, cut)
             return (
-                f'the {file} file names a path twice: {escaped(path)}; keep '
+                f'the {file} file names a path twice: {name}; keep '
                 f'1 of line {first} and line {others[0]}'
             )
     return ''

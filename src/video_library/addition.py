@@ -19,6 +19,7 @@ from .nfo import NFO_LIMIT
 from .reading import DriveScan, RootFolder
 from .records import record_fields
 from .streams import COLUMNS, StreamTable
+from .wholefile import SHOWN_PATH, shown
 
 _STREAMS_LIMIT = 1_048_576
 """The most bytes that the read of a streams file takes: 1 MiB."""
@@ -294,7 +295,7 @@ class Addition:
             if path not in self._arrival_files:
                 raise ValueError(
                     'the streams file names a path that is not a file of an '
-                    f'arrival: {escaped(path)}'
+                    f'arrival: {shown(path, SHOWN_PATH)}'
                 )
         return self._table
 
