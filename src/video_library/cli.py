@@ -21,7 +21,7 @@ from .apply import DriveRun, RunStopped, counted
 from .batch import SaveFile
 from .controls import escaped
 from .drive import DriveRefusal
-from .files import table_lines
+from .files import TextCopies, table_lines
 from .identity import KINDS, Identity, identities
 from .journal import JournalError
 from .lib import (
@@ -121,6 +121,10 @@ TIDY_HELP = (
 TIDY_OUT_HELP = (
     'The new folder of listing.tsv, catalog.toml, and the inputs of plan '
     'without a row.'
+)
+TIDY_TEXTS_HELP = (
+    'The folder of the text copies, as plan reads it. The command reads only '
+    'the INFO.yaml of the show there, and follows its choice of the titles.'
 )
 TITLES_HELP = (
     'The episode titles of the show: held keeps the titles of its file '
@@ -320,6 +324,7 @@ def _parser() -> ArgumentParser:
     )
     tidy.add_argument('--batch', type=_batch, required=True, help=LIBRARY_HELP)
     tidy.add_argument('--cache', type=Path, help=CACHE_HELP)
+    tidy.add_argument('--texts', type=Path, help=TIDY_TEXTS_HELP)
     tidy.add_argument(
         '--titles', choices=('held', 'database'), help=TITLES_HELP
     )
@@ -883,7 +888,9 @@ def _folder_tidy(arguments: Namespace, cache: Cache) -> Tidy | FilmTidy:
     """
     folder, batch, titles = arguments.folder, arguments.batch, arguments.titles
     if folder.partition('/')[0] != 'movies':
-        return Tidy(folder, batch, cache, titles=titles)
+        texts = arguments.texts
+        read_text = None if texts is None else TextCopies(texts).read
+        return Tidy(folder, batch, cache, read_text=read_text, titles=titles)
     if titles:
         raise ValueError(
             '--titles is for a show, and a film has no episode title: run '

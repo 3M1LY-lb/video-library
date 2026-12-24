@@ -1,8 +1,9 @@
 """The listing, the catalog, and the inputs of `plan` without a row that
 tidy 1 folder of a library.
 
-`tidy` reads only the save file and the TMDb cache. It does not walk a
-drive, and it does not use the network.
+`tidy` reads the save file, the TMDb cache, and, with a reader of the text
+copies, the copy of the INFO.yaml of the show. It does not walk a drive,
+and it does not use the network.
 """
 
 import re
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .batch import SaveFile
+from .carryover import old_info
 from .catalog import Catalog, Rule
 from .catalog_text import entries_line, key_lines, match_line, toml_value
 from .controls import escaped
@@ -1552,18 +1554,32 @@ class Tidy(_Tidy):
 
     @property
     def _keeps_titles(self) -> bool:
-        """Whether the show keeps its held titles."""
-        return self._title_choice == 'held'
+        """Whether the show keeps its held titles: by the choice of this
+        run, else by the old INFO.yaml (`_marked`)."""
+        if self._title_choice:
+            return self._title_choice == 'held'
+        return self._marked
 
     @cached_property
     def _marked(self) -> bool:
-        """Whether the text copy of the old INFO.yaml marks the show."""
-        raise NotImplementedError
+        """Whether the text copy of the old INFO.yaml holds the line
+        `held_titles: true`: False for a run that reads no choice
+        (`_reads_choice`). Raises as `old_info` does, and stops at a line
+        that `plan` cannot read, with that line in its escape form."""
+        if not self._reads_choice:
+            return False
+        return old_info(self._read_text, self._info_path).held_titles
 
     @property
     def _reads_choice(self) -> bool:
-        """Whether this run reads the choice of the old INFO.yaml."""
-        raise NotImplementedError
+        """Whether this run reads the choice of the titles from the old
+        INFO.yaml: with a reader, without a choice of its own, and for a
+        saved INFO.yaml."""
+        return (
+            self._read_text is not None
+            and not self._title_choice
+            and self._info_path in self._files
+        )
 
     def _new_title(self, path: str, placement: Placement) -> str | None:
         """Return the title of the new name of the video `path` of
@@ -1872,11 +1888,13 @@ class Tidy(_Tidy):
 
     @property
     def _held_key(self) -> str:
-        """The line of the key `held_titles`, which records the choice of
-        the titles in the new INFO.yaml, or '' without a choice."""
+        """The line of the key `held_titles`, which gives `plan` the choice
+        of this run or the choice that it read, or '' without a choice."""
         if self._keeps_titles:
             return 'held_titles = true\n'
-        return 'held_titles = false\n' if self._title_choice else ''
+        if self._title_choice or self._reads_choice:
+            return 'held_titles = false\n'
+        return ''
 
     @cached_property
     def _show(self) -> str:
