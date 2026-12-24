@@ -1320,11 +1320,17 @@ class PlanCheckTests(TestCase):
                     folder, 'x.trailer', 'x.trailer.2'
                 )
 
+    @patch.object(PlanCheck, '_listed_collections', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_new_stems', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_video_names', new_callable=PropertyMock)
     def test__equal_stem_problems(
-        t, video_names: PropertyMock, new_stems: PropertyMock
+        t,
+        video_names: PropertyMock,
+        new_stems: PropertyMock,
+        listed_collections: PropertyMock,
     ) -> None:
+        t.plan_check._collections = {'movies/c'}
+        listed_collections.return_value = {'movies/d'}
         # A list in reverse order stands in for the set of names, so that
         # the order of the names shows the sort.
         video_names.return_value = {
@@ -1359,6 +1365,40 @@ class PlanCheckTests(TestCase):
             ret = t.plan_check._equal_stem_problems
 
             t.assertEqual(ret, [])
+
+        for folder in (
+            'shows/x/extras',
+            'shows/x/extras/more',
+            'movies/x.2001/extras',
+            'movies/c/extras',
+            'movies/c/f.2001/extras',
+            'movies/d/f.2001/extras',
+        ):
+            with t.subTest('accepts a pair in extras', folder=folder):
+                video_names.return_value = {folder: {'x.mkv', 'x.mp4'}}
+                new_stems.return_value = {folder: ['x', 'x']}
+
+                ret = t.plan_check._equal_stem_problems
+
+                t.assertEqual(ret, [])
+
+        for folder in (
+            'shows/x',
+            'shows/extras',
+            'movies/x.2001',
+            'movies/extras',
+            'movies/x.2001/f.2001/extras',
+            'extras',
+        ):
+            with t.subTest('refuses a pair elsewhere', folder=folder):
+                video_names.return_value = {folder: {'x.mkv', 'x.mp4'}}
+                new_stems.return_value = {folder: ['x', 'x']}
+
+                ret = t.plan_check._equal_stem_problems
+
+                t.assertEqual(
+                    ret, [f'stem x names 2 videos in {folder}: x.mkv, x.mp4']
+                )
 
     @patch.object(PlanCheck, '_video_names', new_callable=PropertyMock)
     def test__stem_names(t, video_names: PropertyMock) -> None:

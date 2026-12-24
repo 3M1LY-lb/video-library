@@ -408,6 +408,14 @@ class TidyExtrasTests(TestCase):
                         'Trailer.mkv': 'trailer.mkv',
                     },
                 ),
+                (
+                    'a stem of 2 videos',
+                    {
+                        'a.en.srt': 'a.en.srt',
+                        'a.mkv': 'a.mkv',
+                        'a.mp4': 'a.mp4',
+                    },
+                ),
             ):
                 new = f'{title.folder}/extras/{title.name}'
                 with t.subTest(label, folder=folder):

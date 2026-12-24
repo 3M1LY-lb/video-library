@@ -1,0 +1,7 @@
+d	0	movies
+d	0	movies/Film X
+d	0	movies/Film X/extras
+f	51	movies/Film X/Film X.mkv
+f	52	movies/Film X/extras/a.en.srt
+f	53	movies/Film X/extras/a.mkv
+f	54	movies/Film X/extras/a.mp4
