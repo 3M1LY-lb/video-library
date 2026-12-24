@@ -3,10 +3,9 @@
 from collections.abc import Iterable
 
 from .drive import Drive, DriveEntry
-from .library import Row, folders_of
+from .library import folders_of
+from .steps import CreateFile, DriveStep, MakeFolder, MoveFile
 
-MOVES = frozenset(('move', 'remove'))
-RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
 _MADE_FOLDER = DriveEntry(
     is_file=False, is_folder=True, size=0, other_device=False
 )
@@ -20,7 +19,7 @@ class DriveModel:
     """The paths of a drive as the steps of a dry run leave them.
 
     The model starts equal to the drive without the `freed` paths. `take`
-    and `reverse` change only the model, which gives no root to write to.
+    changes only the model, which gives no root to write to.
     """
 
     def __init__(
@@ -57,25 +56,34 @@ class DriveModel:
         """Return the first `most` bytes of a file."""
         return self._drive.content(self._place(path), most)
 
-    def take(self, row: Row) -> None:
-        """Take one step of `apply` in the model."""
-        if row.action in RUN_ACTIONS:
-            self._made |= dict.fromkeys(folders_of(row.new), _MADE_FOLDER)
-            self._freed.discard(row.new)
-        if row.action == 'create':
-            self._made[row.new] = _MADE_FILE
-        if row.action in MOVES:
-            self._filled[row.new] = self._place(row.old)
-        if row.action in MOVES or row.action == 'rmdir':
-            self._freed.add(row.old)
+    def take(self, step: DriveStep) -> None:
+        """Take one step in the model.
 
-    def reverse(self, row: Row) -> None:
-        """Take the reversal of one step in the model."""
-        if row.action in MOVES:
-            self._filled[row.old] = self._place(row.new)
-            self._freed.discard(row.old)
-        if row.action != 'rmdir':
-            self._freed.add(row.new)
+        Parameters
+        ----------
+        step
+            A step of a run, or the reversal of one.
+        """
+        if isinstance(step, MoveFile):
+            if not step.undoes:
+                self._make_folders(step.new)
+            self._filled[step.new] = self._place(step.old)
+            self._freed.discard(step.new)
+            self._freed.add(step.old)
+        elif isinstance(step, CreateFile):
+            self._make_folders(step.path)
+            self._made[step.path] = _MADE_FILE
+            self._freed.discard(step.path)
+        elif isinstance(step, MakeFolder):
+            # A removed folder that comes back stays as on the drive.
+            if not step.undoes:
+                self._made[step.path] = _MADE_FOLDER
+        else:
+            self._freed.add(step.path)
+
+    def _make_folders(self, path: str) -> None:
+        """Make each folder of a new path."""
+        self._made |= dict.fromkeys(folders_of(path), _MADE_FOLDER)
 
     def _place(self, path: str) -> str:
         """Return the drive path that holds the content of a plan path."""

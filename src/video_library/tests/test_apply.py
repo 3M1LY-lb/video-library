@@ -21,7 +21,12 @@ OTHER_MOVE = Row('move', 'old/other.mkv', 'new/other.mkv', '')
 MADE = Row('mkdir', '', 'new', '')
 CREATED = Row('create', '', 'new/INFO.yaml', '')
 MADE_AGAIN = Row('rmdir', 'old', '', '')
+STEP = apply.MoveFile('old/moved.mkv', 'new/moved.mkv', apply.UNLISTED)
 OTHER_STEP = apply.MoveFile('old/other.mkv', 'new/other.mkv', apply.UNLISTED)
+BACK = apply.MoveFile(
+    'new/moved.mkv', 'old/moved.mkv', apply.UNLISTED, undoes=MOVE
+)
+UNMAKE = apply.RemoveFolder('new', undoes=MADE)
 FILE = apply.DriveEntry(
     is_file=True, is_folder=False, size=4, other_device=False
 )
@@ -227,25 +232,25 @@ class DriveRunTests(TestCase):
             ('lists each step of a clean run', [], [[], [], []],
              [['step'], ['other step']], [], ['step', 'other step'], ''),
             ('lists the failures of a row, and goes on', [],
-             [['size', 'taken'], [], []], [['other step']], [MOVE],
+             [['size', 'taken'], [], []], [['other step']], [STEP],
              ['size', 'taken', 'other step'], '2 problems'),
             ('lists a stop of a step test in the model', [], [[], [], []],
-             [apply.RunStopped('stop'), ['other step']], [MOVE],
+             [apply.RunStopped('stop'), ['other step']], [STEP],
              ['stop', 'other step'], '1 problem'),
             ('lists a refusal of the drive', [], [[], [], []],
-             [['step'], apply.DriveRefusal('refusal')], [OTHER_MOVE],
+             [['step'], apply.DriveRefusal('refusal')], [OTHER_STEP],
              ['step', 'refusal'], '1 problem'),
             ('lists a read that fails in a row test', [],
-             [OSError('no read'), [], []], [['other step']], [MOVE],
+             [OSError('no read'), [], []], [['other step']], [STEP],
              ['no read', 'other step'], '1 problem'),
             ('lists the failures of the run first', ['journal'],
              [[], [], []], [['step'], ['other step']], [],
              ['journal', 'step', 'other step'], '1 problem'),
             ('lists the failure of a keep row, which is no step', [],
-             [[], [], ['kept']], [['step'], ['other step']], [KEEP],
+             [[], [], ['kept']], [['step'], ['other step']], [],
              ['step', 'other step', 'kept'], '1 problem'),
             ('lists and counts equal failures once', [],
-             [['link'], ['link'], []], [], [MOVE, OTHER_MOVE], ['link'],
+             [['link'], ['link'], []], [], [STEP, OTHER_STEP], ['link'],
              '1 problem'),
         ):  # fmt: skip
             with t.subTest(name):
@@ -311,7 +316,14 @@ class DriveRunTests(TestCase):
         run._drive = create_autospec(apply.DriveModel, instance=True)
         folder_problem.return_value = ''
         run._drive.entry.side_effect = {'kept': FOLDER}.get
+        make = apply.MakeFolder('new')
         kept_move = Row('move', 'old/moved.mkv', 'kept/moved.mkv', '')
+        kept_step = apply.MoveFile(
+            'old/moved.mkv', 'kept/moved.mkv', apply.UNLISTED
+        )
+        create = apply.CreateFile(
+            'new/INFO.yaml', Path('preview/new/INFO.yaml')
+        )
         doubles = {
             'check_step': check_step,
             'preview_data': preview_data,
@@ -326,15 +338,16 @@ class DriveRunTests(TestCase):
             ('takes a move after its tests', MOVE, False, '',
              ['make folder: new', 'move: old/moved.mkv -> new/moved.mkv'],
              [call.check_step(run, MOVE), call.folder_problem(run, 'new'),
-              call.take(MOVE)]),
+              call.take(make), call.take(STEP)]),
             ('makes no folder that is there', kept_move, False, '',
              ['move: old/moved.mkv -> kept/moved.mkv'],
              [call.check_step(run, kept_move),
-              call.folder_problem(run, 'kept'), call.take(kept_move)]),
+              call.folder_problem(run, 'kept'), call.take(kept_step)]),
             ('reads the preview file of a new file', CREATED, False, '',
              ['make folder: new', 'create: new/INFO.yaml'],
              [call.check_step(run, CREATED), call.preview_data(run, CREATED),
-              call.folder_problem(run, 'new'), call.take(CREATED)]),
+              call.folder_problem(run, 'new'), call.take(make),
+              call.take(create)]),
         ):  # fmt: skip
             with t.subTest(name):
                 steps = _steps(doubles)
@@ -467,10 +480,10 @@ class DriveRunTests(TestCase):
                     call.check_previews(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, False),
-                    call.drive.reverse(MOVE),
+                    call.drive.take(BACK),
                     call.refuse(t.drive_run, MADE),
                     call.undo_failures(t.drive_run, MADE, drive, False),
-                    call.drive.reverse(MADE),
+                    call.drive.take(UNMAKE),
                 ],
             )
 
@@ -497,11 +510,11 @@ class DriveRunTests(TestCase):
                     call.check_previews(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, False),
-                    call.drive.reverse(MOVE),
+                    call.drive.take(BACK),
                     call.refuse(t.drive_run, MADE),
                     call.undo_failures(t.drive_run, MADE, drive, False),
                     call.drive.names('new'),
-                    call.drive.reverse(MADE),
+                    call.drive.take(UNMAKE),
                 ],
             )
 
@@ -656,7 +669,7 @@ class DriveRunTests(TestCase):
                     call.refuse(run, MOVE),
                     call.undo_failures(run, MOVE, drive, real=True),
                     call.kept_text(run, MOVE, drive),
-                    call.drive.reverse(MOVE),
+                    call.drive.take(BACK),
                     call.refuse(run, MADE),
                     call.undo_failures(run, MADE, drive, real=True),
                     call.kept_text(run, MADE, drive),

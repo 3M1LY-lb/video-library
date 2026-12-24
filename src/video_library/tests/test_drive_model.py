@@ -1,14 +1,13 @@
+from pathlib import Path
 from unittest import TestCase
-from unittest.mock import create_autospec
+from unittest.mock import Mock, create_autospec, sentinel
 
 from video_library import drive_model
-from video_library.drive_model import Row
 
-KEEP = Row('keep', 'shows/x/k.mkv', 'shows/x/k.mkv', '')
-MOVE = Row('move', 'old/moved.mkv', 'new/moved.mkv', '')
-MADE = Row('mkdir', '', 'new', '')
-CREATED = Row('create', '', 'new/INFO.yaml', '')
-MADE_AGAIN = Row('rmdir', 'old', '', '')
+STEP = drive_model.MoveFile('old/moved.mkv', 'new/moved.mkv', 4)
+BACK = drive_model.MoveFile(
+    'new/moved.mkv', 'old/moved.mkv', 4, undoes=sentinel.row
+)
 FILE = drive_model.DriveEntry(
     is_file=True, is_folder=False, size=4, other_device=False
 )
@@ -83,68 +82,46 @@ class DriveModelTests(TestCase):
 
     def test_take(t) -> None:
         new_file = FILE._replace(size=0)
-        for name, row, freed, filled, expected in (
-            ('a move fills its new path and frees its old path', MOVE, set(),
-             {},
-             ({'old/moved.mkv'}, {'new/moved.mkv': 'old/moved.mkv'},
-              {'new': FOLDER})),
-            ('a move fills a freed new path again', MOVE, {'new/moved.mkv'},
-             {},
-             ({'old/moved.mkv'}, {'new/moved.mkv': 'old/moved.mkv'},
-              {'new': FOLDER})),
-            ('a second move takes the file of the first', MOVE, set(),
+        made_folder = {'new': FOLDER}
+        moved = {'new/moved.mkv': 'old/moved.mkv'}
+        moved_back = {'old/moved.mkv': 'new/moved.mkv'}
+        create = drive_model.CreateFile('new/INFO.yaml', Path('preview'))
+        make = drive_model.MakeFolder('new/below')
+        make_again = drive_model.MakeFolder('old/below', undoes=sentinel.row)
+        removal = Mock(spec=['path'], path='old/below')
+        for name, step, freed, filled, expected in (
+            ('a move fills its new path and frees its old path', STEP, set(),
+             {}, ({'old/moved.mkv'}, moved, made_folder)),
+            ('a move fills a freed new path again', STEP, {'new/moved.mkv'},
+             {}, ({'old/moved.mkv'}, moved, made_folder)),
+            ('a second move takes the file of the first', STEP, set(),
              {'old/moved.mkv': 'first.mkv'},
              ({'old/moved.mkv'},
               {'old/moved.mkv': 'first.mkv', 'new/moved.mkv': 'first.mkv'},
-              {'new': FOLDER})),
-            ('a new file fills a freed new path', CREATED,
-             {'new/INFO.yaml'}, {},
-             (set(), {}, {'new': FOLDER, 'new/INFO.yaml': new_file})),
-            ('a removed folder frees its path', MADE_AGAIN, set(), {},
-             ({'old'}, {}, {})),
-            ('a keep row changes nothing', KEEP, set(), {}, (set(), {}, {})),
+              made_folder)),
+            ('a move back fills a freed old path again, without a folder',
+             BACK, {'old/moved.mkv'}, {},
+             ({'new/moved.mkv'}, moved_back, {})),
+            ('a new file fills a freed new path', create, {'new/INFO.yaml'},
+             {}, (set(), {}, {**made_folder, 'new/INFO.yaml': new_file})),
+            ('a new folder', make, set(), {},
+             (set(), {}, {'new/below': FOLDER})),
+            ('a removed folder that comes back changes nothing', make_again,
+             {'old/below'}, {}, ({'old/below'}, {}, {})),
+            ('a removal frees its path', removal, set(), {},
+             ({'old/below'}, {}, {})),
         ):  # fmt: skip
             with t.subTest(name):
                 t.drive_model._freed = freed
                 t.drive_model._filled = filled
                 t.drive_model._made = {}
 
-                t.drive_model.take(row)
+                t.drive_model.take(step)
 
                 ret = (
                     t.drive_model._freed,
                     t.drive_model._filled,
                     t.drive_model._made,
                 )
-                t.assertEqual(ret, expected)
-                t.assertEqual(t.drive.mock_calls, [])
-
-    def test_reverse(t) -> None:
-        for name, row, freed, filled, expected in (
-            ('a move back fills the old path with the file of the new path',
-             MOVE, set(), {},
-             ({'new/moved.mkv'}, {'old/moved.mkv': 'new/moved.mkv'})),
-            ('a move back fills a freed old path again', MOVE,
-             {'old/moved.mkv'}, {},
-             ({'new/moved.mkv'}, {'old/moved.mkv': 'new/moved.mkv'})),
-            ('a second move back takes the file of the first', MOVE, set(),
-             {'new/moved.mkv': 'first.mkv'},
-             ({'new/moved.mkv'},
-              {'new/moved.mkv': 'first.mkv',
-               'old/moved.mkv': 'first.mkv'})),
-            ('a removed folder frees its path', MADE, set(), {},
-             ({'new'}, {})),
-            ('a removed file frees its path', CREATED, set(), {},
-             ({'new/INFO.yaml'}, {})),
-            ('a folder made again changes nothing', MADE_AGAIN, set(), {},
-             (set(), {})),
-        ):  # fmt: skip
-            with t.subTest(name):
-                t.drive_model._freed = freed
-                t.drive_model._filled = filled
-
-                t.drive_model.reverse(row)
-
-                ret = (t.drive_model._freed, t.drive_model._filled)
                 t.assertEqual(ret, expected)
                 t.assertEqual(t.drive.mock_calls, [])

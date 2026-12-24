@@ -158,9 +158,9 @@ class DriveRun:
                     lines = modelled._model_step(row)
             except (RunStopped, DriveRefusal, OSError) as stop:
                 failures = [str(stop)]
-            if failures:
+            if failures and row.action != 'keep':
                 # A later row then gives only its own failures.
-                drive.take(row)
+                drive.take(self._step(row))
             failures = [line for line in failures if line not in problems]
             problems |= dict.fromkeys(failures)
             yield from failures or lines
@@ -188,11 +188,12 @@ class DriveRun:
         if row.action == 'create':
             # A preview file that does not open stops the real run.
             self._preview_data(row)
-        lines = [
-            _step_text(MakeFolder(folder).row)
-            for folder in self._new_folders(row)
-        ]
-        self._drive.take(row)
+        lines = []
+        for folder in self._new_folders(row):
+            made = MakeFolder(folder)
+            self._drive.take(made)
+            lines.append(_step_text(made.row))
+        self._drive.take(self._step(row))
         return [*lines, _step_text(row)]
 
     def _step(self, row: Row, listed: bool = True) -> DriveStep:
@@ -309,12 +310,12 @@ class DriveRun:
                 raise RunStopped(failures[0])
             if failures:
                 problems += len(failures)
-                drive.reverse(row)
+                drive.take(self._step(row).reversal)
                 yield from failures
             elif kept := self._kept_text(row, drive):
                 yield kept
             elif not real:
-                drive.reverse(row)
+                drive.take(self._step(row).reversal)
                 yield _undo_text(row)
             else:
                 self._begin('undo', row)
@@ -340,7 +341,7 @@ class DriveRun:
             if failures := self._undo_failures(row, drive, real=True):
                 raise RunStopped(failures[0])
             if not self._kept_text(row, drive):
-                drive.reverse(row)
+                drive.take(self._step(row).reversal)
 
     def _undo_failures(
         self, row: Row, drive: DriveModel, real: bool
