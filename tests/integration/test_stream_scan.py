@@ -479,10 +479,12 @@ class StopTests(TestCase):
             t.drive.answers[path.encode()] = lambda: Reading(
                 cause=Cause.NO_ANSWER
             )
-
-        ret = t.drive.scan()
+        # The short read of the next video does not end in time.
+        with patch('video_library.stream_scan._read_start', autospec=True):
+            ret = t.drive.scan()
 
         t.assertRegex(ret, '^3 failed reads in a row; ')
+        t.assertRegex(ret, f'; no answer to a short read of {paths[4]}$')
         t.assertEqual(
             t.drive.lines[1:],
             [
@@ -494,6 +496,42 @@ class StopTests(TestCase):
             ],
         )
         t.assertEqual(list(t.drive.rows()), paths[:1])
+
+    def test_goes_on_after_slow_videos_when_the_drive_answers(t) -> None:
+        paths = [f'movies/{name}.mkv' for name in 'abcde']
+        t.drive.write(*paths)
+        for path in paths[:4]:
+            t.drive.answers[path.encode()] = lambda: Reading(
+                cause=Cause.NO_ANSWER
+            )
+
+        ret = t.drive.scan()
+
+        t.assertEqual(
+            ret,
+            '4 videos without a row; run the same command again to read them; '
+            'if a read fails again, play that video; plan runs without its '
+            'row.',
+        )
+        t.assertEqual(
+            t.drive.lines[1:5],
+            [f'failed: no answer after 120 seconds: {p}' for p in paths[:4]],
+        )
+        t.assertEqual(t.drive.rows(), {paths[4]: 'Matroska'})
+
+    def test_goes_on_after_slow_videos_before_a_missing_video(t) -> None:
+        paths = [f'movies/{name}.mkv' for name in 'abcde']
+        t.drive.write(*paths)
+        for path in paths[:3]:
+            t.drive.answers[path.encode()] = lambda: Reading(
+                cause=Cause.NO_ANSWER
+            )
+        (t.drive.root / paths[3]).unlink()
+
+        t.drive.scan()
+
+        t.assertEqual(t.drive.lines[4], f'failed: missing: {paths[3]}')
+        t.assertEqual(t.drive.rows(), {paths[4]: 'Matroska'})
 
     def test_names_the_way_on_after_a_time_limit(t) -> None:
         t.drive.write('movies/a.mkv')

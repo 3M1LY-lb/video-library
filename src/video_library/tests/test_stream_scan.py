@@ -3,7 +3,15 @@ from errno import ENOSPC
 from pathlib import Path
 from signal import SIG_BLOCK, SIG_SETMASK, SIGINT
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, PropertyMock, patch, sentinel
+from unittest.mock import (
+    ANY,
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    patch,
+    sentinel,
+)
 
 from video_library import stream_scan
 from video_library.stream_scan import StreamScan, _StreamsFile, _VideoRow
@@ -27,6 +35,17 @@ def row(path: str, **cells: str) -> _VideoRow:
     """Return the row of the video at `path`, with `cells` in place of the
     cells of `CELLS`."""
     return _VideoRow(path, CELLS._replace(**cells), '5', '77')
+
+
+ACT = (
+    '3 failed reads in a row; act on their causes, then run the same command '
+    'again, or give --path for other folders'
+)
+MOUNT = (
+    '3 failed reads in a row; if the drive is not mounted, mount it, then run '
+    'the same command again; if it is mounted, run inspect scan to a new save '
+    'file, then this command with that file'
+)
 
 
 class StreamScanTests(TestCase):
@@ -197,25 +216,16 @@ class StreamScanTests(TestCase):
         check_root.assert_called_with(t.stream_scan)
 
     @patch(f'{SRC}._READS_PER_SAVE', 4)
+    @patch(f'{SRC}._check_drive', autospec=True)
     @patch.object(StreamScan, '_save', autospec=True)
     @patch.object(StreamScan, '_read_video', autospec=True)
-    def test__read_videos(t, read_video: Mock, save: Mock) -> None:
+    def test__read_videos(
+        t, read_video: Mock, save: Mock, check_drive: Mock
+    ) -> None:
         videos = [listed(f'{number}.mkv') for number in range(9)]
         late = stream_scan._FailedRead('no answer', of_drive=True)
         broken = stream_scan._FailedRead('an error')
         changed = stream_scan._FailedRead('changed', outdated=True)
-        missing = stream_scan._FailedRead(
-            'missing', outdated=True, of_drive=True
-        )
-        act = (
-            '3 failed reads in a row; act on their causes, then run the same '
-            'command again, or give --path for other folders'
-        )
-        mount = (
-            '3 failed reads in a row; if the drive is not mounted, mount it, '
-            'then run the same command again; if it is mounted, run inspect '
-            'scan to a new save file, then this command with that file'
-        )
         for label, failed, count, saves, tests, text in (
             ('saves after each 4 reads', {}, 9, 2, 0, ''),
             (
@@ -226,22 +236,17 @@ class StreamScanTests(TestCase):
             (
                 'raises after 3 failures of the drive in a row',
                 dict.fromkeys((1, 3, 4, 5), late),
-                *(6, 1, 0, act),
+                *(6, 1, 0, ACT),
             ),
             (
-                'names the mount when 1 of the 3 needs a new scan',
-                {0: late, 1: missing, 2: late},
-                *(3, 0, 0, mount),
-            ),
-            (
-                'names the causes after another video that needs a new scan',
+                'tests the drive after another video that needs a new scan',
                 {0: changed, 1: late, 2: late, 3: late},
-                *(4, 0, 0, act),
+                *(4, 0, 0, ACT),
             ),
             (
                 'counts the drive beside another failure',
                 {0: late, 1: broken, 2: late, 3: late},
-                *(4, 0, 0, act),
+                *(4, 0, 0, ACT),
             ),
             (
                 'tests the reader after each 3 other failures',
@@ -260,6 +265,8 @@ class StreamScanTests(TestCase):
                 read_video.side_effect = lambda *_, left=results: next(left)
                 save.reset_mock()
                 reader = Mock(spec=['test'])
+                check_drive.reset_mock()
+                check_drive.side_effect = stream_scan._FailuresInARow(text)
                 stopped = ''
 
                 try:
@@ -274,6 +281,25 @@ class StreamScanTests(TestCase):
                 )
                 t.assertEqual(save.call_count, saves)
                 t.assertEqual(reader.test.call_count, tests)
+                if text:
+                    check_drive.assert_called_once_with(
+                        [late] * 3, videos[count:], sentinel.root
+                    )
+        with t.subTest('starts the count again when the drive answers'):
+            results = iter([*[late] * 6, None, None, None])
+            read_video.side_effect = lambda *_: next(results)
+            check_drive.reset_mock()
+            check_drive.side_effect = None
+
+            t.stream_scan._read_videos(videos, reader, sentinel.root)
+
+            t.assertEqual(
+                check_drive.mock_calls,
+                [
+                    call([late] * 3, videos[3:], sentinel.root),
+                    call([late] * 3, videos[6:], sentinel.root),
+                ],
+            )
 
     def test__save(t) -> None:
         t.stream_scan._videos = [listed('a.mkv'), listed('b.mkv')]
@@ -633,6 +659,7 @@ class RowOfTests(TestCase):
                     caught.exception.of_video,
                     label in ('no answer in time', 'a failed read'),
                 )
+                t.assertIs(caught.exception.late, cause == late)
 
 
 class StateOfTests(TestCase):
@@ -648,6 +675,114 @@ class StateOfTests(TestCase):
 
         t.assertEqual(ret, ('5', '77'))
         os.fstat.assert_called_once_with(7)
+
+
+@patch(f'{SRC}._drive_answers', autospec=True)
+class CheckDriveTests(TestCase):
+    """Unit tests for video_library.stream_scan._check_drive."""
+
+    def setUp(t) -> None:
+        t.late = stream_scan._FailedRead('no answer', of_drive=True, late=True)
+
+    def test_raises_for_a_fault_of_the_drive(t, drive_answers: Mock) -> None:
+        late = t.late
+        failed = stream_scan._FailedRead('I/O error', of_drive=True)
+        missing = stream_scan._FailedRead(
+            'missing', outdated=True, of_drive=True
+        )
+        unanswered = f'{ACT}; no answer to a short read of {"b" * 200}...'
+        for label, failures, answers, text in (
+            ('no answer', [late, late, late], False, unanswered),
+            ('a failed call', [late, failed, late], True, ACT),
+            ('a missing video', [late, missing, late], True, MOUNT),
+        ):
+            with t.subTest(label):
+                drive_answers.return_value = answers
+
+                with t.assertRaises(stream_scan._FailuresInARow) as caught:
+                    stream_scan._check_drive(
+                        failures, [listed('b' * 201)], sentinel.root
+                    )
+
+                t.assertEqual(str(caught.exception), text)
+
+    def test_passes_after_3_time_limits(t, drive_answers: Mock) -> None:
+        with t.subTest('the drive gives the next video'):
+            drive_answers.return_value = True
+
+            stream_scan._check_drive(
+                [t.late] * 3, [listed('b.mkv'), listed('c.mkv')], sentinel.root
+            )
+
+            drive_answers.assert_called_once_with('b.mkv', sentinel.root)
+        with t.subTest('no video is left'):
+            drive_answers.reset_mock()
+            stream_scan._check_drive([t.late] * 3, [], sentinel.root)
+            drive_answers.assert_not_called()
+
+
+class DriveAnswersTests(TestCase):
+    """Unit tests for video_library.stream_scan._drive_answers."""
+
+    @patch(f'{SRC}.Thread', autospec=True)
+    def test_waits_10_seconds_for_the_read(t, thread: Mock) -> None:
+        def answer(_: float) -> None:
+            """End the read in time."""
+            *_, answered = thread.call_args.kwargs['args']
+            answered.set()
+
+        for label, wait, answers in (
+            ('an answer in time', answer, True),
+            ('no answer in time', None, False),
+        ):
+            with t.subTest(label):
+                thread.reset_mock()
+                thread.return_value.join.side_effect = wait
+
+                ret = stream_scan._drive_answers('b.mkv', sentinel.root)
+
+                t.assertIs(ret, answers)
+                thread.assert_called_once_with(
+                    target=stream_scan._read_start,
+                    args=('b.mkv', sentinel.root, ANY),
+                    daemon=True,
+                )
+                t.assertEqual(
+                    thread.return_value.mock_calls,
+                    [call.start(), call.join(10)],
+                )
+
+
+class ReadStartTests(TestCase):
+    """Unit tests for video_library.stream_scan._read_start."""
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_sets_the_answer_after_the_read(t, os: Mock) -> None:
+        refusal = stream_scan.ReadRefusal('missing', 'b.mkv')
+        error = OSError(5, 'I/O error')
+        late = TimeoutError(110, 'Connection timed out')
+        opens, reads = call.opened('b.mkv'), call.read(7, 4096)
+        answers = call.set()
+        for label, opened, read, steps in (
+            ('the first bytes', None, None, [opens, reads, answers]),
+            ('a refusal', refusal, None, [opens, answers]),
+            ('a failed open', error, None, [opens, answers]),
+            ('a failed read', None, error, [opens, reads, answers]),
+            ('no answer after a late open', late, None, [opens]),
+            ('no answer after a late read', None, late, [opens, reads]),
+        ):
+            with t.subTest(label):
+                # 1 mock for the root, the read and the answer keeps their
+                # order.
+                run = MagicMock(spec=['opened', 'read', 'set'])
+                run.opened.return_value.__enter__.return_value = 7
+                run.opened.side_effect = opened
+                run.read.side_effect = read
+                os.read = run.read
+
+                stream_scan._read_start('b.mkv', run, run)
+
+                t.assertEqual(run.method_calls, steps)
 
 
 class VideoRowTests(TestCase):

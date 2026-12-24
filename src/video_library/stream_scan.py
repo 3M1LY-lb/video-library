@@ -11,6 +11,7 @@ from os.path import realpath
 from pathlib import Path
 from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
 from stat import S_IWGRP, S_IWOTH
+from threading import Event
 from typing import NamedTuple
 
 from .apply import counted
@@ -38,6 +39,8 @@ _NEW_SCAN = (
 _DAMAGED = 'if a read fails again, play that video; plan runs without its row'
 _READS_PER_SAVE = 50
 _MOST_FAILURES = 3
+_DRIVE_TEST_SIZE = 4096
+_DRIVE_TEST_SECONDS = 10
 _NO_READS = (
     f'{_MOST_FAILURES} failed reads in a row; act on their causes, then run '
     'the same command again, or give --path for other folders'
@@ -335,6 +338,28 @@ def _state_of(file: int) -> tuple[str, str]:
     return str(status.st_size), str(status.st_mtime_ns)
 
 
+def _check_drive(
+    failures: list['_FailedRead'], left: list[ListedFile], root: RootFolder
+) -> None:
+    """Raise _FailuresInARow after `failures`, unless each one is a time
+    limit and the drive answers a short read of the next video of `left`."""
+    raise NotImplementedError
+
+
+def _drive_answers(path: str, root: RootFolder) -> bool:
+    """Return whether the read of the first bytes of the listed video at
+    `path` ends in time. A refusal or a failed read is also an answer, but a
+    time-out error is not."""
+    raise NotImplementedError
+
+
+def _read_start(path: str, root: RootFolder, answered: Event) -> None:
+    """Read the first bytes of the listed video at `path`, then set
+    `answered`, also after a refusal or a failed read, but not after a
+    time-out error."""
+    raise NotImplementedError
+
+
 class _FailuresInARow(ValueError):
     """A stop after failed reads in a row."""
 
@@ -342,7 +367,8 @@ class _FailuresInARow(ValueError):
 class _FailedRead(Exception):
     """A video without a row. The message is the cause. `outdated`: only
     a new save file ends the failure. `of_drive`: a fault of the whole drive
-    can give it. `of_video`: the video itself can give it at each read."""
+    can give it. `of_video`: the video itself can give it at each read.
+    `late`: the reader passed its time limit."""
 
     def __init__(
         self,
@@ -350,11 +376,13 @@ class _FailedRead(Exception):
         outdated: bool = False,
         of_drive: bool = False,
         of_video: bool = False,
+        late: bool = False,
     ) -> None:
         super().__init__(cause)
         self.outdated = outdated
         self.of_drive = of_drive
         self.of_video = of_video
+        self.late = late
 
 
 class _VideoRow(NamedTuple):
