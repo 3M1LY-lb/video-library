@@ -1363,6 +1363,28 @@ class TidyPlanTests(TestCase):
             t.assertNotIn('ruling', tables)
             t.assertIn(['keep', path, path], [row[:3] for row in rows])
 
+    def test_label_hyphen_title(t) -> None:
+        for show, pinned, title, episode, words in (
+            ('shows/hand', True, '3D-Tab', 'Pilot One', 'pilot.one'),
+            (SHOW, False, 'Show X', '3D-Tab', 'hand'),
+        ):
+            with t.subTest(title=title, episode=episode):
+                base = t.base / title
+                base.mkdir()
+                document = proof_document()
+                document['facts']['title'] = title
+                season = document['facts']['seasons'][1]
+                season['episodes'][0]['title'] = episode
+                name = show.partition('/')[2]
+                path = f'{show}/{name}.s01e01.{words}.3d.tab.mkv'
+
+                codes, printed, rows, _ = proof_run(
+                    base, show, pinned, [path], document
+                )
+
+                t.assertEqual(codes, [0] * (3 + pinned), printed)
+                t.assertIn(['keep', path, path], [row[:3] for row in rows])
+
     def test_label_beside_plain(t) -> None:
         stem = f'{SHOW}/show.x.s00e01.f1'
         targets = [f'{stem}.3d.hsbs.mkv', f'{stem}.mkv']
