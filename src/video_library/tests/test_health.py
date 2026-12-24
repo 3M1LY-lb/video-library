@@ -1,7 +1,10 @@
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
 from video_library.health import Crc32Table, DamageRecord
+
+SRC = 'video_library.health'
 
 
 class DamageRecordTests(TestCase):
@@ -44,8 +47,24 @@ class Crc32TableTests(TestCase):
         )
 
     def test_results(t) -> None:
+        with t.subTest('raises ValueError on a table out of form'):
+            t.crc32_table._fault = 'the fault'
+
+            with t.assertRaises(ValueError) as caught:
+                t.crc32_table.results
+
+            t.assertEqual(str(caught.exception), 'the fault')
+
+        t.crc32_table._fault = ''
         with t.subTest('returns the result of each path'):
+            t.crc32_table.__dict__.pop('results', None)
+            t.crc32_table._fields = {
+                2: ['good.mkv', '10', '0000ABCD', '0000ABCD', 'ok'],
+                3: ['bad.mkv', '10', '0000ABCD', '1111ABCD', 'mismatch'],
+            }
+
             ret = t.crc32_table.results
+
             t.assertEqual(ret, {'good.mkv': 'ok', 'bad.mkv': 'mismatch'})
 
         suffix = '; path odd.mkv in crc32.tsv; a result is mismatch or ok'
@@ -55,14 +74,73 @@ class Crc32TableTests(TestCase):
             ('', "bad CRC32 result: ''" + suffix),
         ):
             with t.subTest('raises ValueError on a bad result', result=result):
-                t.crc32_table._lines = [
-                    'path\tsize\texpected\tactual\tresult',
-                    'good.mkv\t10\t0000ABCD\t0000ABCD\tok',
-                    f'odd.mkv\t10\t0000ABCD\t0000ABCD\t{result}',
-                ]
+                t.crc32_table._fields = {
+                    2: ['good.mkv', '10', '0000ABCD', '0000ABCD', 'ok'],
+                    3: ['odd.mkv', '10', '0000ABCD', '0000ABCD', result],
+                }
                 t.crc32_table.__dict__.pop('results', None)
 
                 with t.assertRaises(ValueError) as caught:
                     t.crc32_table.results
 
                 t.assertEqual(str(caught.exception), expected)
+
+    def test__fault(t) -> None:
+        with t.subTest('gives the fault of the header line first'):
+            t.crc32_table._header_fault = 'header fault'
+            t.crc32_table._fields = {2: ['a']}
+
+            ret = t.crc32_table._fault
+
+            t.assertEqual(ret, 'header fault')
+
+        t.crc32_table._header_fault = ''
+        row = ['a', '1', '0', '0', 'ok']
+        for label, fields, expected in (
+            (
+                'names the first row that lacks a field',
+                {2: row, 4: row[:4], 5: ['b']},
+                (
+                    'line 4 of the crc32 file lacks a field; give the row a '
+                    'field for each column: path, size, expected, actual, '
+                    'result'
+                ),
+            ),
+            (
+                'names the first row with an extra field',
+                {2: row, 4: [*row, ''], 5: ['b']},
+                (
+                    'line 4 of the crc32 file holds more than 5 fields; '
+                    'remove the extra tab or field'
+                ),
+            ),
+            ('is empty for a table in form', {2: row}, ''),
+            ('is empty for a table without a row', {}, ''),
+        ):
+            with t.subTest(label):
+                t.crc32_table.__dict__.pop('_fault', None)
+                t.crc32_table._fields = fields
+
+                ret = t.crc32_table._fault
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.header_fault', autospec=True)
+    def test__header_fault(t, header_fault: Mock) -> None:
+        t.crc32_table._lines = ['a']
+
+        ret = t.crc32_table._header_fault
+
+        t.assertEqual(ret, header_fault.return_value)
+        header_fault.assert_called_once_with(
+            'crc32', ['a'], ('path', 'size', 'expected', 'actual', 'result')
+        )
+
+    @patch(f'{SRC}.row_fields', autospec=True)
+    def test__fields(t, row_fields: Mock) -> None:
+        t.crc32_table._lines = ['a', 'b']
+
+        ret = t.crc32_table._fields
+
+        t.assertEqual(ret, row_fields.return_value)
+        row_fields.assert_called_once_with(['a', 'b'])

@@ -56,6 +56,22 @@ class Crc32Table:
                 )
         return results
 
+    @cached_property
+    def _fault(self) -> str:
+        """The stop text of the first fault of the table, empty for a table
+        in form."""
+        raise NotImplementedError
+
+    @cached_property
+    def _header_fault(self) -> str:
+        """The stop text of a header line without a name, or empty."""
+        raise NotImplementedError
+
+    @cached_property
+    def _fields(self) -> dict[int, list[str]]:
+        """The fields of each row, by line number. An empty line is no row."""
+        raise NotImplementedError
+
 
 def _reason(evidence: str) -> str:
     """Return the short damage reason that the evidence names."""

@@ -1425,6 +1425,37 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(ret.stdout, f'plan stopped: {expected}\n')
                 t.assertFalse(t.out.exists())
 
+    def test_plan_crc32_out_of_form(t) -> None:
+        header = t.inputs['crc32'].read_text()
+        row = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv\t10\t0\t0'
+        for label, faulty, mended, expected in (
+            ('an empty file', '', header,
+             ('line 1 of the crc32 file is empty; give it the columns: path, '
+              'size, expected, actual, result')),
+            ('a row with too few fields',
+             f'{header}{row}\n', f'{header}{row}\tok\n',
+             ('line 2 of the crc32 file lacks a field; give the row a field '
+              'for each column: path, size, expected, actual, result')),
+            ('a row with too many fields',
+             f'{header}{row}\tok\t\n', f'{header}{row}\tok\n',
+             ('line 2 of the crc32 file holds more than 5 fields; remove the '
+              'extra tab or field')),
+        ):  # fmt: skip
+            with t.subTest(
+                'stops, and the way out ends the stop', table=label
+            ):
+                # Two cycles, because the way out changes the table.
+                t.inputs['crc32'].write_text(faulty)
+                stopped = run(*t.plan_arguments)
+
+                t.assertEqual(stopped.returncode, 1, stopped.stderr)
+                t.assertEqual(stopped.stdout, f'plan stopped: {expected}\n')
+
+                t.inputs['crc32'].write_text(mended)
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+
     def test_plan_episode_thumb(t) -> None:
         old = 'staging/Some.Show.S01E01.Pilot.720p.WEB-DL-GRP'
         advert = 'staging/Some.Show.S01E02.Two.720p.WEB-DL-www.x.example'
