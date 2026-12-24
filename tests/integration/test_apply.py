@@ -1814,9 +1814,6 @@ class DriveRunTests(TestCase):
         for name, row, folder, line, held in (
             ('a move back takes the file out of the folder outside', move,
              'shows/x', 'move back: shows/x/x.s01e01.mkv -> Old/a.mkv', []),
-            ('a move back puts the file into the folder outside', move,
-             'Old', 'move back: shows/x/x.s01e01.mkv -> Old/a.mkv',
-             ['a.mkv', 'a.srt', 'junk.nfo']),
             ('the removal of a new file takes it from the folder outside',
              create, 'shows/x', 'remove new file: shows/x/INFO.yaml', []),
         ):  # fmt: skip
@@ -1828,6 +1825,19 @@ class DriveRunTests(TestCase):
                 ret = t.swap_folder('undo', 'undo', row, folder)
 
                 t.assertEqual(ret, ([line], held))
+
+    def test_undo_old_folder_swap(t) -> None:
+        move = ROWS[0]
+        list(t.make([move]).apply(real=True))
+
+        with t.assertRaises(DriveRefusal) as caught:
+            t.swap_folder('undo', 'undo', move, 'Old')
+
+        t.assertEqual(str(caught.exception), folder_link('Old'))
+        t.assertEqual(tree(t.base / 'outside'), ['a.srt', 'junk.nfo'])
+        t.assertTrue((t.root / 'shows/x/x.s01e01.mkv').is_file())
+        journal = t.paths['journal'].read_text()
+        t.assertTrue(journal.endswith(entry_line('undo', move)))
 
     def test_undo_dry_run(t) -> None:
         moved = t.root / 'shows/x/x.s01e01.mkv'
