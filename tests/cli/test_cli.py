@@ -1427,8 +1427,8 @@ class PlanCommandTests(TestCase):
         crc32 = t.inputs['crc32'].read_text()
         episode = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
         suffix = (
-            f'; path {episode} in {t.inputs["crc32"]}; a result is mismatch '
-            'or ok'
+            f"; path '{episode}' in {t.inputs['crc32']}; a result is "
+            'mismatch or ok'
         )
         for name, crc32_text, expected in (
             ('a CR LF line end below the header line',
@@ -1456,7 +1456,7 @@ class PlanCommandTests(TestCase):
               'size, expected, actual, result')),
             ('no header line',
              f'{row}\tmismatch\n', f'{header}{row}\tmismatch\n',
-             (f'line 1 of the crc32 file is not the header line: {row[:40]}'
+             (f"line 1 of the crc32 file is not the header line: '{row[:40]}'"
               '...; correct it, or add the header line above it, with a tab '
               'between 2 columns: path, size, expected, actual, result')),
             ('a row with too few fields',
@@ -1502,7 +1502,7 @@ class PlanCommandTests(TestCase):
         t.assertEqual(stopped.returncode, 1, stopped.stderr)
         t.assertEqual(
             stopped.stdout,
-            f'plan stopped: the crc32 file names a path twice: {episode}; '
+            f"plan stopped: the crc32 file names a path twice: '{episode}'; "
             'keep 1 of line 2 and line 3\n',
         )
 

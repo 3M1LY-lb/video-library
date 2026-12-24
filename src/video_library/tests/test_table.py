@@ -37,8 +37,8 @@ class HeaderFaultTests(TestCase):
 class DoublePathFaultTests(TestCase):
     """Unit tests for video_library.table.double_path_fault."""
 
-    @patch(f'{SRC}.escaped', autospec=True, return_value='shown')
-    def test_names_the_first_path_in_2_rows(t, escaped: Mock) -> None:
+    @patch(f'{SRC}.quoted_if_needed', autospec=True, return_value='shown')
+    def test_names_the_first_path_in_2_rows(t, quoted_if_needed: Mock) -> None:
         with t.subTest('names the first path with 2 rows'):
             ret = double_path_fault(
                 'x', {2: 'a', 3: 'b', 4: 'c', 5: 'c', 6: 'b', 8: 'b'}
@@ -49,7 +49,7 @@ class DoublePathFaultTests(TestCase):
                 'the x file names a path twice: shown; keep 1 of line 3 and '
                 'line 6',
             )
-            escaped.assert_called_once_with('b')
+            quoted_if_needed.assert_called_once_with('b')
 
         with t.subTest('is empty when each path has 1 row'):
             ret = double_path_fault('x', {2: 'a', 3: 'b'})

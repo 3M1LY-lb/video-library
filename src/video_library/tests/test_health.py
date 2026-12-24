@@ -85,6 +85,23 @@ class Crc32TableTests(TestCase):
 
                 t.assertEqual(str(caught.exception), expected)
 
+        with t.subTest('quotes a result, and a path that is not plain'):
+            t.crc32_table._path = Path('old tables/crc32.tsv')
+            t.crc32_table._fields = {
+                2: ['Show X/a\\b.mkv', '10', '0', '0', "o'k\\\u2800"]
+            }
+            t.crc32_table.__dict__.pop('results', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.crc32_table.results
+
+            t.assertEqual(
+                str(caught.exception),
+                "bad CRC32 result: 'o\\'k\\\\\\u2800'; path "
+                "'Show X/a\\\\b.mkv' in 'old tables/crc32.tsv'; a result is "
+                'mismatch or ok',
+            )
+
     def test__fault(t) -> None:
         with t.subTest('gives the fault of the header line first'):
             t.crc32_table._header_fault = 'header fault'
@@ -179,8 +196,7 @@ class Crc32TableTests(TestCase):
             'crc32', ['a'], ('path', 'size', 'expected', 'actual', 'result')
         )
 
-    @patch(f'{SRC}.shown', autospec=True, return_value='<line>')
-    def test__columns_fault(t, shown: Mock) -> None:
+    def test__columns_fault(t) -> None:
         with t.subTest('is empty for the columns in their order'):
             t.crc32_table._lines = ['path\tsize\texpected\tactual\tresult']
 
@@ -188,16 +204,21 @@ class Crc32TableTests(TestCase):
 
             t.assertEqual(ret, '')
 
-        for label, line in (
-            ('names a row', 'a.mkv\t1\t0\t1\tmismatch'),
-            ('names another order', 'path\tsize\tactual\texpected\tresult'),
-            (
-                'names a carriage return',
-                'path\tsize\texpected\tactual\tresult\r',
-            ),
-        ):
+        for label, line, expected in (
+            ('names a row', 'a.mkv\t1\t0\t1\tmismatch',
+             "'a.mkv\\t1\\t0\\t1\\tmismatch'"),
+            ('names another order', 'path\tsize\tactual\texpected\tresult',
+             "'path\\tsize\\tactual\\texpected\\tresult'"),
+            ('names a carriage return',
+             'path\tsize\texpected\tactual\tresult\r',
+             "'path\\tsize\\texpected\\tactual\\tresult\\r'"),
+            ('quotes a quote sign and a backslash', "a'b\\t",
+             "'a\\'b\\\\t'"),
+            ('keeps a line of 40 characters', 'a' * 40, f"'{'a' * 40}'"),
+            ('cuts a longer line before the escape', 'a' * 39 + '\tb',
+             f"'{'a' * 39}\\t'..."),
+        ):  # fmt: skip
             with t.subTest(label):
-                shown.reset_mock()
                 t.crc32_table.__dict__.pop('_columns_fault', None)
                 t.crc32_table._lines = [line, 'b.mkv\t1\t0\t0\tok']
 
@@ -205,11 +226,11 @@ class Crc32TableTests(TestCase):
 
                 t.assertEqual(
                     ret,
-                    'line 1 of the crc32 file is not the header line: <line>; '
-                    'correct it, or add the header line above it, with a tab '
-                    'between 2 columns: path, size, expected, actual, result',
+                    'line 1 of the crc32 file is not the header line: '
+                    f'{expected}; correct it, or add the header line above '
+                    'it, with a tab between 2 columns: path, size, '
+                    'expected, actual, result',
                 )
-                shown.assert_called_once_with(line)
 
     @patch(f'{SRC}.row_fields', autospec=True)
     def test__fields(t, row_fields: Mock) -> None:
