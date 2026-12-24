@@ -1,0 +1,1 @@
+plan stopped: new name without a stem in the rule '^movies/Film X/extras/': movies/Film X/extras/$.mkv; rename the file by hand, or give it a rule with the key name above each rule that fits it

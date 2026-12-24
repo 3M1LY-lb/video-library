@@ -226,9 +226,19 @@ class Placement:
         """The name of an extra, as a dotted name.
 
         A rule name that is not empty replaces the pattern name and the stem.
+
+        Raises
+        ------
+        ValueError
+            The new name has no stem.
         """
-        name = slug(
-            self._rule_name or self._pattern_groups.get('name', self._stem)
+        name = _new_name(
+            self._rule_name or self._pattern_groups.get('name', self._stem),
+            'name without a stem',
+            self._path,
+            self._rule,
+            '; rename the file by hand, or give it a rule with the key name '
+            'above each rule that fits it',
         )
         width = self._rule.pad if self._rule else 0
         return padded(name, width) if width else name

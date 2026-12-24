@@ -1139,8 +1139,6 @@ class _Tidy:
             return ''
         if placement.kind != 'extra':
             return new
-        if new != path and not placement.extra_name:
-            return ''
         return new.rpartition('/')[2]
 
     def _stem_video(self, path: str) -> str:

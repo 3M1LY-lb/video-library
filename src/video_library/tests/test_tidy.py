@@ -1128,8 +1128,6 @@ class _TidyTests(TestCase):
              'shows/x/extras/x.old.1.mkv', 'x.old.1.mkv'),
             ('takes the name of a held video', 'extra', '', old,
              'Old 1.mkv'),
-            ('is empty for a new video without a name', 'extra', '',
-             'shows/x/extras/x..mkv', ''),
             ('takes the new path of a book', 'extra_file', '',
              'shows/x/extras/b/old.1.pdf', 'shows/x/extras/b/old.1.pdf'),
         ):  # fmt: skip
