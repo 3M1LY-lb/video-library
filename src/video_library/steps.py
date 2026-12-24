@@ -7,6 +7,10 @@ from typing import Protocol
 from .drive import DriveEntry
 from .library import Row, folders_of
 
+# The size of a path that the listing does not hold. It is no number,
+# because a listing can hold each number.
+UNLISTED = 'unlisted'
+
 
 @dataclass(frozen=True)
 class DriveStep:
@@ -42,6 +46,39 @@ class DriveStep:
     def reversal(self) -> 'DriveStep | None':
         """The step that undoes this one, or None."""
         return None
+
+
+@dataclass(frozen=True)
+class MoveFile(DriveStep):
+    """A move of one file.
+
+    `size` is the listed size of the file, or `UNLISTED`. None gives a step
+    that does not test the size.
+    """
+
+    old: str
+    new: str
+    size: int | str | None
+    action: str = 'move'
+
+    @property
+    def row(self) -> Row:
+        """The journal words of this step."""
+        raise NotImplementedError
+
+    @property
+    def reversal(self) -> 'MoveFile | None':
+        """The move back, or None for a move back."""
+        raise NotImplementedError
+
+    def target_refusal(self, view: 'DriveView') -> str:
+        """Return why the new place of the file refuses it, or ''."""
+        raise NotImplementedError
+
+    def source_refusal(self, view: 'DriveView') -> str:
+        """Return why the present place of the file refuses this step, or
+        ''."""
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)
@@ -127,6 +164,26 @@ class DriveView(Protocol):
     def content(self, path: str, most: int) -> bytes: ...
 
     def scratch_refusal(self, path: str) -> str: ...
+
+
+def listed_refusal(path: str, size: int | str | None, view: DriveView) -> str:
+    """Return why a path does not hold its listed file, or ''.
+
+    Parameters
+    ----------
+    path
+        The old path of the file.
+    size
+        The listed size, `UNLISTED`, or None to leave out the size test.
+    view
+        The view of the drive that holds the path.
+    """
+    raise NotImplementedError
+
+
+def _taken_text(path: str, view: DriveView) -> str:
+    """Return the line of a new path that holds an entry, or ''."""
+    raise NotImplementedError
 
 
 def _old_folder_text(path: str, view: DriveView) -> str:
