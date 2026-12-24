@@ -120,6 +120,33 @@ class FilmFolderTests(TestCase):
             t.cache.find.assert_called_once_with('movie', 'F1 (2001)', None)
             t.cache.is_pinned.assert_called_with('movie', 'F1 (2001)')
 
+    def test__pinned_id(t) -> None:
+        t.film_folder._name_read = ('F', '2049')
+        whole, title = ('F1 (2001)', None), ('F', 2049)
+        clash = film_folder.OtherYear('pin of another year')
+        for label, pins, found, ident, asked in (
+            ('the whole name first', {'F1 (2001)', 'F'}, [1001], 1001, whole),
+            ('the title', {'F'}, [1002], 1002, title),
+            ('no pin of another year', {'F'}, clash, None, title),
+        ):
+            with t.subTest(label):
+                t.cache.is_pinned.side_effect = lambda _, name, held=pins: (
+                    name in held
+                )
+                t.cache.find.side_effect = found
+
+                ret = t.film_folder._pinned_id
+
+                t.assertEqual(ret, ident)
+                t.cache.find.assert_called_with('movie', *asked)
+
+        with t.subTest('is None without a pin'):
+            t.cache.is_pinned.side_effect = None
+
+            ret = t.film_folder._pinned_id
+
+            t.assertIsNone(ret)
+
     def test_holds(t) -> None:
         found = PropertyMock()
         t.enterContext(patch(f'{SRC}.FilmFolder.id', found))
@@ -258,17 +285,23 @@ class FilmFolderTests(TestCase):
         differs.assert_called_with({'f1'}, 2001)
         held_id.assert_called_with(t.cache, 'movie', 'F1', 2001)
 
+    @patch(f'{SRC}.FilmFolder._pinned_id', new_callable=PropertyMock)
     @patch(f'{SRC}.held_entries', autospec=True)
-    def test_has_year_word(t, held_entries: Mock) -> None:
-        entry = Mock(spec=film_folder.Entry, joined_names={'f2049'})
-        for label, title, year, fits, expected in (
-            ('reads the last word of the title', 'F', 2049, [], True),
-            ('takes a film of the year first', 'F', 2049, [entry], False),
-            ('tells another title', 'F2', 2049, [], False),
-            ('needs a year', 'F2049', None, [], False),
+    def test_has_year_word(
+        t, held_entries: Mock, _pinned_id: PropertyMock
+    ) -> None:
+        entry = Mock(spec=film_folder.Entry, id=1001, joined_names={'f2049'})
+        for label, title, year, ident, fits, expected in (
+            ('reads the last word of the title', 'F', 2049, None, [], True),
+            ('goes after a film', 'F', 2049, None, [entry], False),
+            ('takes a pin to the film', 'F', 2049, 1001, [entry], True),
+            ('tells a pin to another', 'F', 2049, 1002, [entry], False),
+            ('tells another title', 'F2', 2049, None, [], False),
+            ('needs a year', 'F2049', None, None, [], False),
         ):
             with t.subTest(label):
                 t.film_folder._name_read = (title, year)
+                _pinned_id.return_value = ident
                 held_entries.return_value = fits
 
                 ret = t.film_folder.has_year_word(entry)

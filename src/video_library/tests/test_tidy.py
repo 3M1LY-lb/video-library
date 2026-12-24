@@ -4668,6 +4668,13 @@ class FilmTidyTests(TestCase):
 
                 t.assertIs(ret, expected)
 
+    @patch(f'{SRC}.LibraryName', autospec=True)
+    def test__held_name(t, library_name: Mock) -> None:
+        ret = t.tidy._held_name
+
+        t.assertIs(ret, library_name.return_value)
+        library_name.assert_called_once_with('x', 'movie', t.cache)
+
     @patch(f'{SRC}.FilmTidy._year', 2001)
     @patch(f'{SRC}.FilmTidy._other_year', ' of 2005')
     @patch(f'{SRC}.FilmTidy._year_film', new_callable=PropertyMock)

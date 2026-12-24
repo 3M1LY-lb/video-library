@@ -3852,7 +3852,8 @@ folder. Scan the library again after a step that changes it:
   `tidy` gives 2 films of 1 title and 1 year the
   same name, so the question has no lasting way out for them. `tidy` stops at a
   folder in a collection and at a folder of 2 or more videos, so the question
-  stays open there.
+  stays open there. A film `Tale 2001` without a year in the cache also has the
+  library name `tale.2001`.
 - Another folder has the library name, beside the folder or at the new path:
   merge the 2 folders by hand. `--label` ends this question when the copy
   joins a folder with the library name.
@@ -4772,6 +4773,11 @@ not end these 2 questions: hand over the film of that year with
 `lookup take`, or correct the year of the folder name. The command
 also writes no catalog when the cache title holds no Latin letter and
 no digit, so that it gives no folder name.
+
+When a pin gives a folder to a film of another year, and the cache also holds
+the film of the year in the name, `tidy` asks which film the folder holds. Run
+the `lookup pin` command of the line when it holds the film of that year, or
+else rename the folder by hand to the name in the line.
 
 On another miss, hand over the TMDb answer with `lookup take`, or pin 1 film
 with the `lookup pin` command of the line, where `<id>` stands for the

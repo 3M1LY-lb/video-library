@@ -39,6 +39,7 @@ from .library import (
     rule_folder,
     starts_with_stem,
 )
+from .library_name import LibraryName
 from .listing import Listing
 from .names import NAME_LIMIT, long_names, slug, symbol_note
 from .paths import SHOW_NFO, SUBTITLE_FOLDERS, SubtitlePath, is_video
@@ -2353,6 +2354,8 @@ class FilmTidy(_Tidy):
                 'the film by hand'
             )
         if self._other_year:
+            if self._year_film:
+                return self._year_film_question
             return self._year_question(
                 f"the film '{escaped(self._entry.title)}'{self._other_year}"
             )
@@ -2487,13 +2490,29 @@ class FilmTidy(_Tidy):
     def _year_film(self) -> Entry | None:
         """The first cached film of the title and the year of the folder
         name, or None."""
-        raise NotImplementedError
+        films = (
+            film for film in self._titled_films if film.year == self._year
+        )
+        return next(films, None)
+
+    @property
+    def _held_name(self) -> LibraryName:
+        """The name of the target folder."""
+        return LibraryName(self._name, 'movie', self._cache)
 
     @property
     def _year_film_question(self) -> str:
         """The question of a folder that a pin gives to a film of another
         year beside `_year_film`. Raises as `_entry` does."""
-        raise NotImplementedError
+        pin = self._held_name.pin(self._year_film)
+        question = (
+            f"question: a pin gives the folder to the film '{self._entry.title}'"
+            f'{self._other_year}, and the cache holds the film '
+            f"'{self._year_film.title}' of {self._year}: when the folder holds "
+            f"the film of {self._year}, give the name to it with '{pin}'; else "
+            f'rename the folder by hand to {self._movie}'
+        )
+        return printed(record_fields(question, path=self._folder))
 
     def _year_question(self, others: str) -> str:
         """Return the question of a folder name with a year of which the
@@ -2636,11 +2655,25 @@ class FilmTidy(_Tidy):
     def _other_year(self) -> str:
         """The words ` of <year>` of the cache film when its year differs
         from the year of the folder name, ` without a year` when it has no
-        year, or '': only the look-up by the title alone finds
-        such a film. Raises as `_entry` does."""
+        year, or '': only the look-up by the title alone or a pin finds
+        such a film. A film without a year fits the name when its title ends
+        in the year word, or when it shares the name with `_year_film`. Raises
+        as `_entry` does."""
         if self._year is None or self._entry.year == self._year:
             return ''
+        if self._entry.year is None and self._film_folder.has_year_word(
+            self._entry
+        ):
+            return ''
+        if self._entry.year is None and self._shares_name:
+            return ''
         return _film_year(self._entry)
+
+    @property
+    def _shares_name(self) -> bool:
+        """Whether the name of the target folder is the library name of its
+        film and also fits `_year_film`. Raises as `_entry` does."""
+        return bool(self._year_film) and self._movie == slug(self._name)
 
     @property
     def _name_owner(self) -> str:
