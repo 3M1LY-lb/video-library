@@ -72,14 +72,31 @@ class StreamTable:
         return ''
 
     @cached_property
+    def _return_lines(self) -> list[int]:
+        """The number of each line that holds a carriage return out of
+        place: at its end, or in the header line."""
+        raise NotImplementedError
+
+    @cached_property
     def _missing_columns(self) -> list[str]:
         """The columns of `COLUMNS` that the header line lacks."""
         return [name for name in COLUMNS if name not in self._names]
 
     @cached_property
+    def _needed_columns(self) -> tuple[str, ...]:
+        """The columns that the table needs: only the path for a header
+        line alone."""
+        raise NotImplementedError
+
+    @cached_property
     def _names(self) -> list[str]:
         """The column names of the header line, none for an empty table."""
         return self._lines[0].split('\t') if self._lines else []
+
+    @cached_property
+    def _pathless_rows(self) -> list[int]:
+        """The line number of each row without a path."""
+        raise NotImplementedError
 
     @cached_property
     def _short_rows(self) -> list[int]:
@@ -95,12 +112,27 @@ class StreamTable:
         """The fields of each row."""
         return [line.split('\t') for line in self._lines[1:]]
 
+    @cached_property
+    def _by_path(self) -> dict[str, 'StreamRow']:
+        """The stream row of each path."""
+        raise NotImplementedError
+
+    @cached_property
+    def _unchecked_rows(self) -> dict[int, 'StreamRow']:
+        """The stream rows by line number, before the checks."""
+        raise NotImplementedError
+
 
 class StreamRow:
     """The streams of one video file."""
 
     def __init__(self, fields: dict[str, str]) -> None:
         self._fields = fields
+
+    @property
+    def path(self) -> str:
+        """The path of the video file, empty in a row that ends before it."""
+        raise NotImplementedError
 
     @property
     def container(self) -> str:

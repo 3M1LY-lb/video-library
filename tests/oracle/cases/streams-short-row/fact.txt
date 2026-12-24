@@ -1,0 +1,1 @@
+Streams: a row with fewer fields than the header stops the plan, and an empty line above it is no row.

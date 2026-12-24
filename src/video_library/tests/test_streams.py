@@ -1,7 +1,9 @@
 from unittest import TestCase
+from unittest.mock import Mock, call, patch, sentinel
 
 from video_library.streams import StreamRow, StreamTable, Track
 
+SRC = 'video_library.streams'
 HEADER = (
     'path\tsize\tcontainer\tduration_s\ttruncated\tvideo_format\t'
     'video_profile\twidth\theight\tbit_depth\thdr_format\ttransfer\t'
@@ -15,11 +17,28 @@ def fields(**values: str) -> dict[str, str]:
     return {name: values.get(name, '') for name in names}
 
 
+def row_of(path: str) -> Mock:
+    """Return a stream row double of `path`."""
+    return Mock(spec=['path'], path=path)
+
+
 class StreamRowTests(TestCase):
     """Unit tests for video_library.streams.StreamRow."""
 
     def setUp(t) -> None:
         t.stream_row = StreamRow(fields(container='Matroska'))
+
+    def test_path(t) -> None:
+        for label, row_fields, expected in (
+            ('gives the path', {'path': 'x/video.mkv'}, 'x/video.mkv'),
+            ('is empty in a row that ends before it', {'size': '10'}, ''),
+        ):
+            with t.subTest(label):
+                t.stream_row._fields = row_fields
+
+                ret = t.stream_row.path
+
+                t.assertEqual(ret, expected)
 
     def test_container(t) -> None:
         with t.subTest('returns the container'):
@@ -154,42 +173,107 @@ class StreamTableTests(TestCase):
             ret = t.stream_table.row('folder/other.mkv')
             t.assertIsNone(ret)
 
-    def test_paths(t) -> None:
+    def test__by_path(t) -> None:
+        first, second = row_of('a'), row_of('b')
+        t.stream_table._rows = [first, second]
+
+        ret = t.stream_table._by_path
+
+        t.assertEqual(ret, {'a': first, 'b': second})
+
+    def test__rows(t) -> None:
+        t.stream_table._unchecked_rows = {3: sentinel.row}
         with t.subTest('raises ValueError on a table out of form'):
             t.stream_table._fault = 'the fault'
 
             with t.assertRaises(ValueError) as caught:
-                _ = t.stream_table.paths
+                _ = t.stream_table._rows
 
             t.assertEqual(str(caught.exception), 'the fault')
 
-        with t.subTest('returns the last path field of each row'):
+        with t.subTest('returns the rows of a table in form'):
             t.stream_table._fault = ''
-            t.stream_table._names = ['path', 'x', 'path']
-            t.stream_table._fields = [['a', 'b', 'c'], ['d', 'e', 'f', 'g']]
 
-            ret = t.stream_table.paths
+            ret = t.stream_table._rows
 
-            t.assertEqual(ret, ['c', 'f'])
+            t.assertEqual(ret, [sentinel.row])
+
+    def test_paths(t) -> None:
+        t.stream_table._rows = [row_of('c'), row_of('f')]
+
+        ret = t.stream_table.paths
+
+        t.assertEqual(ret, ['c', 'f'])
 
     def test__fault(t) -> None:
-        for label, missing, short, expected in (
+        with t.subTest('names the first row without a path, also a short row'):
+            t.stream_table._names = ['path']
+            t.stream_table._return_lines = []
+            t.stream_table._missing_columns = []
+            t.stream_table._pathless_rows = [3, 5]
+            t.stream_table._short_rows = [3]
+
+            ret = t.stream_table._fault
+
+            t.assertEqual(
+                ret,
+                'line 3 of the streams file holds no path; remove the line, or '
+                'give it a path',
+            )
+
+        t.stream_table._pathless_rows = []
+        for label, names, returns, missing, short, expected in (
+            (
+                'gives the columns to an empty first line',
+                [''],
+                [1],
+                ['path'],
+                [2],
+                (
+                    'line 1 of the streams file is empty; give it the columns: '
+                    'path, container, video_format, width, height, bit_depth, '
+                    'hdr_format, audio'
+                ),
+            ),
+            (
+                'names the first line that holds a carriage return',
+                ['path'],
+                [2, 4],
+                ['path'],
+                [2],
+                (
+                    'line 2 of the streams file holds a carriage return; end '
+                    'each line with a line feed alone'
+                ),
+            ),
             (
                 'names the columns that the header lacks',
+                ['path'],
+                [],
                 ['path', 'audio'],
                 [3],
-                'the streams file lacks the columns: path, audio',
+                (
+                    'the streams file lacks the columns: path, audio; name each '
+                    'in line 1 and give each row its field'
+                ),
             ),
             (
                 'names the first row that lacks a field',
+                ['path'],
+                [],
                 [],
                 [3, 5],
-                'line 3 of the streams file lacks a field',
+                (
+                    'line 3 of the streams file lacks a field; give the row a '
+                    'field for each column of line 1'
+                ),
             ),
-            ('is empty for a table in form', [], [], ''),
+            ('is empty for a table in form', ['path'], [], [], [], ''),
         ):
             with t.subTest(label):
                 vars(t.stream_table).pop('_fault', None)
+                t.stream_table._names = names
+                t.stream_table._return_lines = returns
                 t.stream_table._missing_columns = missing
                 t.stream_table._short_rows = short
 
@@ -197,14 +281,48 @@ class StreamTableTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test__return_lines(t) -> None:
+        for label, lines, expected in (
+            ('takes a line feed at each line end', ['a\tb', 'c\td'], []),
+            ('finds each line that ends in one', ['a\r', 'b', 'c\r'], [1, 3]),
+            ('finds one inside the header line', ['a\rb'], [1]),
+            ('takes one inside a value', ['a\tb', 'c\r\td'], []),
+        ):
+            with t.subTest(label):
+                vars(t.stream_table).pop('_return_lines', None)
+                t.stream_table._lines = lines
+
+                ret = t.stream_table._return_lines
+
+                t.assertEqual(ret, expected)
+
     def test__missing_columns(t) -> None:
-        t.stream_table._names = ['audio', 'x', 'path', 'width', 'height']
+        t.stream_table._needed_columns = ('path', 'width', 'audio')
+        t.stream_table._names = ['x', 'width']
 
         ret = t.stream_table._missing_columns
 
-        t.assertEqual(
-            ret, ['container', 'video_format', 'bit_depth', 'hdr_format']
-        )
+        t.assertEqual(ret, ['path', 'audio'])
+
+    def test__needed_columns(t) -> None:
+        for label, rows, expected in (
+            (
+                'needs each column for a table with a row',
+                {2: ['a']},
+                (
+                    'path', 'container', 'video_format', 'width', 'height',
+                    'bit_depth', 'hdr_format', 'audio',
+                ),
+            ),
+            ('needs the path for a header line alone', {}, ('path',)),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.stream_table).pop('_needed_columns', None)
+                t.stream_table._fields = rows
+
+                ret = t.stream_table._needed_columns
+
+                t.assertEqual(ret, expected)
 
     def test__names(t) -> None:
         for label, lines, expected in (
@@ -223,20 +341,53 @@ class StreamTableTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test__pathless_rows(t) -> None:
+        t.stream_table._unchecked_rows = {
+            2: row_of('a'),
+            4: row_of(''),
+            5: row_of(''),
+        }
+
+        ret = t.stream_table._pathless_rows
+
+        t.assertEqual(ret, [4, 5])
+
     def test__short_rows(t) -> None:
         t.stream_table._names = ['a', 'b']
-        t.stream_table._fields = [['1', '2'], ['1'], ['1', '2', '3'], ['']]
+        t.stream_table._fields = {
+            2: ['1', '2'],
+            3: ['1'],
+            5: ['1', '2', '3'],
+            6: [''],
+        }
 
         ret = t.stream_table._short_rows
 
-        t.assertEqual(ret, [3, 5])
+        t.assertEqual(ret, [3, 6])
 
     def test__fields(t) -> None:
-        t.stream_table._lines = ['a\tb', '1\t2', '']
+        t.stream_table._lines = ['a\tb', '', '1\t2', '\t', '']
 
         ret = t.stream_table._fields
 
-        t.assertEqual(ret, [['1', '2'], ['']])
+        t.assertEqual(ret, {3: ['1', '2'], 4: ['', '']})
+
+    @patch(f'{SRC}.StreamRow', autospec=True)
+    def test__unchecked_rows(t, stream_row: Mock) -> None:
+        stream_row.side_effect = [sentinel.first, sentinel.second]
+        t.stream_table._names = ['path', 'x', 'path']
+        t.stream_table._fields = {
+            2: ['a', 'b', 'c'],
+            4: ['d', 'e', 'f', 'g'],
+        }
+
+        ret = t.stream_table._unchecked_rows
+
+        t.assertEqual(ret, {2: sentinel.first, 4: sentinel.second})
+        t.assertEqual(
+            stream_row.mock_calls,
+            [call({'path': 'c', 'x': 'b'}), call({'path': 'f', 'x': 'e'})],
+        )
 
 
 class StreamRowDisagreementsTests(TestCase):

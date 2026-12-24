@@ -1,0 +1,1 @@
+Streams: a row below a header without a column stops the plan.
