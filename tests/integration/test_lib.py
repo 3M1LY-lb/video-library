@@ -9270,6 +9270,61 @@ class CheckPlanTests(TestCase):
                 heads = [line.partition(';')[0] for line in ret]
                 t.assertEqual(heads, expected)
 
+    def test_library_stems(t) -> None:
+        first = 'shows/x/x.s01e01.mkv'
+        film = 'movies/f.2001/f.2001'
+        for name, library, new, expected in (
+            ('passes the subtitle of a library video in a library of 2 widths',
+             [first, 'shows/x/x.s01e002.mkv'], ['shows/x/x.s01e01.en.srt'],
+             []),
+            ('refuses a subtitle without a video',
+             [first], ['shows/x/x.s01e02.en.srt'],
+             ['not a subtitle name: shows/x/x.s01e02.en.srt']),
+            ('refuses the stem of a library video',
+             [first], ['shows/x/x.s01e01.mp4'],
+             [('stem x.s01e01 names 2 videos in shows/x: x.s01e01.mkv, '
+               'x.s01e01.mp4')]),
+            ('counts a file from after the run 1 time', [first], [first], []),
+            ('refuses a stem that starts the new stem',
+             ['shows/x/x.s01e10.mkv'], ['shows/x/x.s01e100.mkv'],
+             [('episode numbers of 2 and 3 digits in shows/x: '
+               'x.s01e10.mkv, x.s01e100.mkv'),
+              'stem x.s01e10 is a prefix of x.s01e100 in shows/x']),
+            ('passes 2 library videos of 1 stem',
+             [first, 'shows/x/x.s01e01.mp4'], ['shows/x/x.s01e02.mkv'], []),
+            ('refuses a stack with a library video',
+             [f'{film}.ca.mkv'], [f'{film}.da.mkv'],
+             [('Kodi stacks f.2001.ca.mkv and f.2001.da.mkv in '
+               'movies/f.2001')]),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = t.library_problems(library, [], new)
+
+                # The way out after the names has its own test.
+                heads = [line.partition(';')[0] for line in ret]
+                t.assertEqual(heads, expected)
+
+    def test_library_film_of_a_collection(t) -> None:
+        folder = 'movies/c/010.0.f.2001'
+        t.listing.write_text('')
+        t.plan.write_text(f'create\t\t{folder}/INFO.yaml\t\n')
+        table = t.plan.with_name('library.tsv')
+        table.write_text(listing_of([f'{folder}/f.2001.mkv']))
+        library = import_listing(table, t.plan.with_name('library.json'))
+
+        ret = check_plan(t.listing, t.plan, library=library).problems
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    f'no video in the film folder: {folder}; move a video of '
+                    'the film that fits the folder name into the folder, or '
+                    'remove the folder'
+                )
+            ],
+        )
+
     def library_problems(
         t, library: list[str] | None, kept: list[str], new: list[str]
     ) -> list[str]:

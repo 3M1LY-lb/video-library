@@ -156,6 +156,7 @@ class PlanCheckTests(TestCase):
                 rows[1] = Row('move', 'S/Show.S01E01.srt', subtitle, '')
                 t.plan_check._rows = rows
                 t.plan_check.__dict__.pop('_video_stems', None)
+                t.plan_check.__dict__.pop('_present_stems', None)
 
                 ret = t.plan_check.problems
 
@@ -175,6 +176,7 @@ class PlanCheckTests(TestCase):
                 rows[6] = Row('move', 'F/Release Notes.nfo', path, '')
                 t.plan_check._rows = rows
                 t.plan_check.__dict__.pop('_video_stems', None)
+                t.plan_check.__dict__.pop('_present_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
 
                 ret = t.plan_check.problems
@@ -187,6 +189,7 @@ class PlanCheckTests(TestCase):
             rows[1] = Row('move', 'S/Show.S01E01.srt', subtitle, '')
             t.plan_check._rows = rows
             t.plan_check.__dict__.pop('_video_stems', None)
+            t.plan_check.__dict__.pop('_present_stems', None)
             t.plan_check.__dict__.pop('_emptied_folders', None)
 
             ret = t.plan_check.problems
@@ -200,6 +203,7 @@ class PlanCheckTests(TestCase):
             rows[6] = Row('move', 'F/Release Notes.nfo', f'{stem}.ja.mp4', '')
             t.plan_check._rows = rows
             t.plan_check.__dict__.pop('_video_stems', None)
+            t.plan_check.__dict__.pop('_present_stems', None)
             t.plan_check.__dict__.pop('_emptied_folders', None)
 
             ret = t.plan_check.problems
@@ -218,6 +222,7 @@ class PlanCheckTests(TestCase):
             rows[3] = Row('move', 'S/Clip 1.mkv', f'{stem}.ja.pilot.mkv', '')
             t.plan_check._rows = rows
             t.plan_check.__dict__.pop('_video_stems', None)
+            t.plan_check.__dict__.pop('_present_stems', None)
             t.plan_check.__dict__.pop('_emptied_folders', None)
 
             ret = t.plan_check.problems
@@ -240,6 +245,7 @@ class PlanCheckTests(TestCase):
                 )
                 t.plan_check._rows = rows
                 t.plan_check.__dict__.pop('_video_stems', None)
+                t.plan_check.__dict__.pop('_present_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
 
                 ret = t.plan_check.problems
@@ -556,6 +562,7 @@ class PlanCheckTests(TestCase):
                     rows[index] = row
                 t.plan_check._rows = rows
                 t.plan_check.__dict__.pop('_video_stems', None)
+                t.plan_check.__dict__.pop('_present_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
 
                 ret = t.plan_check.problems
@@ -607,6 +614,7 @@ class PlanCheckTests(TestCase):
                     rows[index] = Row('move', rows[index].old, new, '')
                 t.plan_check._rows = rows
                 t.plan_check.__dict__.pop('_video_stems', None)
+                t.plan_check.__dict__.pop('_present_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
 
                 ret = t.plan_check.problems
@@ -1242,6 +1250,29 @@ class PlanCheckTests(TestCase):
             {'folder': ['first', 'second.title', 'kept'], 'other': ['third']},
         )
 
+    def test__present_stems(t) -> None:
+        t.plan_check._rows = [
+            Row('move', 'first.mkv', 'folder/first.mkv', ''),
+            Row('move', 'second.mp4', 'folder/second.title.mp4', ''),
+            Row('move', 'first.srt', 'folder/first.en.srt', ''),
+            Row('move', 'third.mkv', 'other/third.mkv', ''),
+            Row('remove', 'removed.mkv', '_removed/removed.mkv', ''),
+            Row('keep', 'folder/kept.mkv', 'folder/kept.mkv', ''),
+        ]
+        t.plan_check._standing = Mock(
+            spec=['paths'], paths=['other/fourth.mkv', 'other/fourth.srt']
+        )
+
+        ret = t.plan_check._present_stems
+
+        t.assertEqual(
+            ret,
+            {
+                'folder': ['first', 'second.title', 'kept'],
+                'other': ['third', 'fourth'],
+            },
+        )
+
     @patch(f'{SRC}._labelled_beside_plain', autospec=True)
     @patch.object(PlanCheck, '_listed_collections', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_new_stems', new_callable=PropertyMock)
@@ -1265,7 +1296,7 @@ class PlanCheckTests(TestCase):
             with t.subTest('accepts a pair in extras', folder=folder):
                 stems = {folder: ['x.trailer', 'x.trailer.2']}
                 new_stems.return_value = stems
-                t.plan_check._video_stems = stems
+                t.plan_check._present_stems = stems
 
                 ret = t.plan_check._prefix_problems
 
@@ -1283,7 +1314,7 @@ class PlanCheckTests(TestCase):
                 labelled_beside_plain.reset_mock()
                 stems = {folder: ['x.trailer', 'x.trailer.2']}
                 new_stems.return_value = stems
-                t.plan_check._video_stems = stems
+                t.plan_check._present_stems = stems
 
                 ret = t.plan_check._prefix_problems
 
@@ -1408,12 +1439,13 @@ class PlanCheckTests(TestCase):
             Row('remove', 'b.mkv', '_removed/b.mkv', ''),
             Row('keep', 'folder/c.mkv', 'folder/c.mkv', ''),
         ]
+        t.plan_check._standing = Mock(spec=['paths'], paths=['folder/d.mkv'])
 
         ret = t.plan_check._video_names
 
         t.assertIs(ret, names_by_folder.return_value)
         names_by_folder.assert_called_once_with(
-            ['folder/a.mkv', 'folder/c.mkv']
+            ['folder/a.mkv', 'folder/c.mkv', 'folder/d.mkv']
         )
 
     @patch.object(PlanCheck, '_collection_movies', new_callable=PropertyMock)
@@ -1565,7 +1597,7 @@ class PlanCheckTests(TestCase):
             'film.2001.en.smi',
         ):
             with t.subTest('accepts a name of the convention', name=name):
-                t.plan_check._video_stems = stems
+                t.plan_check._present_stems = stems
                 t.plan_check._rows = [
                     Row('move', 'F/Film.srt', f'movies/film.2001/{name}', ''),
                 ]
@@ -1593,7 +1625,7 @@ class PlanCheckTests(TestCase):
             'other.en.smi',
         ):
             with t.subTest('refuses a name off the convention', name=name):
-                t.plan_check._video_stems = stems
+                t.plan_check._present_stems = stems
                 t.plan_check._rows = [
                     Row('move', 'F/Film.srt', f'movies/film.2001/{name}', ''),
                 ]
@@ -1613,7 +1645,7 @@ class PlanCheckTests(TestCase):
             ('.es.latam.2.forced', '.es.latam.forced'),
         ):
             with t.subTest('refuses a number beside a label', tags=tags):
-                t.plan_check._video_stems = stems
+                t.plan_check._present_stems = stems
                 t.plan_check._rows = [
                     Row('move', 'F/Film.srt',
                         f'movies/film.2001/film.2001{tags}.srt', ''),
@@ -1633,7 +1665,7 @@ class PlanCheckTests(TestCase):
                 )
 
         with t.subTest('accepts a number beside a label in a held-back row'):
-            t.plan_check._video_stems = stems
+            t.plan_check._present_stems = stems
             t.plan_check._rows = [
                 Row('move', 'F/Film.srt',
                     'movies/film.2001/film.2001.en.2.sdh.srt', 'case'),
@@ -1644,7 +1676,7 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('accepts a number after a longer video stem'):
-            t.plan_check._video_stems = {
+            t.plan_check._present_stems = {
                 'movies/film.2001': ['film.2001', 'film.2001.es.latam'],
             }
             t.plan_check._rows = [
@@ -1657,7 +1689,7 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('refuses a subtitle without a video in its folder'):
-            t.plan_check._video_stems = stems
+            t.plan_check._present_stems = stems
             t.plan_check._rows = [
                 Row('move', 'F/Film.srt',
                     'movies/other.2002/film.2001.en.srt', ''),
@@ -1671,7 +1703,7 @@ class PlanCheckTests(TestCase):
             )
 
         with t.subTest('reads the stem of each video in its folder'):
-            t.plan_check._video_stems = {
+            t.plan_check._present_stems = {
                 'shows/show': ['show.s01e01', 'show.s01e02'],
             }
             t.plan_check._rows = [
@@ -1683,7 +1715,7 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('leaves out a file that is not a subtitle'):
-            t.plan_check._video_stems = stems
+            t.plan_check._present_stems = stems
             t.plan_check._rows = [
                 Row('move', 'F/Poster.jpg',
                     'movies/film.2001/film.2001-poster.jpg', ''),
@@ -1694,7 +1726,7 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('leaves out a subtitle under _removed'):
-            t.plan_check._video_stems = stems
+            t.plan_check._present_stems = stems
             t.plan_check._rows = [
                 Row('remove', 'F/Film.srt', '_removed/F/Film.srt', ''),
             ]
@@ -2667,7 +2699,6 @@ class PlanCheckTests(TestCase):
                 '',
             ),
         ]
-
         t.plan_check._standing = Mock(
             spec=['paths'], paths=['shows/show.one/show.one.s01e05.mkv']
         )
