@@ -9,6 +9,7 @@ journal outside the drive records each step before and after it runs.
 import os
 from collections.abc import Iterator
 from functools import cached_property
+from os.path import realpath
 from pathlib import Path
 from tempfile import mkstemp
 
@@ -393,7 +394,8 @@ class DriveRun:
         """Each reason that the journal cannot serve a run."""
         failures = []
         journal = self._journal.path
-        if journal.resolve().is_relative_to(self._root.resolve()):
+        # On Python 3.12, Path.resolve raises RuntimeError at a link loop.
+        if Path(realpath(journal)).is_relative_to(self._root.resolve()):
             failures.append(f'journal lies on the drive: {journal}')
         failures.extend(
             f'journal line {entry.number} matches no row of the plan: '
