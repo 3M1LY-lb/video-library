@@ -89,6 +89,26 @@ class InspectStreamsCommandTests(TestCase):
             t.command, capture_output=True, text=True, check=False
         )
 
+    def plan(t) -> subprocess.CompletedProcess[str]:
+        """Run `plan` with the table, for the videos `film` and `other`."""
+        (t.folder / 'texts').mkdir()
+        (t.folder / 'damage.tsv').write_text('')
+        (t.folder / 'crc32.tsv').write_text(
+            'path\tsize\texpected\tactual\tresult\n'
+        )
+        (t.folder / 'catalog.toml').write_text(
+            "[[rule]]\nmatch = '^in/film'\nmovie = 'film.one.2001'\n"
+            "[[rule]]\nmatch = '^in/other'\nmovie = 'film.two.2001'\n"
+        )
+        return run(
+            'plan', '--batch', str(t.batch), '--streams', str(t.out),
+            '--damage', str(t.folder / 'damage.tsv'),
+            '--crc32', str(t.folder / 'crc32.tsv'),
+            '--texts', str(t.folder / 'texts'),
+            '--catalog', str(t.folder / 'catalog.toml'),
+            '--verified-on', '2001-02-03', '--out', str(t.folder / 'plan'),
+        )  # fmt: skip
+
     def test_writes_the_table_that_plan_reads(t) -> None:
         t.write(film='video', other='empty')
 
@@ -109,23 +129,9 @@ class InspectStreamsCommandTests(TestCase):
                 '',
             ),
         )
-        (t.folder / 'texts').mkdir()
-        (t.folder / 'damage.tsv').write_text('')
-        (t.folder / 'crc32.tsv').write_text(
-            'path\tsize\texpected\tactual\tresult\n'
-        )
-        (t.folder / 'catalog.toml').write_text(
-            "[[rule]]\nmatch = '^in/film'\nmovie = 'film.one.2001'\n"
-            "[[rule]]\nmatch = '^in/other'\nmovie = 'film.two.2001'\n"
-        )
-        planned = run(
-            'plan', '--batch', str(t.batch), '--streams', str(t.out),
-            '--damage', str(t.folder / 'damage.tsv'),
-            '--crc32', str(t.folder / 'crc32.tsv'),
-            '--texts', str(t.folder / 'texts'),
-            '--catalog', str(t.folder / 'catalog.toml'),
-            '--verified-on', '2001-02-03', '--out', str(t.folder / 'plan'),
-        )  # fmt: skip
+
+        planned = t.plan()
+
         t.assertEqual(planned.returncode, 0, planned.stdout + planned.stderr)
         info = t.folder / 'plan/preview/movies/film.one.2001/INFO.yaml'
         t.assertIn('HEVC 10-bit', info.read_text())
@@ -152,7 +158,8 @@ class InspectStreamsCommandTests(TestCase):
                     'rows: 1',
                     (
                         'inspect stopped: 1 video without a row; run the '
-                        'same command again to read it.'
+                        'same command again to read it; if a read fails '
+                        'again, play that video; plan runs without its row.'
                     ),
                 ],
             )
@@ -171,6 +178,21 @@ class InspectStreamsCommandTests(TestCase):
                     'rows: 2',
                 ],
             )
+
+    def test_plan_runs_without_the_row_of_a_damaged_video(t) -> None:
+        t.write(film='video', other='bad')
+        t.answer(b'bad')
+        for label in ('the first run', 'the same command again'):
+            with t.subTest(label):
+                ret = t.streams()
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertRegex(ret.stdout, '; plan runs without its row.\n$')
+        with t.subTest('plan with the table of the last run'):
+            ret = t.plan()
+
+            t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+            t.assertIn('INFO.yaml entry without a value for 1 ', ret.stdout)
 
     def test_goes_on_after_3_videos_that_end_the_reader(t) -> None:
         t.write(a='bad', b='bad', c='bad', d='video', e='video')

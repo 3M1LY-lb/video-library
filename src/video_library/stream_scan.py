@@ -84,6 +84,7 @@ class StreamScan:
         self._program = program
         self._say = say
         self._outdated = False
+        self._of_video = False
 
     def run(self) -> None:
         """Read each video in scope without a row, and write the table.
@@ -322,14 +323,19 @@ class _FailuresInARow(ValueError):
 class _FailedRead(Exception):
     """A video without a row. The message is the cause. `outdated`: only
     a new save file ends the failure. `of_drive`: a fault of the whole drive
-    can give it."""
+    can give it. `of_video`: a damaged video can give it at each read."""
 
     def __init__(
-        self, cause: str, outdated: bool = False, of_drive: bool = False
+        self,
+        cause: str,
+        outdated: bool = False,
+        of_drive: bool = False,
+        of_video: bool = False,
     ) -> None:
         super().__init__(cause)
         self.outdated = outdated
         self.of_drive = of_drive
+        self.of_video = of_video
 
 
 class _VideoRow(NamedTuple):

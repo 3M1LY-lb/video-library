@@ -455,7 +455,8 @@ class StopTests(TestCase):
             t.assertEqual(
                 ret,
                 '3 videos without a row; run the same command again to read '
-                'them.',
+                'them; if a read fails again, play that video; plan runs '
+                'without its row.',
             )
             t.assertEqual(list(t.drive.rows()), paths[3:])
             t.assertEqual(t.drive.tests, 1)

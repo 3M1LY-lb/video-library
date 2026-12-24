@@ -266,18 +266,26 @@ class StreamScanTests(TestCase):
     def test__missing_stop(t) -> None:
         t.stream_scan._videos = [listed('a.mkv')]
         t.stream_scan._rows = {}
-        for outdated, way_out in (
-            (False, 'run the same command again to read it.'),
+        new_scan = (
+            'run inspect scan to a new save file, then this command with that '
+            'file.'
+        )
+        for outdated, of_video, way_out in (
+            (False, False, 'run the same command again to read it.'),
+            (True, False, new_scan),
+            (True, True, new_scan),
             (
+                False,
                 True,
                 (
-                    'run inspect scan to a new save file, then this command '
-                    'with that file.'
+                    'run the same command again to read it; if a read fails '
+                    'again, play that video; plan runs without its row.'
                 ),
             ),
         ):
-            with t.subTest(outdated=outdated):
+            with t.subTest(outdated=outdated, of_video=of_video):
                 t.stream_scan._outdated = outdated
+                t.stream_scan._of_video = of_video
                 ret = t.stream_scan._missing_stop
                 t.assertEqual(ret, f'1 video without a row; {way_out}')
 
@@ -419,6 +427,7 @@ class StreamScanTests(TestCase):
             t.assertIs(ret, row_of.side_effect)
             t.assertEqual(t.lines, ['failed: missing: a\\x1b.mkv'])
             t.assertIs(t.stream_scan._outdated, True)
+            t.assertIs(t.stream_scan._of_video, False)
             t.assertEqual(t.stream_scan._rows, {})
             row_of.assert_called_once_with(
                 video, sentinel.reader, sentinel.root
@@ -441,6 +450,16 @@ class StreamScanTests(TestCase):
 
                 t.assertEqual(t.lines, lines)
                 t.assertEqual(t.stream_scan._rows, {video.path: found})
+        with t.subTest('holds that a damaged video can be the cause'):
+            for damaged in (True, False):
+                row_of.side_effect = stream_scan._FailedRead(
+                    'an error', of_video=damaged
+                )
+                t.stream_scan._read_video(
+                    video, sentinel.reader, sentinel.root
+                )
+
+            t.assertIs(t.stream_scan._of_video, True)
         with t.subTest('cuts a long path'):
             t.lines.clear()
             row_of.side_effect = stream_scan._FailedRead('missing')
@@ -555,6 +574,7 @@ class RowOfTests(TestCase):
                     caught.exception.of_drive,
                     cause in ('missing', 'I/O error', Cause.NO_ANSWER),
                 )
+                t.assertIs(caught.exception.of_video, label == 'a failed read')
 
 
 class StateOfTests(TestCase):
