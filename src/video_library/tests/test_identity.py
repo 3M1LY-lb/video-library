@@ -709,7 +709,7 @@ class IdentityTests(TestCase):
         ),
     )
     @patch(f'{SRC}.ShowFolder', autospec=True)
-    def test__show_folders(t, show_folder: Mock, folder_name: Mock) -> None:
+    def test__title_folders(t, show_folder: Mock, folder_name: Mock) -> None:
         entry = Mock(spec=identity.Entry)
         for label, kind, found, expected in (
             ('is empty for a film', FILM, entry, {}),
@@ -740,12 +740,12 @@ class IdentityTests(TestCase):
                 ]
                 t.identity._show_names = {'s1', 'title-1999'}
 
-                ret = t.identity._show_folders
+                ret = t.identity._title_folders
 
                 t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.FolderName', autospec=True)
-    def test__show_folders_of_a_year(t, folder_name: Mock) -> None:
+    def test__show_folders(t, folder_name: Mock) -> None:
         years = {'s1': None, 's1.2001': 2001, 's1.2011': 2011, 's2.2011': 2011}
         folder_name.side_effect = lambda name: Mock(
             spec=['year'], year=years[name]

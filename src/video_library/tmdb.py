@@ -405,7 +405,11 @@ class Cache:
         ValueError
             The folder of `kind` is a symbolic link.
         """
-        raise NotImplementedError
+        return [
+            entry
+            for entry in self._entries(kind)
+                if slug(name) in entry.names and not self._expired(entry)
+        ]  # fmt: skip
 
     def pin(
         self, kind: str, name: str, ident: int, replace: bool
@@ -1096,7 +1100,8 @@ def pin_command(
     `tv` or `film`, and the TMDb id `ident`; without an id, `<id>` stands for
     the id to give. `replace` adds the flag that a held pin of the name
     needs."""
-    return f'lookup pin --kind {kind} --name {slug(name)} --id {ident}'
+    flag = ' --replace' if replace else ''
+    return f'lookup pin --kind {kind} --name {slug(name)}{flag} --id {ident}'
 
 
 class Miss(ValueError):

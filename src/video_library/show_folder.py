@@ -1,12 +1,13 @@
 """The show of a show folder, as the TMDb cache finds it by the name of the
 folder."""
 
-from collections.abc import Iterator
-from functools import cached_property
+from collections.abc import Callable, Iterator
+from functools import cached_property, partial
 
 from .folder_name import FolderName
+from .held_title import held_by_year, held_id
 from .show_title import ShowTitle
-from .tmdb import Absent, Cache, Entry, Expired, Miss, pin_command
+from .tmdb import Absent, Cache, Entry, Expired, Miss, OtherYear, pin_command
 
 # 1 reading of a name: its words, and its year or None.
 Name = tuple[str, int | None]
@@ -33,7 +34,9 @@ class ShowFolder:
     def _ids(self) -> dict[str, int]:
         """The `_show_ids` of the folder name."""
         return _show_ids(
-            self._cache, [(self._folder_name.words, self._folder_name.year)]
+            self._cache,
+            [(self._folder_name.words, self._folder_name.year)],
+            partial(held_id, self._cache),
         )
 
     @cached_property
@@ -46,54 +49,57 @@ class ShowFolder:
         """The year word of the name, or None."""
         return self._folder_name.year
 
-    def holds(self, entry: Entry, arrival_year: int | None) -> bool | None:
+    def holds(self, entry: Entry) -> bool | None:
         """Return whether the folder holds the show of `entry`.
 
         Parameters
         ----------
         entry
             The cache entry of the show.
-        arrival_year
-            The year of the arrival name, or None. It stands for the year of
-            an entry without one.
 
         Returns
         -------
         bool | None
-            Whether the cache finds the show for the name, and no other
-            year. Where the cache finds no single show, the year decides.
-            None stands for a folder that can hold another show.
+            Whether the cache finds the show for the name. Where the cache
+            finds no single show, the year decides. None stands for a folder
+            that can hold another show.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
         """
-        show_year = entry.year or arrival_year
-        same = self._same_year(entry, show_year)
+        same = self._same_year(entry)
         try:
-            ident = self.id
+            return self.id == entry.id
         except Miss as miss:
             # Several candidates of 1 year: the year tells none of them.
             return None if same and len(miss.lines) > 1 else same
+        except OtherYear:
+            if not self._has_title(entry):
+                return None
+            return held_by_year(
+                self._cache,
+                'tv',
+                self._folder_name.words,
+                self.year,
+                entry,
+            )
         except ValueError:
-            # Also a pin of the name to a show of another year.
             return same
-        if ident != entry.id:
-            return False
-        # A year in the cache already decided which show the cache finds.
-        if entry.year is not None or show_year is None:
-            return True
-        if self.year in (None, show_year):
-            return True
-        return same
 
-    def _same_year(self, entry: Entry, show_year: int | None) -> bool | None:
-        """Return whether the year word of the name is the year `show_year`
-        of the show of `entry`. None stands for a year that is not known,
-        and for words that are no title of the show: the year word can then
-        be the last word of the title."""
-        if self._folder_name.words not in entry.names or None in (
-            self.year,
-            show_year,
-        ):
+    def _same_year(self, entry: Entry) -> bool | None:
+        """Return whether the year word of the name is the year of the show
+        of `entry`. None stands for a year that is not known, and for words
+        that are no title of the show: the year word can then be the last
+        word of the title."""
+        if not self._has_title(entry) or None in (self.year, entry.year):
             return None
-        return self.year == show_year
+        return self.year == entry.year
+
+    def _has_title(self, entry: Entry) -> bool:
+        """Return whether the words of the name are a title of `entry`."""
+        return self._folder_name.words in entry.names
 
     def library_name(self, entry: Entry, others: list[str]) -> str:
         """Return the name that the library gives the folder.
@@ -154,7 +160,7 @@ def show_id(cache: Cache, names: list[Name]) -> int:
     ValueError
         The cache holds a fault, or a pin of another year than the name.
     """
-    return _only_id(cache, _show_ids(cache, names))
+    return _only_id(cache, _show_ids(cache, names, cache.find))
 
 
 def _only_id(cache: Cache, ids: dict[str, int]) -> int:
@@ -167,15 +173,19 @@ def _only_id(cache: Cache, ids: dict[str, int]) -> int:
     return next(iter(ids.values()))
 
 
-def _show_ids(cache: Cache, names: list[Name]) -> dict[str, int]:
-    """Return the id of each show that a reading of `names` finds, by the
-    name that a pin of the first such reading takes. Raises as `show_id`
-    does, but not for 2 readings with 2 shows."""
+def _show_ids(
+    cache: Cache,
+    names: list[Name],
+    find: Callable[[str, str, int | None], int],
+) -> dict[str, int]:
+    """Return the id of each show that `find` gives for a reading of
+    `names`, by the name that a pin of the first such reading takes.
+    Raises as `show_id` does, but not for 2 readings with 2 shows."""
     ids: dict[str, int] = {}
     misses: list[Miss] = []
     for name, year in _readings(cache, names):
         try:
-            ident = cache.find('tv', name, year)
+            ident = find('tv', name, year)
         except Absent as miss:
             misses.append(miss)
         except Miss as miss:

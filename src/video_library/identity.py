@@ -511,6 +511,30 @@ class Identity:
 
     @cached_property
     def _show_folders(self) -> dict[str, bool | None]:
+        """The `_title_folders`, where the year of the arrival name chooses
+        between 2 folders of a show without a year in the cache: beside a
+        folder of that year, a folder of another year holds another show."""
+        if self._year not in self._undated_years:
+            return self._title_folders
+        return {
+            name: holds and FolderName(name).year in (None, self._year)
+            for name, holds in self._title_folders.items()
+        }
+
+    @cached_property
+    def _undated_years(self) -> set[int]:
+        """The year word of each folder of the show of a cache entry without
+        a year; none for an entry with a year."""
+        return {
+            year
+            for name, holds in self._title_folders.items()
+                if holds and self._answer.entry.year is None
+            for year in [FolderName(name).year]
+                if year is not None
+        }  # fmt: skip
+
+    @cached_property
+    def _title_folders(self) -> dict[str, bool | None]:
         """The name of each folder directly in `shows/` that has a name of
         the show of the cache entry, with or without its year word, and
         whether it holds that show, as `ShowFolder.holds` gives it; empty
@@ -518,9 +542,7 @@ class Identity:
         if self._kind.key != 'show' or self._answer.entry is None:
             return {}
         return {
-            name: ShowFolder(name, self._cache).holds(
-                self._answer.entry, self._year
-            )
+            name: ShowFolder(name, self._cache).holds(self._answer.entry)
             for name in self._library_shows
                 if self._show_names & {slug(name), FolderName(name).words}
         }  # fmt: skip
@@ -539,11 +561,6 @@ class Identity:
         slug of each title, and the name of each pin."""
         pins = self._cache.pin_names('tv', self._answer.entry.id)
         return self._answer.entry.names.union(pins)
-
-    @cached_property
-    def _show_year(self) -> int | None:
-        """The year of the show: of the cache entry, or else of the name."""
-        return self._answer.entry.year or self._year
 
     @cached_property
     def _table(self) -> str:
@@ -1051,14 +1068,15 @@ class Identity:
         words = FolderName(name).words
         if words not in self._answer.entry.names:
             words = slug(name)
-        if not question:
-            return (
-                'question: the cache does not tell the show of a folder of '
-                f'this name: {pin_command(words, self._answer.entry.id)} '
-                'for this show (for another show, its id), then '
-                f'--id {self._answer.entry.id}'
-            )
-        return question
+        if question:
+            return question
+        ident = self._answer.entry.id
+        pinned = self._cache.is_pinned('tv', words)
+        return (
+            'question: the cache does not tell the show of a folder of this '
+            f'name: {pin_command(words, ident, replace=pinned)} for this show '
+            f'(for another show, its id), then --id {ident}'
+        )
 
     def _other_name_question(self, name: str) -> str:
         """Return the text of the question of the folder `name` that holds
@@ -1089,10 +1107,10 @@ class Identity:
     @cached_property
     def _year_tells(self) -> bool:
         """Whether a year in the arrival name tells the folders of the show
-        apart: no year of the show is known, and each folder has a year word
-        of its own."""
+        apart: the cache holds no year of the show, and each folder has a
+        year word of its own."""
         return (
-            self._show_year is None
+            self._answer.entry.year is None
             and None not in self._own_years
             and len({*self._own_years}) == len(self._own_years)
         )

@@ -1,7 +1,7 @@
 """The TMDb title that a held folder can hold, by the title and the year of
 its name. A year decides only between 2 entries of 1 title."""
 
-from .tmdb import Cache, Entry
+from .tmdb import Cache, Entry, Expired, Miss
 
 
 def held_id(cache: Cache, kind: str, name: str, year: int | None) -> int:
@@ -34,15 +34,17 @@ def held_id(cache: Cache, kind: str, name: str, year: int | None) -> int:
     ValueError
         The cache holds a fault, or a pin of another year than `year`.
     """
-    raise NotImplementedError
-
-
-def held_entries(
-    cache: Cache, kind: str, name: str, year: int | None
-) -> list[Entry]:
-    """Return each entry whose title a held folder can hold, pins aside.
-    Takes the parameters of `held_id`, and raises as `Cache.named` does."""
-    raise NotImplementedError
+    try:
+        return cache.find(kind, name, year)
+    except Expired:
+        raise
+    except Miss as miss:
+        entries = held_entries(cache, kind, name, year)
+        if len(miss.lines) > 1 or not entries:
+            raise
+    if len(entries) > 1:
+        raise Miss(*(entry.candidate for entry in entries))
+    return entries[0].id
 
 
 def held_by_year(
@@ -52,4 +54,23 @@ def held_by_year(
     title of `entry`: the pin settles only what the years leave open. None
     stands for 2 or more entries that fit. Takes the parameters of `held_id`,
     and raises as `Cache.named` does."""
-    raise NotImplementedError
+    ids = [held.id for held in held_entries(cache, kind, name, year)]
+    if entry.id not in ids:
+        return False
+    return True if len(ids) == 1 else None
+
+
+def held_entries(
+    cache: Cache, kind: str, name: str, year: int | None
+) -> list[Entry]:
+    """Return each entry whose title a held folder can hold, pins aside.
+    Takes the parameters of `held_id`, and raises as `Cache.named` does."""
+    return _of_year(cache.named(kind, name), year)
+
+
+def _of_year(entries: list[Entry], year: int | None) -> list[Entry]:
+    """Return the entries of 1 title that a folder of the year `year` can
+    hold: a side without a year fits each year, but an entry that states
+    `year` goes before an entry without a year."""
+    stated = [entry for entry in entries if year in (None, entry.year)]
+    return stated or [entry for entry in entries if entry.year is None]
