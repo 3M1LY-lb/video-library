@@ -60,6 +60,24 @@ def joined(text: str) -> str:
     return slug(text).replace('.', '')
 
 
+def without_article(text: str) -> str:
+    """Return the words of `text` without its English article.
+
+    Parameters
+    ----------
+    text
+        Free text, such as a title.
+
+    Returns
+    -------
+    str
+        The `joined` form of `text` without the word `the`, `a`, or `an` at
+        its start, or else without `the` at its end, as in `film.x.the`. A
+        last `a` or `an` stays, as in `plan.a`. A text of 1 word keeps it.
+    """
+    raise NotImplementedError
+
+
 def _breaks(char: str) -> bool:
     """Return whether `char` is a symbol, or a dash other than `-`."""
     return _is_symbol(char) or (category(char) == 'Pd' and char != '-')

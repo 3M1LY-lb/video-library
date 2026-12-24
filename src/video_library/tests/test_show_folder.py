@@ -82,6 +82,29 @@ class ShowFolderTests(TestCase):
             )
 
     @patch(f'{SRC}.ShowFolder.id', new_callable=PropertyMock)
+    def test_differs_by_article(t, found: PropertyMock) -> None:
+        entry = Mock(spec=show_folder.Entry, names={'s1'}, year=1999)
+        t.show_folder._folder_name = Mock(spec=show_folder.FolderName)
+        differs = t.show_folder._folder_name.differs_by_article
+        miss = show_folder.Miss('miss: tv s1')
+        clash = show_folder.OtherYear('pin of another year')
+        for label, near, ident, expected in (
+            ('asks about a name of no entry', True, miss, True),
+            ('asks at a pin of another year', True, clash, True),
+            ('knows the show of the folder', True, [1002], False),
+            ('tells another title', False, miss, False),
+        ):
+            with t.subTest(label):
+                differs.return_value = near
+                found.side_effect = ident
+
+                ret = t.show_folder.differs_by_article(entry)
+
+                t.assertIs(ret, expected)
+
+        differs.assert_called_with({'s1'}, 1999)
+
+    @patch(f'{SRC}.ShowFolder.id', new_callable=PropertyMock)
     def test_has_unknown_year(t, found: PropertyMock) -> None:
         entry = Mock(spec=show_folder.Entry, joined_names={'s1'})
         miss = show_folder.Miss('miss: tv s1')

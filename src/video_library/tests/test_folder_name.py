@@ -65,6 +65,29 @@ class FolderNameTests(TestCase):
         )
         clean_title.assert_called_once_with('Show X (2001)')
 
+    @patch(f'{SRC}.without_article', autospec=True)
+    @patch(f'{SRC}.clean_title', autospec=True)
+    def test_differs_by_article(
+        t, clean_title: Mock, without_article: Mock
+    ) -> None:
+        without_article.side_effect = lambda text: text.removeprefix('the.')
+        for label, name, read, title, year, expected in (
+            ('drops the article', 'x.2001', ('X', '2001'), 'the.x', 2001, True),
+            ('tells another year', 'x.2001', ('X', '2001'), 'the.x', 2011, False),
+            ('fits a title without a year', 'x.2001', ('X', '2001'), 'the.x', None, True),
+            ('fits a name without a year', 'x', ('X', ''), 'the.x', 2001, True),
+            ('reads the year word as a word', 'x.2049', ('X', '2049'), 'the.x.2049', 2001, True),
+            ('reads a name with a suffix', 'x.2001.1080p', ('x', '2001'), 'the.x', 2001, True),
+            ('tells another title', 'y.2001', ('Y', '2001'), 'the.x', 2001, False),
+        ):  # fmt: skip
+            with t.subTest(label):
+                clean_title.return_value = read
+                folder_name = FolderName(name)
+
+                ret = folder_name.differs_by_article({title}, year)
+
+                t.assertIs(ret, expected)
+
     def test_order(t) -> None:
         for text, expected in (
             ('010.0.film.one.2001', '010.0'),

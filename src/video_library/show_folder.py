@@ -102,6 +102,30 @@ class ShowFolder:
         """Return whether the words of the name are a title of `entry`."""
         return joined(self._folder_name.words) in entry.joined_names
 
+    def differs_by_article(self, entry: Entry) -> bool:
+        """Return whether only an English article tells the name from a
+        title of `entry`, and no other title of the cache fits the name.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the show.
+
+        Returns
+        -------
+        bool
+            Whether the 2 names are equal without the article, or with `the` at
+            the end, and no pin and no cache entry settles the folder.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        raise NotImplementedError
+
     def has_unknown_year(self, entry: Entry) -> bool:
         """Return whether the words of the name are a title of a show, and
         its year is one that no cache entry of that title fits.

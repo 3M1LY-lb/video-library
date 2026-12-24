@@ -94,6 +94,30 @@ class FilmFolder:
                 self._cache, 'movie', self.title, self.year, entry
             )
 
+    def differs_by_article(self, entry: Entry) -> bool:
+        """Return whether only an English article tells the name from a
+        title of `entry`, and no other title of the cache fits the name.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the film.
+
+        Returns
+        -------
+        bool
+            Whether the 2 names are equal without the article, or with `the` at
+            the end, and no pin and no cache entry settles the folder.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache holds a fault.
+        """
+        raise NotImplementedError
+
     def has_year_word(self, entry: Entry) -> bool:
         """Return whether the year word of the name is the last word of a
         title of the film, and no film fits the title and the year.

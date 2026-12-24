@@ -49,6 +49,26 @@ class FolderName:
         names = (self._slug, self.words, title, f'{title} {year}')
         return {joined(name) for name in names}
 
+    def differs_by_article(self, titles: set[str], year: int | None) -> bool:
+        """Return whether the name is 1 of `titles` after an English article
+        is dropped.
+
+        Parameters
+        ----------
+        titles
+            The slugs of the names of a cache entry.
+        year
+            The year of the entry, or None.
+
+        Returns
+        -------
+        bool
+            Whether a title that the name can hold is equal to a title of
+            `titles` in the form of `without_article`. 2 years that differ
+            tell 2 titles.
+        """
+        raise NotImplementedError
+
     @property
     def order(self) -> str | None:
         """The order tag that leads the slug, such as `010.0`, or None.

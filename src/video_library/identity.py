@@ -1209,6 +1209,18 @@ class Identity:
         ]  # fmt: skip
 
     @cached_property
+    def _article_questions(self) -> list[list[str]]:
+        """The question of each folder that only an English article tells
+        from the title; none where a folder holds the title."""
+        raise NotImplementedError
+
+    @cached_property
+    def _side_folders(self) -> dict[str, str]:
+        """The name of each show folder, or of each film folder without its
+        order tag, by its path."""
+        raise NotImplementedError
+
+    @cached_property
     def _rule_questions(self) -> list[list[str]]:
         """The question of a cache title without a name form, and of a rule
         that the catalog refuses."""

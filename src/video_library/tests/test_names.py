@@ -11,6 +11,7 @@ from video_library.names import (
     padded,
     slug,
     symbol_note,
+    without_article,
 )
 
 SRC = 'video_library.names'
@@ -25,6 +26,28 @@ class JoinedTests(TestCase):
 
         t.assertEqual(ret, 'wordword-x2')
         slug.assert_called_once_with('Word$Word-X 2')
+
+
+class WithoutArticleTests(TestCase):
+    """Unit tests for video_library.names.without_article."""
+
+    @patch(f'{SRC}.slug', autospec=True, side_effect=lambda text: text)
+    def test_article(t, slug: Mock) -> None:
+        for text, expected in (
+            ('the.film.x', 'filmx'),
+            ('a.film.x', 'filmx'),
+            ('an.film.x', 'filmx'),
+            ('film.x.the', 'filmx'),
+            ('film.x.a', 'filmxa'),
+            ('film.x.an', 'filmxan'),
+            ('film.x', 'filmx'),
+            ('theft.x', 'theftx'),
+            ('the', 'the'),
+        ):
+            with t.subTest(text):
+                ret = without_article(text)
+
+                t.assertEqual(ret, expected)
 
 
 class SlugTests(TestCase):

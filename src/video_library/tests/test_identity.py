@@ -432,9 +432,18 @@ class IdentityTests(TestCase):
 
             t.assertIsNone(ret)
 
-        with t.subTest('returns the rule that the catalog reads'):
+        with t.subTest('returns no rule with a question of an article'):
             vars(t.identity).pop('_ruled', None)
             t.identity._show_questions = []
+            t.identity._article_questions = [['question: a']]
+
+            ret = t.identity._ruled
+
+            t.assertIsNone(ret)
+
+        with t.subTest('returns the rule that the catalog reads'):
+            vars(t.identity).pop('_ruled', None)
+            t.identity._article_questions = []
             t.identity._name_form = 'f1.2001'
             t.identity._walk = identity._Walk([], [], '')
             t.identity._name_questions = []
@@ -969,6 +978,7 @@ class IdentityTests(TestCase):
     @patch(f'{SRC}.FilmFolder', autospec=True)
     @patch.object(identity.Identity, '_has_name', autospec=True)
     def test__film_folders(t, has_name: Mock, film_folder: Mock) -> None:
+        t.identity._kind = FILM
         entry = Mock(spec=identity.Entry)
         t.identity._answer = identity._Answer([], entry, '')
         has_name.side_effect = lambda _, name: name == 'f1'
@@ -1137,6 +1147,7 @@ class IdentityTests(TestCase):
             'namesake',
             'answer',
             'show',
+            'article',
             'rule',
             'path',
             'fit',
@@ -2208,6 +2219,82 @@ class IdentityTests(TestCase):
         ret = t.identity._unclear_shows
 
         t.assertEqual(ret, ['plain'])
+
+    @patch(f'{SRC}.ShowFolder', autospec=True)
+    @patch(f'{SRC}.FilmFolder', autospec=True)
+    def test__article_questions(
+        t, film_folder: Mock, show_folder: Mock
+    ) -> None:
+        for held in (film_folder, show_folder):
+            held.side_effect = lambda name, _: Mock(
+                spec=['differs_by_article'],
+                differs_by_article=Mock(spec=[], return_value=name == 'x1'),
+            )
+        entry = Mock(spec=identity.Entry, id=1001)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._side_folders = {'side/1.0.x1': 'x1', 'side/x2': 'x2'}
+        head = (
+            'question: only an article tells a folder from this title: '
+            'lookup pin --kind'
+        )
+        tail = (
+            '--name x1 --id 1001 for the same title (for another title, its '
+            'id), then --id 1001'
+        )
+        film = [[f'{head} film {tail}', 'path=side/1.0.x1']]
+        show = [[f'{head} tv {tail}', 'path=side/1.0.x1']]
+        for label, kind, form, held, expected in (
+            ('asks for a pin of a film', FILM, 'the.x1', {}, film),
+            ('asks for a pin of a show', SERIES, 'the.x1', {}, show),
+            ('skips another title', SERIES, 'the.x1', {'a': False}, show),
+            ('asks nothing of a held title', FILM, 'x', {'a': True}, []),
+            ('asks nothing beside an unclear folder', SERIES, 'x', {'a': None}, []),
+            ('asks nothing without a name form', FILM, '', {}, []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                vars(t.identity).pop('_article_questions', None)
+                t.identity._kind = kind
+                t.identity._name_form = form
+                t.identity._film_folders = held if kind == FILM else {}
+                t.identity._title_folders = held if kind == SERIES else {}
+
+                ret = t.identity._article_questions
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('reads no folder without a cache entry'):
+            vars(t.identity).pop('_article_questions', None)
+            vars(t.identity).pop('_film_folders', None)
+            vars(t.identity).pop('_name_form', None)
+            t.identity._kind = FILM
+            t.identity._answer = identity._Answer([], None, '')
+
+            ret = t.identity._article_questions
+
+            t.assertEqual(ret, [])
+
+    def test__side_folders(t) -> None:
+        t.identity._library_shows = ['s1']
+        t.tree.titles = [
+            Mock(
+                spec=['path', 'place', 'untagged'],
+                path=f'{side}/1.0.f1',
+                place=Mock(spec=['side'], side=side),
+                untagged='f1',
+            )
+            for side in ('movies', 'shows')
+        ]
+        for label, kind, expected in (
+            ('names the film folders', FILM, {'movies/1.0.f1': 'f1'}),
+            ('names the show folders', SERIES, {'shows/s1': 's1'}),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_side_folders', None)
+                t.identity._kind = kind
+
+                ret = t.identity._side_folders
+
+                t.assertEqual(ret, expected)
 
     def test__rule_questions(t) -> None:
         entry = Mock(spec=identity.Entry)

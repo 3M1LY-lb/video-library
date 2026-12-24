@@ -394,6 +394,125 @@ class WaysOutTests(TestCase):
         t.assert_settled(ret)
         t.assert_film_settled(['movies/film.x.2001'])
 
+    def test_identify_film_article(t) -> None:
+        for title, arrival, name, pinned in (
+            ('The Film X', 'The.Film.X.2001', 'film.x.2001', 'film.x.2001'),
+            ('Film X', 'Film.X.2001', 'the.film.x.2001', 'the.film.x.2001'),
+            (
+                'The Film X',
+                'The.Film.X.2001',
+                'Film X, The (2001)',
+                'film.x.the.2001',
+            ),
+            (
+                'Film X',
+                'Film.X.2001',
+                'Film X, The (2001)',
+                'film.x.the.2001',
+            ),
+        ):
+            for ident, step in (('1001', 'run tidy on it first'), ('9', '')):
+                with t.subTest(name, ident=ident):
+                    (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+                    t.write_films(
+                        [f'movies/{name}'],
+                        [film_document({'title': title, 'year': 2001})],
+                    )
+
+                    # Two cycles, because the printed command changes the
+                    # cache.
+                    asked = t.identify(arrival)
+                    refused = t.add(arrival, '--label', 'extended')
+
+                    t.assertEqual(
+                        re.findall('question: .*', asked.stdout),
+                        [
+                            (
+                                'question: only an article tells a folder from '
+                                'this title: lookup pin --kind film --name '
+                                f'{pinned} --id 1001 for the same title (for '
+                                'another title, its id), then --id 1001\t'
+                                f'path=movies/{name}'
+                            )
+                        ],
+                    )
+                    t.assertNotIn('\nnew\t', asked.stdout)
+                    t.assertIn(
+                        '1 arrival with a question; no plan', refused.stdout
+                    )
+
+                    [command] = pins(asked.stdout)
+                    t.enter(command.replace('--id 1001', f'--id {ident}'))
+                    ret = t.identify(arrival)
+
+                    t.assertEqual(
+                        re.findall('question: .*: (.*)\tpath=', ret.stdout),
+                        [step] if step else [],
+                    )
+
+    def test_identify_film_without_an_entry(t) -> None:
+        t.write_films(['movies/film.y.2001'], [])
+
+        ret = t.identify('Film.X.2001')
+
+        t.assertEqual(
+            re.findall('question: .*', ret.stdout),
+            [
+                (
+                    'question: no cache entry: lookup take --answer <file> or '
+                    '--id <id>'
+                )
+            ],
+        )
+
+    def test_identify_film_final_letter(t) -> None:
+        t.write_films(
+            ['movies/plan.2001'],
+            [film_document({'title': 'Plan A', 'year': 2001})],
+        )
+
+        ret = t.identify('Plan.A.2001')
+
+        t.assert_settled(ret)
+
+    def test_identify_show_article(t) -> None:
+        arrival = ('The.Show.X.S02', '--type', 'series')
+        for ident, step in (('7', 'run tidy on it first'), ('9', '')):
+            with t.subTest(ident):
+                (t.base / 'cache' / 'pins.json').unlink(missing_ok=True)
+                write_library(
+                    t.base, ['show.x'], [show(7, 'The Show X', 2001)]
+                )
+
+                # Two cycles, because the printed command changes the cache.
+                asked = t.identify(*arrival)
+                refused = t.add(*arrival)
+
+                t.assertEqual(
+                    re.findall('question: .*', asked.stdout),
+                    [
+                        (
+                            'question: only an article tells a folder from this '
+                            'title: lookup pin --kind tv --name show.x --id 7 for '
+                            'the same title (for another title, its id), then '
+                            '--id 7\tpath=shows/show.x'
+                        )
+                    ],
+                )
+                t.assertNotIn('\nnew\t', asked.stdout)
+                t.assertIn(
+                    '1 arrival with a question; no plan', refused.stdout
+                )
+
+                [command] = pins(asked.stdout)
+                t.enter(command.replace('--id 7', f'--id {ident}'))
+                ret = t.identify(*arrival)
+
+                t.assertEqual(
+                    re.findall('question: .*: (.*)\tpath=', ret.stdout),
+                    [step] if step else [],
+                )
+
     def test_identify_film_joined(t) -> None:
         facts = {'title': 'Word$Word', 'year': 2001}
         arrival = ('Word.Word.2001', '--label', 'extended')

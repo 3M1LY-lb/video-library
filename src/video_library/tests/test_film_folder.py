@@ -189,6 +189,33 @@ class FilmFolderTests(TestCase):
 
                 t.assertIs(ret, holds)
 
+    @patch(f'{SRC}.held_id', autospec=True)
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test_differs_by_article(t, folder_name: Mock, held_id: Mock) -> None:
+        differs = folder_name.return_value.differs_by_article
+        entry = Mock(spec=film_folder.Entry, names={'f1'}, year=2001)
+        miss = film_folder.Miss('miss: movie f1')
+        clash = film_folder.OtherYear('pin of another year')
+        for label, near, is_pinned, found, expected in (
+            ('asks about a name of no entry', True, False, miss, True),
+            ('asks at a pin of another year', True, False, clash, True),
+            ('knows the film of the folder', True, False, [1002], False),
+            ('knows the pin of the whole name', True, True, miss, False),
+            ('tells another title', False, False, miss, False),
+        ):
+            with t.subTest(label):
+                differs.return_value = near
+                t.cache.is_pinned.return_value = is_pinned
+                held_id.side_effect = found
+
+                ret = t.film_folder.differs_by_article(entry)
+
+                t.assertIs(ret, expected)
+
+        folder_name.assert_called_with('F1 (2001)')
+        differs.assert_called_with({'f1'}, 2001)
+        held_id.assert_called_with(t.cache, 'movie', 'F1', 2001)
+
     @patch(f'{SRC}.held_entries', autospec=True)
     def test_has_year_word(t, held_entries: Mock) -> None:
         entry = Mock(spec=film_folder.Entry, joined_names={'f2049'})
