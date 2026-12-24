@@ -290,6 +290,12 @@ class Identity:
         return read_title(self._name_read[0])
 
     @cached_property
+    def _show_texts(self) -> list[str]:
+        """The `show_names` of the text before the year, with the words that
+        Kodi cuts."""
+        raise NotImplementedError
+
+    @cached_property
     def _held_titles(self) -> list[str]:
         """Each text of the folder name that is a title of its cache entry,
         the longest first; none without an entry and after a stop of the

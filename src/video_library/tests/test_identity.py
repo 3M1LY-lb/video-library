@@ -143,10 +143,18 @@ class IdentityTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test__ends_title(t) -> None:
-        for text, expected in (('2001', True), ('', False)):
-            with t.subTest(text=text):
+        season = ['S1 S05', 'S1']
+        for label, kind, text, texts, expected in (
+            ('a year', FILM, '2001', [], True),
+            ('a film without a year', FILM, '', [], False),
+            ('a season word', SERIES, '', season, True),
+            ('a series without a season word', SERIES, '', ['S1'], False),
+        ):
+            with t.subTest(label):
                 vars(t.identity).pop('_ends_title', None)
+                t.identity._kind = kind
                 t.identity._name_read = ('F1', text)
+                t.identity._show_texts = texts
 
                 ret = t.identity._ends_title
 
@@ -171,15 +179,29 @@ class IdentityTests(TestCase):
         kept_title.assert_called_with('F1 Pal')
         release_name.assert_called_once_with('F1')
 
+    @patch(f'{SRC}.ReleaseName', autospec=True)
+    @patch(f'{SRC}.spaced', autospec=True)
+    def test__show_texts(t, spaced: Mock, release_name: Mock) -> None:
+        t.identity._name_read = ('S1.Pal.S05', '2001')
+
+        ret = t.identity._show_texts
+
+        t.assertIs(ret, release_name.return_value.show_names)
+        release_name.assert_called_once_with(spaced.return_value)
+        spaced.assert_called_once_with('S1.Pal.S05')
+
     def test__names(t) -> None:
-        t.identity._kind = FILM
         t.identity._kept_names = ['F1']
-        for label, cut, expected in (
-            ('the whole title of a film', 'F1', ['F1 Pal']),
-            ('the kept title without a cut word', '', ['F1']),
+        t.identity._show_texts = ['F1 Pal S05', 'F1 Pal 3D HSBS']
+        names = ['F1 Pal S05', 'F1 Pal']
+        for label, kind, cut, expected in (
+            ('the whole title of a film', FILM, 'F1', ['F1 Pal']),
+            ('the whole titles of a series', SERIES, 'F1', names),
+            ('the kept title without a cut word', SERIES, '', ['F1']),
         ):
             with t.subTest(label):
                 vars(t.identity).pop('_names', None)
+                t.identity._kind = kind
                 t.identity._title_read = identity.TitleRead('F1 Pal', cut)
 
                 ret = t.identity._names
@@ -188,13 +210,20 @@ class IdentityTests(TestCase):
 
     @patch(f'{SRC}.read_title', autospec=True)
     def test__title_read(t, read_title: Mock) -> None:
-        t.identity._kind = FILM
         t.identity._name_read = ('F1 Pal', '2001')
+        t.identity._show_texts = ['S1 Pal S05', 'S1 Pal']
+        for label, kind, text in (
+            ('the text of a film', FILM, 'F1 Pal'),
+            ('the text of a series before its season', SERIES, 'S1 Pal'),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_title_read', None)
+                t.identity._kind = kind
 
-        ret = t.identity._title_read
+                ret = t.identity._title_read
 
-        t.assertIs(ret, read_title.return_value)
-        read_title.assert_called_once_with('F1 Pal')
+                t.assertIs(ret, read_title.return_value)
+                read_title.assert_called_with(text)
 
     def test__held_titles(t) -> None:
         t.identity._names = ['S1 Pal', 'S1 S05']

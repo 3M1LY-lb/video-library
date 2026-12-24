@@ -142,6 +142,32 @@ class CutTitleTests(TestCase):
             with t.subTest(name, films=[film['facts'] for film in films]):
                 t.assert_title('film', name, films, expected)
 
+    def test_series(t) -> None:
+        show_x = show(7, 'Show X', 2001)
+        extended = show(8, 'Show X Extended', 2001)
+        asks = (
+            'question: Kodi cuts words of the arrival name, and the cache '
+            "holds no 'show x extended'{}, but 'Show X' of 2001: --id 7 for "
+            'that title (for another title, its id), or lookup take '
+            '--answer <file> for '
+            "'show x extended'\n"
+        )
+        undated = asks.format('')
+        taken, whole = 'new\tpath=shows/show.x\t', 'title\tid=8\t'
+        for name, shows, expected in (
+            ('Show.X.Extended.S01', [show_x], undated),
+            ('Show.X.Extended.S01.1080p-GRP', [show_x], undated),
+            ('Show.X.Extended.S01', [show_x, extended], whole),
+            ('Show.X.Extended.S01', [extended], whole),
+            ('Show.X.Extended.2001.S01', [show_x], asks.format(' of 2001')),
+            ('Show.X.S01.Extended.1080p', [show_x, extended], taken),
+            ('Show.X.3D.HSBS.S01', [show_x], taken),
+            ('Show.X.Extended', [show_x], taken),
+            ('Show.X.Extended', [show_x, extended], whole),
+        ):
+            with t.subTest(name, shows=len(shows)):
+                t.assert_title('series', name, shows, expected)
+
 
 class FolderNameTests(TestCase):
     """Integration tests for video_library.folder_name.FolderName: the

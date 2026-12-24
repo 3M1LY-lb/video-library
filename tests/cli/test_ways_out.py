@@ -1395,6 +1395,26 @@ class WaysOutTests(TestCase):
 
         t.assert_settled(ret)
 
+    def test_identify_show_cut_arrival(t) -> None:
+        arrival = ('Show.X.Extended.S01', '--type', 'series')
+        write_library(t.base, ['other'], [show(7, 'Show X', 2001)])
+
+        # Each cycle follows 1 way out of the question.
+        asked = t.identify(*arrival)
+        [flag] = re.findall(r'(--id \d+) for that title', asked.stdout)
+        ret = t.identify(*arrival, *flag.split())
+
+        t.assertEqual(asked.stdout.count('question:'), 1, asked.stdout)
+        t.assertEqual(asked.returncode, 1)
+        t.assert_settled(ret)
+        t.assertIn('path=shows/show.x\t', ret.stdout)
+
+        store(t.base / 'cache', show(8, 'Show X Extended', 2001))
+        ret = t.identify(*arrival)
+
+        t.assert_settled(ret)
+        t.assertIn('path=shows/show.x.extended\t', ret.stdout)
+
     def test_identify_show_bad_pins(t) -> None:
         write_library(t.base, ['show.x.2001'], [show(7, 'Show X', 2001)])
         pin_file = t.base / 'cache' / 'pins.json'
