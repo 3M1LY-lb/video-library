@@ -1645,9 +1645,10 @@ class Library:
                 return new
             if part_3d and not placement.title:
                 raise ValueError(
-                    f'3D copy of an episode without a title: {escaped(path)}'
+                    '3D copy of an episode without a title: '
+                    f'{escaped(path)}: set the key title in the rule'
                 )
-            if is_3d_label(f'.{label}') and count_3d_parts(placement.title):
+            if part_3d and count_3d_parts(placement.title):
                 raise ValueError(
                     '3D copy of an episode with a 3D part in its title: '
                     f'{escaped(path)}: set the key title in the rule'

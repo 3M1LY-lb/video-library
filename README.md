@@ -1286,13 +1286,15 @@ changes no mode and no owner.
   with `3D label with a word after the layout word in the rule '<match>':
   <label>` for a label such as `3d.hsbs.tab`. A label in the old order
   ends in a layout word and `3d`, such as `hsbs.3d` or `ja.hsbs.3d`, and
-  passes. `plan` stops with
-  `3D copy of an episode without a title: <old path>` for each episode
-  without a title whose label ends in `3d.<layout>`. A label in the old
-  order does not stop there: the label `hsbs.3d` gives
-  `x.s01e01.hsbs.3d.mkv`. The tool still reads the old
-  order `<layout>.3d`, such as `x.s01e01.hsbs.3d.pilot.mkv`, in a name
-  that the library holds. For such a library episode, a rule with a label
+  `plan` stops at it with `3D label in the old order in the rule
+  '<match>': 'ja.hsbs.3d'; write 'ja.3d.hsbs'`. Only a rule with
+  `action = 'keep'` takes the old order, because a name that the library
+  holds can have it. `plan` stops with
+  `3D copy of an episode without a title: <old path>: set the key title in
+  the rule` for each episode without a title whose label ends in
+  `3d.<layout>`. The tool still reads the old order `<layout>.3d`, such as
+  `x.s01e01.hsbs.3d.pilot.mkv`, in a name that the library holds.
+  For such a library episode, a rule with a label
   that has a 3D part needs the key `title`: without the key, `plan` reads
   the title from the old name, and the new name would hold two 3D parts,
   such as `x.s01e01.hsbs.3d.pilot.3d.hsbs.mkv`. `plan` then stops with

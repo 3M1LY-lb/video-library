@@ -188,6 +188,8 @@ class Catalog:
             A rule names an unknown region, or a tagless rule names a region.
             A rule holds a label that is not one word or more of lower-case
             ASCII letters and digits, joined by single dots.
+            A rule without the action keep holds a 3D label in the old
+            order `<layout>.3d`.
             A rule holds a movie that is not a library name.
             A rule holds the retired key series.
             A rule holds a collection that is not a library name or that
@@ -589,10 +591,20 @@ def _label_3d_problem(label: str, match: str, action: str | None) -> str:
     """Return the stop line of the rule `match` for a bad 3D part of
     `label`, or ''. A 3D part is the word `3d` and one layout word of
     `LAYOUT_WORDS`. A label that ends in its 3D part in the old order
-    (`LABEL_3D_PART`) passes."""
+    (`LABEL_3D_PART`) passes only with the action `keep`, because that
+    rule states the label of a name that the library holds."""
     words = label.split('.')
     part = LABEL_3D_PART.fullmatch(f'.{label}')
-    if '3d' not in words or (part is not None and part[2] is None):
+    if part and part[2] is None:
+        if action == 'keep':
+            return ''
+        *lead, layout = (word for word in words if word != '3d')
+        right = '.'.join((*lead, '3d', layout))
+        return (
+            f'3D label in the old order in the rule {match!r}: {label!r}; '
+            f'write {right!r}'
+        )
+    if '3d' not in words:
         return ''
     after = words[words.index('3d') + 1 :]
     if not after or after[0] not in LAYOUT_WORDS:

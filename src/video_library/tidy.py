@@ -2314,17 +2314,14 @@ def _label_lead(words: str, title: str) -> str:
 
 def _hand_keys(words: str) -> tuple[str, str]:
     """Return the title and the label that a rule by hand gives for the
-    `words` of a library name, or 2 empty texts. `plan` takes a label without
-    a title only in the old order, such as `hsbs.3d`, and no title that
-    starts with `3d`."""
+    `words` of a library name, or 2 empty texts. `plan` takes no 3D label
+    without a title, and no title that starts with `3d`."""
     if words.startswith('3d'):
         return '', ''
     if count_3d_parts(words) != 1 or not is_3d_label(f'.{words}'):
         return '', ''
     title = '.'.join(words.split('.')[:-2])
-    if title:
-        return title, label_3d(words)
-    return ('', words) if words.endswith('.3d') else ('', '')
+    return (title, label_3d(words)) if title else ('', '')
 
 
 def _label_key(label: str) -> str:

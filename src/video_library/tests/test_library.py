@@ -1767,13 +1767,11 @@ class LibraryTests(TestCase):
         staged.assert_called_once_with(t.library, 'y')
         media_class.assert_called_once_with(staged.return_value)
 
-    @patch(f'{SRC}.is_3d_label', autospec=True)
     @patch(f'{SRC}.episodes', autospec=True)
-    def test__targets(t, episodes: Mock, is_3d_label: Mock) -> None:
+    def test__targets(t, episodes: Mock) -> None:
         t.library._left_nomedia = Mock(spec=[], return_value={})
         t.library._actor_namesake_targets = {}
         t.library._kept_follows = {}
-        is_3d_label.return_value = False
 
         with t.subTest('places each kind of file'):
             episodes.return_value = ('', [(1, 1, 0)])
@@ -1903,7 +1901,6 @@ class LibraryTests(TestCase):
         with t.subTest('gives a copy its provisional label'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
             show.reset_mock()
             copy = placement('episode', season=1, episode=1)
             t.library._placements = {'c/e.mkv': copy}
@@ -1914,7 +1911,6 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, {'c/e.mkv': 'shows/x/x.s01e01.mkv'})
             show.path.assert_called_once_with(copy, 'copy1', '')
-            is_3d_label.assert_called_once_with('.copy1')
 
         with t.subTest('raises ValueError for the first copy without a label'):
             t.library.__dict__.pop('_targets', None)
@@ -2016,7 +2012,6 @@ class LibraryTests(TestCase):
         with t.subTest('passes the lead and the 3D part to the show'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
             episodes.return_value = ('', [(1, 1, 0)])
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.ja.pilot.3d.hsbs.mkv'
@@ -2028,7 +2023,6 @@ class LibraryTests(TestCase):
             t.library._placements = {'e.mkv': titled}
             t.library._rules = {'e.mkv': rule(show='x', label='ja.3d.hsbs')}
             t.library._reused_labels = frozenset()
-            is_3d_label.return_value = True
 
             ret = t.library._targets
 
@@ -2036,12 +2030,10 @@ class LibraryTests(TestCase):
                 ret, {'e.mkv': 'shows/x/x.s01e01.ja.pilot.3d.hsbs.mkv'}
             )
             show.path.assert_called_once_with(titled, 'ja', '3d.hsbs')
-            is_3d_label.assert_called_once_with('.ja.3d.hsbs')
 
         with t.subTest('raises ValueError for a name with the rule label'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.en.pilot.en.mkv'
             t.library._shows = {'x': show}
@@ -2056,7 +2048,6 @@ class LibraryTests(TestCase):
                 'S/X.S01E01.En\t.Pilot.mkv': rule(show='x', label='en'),
             }
             t.library._reused_labels = frozenset()
-            is_3d_label.return_value = False
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
@@ -2066,12 +2057,10 @@ class LibraryTests(TestCase):
                 'episode name that holds the label of its rule: '
                 'S/X.S01E01.En\\t.Pilot.mkv: set the key title in the rule',
             )
-            is_3d_label.assert_called_once_with('.en')
 
         with t.subTest('raises ValueError for a title with an episode code'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.e03.pilot.mkv'
             t.library._shows = {'x': show}
@@ -2084,7 +2073,6 @@ class LibraryTests(TestCase):
             t.library._placements = {'S/X.S01E01E03\t.Pilot.mkv': named}
             t.library._rules = {'S/X.S01E01E03\t.Pilot.mkv': rule(show='x')}
             t.library._reused_labels = frozenset()
-            is_3d_label.return_value = False
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
@@ -2098,7 +2086,6 @@ class LibraryTests(TestCase):
         with t.subTest('raises the label stop first for a name with both'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.en.s01e02.en.mkv'
             t.library._shows = {'x': show}
@@ -2117,7 +2104,6 @@ class LibraryTests(TestCase):
                 'S/X.S01E01.En.S01E02.mkv': rule(show='x', label='en')
             }
             t.library._reused_labels = frozenset()
-            is_3d_label.return_value = False
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
@@ -2131,7 +2117,6 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for a 3D copy with a coded title'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
             episodes.return_value = ('', [(1, 1, 0)])
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.e03.ja.3d.hsbs.mkv'
@@ -2149,7 +2134,6 @@ class LibraryTests(TestCase):
             t.library._placements = {'e.mkv': coded}
             t.library._rules = {'e.mkv': rule(show='x', label='ja.3d.hsbs')}
             t.library._reused_labels = frozenset()
-            is_3d_label.return_value = False
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
@@ -2187,7 +2171,6 @@ class LibraryTests(TestCase):
         with t.subTest('raises ValueError for a 3D part in a title'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
             episodes.return_value = ('', [(1, 1, 0)])
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.ja.3d.hsbs.mkv'
@@ -2201,7 +2184,6 @@ class LibraryTests(TestCase):
             t.library._placements = {'e\t.mkv': titled}
             t.library._rules = {'e\t.mkv': rule(show='x', label='3d.hsbs')}
             t.library._reused_labels = frozenset()
-            is_3d_label.return_value = True
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
@@ -2211,41 +2193,10 @@ class LibraryTests(TestCase):
                 '3D copy of an episode with a 3D part in its title: e\\t.mkv: '
                 'set the key title in the rule',
             )
-            is_3d_label.assert_called_once_with('.3d.hsbs')
-
-        with t.subTest('raises ValueError for the old order and a 3D title'):
-            t.library.__dict__.pop('_targets', None)
-            t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
-            episodes.return_value = ('', [(1, 1, 0)])
-            show = Mock(spec=['path'])
-            show.path.return_value = 'shows/x/x.s01e01.hsbs.3d.pilot.mkv'
-            t.library._shows = {'x': show}
-            t.library._subtitles = {}
-            t.library._nfo_targets = {}
-            t.library._thumb_targets = {}
-            titled = placement(
-                'episode', season=1, episode=1, title='hsbs.3d.pilot'
-            )
-            t.library._placements = {'e.mkv': titled}
-            t.library._rules = {'e.mkv': rule(show='x', label='hsbs.3d')}
-            t.library._reused_labels = frozenset()
-            is_3d_label.return_value = True
-
-            with t.assertRaises(ValueError) as caught:
-                t.library._targets
-
-            t.assertEqual(
-                str(caught.exception),
-                '3D copy of an episode with a 3D part in its title: e.mkv: '
-                'set the key title in the rule',
-            )
-            is_3d_label.assert_called_once_with('.hsbs.3d')
 
         with t.subTest('places a 3D episode with 3d in its title'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
             episodes.return_value = ('', [(1, 1, 0)])
             new = 'shows/x/x.s01e01.the.3d.pilot.3d.hsbs.mkv'
             show = Mock(spec=['path'])
@@ -2260,18 +2211,15 @@ class LibraryTests(TestCase):
             t.library._placements = {'e.mkv': titled}
             t.library._rules = {'e.mkv': rule(show='x', label='3d.hsbs')}
             t.library._reused_labels = frozenset()
-            is_3d_label.return_value = True
 
             ret = t.library._targets
 
             t.assertEqual(ret, {'e.mkv': new})
             show.path.assert_called_once_with(titled, '', '3d.hsbs')
-            is_3d_label.assert_called_once_with('.3d.hsbs')
 
         with t.subTest('places a 2D episode with 3d in its title'):
             t.library.__dict__.pop('_targets', None)
             t.library.__dict__.pop('_video_targets', None)
-            is_3d_label.reset_mock()
             episodes.return_value = ('', [(1, 1, 0)])
             show = Mock(spec=['path'])
             show.path.return_value = 'shows/x/x.s01e01.ja.3d.pilot.mkv'
@@ -2285,13 +2233,11 @@ class LibraryTests(TestCase):
             t.library._placements = {'e.mkv': titled}
             t.library._rules = {'e.mkv': rule(show='x', label='ja')}
             t.library._reused_labels = frozenset()
-            is_3d_label.return_value = False
 
             ret = t.library._targets
 
             t.assertEqual(ret, {'e.mkv': 'shows/x/x.s01e01.ja.3d.pilot.mkv'})
             show.path.assert_called_once_with(titled, 'ja', '')
-            is_3d_label.assert_called_once_with('.ja')
 
         with t.subTest('places an extra with a sub-episode name'):
             t.library.__dict__.pop('_targets', None)
