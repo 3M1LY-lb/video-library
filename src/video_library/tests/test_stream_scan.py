@@ -173,6 +173,21 @@ class StreamScanTests(TestCase):
 
                 t.assertEqual(str(caught.exception), text)
                 t.assertEqual(t.lines[-1], f'rows: {len(rows)}')
+        with t.subTest('quotes the reader and the streams file'):
+            t.lines.clear()
+            t.stream_scan._program = '/bin/the reader'
+            t.stream_scan._out = Path('the out.tsv')
+            t.stream_scan._rows = dict.fromkeys(('a.mkv', 'b.mkv'), row('x'))
+
+            t.stream_scan.run()
+
+            t.assertEqual(
+                (t.lines[0], t.lines[3]),
+                (
+                    "reader: '/bin/the reader', MediaInfoLib 24.01",
+                    "streams file written to 'the out.tsv'",
+                ),
+            )
         with t.subTest('cuts a long root'):
             t.lines.clear()
             t.stream_scan._root = f'/{"x" * 200}'
@@ -180,7 +195,7 @@ class StreamScanTests(TestCase):
 
             t.stream_scan.run()
 
-            t.assertEqual(t.lines[1], f'root: /{"x" * 199}...')
+            t.assertEqual(t.lines[1], f"root: '/{'x' * 199}'...")
         with t.subTest('saves again after an interrupt of the last save'):
             t.table.save.reset_mock()
             t.table.save.side_effect = [KeyboardInterrupt, None]
@@ -347,7 +362,8 @@ class StreamScanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'the root holds a control character: /dri\\x1bve; rename the '
+                "the root holds a control character: '/dri\\x1bve'; rename "
+                'the '
                 'folder, then run inspect scan with a new save file',
             )
         with t.subTest('raises ValueError for an --out in the root'):
@@ -383,7 +399,7 @@ class StreamScanTests(TestCase):
                 with t.assertRaises(ValueError) as caught:
                     t.stream_scan._check_root()
 
-                t.assertRegex(str(caught.exception), ' /x{199}[.]{3}; ')
+                t.assertRegex(str(caught.exception), " '/x{199}'[.]{3}; ")
 
     @patch(f'{SRC}.realpath', autospec=True, return_value='/second/out.tsv')
     def test__check_out(t, realpath: Mock) -> None:
@@ -398,7 +414,7 @@ class StreamScanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 '--out lies in the root by another name: '
-                f'o\\x1b{"x" * 195}...; give a file in a folder outside the '
+                f"'o\\x1b{'x' * 198}'...; give a file in a folder outside the "
                 'library',
             )
             realpath.assert_called_once_with(out)
@@ -445,7 +461,7 @@ class StreamScanTests(TestCase):
             with t.subTest('raises ValueError', folder=folder):
                 t.stream_scan.__dict__.pop('_starts', None)
                 t.stream_scan._folders = [folder]
-                shown = folder.rstrip('/')
+                shown = folder.rstrip('/') or "''"
 
                 with t.assertRaises(ValueError) as caught:
                     _ = t.stream_scan._starts
@@ -503,7 +519,7 @@ class StreamScanTests(TestCase):
             )
 
             t.assertIs(ret, row_of.side_effect)
-            t.assertEqual(t.lines, ['failed: missing: a\\x1b.mkv'])
+            t.assertEqual(t.lines, ["failed: missing: 'a\\x1b.mkv'"])
             t.assertIs(t.stream_scan._outdated, True)
             t.assertIs(t.stream_scan._of_video, False)
             t.assertEqual(t.stream_scan._rows, {})
@@ -515,7 +531,7 @@ class StreamScanTests(TestCase):
             (
                 'prints a video without a container',
                 row(video.path, container=''),
-                ['unreadable: a\\x1b.mkv'],
+                ["unreadable: 'a\\x1b.mkv'"],
             ),
         ):
             with t.subTest(label):
@@ -546,7 +562,7 @@ class StreamScanTests(TestCase):
                 listed('x' * 201), sentinel.reader, sentinel.root
             )
 
-            t.assertEqual(t.lines, [f'failed: missing: {"x" * 200}...'])
+            t.assertEqual(t.lines, [f"failed: missing: '{'x' * 200}'..."])
 
     def test__rows(t) -> None:
         kept = row('a.mkv')
@@ -717,7 +733,7 @@ class CheckDriveTests(TestCase):
         missing = stream_scan._FailedRead(
             'missing', outdated=True, of_drive=True
         )
-        unanswered = f'{ACT}; no answer to a short read of {"b" * 200}...'
+        unanswered = f"{ACT}; no answer to a short read of '{'b' * 200}'..."
         for label, failures, answers, text in (
             ('no answer', [late, late, late], False, unanswered),
             ('a failed call', [late, failed, late], True, ACT),
@@ -922,7 +938,7 @@ class StreamsFileTests(TestCase):
                 with t.assertRaises(ValueError) as caught:
                     stopped()
 
-                t.assertRegex(str(caught.exception), ' /x{199}[.]{3}; ')
+                t.assertRegex(str(caught.exception), " '/x{199}'[.]{3}; ")
 
     def test_save_after_a_load(t) -> None:
         with t.subTest('replaces the file of the load, then its own'):

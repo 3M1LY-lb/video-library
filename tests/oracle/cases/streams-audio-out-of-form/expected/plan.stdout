@@ -1,1 +1,1 @@
-plan stopped: line 2 of the streams file holds an audio track out of form: Two, for in/Film.One.2001.mkv; give each track as <Language>:<Format>:<Channels>:<Title>, with <Channels> as 6, as 8 / 6, or empty, and with ' | ' only between 2 tracks
+plan stopped: line 2 of the streams file holds an audio track out of form: 'Two', for in/Film.One.2001.mkv; give each track as <Language>:<Format>:<Channels>:<Title>, with <Channels> as 6, as 8 / 6, or empty, and with ' | ' only between 2 tracks

@@ -144,7 +144,7 @@ class StreamReaderTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'the reader program is not an absolute path; give --reader '
-                f'</absolute/path/of/mediainfo>: \\x1b{"x" * 196}...',
+                f"</absolute/path/of/mediainfo>: '\\x1b{'x' * 199}'...",
             )
 
         with t.subTest('opens no program without a new keyring'):
@@ -225,12 +225,12 @@ class StreamReaderTests(TestCase):
             (
                 'no version and an error output',
                 _Answer(127, b'', b'reader: no \x1b\xff library\n'),
-                f'{none}reader: no \\x1b\\xff library',
+                f"{none}'reader: no \\x1b\\udcff library'",
             ),
             (
                 'a long error output',
                 _Answer(1, b'', b'x' * 201),
-                f'{none}{"x" * 200}...',
+                f"{none}'{'x' * 200}'...",
             ),
             (
                 'an error output of the sandbox program',
@@ -238,8 +238,8 @@ class StreamReaderTests(TestCase):
                 (
                     'the sandbox does not start; install a bubblewrap with '
                     'the options --ro-bind-fd and --disable-userns, and '
-                    'permit user name spaces for it: bwrap: Unknown option '
-                    '--ro-bind-fd'
+                    "permit user name spaces for it: 'bwrap: Unknown option "
+                    "--ro-bind-fd'"
                 ),
             ),
             (
@@ -320,7 +320,11 @@ class StreamReaderTests(TestCase):
 
                 t.assertEqual(ret, Reading(cause=cause))
 
-        for extension in ('txt', 'mkv /etc', ''):
+        for extension, shown in (
+            ('txt', 'txt'),
+            ('mkv /etc', "'mkv /etc'"),
+            ('', "''"),
+        ):
             with t.subTest('refuses', extension=extension):
                 run.reset_mock()
 
@@ -329,7 +333,7 @@ class StreamReaderTests(TestCase):
 
                 t.assertEqual(
                     str(caught.exception),
-                    f'not the extension of a video: {extension}',
+                    f'not the extension of a video: {shown}',
                 )
                 run.assert_not_called()
 
@@ -370,6 +374,7 @@ class JoinNewKeyringTests(TestCase):
         for machine, size, detail in (
             ('riscv64', 8, 'riscv64, 64 bits'),
             ('x86_64', 4, 'x86_64, 32 bits'),
+            (f'a b{"x" * 38}', 8, f"'a b{'x' * 37}'..., 64 bits"),
         ):
             with t.subTest(detail):
                 t.uname.return_value.machine = machine

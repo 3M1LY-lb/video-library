@@ -211,13 +211,15 @@ class VersionTests(TestCase):
 
     def test_holds_no_python(t) -> None:
         reader = fake_reader(t, "print('MediaInfoLib - v24.01')")
-        with t.assertRaisesRegex(ReaderStop, 'no version.*: prlimit: .*'):
+        with t.assertRaisesRegex(ReaderStop, "no version.*: 'prlimit: .*"):
             reader.test()
 
     @patch(f'{SRC}._COMMAND', _COMMAND.replace('--ro-bind-fd', '--absent'))
     def test_stops_when_the_sandbox_lacks_an_option(t) -> None:
         reader = t.enterContext(StreamReader('/usr/bin/true'))
-        with t.assertRaisesRegex(ReaderStop, 'sandbox does.*: bwrap: .*--abs'):
+        with t.assertRaisesRegex(
+            ReaderStop, "sandbox does.*: 'bwrap: .*--abs"
+        ):
             reader.test()
 
     @patch(f'{SRC}._VERSION_SECONDS', 1)

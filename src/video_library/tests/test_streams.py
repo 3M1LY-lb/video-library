@@ -76,7 +76,7 @@ class StreamRowTests(TestCase):
                     [
                         (
                             f'holds a {name} that is not a number of 1 to 9 '
-                            f'digits: {shown}, for a\\x1b; correct it, or '
+                            f"digits: '{shown}', for 'a\\x1b'; correct it, or "
                             f'leave {empty} empty'
                         )
                     ],
@@ -101,7 +101,7 @@ class StreamRowTests(TestCase):
 
                 [ret] = getattr(t.stream_row, name)
 
-                t.assertIn(f': {"v" * 200}..., for {"p" * 200}...; ', ret)
+                t.assertIn(f": '{'v' * 200}'..., for '{'p' * 200}'...; ", ret)
 
     def test__size_faults(t) -> None:
         for label, width, height, expected in (
@@ -111,7 +111,8 @@ class StreamRowTests(TestCase):
                 '',
                 [
                     (
-                        'holds a width without a height: 19\\x1b, for a\\x1b; '
+                        "holds a width without a height: '19\\x1b', for "
+                        "'a\\x1b'; "
                         'give both or leave both empty'
                     )
                 ],
@@ -122,7 +123,8 @@ class StreamRowTests(TestCase):
                 '1080',
                 [
                     (
-                        'holds a height without a width: 1080, for a\\x1b; give '
+                        "holds a height without a width: '1080', for "
+                        "'a\\x1b'; give "
                         'both or leave both empty'
                     )
                 ],
@@ -156,29 +158,32 @@ class StreamRowTests(TestCase):
                 ret,
                 [
                     (
-                        'holds an audio track out of form: T\\x1b, for '
-                        'a\\x1b; give each track as '
+                        "holds an audio track out of form: 'T\\x1b', for "
+                        "'a\\x1b'; give each track as "
                         '<Language>:<Format>:<Channels>:<Title>, with '
                         "<Channels> as 6, as 8 / 6, or empty, and with ' | ' "
                         'only between 2 tracks'
                     ),
                     (
-                        'holds an audio track out of form: en:DTS:6 ch:, for '
-                        'a\\x1b; give each track as '
+                        "holds an audio track out of form: 'en:DTS:6 ch:', "
+                        'for '
+                        "'a\\x1b'; give each track as "
                         '<Language>:<Format>:<Channels>:<Title>, with '
                         "<Channels> as 6, as 8 / 6, or empty, and with ' | ' "
                         'only between 2 tracks'
                     ),
                     (
-                        'holds an audio track out of form: en:E:AC-3:6:, for '
-                        'a\\x1b; give each track as '
+                        "holds an audio track out of form: 'en:E:AC-3:6:', "
+                        'for '
+                        "'a\\x1b'; give each track as "
                         '<Language>:<Format>:<Channels>:<Title>, with '
                         "<Channels> as 6, as 8 / 6, or empty, and with ' | ' "
                         'only between 2 tracks'
                     ),
                     (
-                        'holds an audio track out of form: en:DTS:8 / 6 / 2:, '
-                        'for a\\x1b; give each track as '
+                        "holds an audio track out of form: 'en:DTS:8 / 6 / "
+                        "2:', "
+                        "for 'a\\x1b'; give each track as "
                         '<Language>:<Format>:<Channels>:<Title>, with '
                         "<Channels> as 6, as 8 / 6, or empty, and with ' | ' "
                         'only between 2 tracks'
@@ -471,7 +476,7 @@ class CheckWritersTests(TestCase):
                     _check_writers(path, 'a stop', status)
 
                 t.assertEqual(
-                    str(caught.exception), f'a stop: o\\x1b{"x" * 195}...'
+                    str(caught.exception), f"a stop: 'o\\x1b{'x' * 198}'..."
                 )
         with t.subTest('others can read'):
             status = Mock(
@@ -707,7 +712,8 @@ class StreamTableTests(TestCase):
                 'names each double column before a long row',
                 [],
                 (
-                    'the streams file names a column twice: a\\x1b, b; keep 1 '
+                    "the streams file names a column twice: 'a\\x1b', b; "
+                    'keep 1 '
                     'column of each name, and remove each other one from '
                     'line 1 and from each row'
                 ),
@@ -723,18 +729,18 @@ class StreamTableTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-        with t.subTest('cuts the names of double columns'):
+        with t.subTest('counts the double columns past 200 characters'):
             vars(t.stream_table).pop('_fault', None)
             t.stream_table._missing_columns = []
-            t.stream_table._double_columns = ['x' * 150, 'y' * 150]
+            t.stream_table._double_columns = ['x' * 201, 'y', 'z']
 
             ret = t.stream_table._fault
 
             t.assertEqual(
                 ret,
                 'the streams file names a column twice: '
-                f'{"x" * 150}, {"y" * 48}...; keep 1 column of each name, and '
-                'remove each other one from line 1 and from each row',
+                f"'{'x' * 200}'... and 2 more; keep 1 column of each name, "
+                'and remove each other one from line 1 and from each row',
             )
 
         with t.subTest('names the mark before each other fault'):

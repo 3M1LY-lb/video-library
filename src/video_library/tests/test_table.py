@@ -49,7 +49,7 @@ class DoublePathFaultTests(TestCase):
                 'the x file names a path twice: shown; keep 1 of line 3 and '
                 'line 6',
             )
-            quoted_if_needed.assert_called_once_with('b')
+            quoted_if_needed.assert_called_once_with('b', None)
 
         with t.subTest('is empty when each path has 1 row'):
             ret = double_path_fault('x', {2: 'a', 3: 'b'})
@@ -63,7 +63,7 @@ class DoublePathFaultTests(TestCase):
 
             t.assertEqual(
                 ret,
-                f'the x file names a path twice: {"a" * 200}...; keep 1 of '
+                f"the x file names a path twice: '{'a' * 200}'...; keep 1 of "
                 'line 2 and line 3',
             )
 

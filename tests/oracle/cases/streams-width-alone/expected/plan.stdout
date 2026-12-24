@@ -1,1 +1,1 @@
-plan stopped: line 2 of the streams file holds a width without a height: 1920, for in/Film.One.2001.mkv; give both or leave both empty
+plan stopped: line 2 of the streams file holds a width without a height: '1920', for in/Film.One.2001.mkv; give both or leave both empty

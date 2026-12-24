@@ -216,7 +216,7 @@ class StreamScanTests(TestCase):
 
             ret = t.drive.scan(root=root)
 
-            t.assertRegex(ret, r'^the root holds a control .*/dri\\x1bve; ')
+            t.assertRegex(ret, r"^the root holds a control .*/dri\\x1bve'; ")
         t.drive.stream_reader.assert_not_called()
 
     def test_stops_at_a_second_name_of_the_root(t) -> None:
