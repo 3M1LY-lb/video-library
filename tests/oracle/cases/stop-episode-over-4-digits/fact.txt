@@ -1,0 +1,1 @@
+A rule with an episode number of more than 4 digits stops plan, and the line gives the range.

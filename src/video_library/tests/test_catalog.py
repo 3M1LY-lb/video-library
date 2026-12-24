@@ -1,6 +1,8 @@
 import re
+from math import inf
+from tomllib import TOMLDecodeError
 from unittest import TestCase
-from unittest.mock import PropertyMock, patch, sentinel
+from unittest.mock import Mock, PropertyMock, patch, sentinel
 
 from video_library.catalog import (
     Catalog,
@@ -12,6 +14,7 @@ from video_library.catalog import (
     _is_choice,
     _is_ruling_id,
     _label_3d_problem,
+    _long_number_key,
 )
 
 TEXT = """
@@ -1138,6 +1141,26 @@ class CatalogTests(TestCase):
                 (ret[0].show, ret[0].title, ret[0].season), ('', '', 0)
             )
 
+        for number, count, offset in ((0, 1, 9999), (9999, 9999, -9999)):
+            with t.subTest('reads a number at its bound', number=number):
+                numbers = {
+                    'season': number,
+                    'episode': number,
+                    'episode_count': count,
+                    'episode_offset': offset,
+                    'pad': number,
+                }
+                t.catalog._tables = {'rule': [{'match': 'x', **numbers}]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                ret = t.catalog._rules
+
+                t.assertEqual(
+                    list(map(plain, ret)), [Rule(match='x', **numbers)]
+                )
+
+        number_form = '; a whole number from 0 to 9999'
+        count_form = '; a whole number from 1 to 9999'
         show_form = (
             '; give the library name, such as show.x: a text of words of a-z '
             'and 0-9, with one dot or hyphen between words'
@@ -1192,6 +1215,30 @@ class CatalogTests(TestCase):
              "bad season in the rule 'x': ''; an integer"),
             ([{'match': 'x', 'season': True}],
              "bad season in the rule 'x': True; an integer"),
+            ([{'match': 'x', 'season': 10000}],
+             "bad season in the rule 'x': 10000" + number_form),
+            ([{'match': 'x', 'season': -1}],
+             "bad season in the rule 'x': -1" + number_form),
+            ([{'match': 'good'}, {'match': 'x', 'episode': 12345678901}],
+             "bad episode in the rule 'x': 12345678901" + number_form),
+            ([{'match': 'x', 'episode': -1}],
+             "bad episode in the rule 'x': -1" + number_form),
+            ([{'match': 'x', 'episode_count': 10000}],
+             "bad episode_count in the rule 'x': 10000" + count_form),
+            ([{'match': 'x', 'episode_count': 0}],
+             "bad episode_count in the rule 'x': 0" + count_form),
+            ([{'match': 'x', 'pad': 10000}],
+             "bad pad in the rule 'x': 10000" + number_form),
+            ([{'match': 'x', 'pad': -1}],
+             "bad pad in the rule 'x': -1" + number_form),
+            ([{'match': 'x', 'episode_offset': 10000}],
+             ("bad episode_offset in the rule 'x': 10000; a whole number "
+              'from -9999 to 9999')),
+            ([{'match': 'x', 'episode_offset': -10000}],
+             ("bad episode_offset in the rule 'x': -10000; a whole number "
+              'from -9999 to 9999')),
+            ([{'match': 'x', 'season': 10000, 'title': 5}],
+             "bad title in the rule 'x': 5; a text"),
             ([{'match': 'x', 'extra': 'no'}],
              "bad extra in the rule 'x': 'no'; true or false"),
             ([{'match': 'x', 'tagless': 'no'}],
@@ -1545,6 +1592,72 @@ class CatalogTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+    def test__tables(t) -> None:
+        t.catalog._parsed = {'pad': 1}
+
+        with t.subTest('returns the parsed text'):
+            t.catalog._long_key = None
+
+            ret = t.catalog._tables
+
+            t.assertIs(ret, t.catalog._parsed)
+
+        with t.subTest('raises ValueError on a number of over 4300 digits'):
+            t.catalog.__dict__.pop('_tables', None)
+            t.catalog._long_key = 'pad'
+
+            with t.assertRaises(ValueError) as caught:
+                t.catalog._tables
+
+            t.assertEqual(
+                str(caught.exception),
+                "number of over 4300 digits in the key 'pad'; write a shorter "
+                'number',
+            )
+
+    @patch('video_library.catalog._long_number_key', autospec=True)
+    def test__long_key(t, _long_number_key: Mock) -> None:
+        t.catalog._parsed = {'pad': 1}
+
+        ret = t.catalog._long_key
+
+        t.assertEqual(ret, _long_number_key.return_value)
+        _long_number_key.assert_called_once_with(t.catalog._parsed)
+
+    def test__parsed(t) -> None:
+        least = 10**4300
+        for name, text, expected in (
+            ('a decimal number', f'pad = {"9" * 4301}', {'pad': least}),
+            ('a negative number', f'pad = -{"9" * 4301}', {'pad': least}),
+            ('digit groups', f'pad = {"9_" * 4300}9', {'pad': least}),
+            ('4300 digits', f'pad = {"9" * 4300}', {'pad': least - 1}),
+            ('a text of digits', f"a = '{'9' * 4301}'", {'a': '9' * 4301}),
+            (
+                'a long fraction before a long number',
+                f'a = 0.{"9" * 4301}\npad = {"9" * 4301}',
+                {'a': 1.0, 'pad': least},
+            ),
+            (
+                'a long number with a fraction before a long number',
+                f'a = {"9" * 4301}.5\npad = {"9" * 4301}',
+                {'a': inf, 'pad': least},
+            ),
+        ):
+            with t.subTest(f'reads {name}'):
+                t.catalog.__dict__.pop('_parsed', None)
+                t.catalog._text = text
+
+                ret = t.catalog._parsed
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('raises TOMLDecodeError on a text that is not TOML'):
+            t.catalog.__dict__.pop('_parsed', None)
+            t.catalog._text = 'season ='
+
+            with t.assertRaises(TOMLDecodeError):
+                t.catalog._parsed
+
 
 class IsRulingIdTests(TestCase):
     """Unit tests for video_library.catalog._is_ruling_id."""
@@ -1581,6 +1694,24 @@ class IsRulingIdTests(TestCase):
             with t.subTest(value=value):
                 ret = _is_ruling_id(value)
                 t.assertIs(ret, False)
+
+
+class LongNumberKeyTests(TestCase):
+    """Unit tests for video_library.catalog._long_number_key."""
+
+    def test__long_number_key(t) -> None:
+        least = 10**4300
+        for name, table, key in (
+            ('a number', {'a': 1, 'b': least}, 'b'),
+            ('a negative number', {'a': -least}, 'a'),
+            ('a number in an array', {'a': [1, least]}, 'a'),
+            ('a number in a table', {'a': [{'b': 'x', 'c': least}]}, 'c'),
+            ('a number of 4300 digits', {'a': least - 1}, None),
+            ('no number', {'a': 'x', 'b': []}, None),
+        ):
+            with t.subTest(name):
+                ret = _long_number_key(table)
+                t.assertEqual(ret, key)
 
 
 class Label3dProblemTests(TestCase):

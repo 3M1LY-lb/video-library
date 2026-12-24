@@ -587,6 +587,12 @@ class Catalog:
         return Rule(**(table | compiled))
 
 
+def _long_number_key(value: object, key: str | None = None) -> str | None:
+    """Return the key of the first number of over 4300 digits in `value`,
+    the value of `key`, or None."""
+    raise NotImplementedError
+
+
 def _label_3d_problem(label: str, match: str, action: str | None) -> str:
     """Return the stop line of the rule `match` for a bad 3D part of
     `label`, or ''. A 3D part is the word `3d` and one layout word of

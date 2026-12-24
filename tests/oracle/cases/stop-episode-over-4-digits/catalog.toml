@@ -1,0 +1,6 @@
+[[rule]]
+match = '^in/'
+show = 'show.x'
+regular_seasons = 1
+season = 1
+episode = 12345678901

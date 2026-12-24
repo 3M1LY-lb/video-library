@@ -2359,6 +2359,61 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 0, ret.stdout)
 
+    def test_plan_episode_over_4_digits(t) -> None:
+        rule = (
+            "[[rule]]\nmatch = 'S01E02[.]'\nshow = 'show.one'\n"
+            'regular_seasons = 1\nepisode = {}\n'
+        )
+        t.inputs['catalog'].write_text(rule.format(12345678901) + CATALOG)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            "plan stopped: bad episode in the rule 'S01E02[.]': 12345678901; "
+            'a whole number from 0 to 9999\n',
+        )
+        t.assertFalse(t.out.exists())
+
+        # The way out of the line: a number of the range, here its end.
+        t.inputs['catalog'].write_text(rule.format(9999) + CATALOG)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+
+    def test_plan_number_over_4300_digits(t) -> None:
+        rule = (
+            "[[rule]]\nmatch = 'S01E02[.]'\nshow = 'show.one'\n"
+            'regular_seasons = 1\nepisode = {}\n'
+        )
+        for form, number in (
+            ('decimal', '9' * 5000),
+            ('hexadecimal', '0x' + 'f' * 5000),
+        ):
+            with t.subTest(form):
+                t.inputs['catalog'].write_text(rule.format(number) + CATALOG)
+
+                ret = run(*t.plan_arguments)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(
+                    ret.stdout,
+                    'plan stopped: number of over 4300 digits in the key '
+                    "'episode'; write a shorter number\n",
+                )
+                t.assertFalse(t.out.exists())
+
+        # The way out of the line: a shorter number.
+        t.inputs['catalog'].write_text(rule.format(9999) + CATALOG)
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+
     def test_plan_sub_episode_name(t) -> None:
         rule = r"'^Show\\.One\\.'"
         seasons = 'regular_seasons = 1\n'
