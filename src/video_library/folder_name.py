@@ -84,16 +84,19 @@ class FolderName:
     @property
     def _readings(self) -> list[tuple[str, int | None]]:
         """Each title that the name can hold, with the year beside it or
-        None: the whole name, its words, and the title that Kodi reads from
-        a name with a suffix, such as `Film.X.2001.1080p`, without and with
-        the year. Only the empty words for a name that loses its title."""
+        None: the whole name, its words, the title of `title_read`, and the
+        title that Kodi reads from a name with a suffix, such as
+        `Film.X.2001.1080p`, without and with the year. Only the empty words
+        for a name that loses its title."""
         if self._loses_title:
             return [(self.words, self.year)]
         title, year = self._name_read
+        stated = int(year) if year else None
         return [
             (self._slug, None),
             (self.words, self.year),
-            (title, int(year) if year else None),
+            (self.title_read.title, stated),
+            (title, stated),
             (f'{title} {year}', None),
         ]
 

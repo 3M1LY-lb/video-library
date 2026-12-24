@@ -3952,6 +3952,11 @@ folder. Scan the library again after a step that changes it:
   first: a name by hand for the arrival gives a second folder of the film.
   `tidy` stops at a folder in a collection and at a folder of 2 or more videos,
   so it gives such a folder no name by hand.
+- The cache does not tell the film of the folder. This is so for 2 films of 1
+  title and 1 year. It is also so when only the words that Kodi keeps are a
+  title of the arriving film, such as `movies/tale.extended.2001` for the film
+  `Tale`: run the `lookup pin` command of the question with the id of the film
+  in the folder. The pin takes the whole folder name.
 - The folder has a name by hand that `tidy` keeps, such as
   `movies/tale.2001/tale.2001.3d.hsbs.mkv` for the title `3D Tab Tale`, or
   `movies/tale.three-d.2001` for the title `Tale 3D` (see "The 3D label of a

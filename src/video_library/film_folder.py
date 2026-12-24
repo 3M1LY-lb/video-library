@@ -200,8 +200,9 @@ class FilmFolder:
         -------
         bool | None
             Whether the cache finds the film for the name. None stands for 1
-            of `candidates`, or for a title of the film for which the cache
-            finds no single film.
+            of `candidates`, for a film that it finds beside a `whole_title`,
+            or for a title of the film for which the cache finds no single
+            film.
 
         Raises
         ------
@@ -210,6 +211,12 @@ class FilmFolder:
         ValueError
             The cache holds a fault.
         """
+        finds = self._finds(entry)
+        return None if finds and self.whole_title else finds
+
+    def _finds(self, entry: Entry) -> bool | None:
+        """Return whether the cache finds the film of `entry` for the name.
+        Unlike `holds`, a `whole_title` does not turn a find into None."""
         if self._is_pinned:
             return self.id == entry.id
         if entry.id in [film.id for film in self.candidates]:
