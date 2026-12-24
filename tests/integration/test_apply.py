@@ -1393,7 +1393,7 @@ class DriveRunTests(TestCase):
 
     def test_undo_old_path_exists(t) -> None:
         # A hand move puts the file back. The new path is then empty, and
-        # the rename of the undo fails on it before it meets the old path.
+        # the test of the old path must come first.
         rows = ROWS[:1]
         list(t.make(rows).apply(real=True))
         old = t.root / 'Old/a.mkv'
@@ -1923,6 +1923,117 @@ class DriveRunTests(TestCase):
         )
         t.assertEqual(t.paths['journal'].read_text(), applied + undone)
 
+    def test_undo_moved_file_missing(t) -> None:
+        # Each sub-test starts from the drive that the one before left.
+        moved = t.root / 'shows/x/x.s01e01.mkv'
+        line = (
+            'new path missing, put the file of Old/a.mkv back there: '
+            'shows/x/x.s01e01.mkv'
+        )
+        list(t.make(ROWS[:1]).apply(real=True))
+        moved.rename(t.base / 'aside.mkv')
+        before = tree(t.root)
+
+        with t.subTest('a real run stops with the line of the dry run'):
+            dry, _ = t.dry_undo(ROWS[:1])
+            ret = t.lines_and_stop(t.make(ROWS[:1]).undo(real=True))
+
+            t.assertIn(line, dry)
+            t.assertEqual(ret, ([], line))
+            t.assertEqual(tree(t.root), before)
+
+        with t.subTest('the same command goes on when the file is back'):
+            (t.base / 'aside.mkv').rename(moved)
+
+            ret = list(t.make(ROWS[:1]).undo(real=True))
+
+            t.assertEqual(
+                ret,
+                [
+                    'move back: shows/x/x.s01e01.mkv -> Old/a.mkv',
+                    'remove new folder: shows/x',
+                    'remove new folder: shows',
+                ],
+            )
+
+    def test_undo_stops_before_a_change(t) -> None:
+        moved = t.root / 'shows/x/x.s01e01.mkv'
+        old = t.root / 'Old'
+        # Undo reaches the first row of the plan after the other 2 rows.
+        rows = ROWS[:3]
+        missing = (
+            'new path missing, put the file of Old/a.mkv back there: '
+            'shows/x/x.s01e01.mkv'
+        )
+        for name, change, line in (
+            ('the moved file of the last step is missing', moved.unlink,
+             missing),
+            ('a folder is at the new path of the last step',
+             lambda: (moved.unlink(), moved.mkdir()), missing),
+            ('a file is at the new folder',
+             lambda: (rmtree(moved.parent),
+                      moved.parent.write_bytes(b'file')),
+             ('new path missing, put the file of Old/a.srt back there: '
+              'shows/x/x.s01e01.en.srt')),
+            ('a file is at the old folder',
+             lambda: (old.rmdir(), old.write_bytes(b'file')),
+             ('old folder is a file: Old; move the file away, then run the '
+              'command again')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                list(t.make(rows).apply(real=True))
+                change()
+                before = snapshot(t.base)
+
+                dry, _ = t.dry_undo(rows)
+                ret = t.lines_and_stop(t.make(rows).undo(real=True))
+
+                t.assertEqual(ret, ([], line))
+                t.assertEqual(snapshot(t.base), before)
+                t.assertIn(line, dry)
+
+    def test_undo_made_folder_missing(t) -> None:
+        # Each sub-test starts from the drive that the one before left.
+        line = 'new folder missing, make it again: shows/x'
+        list(t.make(ROWS[:1]).apply(real=True))
+        (t.root / 'shows/x/notes.txt').write_bytes(b'mine')
+        list(t.make(ROWS[:1]).undo(real=True))
+        rmtree(t.root / 'shows')
+        before = snapshot(t.base)
+
+        with t.subTest('a real run stops with the line of the dry run'):
+            dry, _ = t.dry_undo(ROWS[:1])
+            ret = t.lines_and_stop(t.make(ROWS[:1]).undo(real=True))
+
+            t.assertEqual(
+                dry, [line, 'new folder missing, make it again: shows']
+            )
+            t.assertEqual(ret, ([], line))
+            t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('a file in place of the folder gives the same line'):
+            (t.root / 'shows').mkdir()
+            (t.root / 'shows/x').write_bytes(b'file')
+            before = snapshot(t.base)
+
+            dry, _ = t.dry_undo(ROWS[:1])
+            ret = t.lines_and_stop(t.make(ROWS[:1]).undo(real=True))
+
+            t.assertEqual(ret, ([], line))
+            t.assertEqual(snapshot(t.base), before)
+            t.assertEqual(dry, [line, 'remove new folder: shows'])
+
+        with t.subTest('the same command goes on when the folder is back'):
+            (t.root / 'shows/x').unlink()
+            (t.root / 'shows/x').mkdir()
+
+            ret = list(t.make(ROWS[:1]).undo(real=True))
+
+            t.assertEqual(
+                ret, ['remove new folder: shows/x', 'remove new folder: shows']
+            )
+
     def test_undo_preview_link(t) -> None:
         create = Row('create', '', 'shows/x/INFO.yaml', '')
         line = 'preview path leaves the preview folder: shows/x/INFO.yaml'
@@ -2020,7 +2131,7 @@ class DriveRunTests(TestCase):
              (['move back: shows/x/x.s01e01.mkv -> Old/a.mkv', *folders],
               '')),
             ('a moved file is missing at its new path', moved.unlink,
-             ([('new path missing, put the moved file back there: '
+             ([('new path missing, put the file of Old/a.mkv back there: '
                 'shows/x/x.s01e01.mkv'), *folders],
               'dry run found 1 problem, nothing changed')),
             ('a file is at an old path',

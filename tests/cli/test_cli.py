@@ -4030,6 +4030,7 @@ class ApplyCommandTests(TestCase):
 
     def test_undo_dry_run_stops_at_a_problem(t) -> None:
         run('apply', *t.common, *t.scope, '--real')
+        old = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
         new = 'shows/show.one/show.one.s01e02.mkv'
         (t.root / new).unlink()
 
@@ -4037,13 +4038,29 @@ class ApplyCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 1, ret.stdout)
         t.assertIn(
-            f'new path missing, put the moved file back there: {new}\n',
+            f'new path missing, put the file of {old} back there: {new}\n',
             ret.stdout,
         )
         t.assertTrue(
             ret.stdout.endswith(
                 'run stopped: dry run found 1 problem, nothing changed\n'
             )
+        )
+
+    def test_undo_stops_with_the_line_of_the_dry_run(t) -> None:
+        run('apply', *t.common, *t.scope, '--real')
+        old = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
+        new = 'shows/show.one/show.one.s01e02.mkv'
+        (t.root / new).unlink()
+
+        ret = run('undo', *t.common, '--real')
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout.splitlines()[-1],
+            'run stopped: new path missing, put the file of '
+            f'{old} back there: {new}',
         )
 
     @skipIf(os.geteuid() == 0, 'the root user reads each file')

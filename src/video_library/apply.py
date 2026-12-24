@@ -284,7 +284,9 @@ class DriveRun:
                 yield f'delete has no undo: {row.old}'
             elif row.action == 'create' and not self._created(row):
                 yield f'changed since the run, kept: {row.new}'
-            elif not real and (failures := self._undo_failures(row, drive)):
+            elif not real and (
+                failures := self._undo_failures(row, drive, real)
+            ):
                 problems += len(failures)
                 drive.reverse(row)
                 yield from failures
@@ -308,7 +310,14 @@ class DriveRun:
             if refusal := self._preview_refusal(entry.row):
                 raise RunStopped(refusal)
 
-    def _undo_failures(self, row: Row, drive: '_DriveModel') -> list[str]:
+    def _check_undo(self) -> None:
+        """Raise RunStopped with the first problem that a real run meets at
+        a step, before the run changes anything."""
+        raise NotImplementedError
+
+    def _undo_failures(
+        self, row: Row, drive: '_DriveModel', real: bool
+    ) -> list[str]:
         """Return each problem that the reversal of one step meets in the
         model of the drive."""
         if row.action == 'mkdir' and drive.entry(row.new) is None:
@@ -318,6 +327,11 @@ class DriveRun:
             self._old_refusal(row, drive),
         ]
         return [failure for failure in failures if failure]
+
+    def _kept_text(self, row: Row, drive: '_DriveModel') -> str:
+        """Return the line of a done step that undo does not reverse, or
+        ''."""
+        raise NotImplementedError
 
     def _new_failure(self, row: Row, drive: '_DriveModel') -> str:
         """Return why the new path of a move does not hold the listed file,
@@ -1037,6 +1051,12 @@ class _DriveModel:
     def _place(self, path: str) -> str:
         """Return the drive path that holds the content of a plan path."""
         return self._filled.get(path, path)
+
+
+def _missing_text(row: Row, new: DriveEntry | None) -> str:
+    """Return the line of a move or a made folder whose new path holds
+    nothing to reverse, or ''."""
+    raise NotImplementedError
 
 
 def _undo_text(row: Row) -> str:
