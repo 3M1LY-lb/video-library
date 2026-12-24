@@ -161,7 +161,7 @@ the folder changes the change time that `state.listing` holds. So give
 The walk stops at a name that is not UTF-8, whatever the locale, such as
 `inspect stopped: scan path is not UTF-8: movies/f\udcff`. A listed
 entry with a control character in its name stops it too, such as
-`inspect stopped: listing path holds a control character: movies/f\x1b`.
+`inspect stopped: listing path holds a control character: 'movies/f\x1b'`.
 An entry with U+FFFE or U+FFFF in its name stops it too, because a YAML
 reader refuses an `INFO.yaml` that holds one of the two.
 A skipped entry does not stop the walk: its `skip:` line prints the name
@@ -837,7 +837,10 @@ changes no mode and no owner.
   absolute, has a `.`, `..` or empty part, or holds a control character,
   U+FFFE, or U+FFFF. For the last 2, the line names the way out, such as
   `path holds U+FFFE or U+FFFF; give the file or the folder another name:
-  movies/a\ufffeb.mkv`.
+  'movies/a\ufffeb.mkv'`. A path in a stop line on a row of the listing or
+  of the stream table, or on an entry of the save file, stands in single
+  quote signs under the same rule as a path in the stop lines on the CRC32
+  table below.
 - The save file of a batch holds the listing of the batch in one JSON
   document with the members `format` (`video-library-batch`), `version`
   (1), `root`, `state` and `files`. `files` holds one entry per listed
@@ -856,8 +859,12 @@ changes no mode and no owner.
   file batch.json: files entry 1:
   size of Film/film.mkv: -1; a whole number of bytes, 0 or more`. A stop
   line on an entry names the number of the entry in `files`. A stop line
-  cuts a path, or the problem of a refused path, after 200 characters,
-  and another value after 40, with `...` at the cut.
+  shows at most 200 characters of a path and 40 of another value, with
+  `...` at the cut, behind the quote signs of a text. A value that is not a
+  text shows as Python writes it, such as `True` or `None`. Some stops,
+  such as those on a member that stands 2 times, on a text that does not
+  encode as UTF-8, or on a number that is not finite, can still show a value
+  in an older form.
   A later step adds its data to `state` and to the `facts` of an entry
   without a new version, so the load accepts an unknown member there
   and refuses one elsewhere.
@@ -904,7 +911,9 @@ changes no mode and no owner.
   - `the streams file names a column twice: <columns>; keep 1 column of
     each name, and remove each other one from line 1 and from each row`: do so,
     also for a column that the tool skips. A column without a name does not
-    count.
+    count. The line shows the first column, and each next one while the list
+    has at most 200 characters. Then a text such as `and 3 more` counts the
+    others.
   - `line <n> of the streams file holds more fields than line 1 names
     columns; remove the extra tab or field`: do so. A tab inside a field
     moves each later field 1 column.
@@ -921,12 +930,12 @@ changes no mode and no owner.
   - `the streams file names a path twice: <path>; keep 1 of line <n> and
     line <n>`: remove the row that is out of date.
   - `line <n> of the streams file holds a <column> that is not a number of
-    1 to 9 digits: <value>, for <path>; correct it, or leave <columns>
+    1 to 9 digits: '<value>', for <path>; correct it, or leave <columns>
     empty`: correct the width, the height, or the bit depth.
-  - `line <n> of the streams file holds a width without a height: <value>,
+  - `line <n> of the streams file holds a width without a height: '<value>',
     for <path>; give both or leave both empty`: do so. The line of a height
     without a width reads the same way.
-  - `line <n> of the streams file holds an audio track out of form: <track>,
+  - `line <n> of the streams file holds an audio track out of form: '<track>',
     for <path>; give each track as
     <Language>:<Format>:<Channels>:<Title>, with <Channels> as 6, as 8 / 6,
     or empty, and with ' | ' only between 2 tracks`: correct the track, or
@@ -2068,7 +2077,9 @@ changes no mode and no owner.
   an episode and an extra under `extras/`, because the new `INFO.yaml`
   keys each entry by its file name. Give one of the videos another name
   by its rule, such as with `name` for an extra or with `label` for an
-  episode.
+  episode. This line and the line on kept entries of files that leave their
+  folder show the first path, and each next one while the list has at most
+  200 characters. Then a text such as `and 3 more` counts the others.
 - `plan` stops with `files of one name in <INFO.yaml path>: <old path>,
   <kept path>; the plan keeps the second file; give the first a rule with
   the key name` when the entry of a new extra has the file name of a kept
@@ -3426,7 +3437,8 @@ work with this command. No option turns the sandbox off
 A read ends after 120 seconds, or above 4 MiB of output. The command writes
 nothing below the root folder and keeps no output of the reader.
 
-The lines of a run, in order:
+The lines of a run, in order, with each path under the rule of
+[Inputs](#inputs) on quote signs:
 
 - `reader: /usr/bin/mediainfo, MediaInfoLib 24.01`: the program and its
   version.
@@ -3500,11 +3512,14 @@ of the file in bytes, and `mtime_ns`, the time of its last change in
 nanoseconds. `plan` and `add` skip them. The table has mode 600, because it
 lists the titles.
 
-The stops, each after `inspect stopped:`. Each stop of this list cuts `<out>`,
-`<root>`, `<folder>`, and the error output of the reader after 200 characters,
-and `...` marks the cut. The stops for an `--out` that is a link, is not a
-regular file, or holds more than 32 MiB print the full path instead. `plan`
-and `add` cut a field of the table in the same way.
+The stops, each after `inspect stopped:`. Each stop of this list shows at
+most 200 characters of `<out>`, `<root>`, `<folder>`, and the error output of
+the reader, with `...` after the quote signs when the value is longer. The
+error output stands in single quote signs, and a path stands in them under the
+rule of [Inputs](#inputs). The stops for an `--out` that is a link, is not a
+regular file, or holds more than 32 MiB print the full path without
+quote signs instead. `plan` and `add` cut a field of the table in the same
+way.
 
 - `no root in the save file; give --root <folder>`, and the other stops on
   `--root` of [`identify`](#identify).
