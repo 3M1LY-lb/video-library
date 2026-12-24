@@ -2277,13 +2277,19 @@ changes no mode and no owner.
   `Show.X.1x02.mkv`, or `Show.X.S01E02-E03.mkv`, and before a rule key such as
   `episode_offset` renumbers them. `Show.X.S01E02-E04.mkv` and
   `Show.X.S01E02-720.mkv` hold episode 2 alone. A name with a season of 3 digits
-  or more holds no episode here. A rule can give a placed video another number
-  than its name does, by `season`, `episode`, `episode_count`, or `pattern`,
+  or more holds no episode here. A rule can give a placed video another first
+  episode or more episodes than its name does, by `season`, `episode`,
+  `episode_count`, or `pattern`,
   such as for `Show.X.Pilot.mkv`, for `Show.X.[S01E02].mkv`, or for
   `Show.X.Ep02.DD5.1x264.mkv`, whose name reads as season 1, episode 264. Such a
   video counts as a video of both numbers, and it takes no value of an episode
   code or of a range key. It takes the values of the key of its folder only when
-  no episode code and no range key names one of its numbers. The number of a
+  no episode code and no range key names one of its numbers. A rule that gives
+  a video the first episodes of its name, such as `episode_count = 1` for
+  `Show.X.S01E01E02.mkv`, changes only the count. The video then takes the
+  values of its old key as without the rule, but it takes a range key only
+  when no other video, without its own key and without an episode code key
+  for its name or its rule, has one of the episodes of its name. The number of a
   `keep` or `remove` rule changes no old key of the video. `plan` still counts
   the number of a `keep` rule when it looks for copies of an episode.
   The old name alone gives the entry of a
@@ -2299,7 +2305,8 @@ changes no mode and no owner.
   video takes the entry or a wider one.
   In a folder with a video that stays in the library, each value of an old file
   has 1 end: a video that its key named takes it, `kept_entries` keeps it under
-  its key, each video that the key names leaves through a `remove` rule, or the
+  its key, each video that the key names leaves through a `remove` rule, an
+  input of the run gives the video each value of the entry, or the
   note on the dropped keys covers the key. The values of a folder that leaves
   whole, by a rule with `other` or by `remove` rules, end without a line.
   The first key found gives the whole entry: a narrower entry
@@ -2871,8 +2878,10 @@ note: plan writes an INFO.yaml entry without a value for <count> videos; plan
 drops the entry or the CRC32 value of <key> of <INFO.yaml>, which no placed
 video takes; no value of <key> of <INFO.yaml> goes to <paths>: each of them
 shares an old key with another video or takes another number from its rule;
-write each value that a video needs under its file name, and take each of these
-keys out of the old file and its copy, then scan the drive again
+give each value in a row of the stream table and in the keys of its rule, such
+as source and group; or write each value that a video needs under its file name,
+and take each of these keys out of the old file and its copy, then scan the
+drive again
 note: the source of <count> README.md files holds bytes that do not decode,
 such as <old path>: set encoding = 'cp437' or 'cp1252' in the readme rule of
 the source
@@ -2942,7 +2951,13 @@ mark that does not decode, such as <old path>
   takes out each video that the key names, by its old name or by its rule. The
   part from `no value of` names each old key that held a placed video and whose
   values do not go to that video, and it names those videos: the first 3, then
-  the count of the others. Another video can take the values of such a key. No
+  the count of the others. Another video can take the values of such a key. A
+  video does not stand there when its rule keys, its row of the stream table, or
+  its damage record gives each value of the entry. A readable row counts for
+  each stream key, also with an empty column. A CRC32 value has no such
+  source, so its key stays in the note. The note names the stream table and the
+  rule keys only beside this part, because they do not end the part from
+  `plan drops`. No
   key stands in both parts. Each part stands without the other one when only its
   case occurs.
   Each part names the first 20 keys, then the count of the others, such as
