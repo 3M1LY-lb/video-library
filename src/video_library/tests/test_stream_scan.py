@@ -472,8 +472,12 @@ class StreamScanTests(TestCase):
 
     def test__rows(t) -> None:
         kept = row('a.mkv')
-        t.stream_scan._listed = [listed('a.mkv'), listed('b.mkv', 6)]
-        t.table.load.return_value = [kept, row('b.mkv'), row('c.mkv')]
+        t.stream_scan._listed = [
+            listed('a.mkv'), listed('b.mkv', 6), listed('d.mkv'),
+        ]  # fmt: skip
+        t.table.load.return_value = [
+            kept, row('b.mkv'), row('c.mkv'), row('d.mkv', container=''),
+        ]  # fmt: skip
 
         ret = t.stream_scan._rows
 

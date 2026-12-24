@@ -326,6 +326,22 @@ class RerunTests(TestCase):
             ],
         )
 
+    def test_drops_a_row_without_a_container_of_another_folder(t) -> None:
+        t.drive.write('movies/c.mkv')
+        t.drive.answers[b'movies/c.mkv'] = lambda: Reading(
+            cells=StreamCells(*[''] * 7)
+        )
+        t.drive.scan()
+
+        ret = t.drive.scan('shows')
+
+        t.assertEqual(ret, '')
+        t.assertEqual(t.drive.reads, [])
+        t.assertEqual(
+            t.drive.rows(),
+            {'movies/a.mkv': 'Matroska', 'shows/x/b.mkv': 'Matroska'},
+        )
+
     def test_never_replaces_another_file(t) -> None:
         with t.subTest('a table made by hand'):
             other = t.drive.folder / 'other.tsv'
