@@ -3172,10 +3172,15 @@ python3 -I bin/video-library inspect has --listing <listing.tsv> \
 
 `inspect has` compares the slug of the name with the slug of each folder
 name of the listing: the whole name, and the name without its year, its
-order tag, or the season words of the folder of a film of a show. It
-prints records in the form of `inspect node`. It decides no duplicate and
-compares no copies. `--film` gives a `match` only in `movies/`; for a film
-of a show, ask `--show` for the show and read its node.
+order tag, or the season words of the folder of a film of a show. A folder
+name that holds only a year beside a title without a Latin letter or a
+digit, such as `movies/!!.2001`, fits no name. A film of a collection whose
+name writes the order tag in another form is the exception:
+`movies/x/010.0 !! (2001)` fits the name `2001`.
+`inspect has` prints records in the form of `inspect node`.
+It decides no duplicate and compares no copies. `--film` gives a `match`
+only in `movies/`; for a film of a show, ask `--show` for the show and read
+its node.
 
 | Record | Fields in order |
 | --- | --- |

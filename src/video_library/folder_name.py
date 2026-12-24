@@ -22,24 +22,29 @@ class FolderName:
     @property
     def words(self) -> str:
         """The slug of the name without the year word at its end. A name
-        that is only a year word keeps it, and an order tag stays."""
+        that is only a year word keeps it, and an order tag stays. Empty for
+        a title without a Latin letter or a digit, as in `!!.2001`."""
         return self._form[1]
 
     @cached_property
     def _form(self) -> re.Match[str]:
-        """The words and the year word of the slug."""
-        return _FORM.fullmatch(self._slug)
+        """The words and the year word of the slug. The dot before a lone
+        year word gives empty words and that year."""
+        return _FORM.fullmatch(
+            f'.{self._slug}' if self._loses_title else self._slug
+        )
 
     @cached_property
     def _loses_title(self) -> bool:
         """Whether Kodi reads a title before the year word, and the slug
         holds the year word alone, as for `!!.2001`."""
-        raise NotImplementedError
+        year = self._name_read[1]
+        return bool(year) and self._slug == year
 
     @cached_property
     def _name_read(self) -> tuple[str, str]:
         """The title and the year that Kodi reads from the name."""
-        raise NotImplementedError
+        return clean_title(self._name)
 
     @cached_property
     def _slug(self) -> str:
@@ -61,8 +66,10 @@ class FolderName:
         """Each title that the name can hold, with the year beside it or
         None: the whole name, its words, and the title that Kodi reads from
         a name with a suffix, such as `Film.X.2001.1080p`, without and with
-        the year."""
-        title, year = clean_title(self._name)
+        the year. Only the empty words for a name that loses its title."""
+        if self._loses_title:
+            return [(self.words, self.year)]
+        title, year = self._name_read
         return [
             (self._slug, None),
             (self.words, self.year),

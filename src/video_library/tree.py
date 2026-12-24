@@ -401,14 +401,20 @@ class Folder:
 
     @cached_property
     def _title_name(self) -> FolderName:
-        """The slug of the folder name without `_order_tag`, read for its
-        words and its year."""
+        """The folder name without `_order_tag`, read for its words and its
+        year: the name as written, or its slug when the name writes the tag
+        in another form, as in `010.0 F1 (2001)`."""
+        if self._name.startswith(self._order_tag):
+            return FolderName(self.untagged)
         return FolderName(slug(self._name).removeprefix(self._order_tag))
 
     @cached_property
     def name_forms(self) -> set[str]:
         """The slugs of the folder name: whole, and without its year, its
-        order tag, and the season words of a film of a show (`_SHOW_FILM`)."""
+        order tag, and the season words of a film of a show (`_SHOW_FILM`).
+        Only an empty slug for a title without a Latin letter or a digit."""
+        if not self._title_name.words:
+            return {''}
         return {
             slug(self._name),
             _SHOW_FILM.fullmatch(self._title_name.words)[1],
