@@ -235,6 +235,7 @@ class InfoRenewal:
                 self._info_videos.get(folder, []),
                 self._carryover.old_infos,
                 self._carryover.old_ids.get(folder, []),
+                old_held=False,
             )
             for folder in self._carryover.info_folders
         }

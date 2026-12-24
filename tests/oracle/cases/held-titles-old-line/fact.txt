@@ -1,0 +1,1 @@
+Held titles: a new file that replaces an old INFO.yaml keeps its line without a rule key.

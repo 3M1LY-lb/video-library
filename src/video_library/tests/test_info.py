@@ -1006,7 +1006,18 @@ class InfoTitleTests(TestCase):
     """Unit tests for video_library.info.InfoTitle."""
 
     def setUp(t) -> None:
-        t.info_title = info.InfoTitle('movies/g.2001', [], {}, [])
+        t.info_title = info.InfoTitle(
+            'movies/g.2001', [], {}, [], old_held=False
+        )
+
+    def test___init__(t) -> None:
+        for held in (True, False):
+            with t.subTest('keeps the state of the old line', held=held):
+                info_title = info.InfoTitle(
+                    'shows/x', [], {}, [], old_held=held
+                )
+
+                t.assertIs(info_title._old_held, held)
 
     def test_show(t) -> None:
         t.info_title._facts = ('x', 'y', '010.0', 1001)
@@ -1028,18 +1039,30 @@ class InfoTitleTests(TestCase):
         ret = t.info_title.tmdb
         t.assertEqual(ret, 1001)
 
+    def test_held_titles(t) -> None:
+        t.info_title._facts = ('x', 'y', '010.0', 1001, True)
+        ret = t.info_title.held_titles
+        t.assertIs(ret, True)
+
+    @patch.object(info.InfoTitle, '_held_titles', new_callable=PropertyMock)
     @patch.object(info.InfoTitle, '_old_id', new_callable=PropertyMock)
     @patch.object(info.InfoTitle, '_rule_id', new_callable=PropertyMock)
     @patch.object(info.InfoTitle, '_keys', new_callable=PropertyMock)
     def test__facts(
-        t, keys: PropertyMock, rule_id: PropertyMock, old_id: PropertyMock
+        t,
+        keys: PropertyMock,
+        rule_id: PropertyMock,
+        old_id: PropertyMock,
+        held_titles: PropertyMock,
     ) -> None:
         keys.return_value = ('x', 'y', '010.0')
         old_id.return_value = 1001
+        held_titles.return_value = True
         for name, ident, expected in (
-            ('takes the id of the rules', 1002, ('x', 'y', '010.0', 1002)),
-            ('takes the old id', None, ('x', 'y', '010.0', 1001)),
-        ):
+            ('takes the id of the rules', 1002,
+             ('x', 'y', '010.0', 1002, True)),
+            ('takes the old id', None, ('x', 'y', '010.0', 1001, True)),
+        ):  # fmt: skip
             with t.subTest(name):
                 rule_id.reset_mock()
                 t.info_title.__dict__.pop('_facts', None)
@@ -1060,6 +1083,86 @@ class InfoTitleTests(TestCase):
                 t.info_title._facts
 
             t.assertEqual(str(caught.exception), 'films')
+
+        with t.subTest('raises the stop of the ids before the held titles'):
+            keys.reset_mock(side_effect=True)
+            rule_id.reset_mock()
+            held_titles.reset_mock()
+            t.info_title.__dict__.pop('_facts', None)
+            rule_id.side_effect = ValueError('ids')
+            held_titles.side_effect = ValueError('held titles')
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._facts
+
+            t.assertEqual(str(caught.exception), 'ids')
+
+    def test__held_titles(t) -> None:
+        for name, ruled, old, expected in (
+            ('takes true of the rules', True, False, True),
+            ('takes false of the rules before the old line', False, True,
+             False),
+            ('keeps the old line without a value of a rule', None, True,
+             True),
+            ('gives False without a value and without a line', None, False,
+             False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.info_title.__dict__.pop('_held_titles', None)
+                t.info_title._rule_held = ruled
+                t.info_title._old_held = old
+
+                ret = t.info_title._held_titles
+
+                t.assertIs(ret, expected)
+
+    def test__rule_held(t) -> None:
+        for name, choices, expected in (
+            ('gives true of the rules', frozenset({True}), True),
+            ('gives false of the rules', frozenset({False}), False),
+            ('gives None without a value', frozenset(), None),
+        ):
+            with t.subTest(name):
+                t.info_title.__dict__.pop('_rule_held', None)
+                t.info_title._rule_choices = choices
+
+                ret = t.info_title._rule_held
+
+                t.assertIs(ret, expected)
+
+        with t.subTest('raises ValueError on two values'):
+            t.info_title.__dict__.pop('_rule_held', None)
+            t.info_title._rule_choices = frozenset({True, False})
+            t.info_title._folder = 'shows/x\ty'
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_title._rule_held
+
+            t.assertEqual(
+                str(caught.exception),
+                'two values of held_titles for shows/x\\ty/INFO.yaml: false, '
+                'true; give each rule of the folder the same held_titles',
+            )
+
+    def test__rule_choices(t) -> None:
+        for name, values, expected in (
+            ('leaves out a rule without a value', (None, True), {True}),
+            ('takes each value', (True, False, True), {True, False}),
+        ):
+            with t.subTest(name):
+                t.info_title.__dict__.pop('_rule_choices', None)
+                t.info_title._videos = [
+                    info.InfoVideo(
+                        f'{number}.mkv',
+                        Mock(spec=['held_titles'], held_titles=value),
+                        'in',
+                    )
+                    for number, value in enumerate(values)
+                ]
+
+                ret = t.info_title._rule_choices
+
+                t.assertEqual(ret, expected)
 
     def test__keys(t) -> None:
         for name, film_keys, expected in (

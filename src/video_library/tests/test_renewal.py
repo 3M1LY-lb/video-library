@@ -91,6 +91,7 @@ class InfoRenewalTests(TestCase):
         t.renewal._info_videos = {'movies/g.2001': [sentinel.video]}
         t.renewal._carryover.old_infos = {'shows/x': sentinel.old_info}
         t.renewal._carryover.old_ids = {'shows/x': [1001]}
+        t.renewal._carryover.held_titles = frozenset({'shows/x'})
         info_title.return_value = sentinel.info_title
 
         ret = t.renewal._info_titles
@@ -110,8 +111,15 @@ class InfoRenewalTests(TestCase):
                     [sentinel.video],
                     {'shows/x': sentinel.old_info},
                     [],
+                    old_held=False,
                 ),
-                call('shows/x', [], {'shows/x': sentinel.old_info}, [1001]),
+                call(
+                    'shows/x',
+                    [],
+                    {'shows/x': sentinel.old_info},
+                    [1001],
+                    old_held=True,
+                ),
             ],
         )
 
@@ -243,13 +251,15 @@ class InfoRenewalTests(TestCase):
         info_shows.return_value = defaultdict(str, {'movies/m.2001': 'x'})
         t.renewal._info_titles = defaultdict(
             lambda: Mock(
-                spec=['collection', 'order', 'tmdb'],
+                spec=['collection', 'order', 'tmdb', 'held_titles'],
                 collection='',
                 order='',
                 tmdb=None,
+                held_titles=False,
             )
         )
         t.renewal._info_titles['shows/x'].tmdb = 1001
+        t.renewal._info_titles['shows/x'].held_titles = True
 
         with t.subTest('writes the info file of each folder'):
             ret = t.renewal._new_infos
@@ -285,6 +295,7 @@ class InfoRenewalTests(TestCase):
                         collection='',
                         order='',
                         tmdb=None,
+                        held_titles=False,
                     ),
                     call(
                         [
@@ -316,6 +327,7 @@ class InfoRenewalTests(TestCase):
                         collection='',
                         order='',
                         tmdb=1001,
+                        held_titles=True,
                     ),
                 ],
             )
@@ -429,6 +441,7 @@ class InfoRenewalTests(TestCase):
                 collection='',
                 order='',
                 tmdb=None,
+                held_titles=False,
             )
 
         with t.subTest('leaves out a video outside the Kodi libraries'):
@@ -475,6 +488,7 @@ class InfoRenewalTests(TestCase):
                 collection='',
                 order='',
                 tmdb=None,
+                held_titles=False,
             )
 
         with t.subTest('marks the item of a copy'):
@@ -669,6 +683,7 @@ class InfoRenewalTests(TestCase):
                 collection='saga',
                 order='020.0',
                 tmdb=None,
+                held_titles=False,
             )
 
         with t.subTest('raises ValueError for kept entries of leaving files'):

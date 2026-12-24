@@ -1,0 +1,1 @@
+Held titles: the line of an old INFO.yaml without an id follows a renamed show folder.

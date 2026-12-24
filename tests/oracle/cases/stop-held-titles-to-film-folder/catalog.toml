@@ -1,0 +1,11 @@
+[[rule]]
+match = '^shows/x/INFO\.yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/x/s01/x\.s01e01'
+movie = 'f1.2001'
+
+[[rule]]
+match = '^shows/x/s01/x\.s01e02'
+movie = 'f2.2001'

@@ -750,6 +750,50 @@ class CarryoverTests(TestCase):
                 'copy',
             )
 
+    def test_held_titles(t) -> None:
+        t.carryover._held_folders = {
+            'shows/x': {'shows/x', 'shows/z'},
+            'shows/y': {'shows/y'},
+        }
+
+        ret = t.carryover.held_titles
+
+        t.assertEqual(ret, frozenset({'shows/x', 'shows/y', 'shows/z'}))
+
+    @patch.object(Carryover, '_reached_folders', autospec=True)
+    def test__held_folders(t, reached_folders: Mock) -> None:
+        with t.subTest('takes the folders that each line reaches'):
+            t.carryover.old_infos = {
+                'shows/x': Mock(spec=['held_titles'], held_titles=True),
+                'shows/y': Mock(spec=['held_titles'], held_titles=False),
+            }
+            t.carryover._film_folders = frozenset({'movies/f1.2001'})
+
+            ret = t.carryover._held_folders
+
+            t.assertIs(ret, reached_folders.return_value)
+            reached_folders.assert_called_once_with(
+                t.carryover,
+                {'shows/x': 'held_titles'},
+                'held_titles',
+                frozenset({'movies/f1.2001'}),
+            )
+
+    def test__film_folders(t) -> None:
+        t.carryover.old_infos = {
+            'movies/f1.2001': sentinel.film,
+            'shows/x': sentinel.show,
+        }
+        t.carryover.info_folders = frozenset(
+            {'movies/c', 'movies/c/f2.2001', 'shows/y'}
+        )
+
+        ret = t.carryover._film_folders
+
+        t.assertEqual(
+            ret, frozenset({'movies/f1.2001', 'movies/c', 'movies/c/f2.2001'})
+        )
+
     @patch.object(Carryover, '_owns', autospec=True)
     def test__reached_folders(t, owns: Mock) -> None:
         owns.side_effect = lambda library, path: path != 'shows/x/x.s01e02.mkv'
@@ -2245,6 +2289,13 @@ class CarryoverTests(TestCase):
                     'INFO.yaml; keep the old file'
                 ),
             ),
+            '_lost_held': (
+                ['shows/f\tz', 'shows/g'],
+                (
+                    'held_titles of shows/f\\tz/INFO.yaml reaches no new '
+                    'INFO.yaml; keep the old file'
+                ),
+            ),
             '_dropped_without_file': (
                 ['shows/d/d\tz.mkv', 'shows/e/e.mkv'],
                 (
@@ -2435,6 +2486,15 @@ class CarryoverTests(TestCase):
 
         t.assertIs(ret, lost_in.return_value)
         lost_in.assert_called_once_with(t.carryover, sentinel.id_folders)
+
+    @patch.object(Carryover, '_lost_in', autospec=True)
+    def test__lost_held(t, lost_in: Mock) -> None:
+        t.carryover._held_folders = sentinel.held_folders
+
+        ret = t.carryover._lost_held
+
+        t.assertIs(ret, lost_in.return_value)
+        lost_in.assert_called_once_with(t.carryover, sentinel.held_folders)
 
     def test__lost_in(t) -> None:
         t.carryover._file_folders = frozenset({'shows/c'})

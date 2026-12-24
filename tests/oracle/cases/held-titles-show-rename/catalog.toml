@@ -1,0 +1,8 @@
+[[rule]]
+match = '^shows/x/INFO\.yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/x/'
+show = 'y'
+regular_seasons = 1

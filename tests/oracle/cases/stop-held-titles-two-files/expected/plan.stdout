@@ -1,0 +1,1 @@
+plan stopped: held_titles of shows/x/INFO.yaml reaches 2 new files: shows/y/INFO.yaml, shows/z/INFO.yaml; take the held_titles line out of the old file and its copy, and give each rule its held_titles

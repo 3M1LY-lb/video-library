@@ -293,6 +293,12 @@ class Carryover:
         return ids
 
     @cached_property
+    def held_titles(self) -> frozenset[str]:
+        """The library folders whose new INFO.yaml takes the line
+        `held_titles` of an old file."""
+        raise NotImplementedError
+
+    @cached_property
     def info_folders(self) -> frozenset[str]:
         """The library folders that get a new INFO.yaml: the new folder of
         each video, and each folder with kept entries and a kept video.
@@ -569,6 +575,12 @@ class Carryover:
         `_file_folders` (`_lost_in`)."""
         return self._lost_in(self._id_folders)
 
+    @cached_property
+    def _lost_held(self) -> list[str]:
+        """The folder of each old INFO.yaml whose line `held_titles`
+        reaches none of `_file_folders` (`_lost_in`)."""
+        raise NotImplementedError
+
     def _lost_in(self, reached: Mapping[str, set[str]]) -> list[str]:
         """Return the folder of each old INFO.yaml of `reached` whose title
         fact reaches none of `_file_folders`, in sorted order."""
@@ -761,6 +773,25 @@ class Carryover:
                     'and its copy'
                 )
         return self._reached_folders(facts, 'tmdb', self._collection_folders)
+
+    @cached_property
+    def _held_folders(self) -> dict[str, set[str]]:
+        """The library folders that take the line `held_titles` of each old
+        INFO.yaml with the line, by the folder of that file
+        (`_reached_folders`). No film folder takes the line of a show.
+
+        Raises
+        ------
+        ValueError
+            The line of an old file reaches two new files.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _film_folders(self) -> frozenset[str]:
+        """Each folder below `movies/` with an old INFO.yaml that `plan`
+        reads or with a new INFO.yaml."""
+        raise NotImplementedError
 
     def _reached_folders(
         self, facts: Mapping[str, str], key: str, barred: Container[str]

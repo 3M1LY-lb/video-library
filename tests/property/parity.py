@@ -15,7 +15,7 @@ the tree.
 """
 
 import sys
-from functools import cache
+from functools import cache, partial
 from os import environ
 from pathlib import Path
 from re import fullmatch
@@ -27,6 +27,7 @@ from unittest.mock import patch
 from tests.property.strategies import Show, plan_options
 from tests.property.test_plan import outputs
 from tests.property.tool import call, work_folder
+from video_library.info import InfoTitle
 
 # The commit of the reference modules: HEAD or a commit hash of 40 hex
 # digits.
@@ -86,9 +87,12 @@ def reference_library() -> type:
     live = sys.modules['video_library.placement']
     sys.modules['video_library.placement'] = _reference_module('placement')
     try:
-        return _reference_module('library').Library
+        library = _reference_module('library')
     finally:
         sys.modules['video_library.placement'] = live
+    # The Library of `REFERENCE` gives no `old_held`, which `InfoTitle` needs.
+    library.InfoTitle = partial(InfoTitle, old_held=False)
+    return library.Library
 
 
 def _reference_module(name: str) -> ModuleType:

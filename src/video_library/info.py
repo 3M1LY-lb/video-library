@@ -513,6 +513,7 @@ class InfoTitle:
         videos: Sequence['InfoVideo'],
         old_infos: Mapping[str, 'InfoText'],
         old_ids: Sequence[int],
+        old_held: bool,
     ) -> None:
         self._folder = folder
         self._videos = videos
@@ -538,6 +539,11 @@ class InfoTitle:
     def tmdb(self) -> int | None:
         """The TMDb id: the id of the rules, else the id of the old files."""
         return self._facts[3]
+
+    @property
+    def held_titles(self) -> bool:
+        """Whether the show keeps its held titles."""
+        raise NotImplementedError
 
     @cached_property
     def _facts(self) -> tuple[str, str, str, int | None]:
@@ -639,6 +645,28 @@ class InfoTitle:
             for video in self._videos
                 if video.rule.tmdb
         ]  # fmt: skip
+
+    @cached_property
+    def _held_titles(self) -> bool:
+        """Whether the show keeps its held titles: the value of the rules,
+        else whether an old file holds the line."""
+        raise NotImplementedError
+
+    @cached_property
+    def _rule_held(self) -> bool | None:
+        """The value of `held_titles` that the rules give, or None.
+
+        Raises
+        ------
+        ValueError
+            Two rules give 2 values.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _rule_choices(self) -> frozenset[bool]:
+        """Each value of `held_titles` that a rule gives."""
+        raise NotImplementedError
 
     @property
     def _info(self) -> str:

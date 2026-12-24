@@ -1,0 +1,6 @@
+[[rule]]
+match = '^staging/'
+show = 'x'
+regular_seasons = 1
+tmdb = 7
+held_titles = true
