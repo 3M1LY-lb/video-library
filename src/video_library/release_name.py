@@ -86,6 +86,8 @@ EDITION = re.compile(
 )
 EDITION_NAMES = {'imax': 'IMAX'}
 LEADING_GROUP = re.compile(r'^\[([^\]]+)\]')
+# 1 word in square brackets directly after the episode marker.
+MARKER_GROUP = re.compile(r'^[ ._-]*\[[^][ ._]+\]')
 TRAILING_GROUP = re.compile(r'-([a-z0-9]+(?:\.[a-z0-9]+)*)$', re.IGNORECASE)
 # A group can also follow a dot after a codec, a channel pair, or both, at
 # the end of the name, such as `x264.5.1.GRP`. This form goes first, because
@@ -183,6 +185,12 @@ CHANNEL_LEADS = (
 )
 CHANNEL_LEAD = re.compile(
     '|'.join(pattern.pattern for pattern in CHANNEL_LEADS), re.IGNORECASE
+)
+# The release words of `other_words`: each lead word, a DVD alone in
+# brackets, and `remux`, which claims no channels.
+RELEASE_WORD = re.compile(
+    rf'{CHANNEL_LEAD.pattern}|{LONE_DVD.pattern}|{EDGE}remux(?![a-z])',
+    re.IGNORECASE,
 )
 PAIR = r'([257])[ .]([01])(?![0-9])'
 # A pair after a digit, or after a digit and a dot, is the tail of a longer
@@ -329,16 +337,18 @@ class ReleaseName:
     @property
     def other_words(self) -> str:
         """The text after the episode marker without the CRC32 value, the
-        group at its end and its release words, or an empty text without a
-        marker. From the first word of `CHANNEL_LEAD` on, the text leaves out
-        each release word and each channel pair."""
+        group after a hyphen or a dot at its end, and its release words, or
+        an empty text without a marker. From the first word of `RELEASE_WORD`
+        on, the text leaves out each release word and each channel pair. The
+        word of `MARKER_GROUP` is the group only before such a word. Each
+        other word in square brackets stays."""
         text = CRC32.sub(' ', self._marked_text)
-        if lead := CHANNEL_LEAD.search(text):
+        if lead := RELEASE_WORD.search(text):
             rest = text[lead.start() :]
-            for pattern in (CHANNEL_LEAD, DVD, CHANNELS):
+            for pattern in (RELEASE_WORD, DVD, CHANNELS):
                 rest = pattern.sub(' ', rest)
-            text = text[: lead.start()] + rest
-        group = rf'[-.\[]{re.escape(self.group)}\]?[ ._-]*$'
+            text = MARKER_GROUP.sub(' ', text[: lead.start()]) + rest
+        group = rf'[-.]{re.escape(self.group)}[ ._-]*$'
         return re.sub(group, '', text)
 
     @property
