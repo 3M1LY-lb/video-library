@@ -1029,6 +1029,17 @@ changes no mode and no owner.
 - The damage record holds the path, the size, the match kind and the
   evidence of each damaged file. A line feed ends each line, and no other
   character ends a line.
+  The record has no header line. An empty line is no row, and the tool
+  skips it. A comment line is a row. A record without a row is in form.
+  `plan` stops at a record out of form. Each stop line and its remedy:
+  - `line <n> of the damage file lacks a field; give the row a field for each
+    column: path, size, match kind, evidence`: add the field, or remove a
+    comment line.
+  - `line <n> of the damage file holds more than 4 fields: path, size, match
+    kind, evidence; remove the extra tab or field`: do so.
+  - `the damage file names a path twice: <path>; keep 1 of line <n> and
+    line <n>`: remove the row that is out of date. The path has the form of
+    a path in a stop line of the CRC32 table below.
 - The CRC32 table holds `path`, `size`, `expected`, `actual` and `result`.
   Line 1 is the header line, which names these 5 columns in this order.
   A line feed ends each line, and no other character ends a line. An empty
