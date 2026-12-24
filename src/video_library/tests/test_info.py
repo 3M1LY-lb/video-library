@@ -831,6 +831,29 @@ class InfoFileTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_valueless_count(t) -> None:
+        for name, items, expected in (
+            ('counts no video without a new file', [], 0),
+            ('counts each video without a value',
+             [item('x.s01e01.mkv', (1, 1), {}),
+              item('x.s01e02.mkv', (1, 2), {'audio': '', 'group': ''}),
+              extra('a.mkv', {'audio': ''})], 3),
+            ('leaves out a video with a value',
+             [item('x.s01e01.mkv', (1, 1), {'audio': '', 'group': 'GRP'}),
+              item('x.s01e02.mkv', (1, 2), {'audio': ''})], 1),
+            ('leaves out a copy under a kept range key',
+             [unkeyed_copy('x.s09e02.a.mkv', (9, 2), {}),
+              unkeyed_copy('x.s01e01.a.mkv', (1, 1), {})], 1),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.info_file._items = items
+                t.info_file._kept_ranges = [((9, 2), (9, 3))]
+                t.info_file.__dict__.pop('valueless_count', None)
+
+                ret = t.info_file.valueless_count
+
+                t.assertEqual(ret, expected)
+
     def test__continues(t) -> None:
         t.info_file._kept_spans = [((1, 4), (1, 5))]
         t.info_file._kept_ranges = [((9, 2), (9, 3))]

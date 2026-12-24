@@ -1041,6 +1041,7 @@ class LibraryTests(TestCase):
         t.library._language_notes = ['language note']
         t.library._reflow_notes = ['reflow note']
         t.library._rootless_notes = ['rootless note']
+        t.library._valueless_notes = ['valueless note']
 
         ret = t.library.notes
 
@@ -1060,6 +1061,7 @@ class LibraryTests(TestCase):
                 'language note',
                 'reflow note',
                 'rootless note',
+                'valueless note',
             ],
         )
 
@@ -1098,6 +1100,27 @@ class LibraryTests(TestCase):
         ret = t.library._rootless_nfos
 
         t.assertEqual(ret, [nfos['without_a_root.nfo']])
+
+    @patch(f'{SRC}._valueless_note', autospec=True)
+    def test__valueless_notes(t, valueless_note: Mock) -> None:
+        t.library._info_renewal = Mock(spec=library.InfoRenewal)
+        with t.subTest('no line without such a video'):
+            t.library._info_renewal.valueless_count = 0
+
+            ret = t.library._valueless_notes
+
+            t.assertEqual(ret, [])
+
+        for count in (1, 3):
+            with t.subTest('one line for the videos', count=count):
+                valueless_note.reset_mock()
+                t.library.__dict__.pop('_valueless_notes', None)
+                t.library._info_renewal.valueless_count = count
+
+                ret = t.library._valueless_notes
+
+                t.assertEqual(ret, [valueless_note.return_value])
+                valueless_note.assert_called_once_with(count)
 
     def test__language_notes(t) -> None:
         t.library._subtitle_placements = {
@@ -5685,6 +5708,21 @@ class RootlessNoteTests(TestCase):
                     f'note: plan removes {files} without an XML root element '
                     f'({empty} empty): a damaged file looks the same; see the '
                     'remove rows',
+                )
+
+
+class ValuelessNoteTests(TestCase):
+    """Unit tests for video_library.library._valueless_note."""
+
+    def test__valueless_note(t) -> None:
+        for count, videos in ((1, '1 video'), (2, '2 videos')):
+            with t.subTest(count=count):
+                ret = library._valueless_note(count)
+
+                t.assertEqual(
+                    ret,
+                    'note: plan writes an INFO.yaml entry without a value '
+                    f'for {videos}',
                 )
 
 

@@ -1078,6 +1078,20 @@ class InfoRenewalTests(TestCase):
             ret, [('shows/x/INFO.yaml', '1999-01-01', {'2001-02-03': 1})]
         )
 
+    @patch.object(
+        InfoRenewal,
+        '_new_infos',
+        new={
+            f'shows/{name}/INFO.yaml': Mock(
+                spec=['valueless_count'], valueless_count=count
+            )
+            for name, count in (('x', 2), ('y', 0), ('z', 1))
+        },
+    )
+    def test_valueless_count(t) -> None:
+        ret = t.renewal.valueless_count
+        t.assertEqual(ret, 3)
+
     def test__damage_of(t) -> None:
         t.damage.reasons = {
             'a.mkv': 'truncated',

@@ -1071,6 +1071,12 @@ class Library:
         ]  # fmt: skip
 
     @cached_property
+    def _valueless_notes(self) -> list[str]:
+        """One line with the count of the videos whose entry in a new
+        INFO.yaml holds no value, or no line without such a video."""
+        raise NotImplementedError
+
+    @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
         """The new path and the open case of each subtitle."""
         subtitles = {
@@ -2108,6 +2114,12 @@ def _rootless_note(count: int, empty: int) -> str:
         f'element ({empty} empty): a damaged file looks the same; see the '
         'remove rows'
     )
+
+
+def _valueless_note(count: int) -> str:
+    """Return the note of the `count` videos whose entry in a new INFO.yaml
+    holds no value."""
+    raise NotImplementedError
 
 
 def _sets_subtitle_key(rule: Rule | None) -> bool:

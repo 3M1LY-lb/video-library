@@ -90,12 +90,14 @@ COLLECTION_CATALOG = """
 [[rule]]
 match = '^staging/film[.]one/'
 movie = 'film.one'
+source = 'WEB-DL'
 collection = 'x'
 order = '010.0'
 
 [[rule]]
 match = '^staging/film[.]two/'
 movie = 'film.two'
+source = 'WEB-DL'
 collection = 'x'
 order = '020.0'
 """
@@ -103,11 +105,13 @@ UNORDERED_COLLECTION_CATALOG = """
 [[rule]]
 match = '^staging/film[.]one/'
 movie = 'film.one'
+source = 'WEB-DL'
 collection = 'x'
 
 [[rule]]
 match = '^staging/film[.]two/'
 movie = 'film.two'
+source = 'WEB-DL'
 collection = 'x'
 """
 KODI_NFO = '<?xml version="1.0"?>\n<movie><title>Film One</title></movie>\n'
@@ -1048,6 +1052,32 @@ class PlanCommandTests(TestCase):
             ],
         )
 
+    def test_plan_entries_without_a_value(t) -> None:
+        t.inputs['listing'].write_text(
+            'd\t0\t\nd\t0\tstaging\n'
+            'f\t10\tstaging/Show.X.S01E01.mkv\n'
+            'f\t10\tstaging/Show.X.S01E02.mkv\n'
+        )
+        t.inputs['damage'].write_text('')
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^staging/'\nshow = 'show.x'\n"
+            'regular_seasons = 1\n'
+        )
+
+        ret = run(*t.plan_arguments)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout.splitlines()[-2:],
+            [
+                'rulings: 0',
+                (
+                    'note: plan writes an INFO.yaml entry without a value '
+                    'for 2 videos'
+                ),
+            ],
+        )
+
     def test_plan_kodi_nfo_episode_root_set(t) -> None:
         t.inputs['listing'].write_text(
             ''.join(
@@ -1110,10 +1140,11 @@ class PlanCommandTests(TestCase):
         t.inputs['catalog'].write_text(
             "[[rule]]\nmatch = '^staging/one/.*[.]mkv$'\n"
             "movie = 'film.one.2001'\ncollection = 'x'\norder = '010.0'\n"
-            "label = 'hd'\n\n"
+            "label = 'hd'\nsource = 'WEB-DL'\n\n"
             "[[rule]]\nmatch = '^staging/one/'\n"
             "movie = 'film.one.2001'\ncollection = 'x'\norder = '010.0'\n\n"
             "[[rule]]\nmatch = '^staging/two/.*[.]mkv$'\n"
+            "source = 'WEB-DL'\n"
             "movie = 'film.two.2002'\ncollection = 'x'\norder = '020.0'\n\n"
             "[[rule]]\nmatch = '^staging/two/'\n"
             "movie = 'film.two.2002'\ncollection = 'x'\norder = '020.0'\n"
@@ -1207,7 +1238,7 @@ class PlanCommandTests(TestCase):
             "[[rule]]\nmatch = '^staging/film[.]one/film[.]one[.]a[.]'\n"
             "action = 'remove'\n\n"
             "[[rule]]\nmatch = '^staging/'\nmovie = 'film.one.2001'\n"
-            "collection = 'x'\norder = '010.0'\n\n"
+            "source = 'WEB-DL'\ncollection = 'x'\norder = '010.0'\n\n"
             "[[collection]]\nname = 'x'\nsort_prefix = 'pre'\n"
         )
         nfo = t.inputs['texts'] / 'staging/film.one/film.one.a.nfo'
@@ -1244,7 +1275,7 @@ class PlanCommandTests(TestCase):
         t.inputs['damage'].write_text('')
         t.inputs['catalog'].write_text(
             "[[rule]]\nmatch = '^staging/.*[.]mkv$'\n"
-            "movie = 'film.one.2001'\n\n"
+            "movie = 'film.one.2001'\nsource = 'WEB-DL'\n\n"
             "[[rule]]\nmatch = '^staging/'\nmovie = 'film.one.2001'\n"
             "collection = 'x'\norder = '010.0'\n\n"
             "[[collection]]\nname = 'x'\nset = 'set one'\n"
@@ -1294,8 +1325,10 @@ class PlanCommandTests(TestCase):
         t.inputs['damage'].write_text('')
         t.inputs['catalog'].write_text(
             "[[rule]]\nmatch = '^staging/show/'\nshow = 'some.show'\n"
+            "source = 'WEB-DL'\n"
             'regular_seasons = 1\n\n'
             "[[rule]]\nmatch = '^staging/'\nmovie = 'film.one.2001'\n"
+            "source = 'WEB-DL'\n"
         )
         (t.inputs['texts'] / 'staging/show').mkdir(parents=True)
         values = '<set>Set One</set><sorttitle>film one</sorttitle>'

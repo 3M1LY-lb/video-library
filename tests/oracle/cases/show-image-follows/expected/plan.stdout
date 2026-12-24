@@ -4,3 +4,4 @@ move: 3
 create: 1
 rmdir: 1
 rulings: 0
+note: plan writes an INFO.yaml entry without a value for 1 video

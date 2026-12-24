@@ -3,3 +3,4 @@ rows: 3
 keep: 2
 create: 1
 rulings: 0
+note: plan writes an INFO.yaml entry without a value for 1 video

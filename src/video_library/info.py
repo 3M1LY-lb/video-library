@@ -397,6 +397,12 @@ class InfoFile:
                 if date != self._crc32_verified
         }  # fmt: skip
 
+    @cached_property
+    def valueless_count(self) -> int:
+        """The count of the new videos whose entry holds no value. The count
+        leaves out a copy under a kept range key."""
+        raise NotImplementedError
+
     @property
     def _season_bounds(self) -> dict[int, tuple[int, int]]:
         """The first and the last episode of each season."""

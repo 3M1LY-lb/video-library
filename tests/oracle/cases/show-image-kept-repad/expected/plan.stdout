@@ -6,3 +6,4 @@ create: 1
 rmdir: 1
 rulings: 0
 shows/x/s01 takes 3 digits for episode 100: 4 files renamed
+note: plan writes an INFO.yaml entry without a value for 1 video

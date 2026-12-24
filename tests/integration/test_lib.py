@@ -694,11 +694,13 @@ STAGED_LANGUAGE_CATALOG = """
 [[rule]]
 match = '^staging/.*[.]srt$'
 movie = 'film.2001'
+source = 'WEB-DL'
 language = 'de'
 
 [[rule]]
 match = '^staging/'
 movie = 'film.2001'
+source = 'WEB-DL'
 """
 FOLLOWER_LANGUAGE_CATALOG = """
 [[rule]]
@@ -1180,10 +1182,26 @@ action = 'remove'
 [[rule]]
 match = '^staging/film\.one/'
 movie = 'film.one.2001'
+source = 'WEB-DL'
 
 [[rule]]
 match = '^staging/film\.two/'
 movie = 'film.two.2002'
+source = 'WEB-DL'
+"""
+VALUELESS_CATALOG = """
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^New/show/'
+show = 'x'
+regular_seasons = 1
+
+[[rule]]
+match = '^New/film/'
+movie = 'film.one.2001'
 """
 RULED_NFO_CATALOG = f"""
 [[rule]]
@@ -3777,6 +3795,51 @@ class WritePlanTests(TestCase):
                         f'element ({empty} empty): a damaged file looks the '
                         'same; see the remove rows'
                         for files, empty in expected
+                    ],
+                )
+
+    def test_note_of_entries_without_a_value(t) -> None:
+        for name, files, expected in (
+            (
+                'a value in each file name',
+                ['New/show/Show.X.S01E01.WEB-DL.mkv'],
+                [],
+            ),
+            ('a kept video', ['shows/y/y.s01e01.mkv'], []),
+            (
+                'one video of two',
+                [
+                    'New/show/Show.X.S01E01.WEB-DL.mkv',
+                    'New/show/Show.X.S01E02.mkv',
+                ],
+                ['1 video'],
+            ),
+            (
+                'videos of two library folders',
+                [
+                    'New/show/Show.X.S01E01.mkv',
+                    'New/show/Show.X.S01E02.mkv',
+                    'New/film/Film.One.2001.mkv',
+                ],
+                ['3 videos'],
+            ),
+        ):
+            with t.subTest(name):
+                folder = t.root.parent / name.replace(' ', '-')
+                folder.mkdir()
+                inputs = listed_inputs(folder, {}, files, VALUELESS_CATALOG)
+
+                library = write_plan(
+                    **inputs, verified_on='2001-02-03', out=folder / 'plan'
+                )
+                notes = library.notes
+
+                t.assertEqual(
+                    notes,
+                    [
+                        'note: plan writes an INFO.yaml entry without a '
+                        f'value for {videos}'
+                        for videos in expected
                     ],
                 )
 

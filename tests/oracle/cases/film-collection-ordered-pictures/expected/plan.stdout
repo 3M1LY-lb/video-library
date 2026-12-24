@@ -5,3 +5,4 @@ create: 1
 rmdir: 2
 rulings: 0
 no Kodi .nfo file in movies/c/001.0.film.one.2001: Kodi reads the folder name, with the order tag
+note: plan writes an INFO.yaml entry without a value for 1 video
