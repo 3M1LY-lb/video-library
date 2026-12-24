@@ -16,7 +16,9 @@ from .paths import (
     VIDEOS,
     Layout,
     LibraryPath,
+    collections_of,
     read_path,
+    single_film_folders,
 )
 from .release_name import ReleaseName
 
@@ -144,9 +146,9 @@ class Placement:
     @property
     def kind(self) -> str:
         """What the file is: `episode`, `extra`, `movie`, `other`, `file`,
-        `subtitle`, `nfo`, `tvshow`, `folder_readme`, `thumb`, `artwork`,
-        `image`, `extra_file`, `readme`, `remove`, `delete`, `keep`, or
-        `unplanned`."""
+        `subtitle`, `nfo`, `tvshow`, `collection_readme`,
+        `folder_readme`, `thumb`, `artwork`, `image`, `extra_file`,
+        `readme`, `remove`, `delete`, `keep`, or `unplanned`."""
         rule = self._rule
         if rule and rule.action:
             return rule.action
@@ -154,6 +156,8 @@ class Placement:
             return 'readme'
         if self._movie_nfo:
             return self._nfo_kind
+        if self._collection_readme:
+            return 'collection_readme'
         if self._folder_readme:
             return 'folder_readme'
         if self._removed:
@@ -555,31 +559,40 @@ class Placement:
         )
 
     @property
-    def _folder_readme(self) -> bool:
-        """Whether the file is the `README.md` directly in a folder of
-        `shows/` under a rule with `show`, or of `movies/` under a rule with
-        `movie`. The folder of the collection of the rule does not count."""
-        rule = self._rule
-        place = self._library_path
-        if not rule or place.inner != 'README.md':
-            return False
-        if rule.movie:
-            return place.side == 'movies' and place.top != rule.collection
-        return bool(rule.show) and place.side == 'shows'
-
-    @property
     def _collection_readme(self) -> bool:
         """Whether the file is the `README.md` directly in a collection
         folder of `movies/` under a rule with `collection`: the folder of
         that collection, or a collection on the drive
         (`_in_collection`)."""
-        raise NotImplementedError
+        rule = self._rule
+        place = self._library_path
+        if not rule or not rule.collection or place.side != 'movies':
+            return False
+        return place.inner == 'README.md' and (
+            place.top == rule.collection or self._in_collection
+        )
+
+    @property
+    def _folder_readme(self) -> bool:
+        """Whether the file is the `README.md` directly in a folder of
+        `shows/` under a rule with `show`, or of `movies/` under a rule with
+        `movie`. `kind` tests `_collection_readme` first."""
+        rule = self._rule
+        place = self._library_path
+        if not rule or place.inner != 'README.md':
+            return False
+        if rule.movie:
+            return place.side == 'movies'
+        return bool(rule.show) and place.side == 'shows'
 
     @property
     def _in_collection(self) -> bool:
         """Whether the folder of `movies/` with the file holds a listed
         video in a film folder, and none directly."""
-        raise NotImplementedError
+        place = self._library_path
+        return place.top in collections_of(
+            self._listed_videos
+        ) and place.folder not in single_film_folders(self._listed_videos)
 
     @property
     def _removed(self) -> bool:

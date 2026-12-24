@@ -1121,7 +1121,6 @@ class PlacementTests(TestCase):
             ('movies/x/extras/README.md', {'movie': 'f'}, False),
             ('movies/x/README.md', {'show': 'y'}, False),
             ('movies/x/README.md', film, True),
-            ('movies/c/README.md', film, False),
         ):
             with t.subTest(path=path, fields=fields):
                 t.placement._path = path

@@ -1676,6 +1676,8 @@ class Library:
             return Film.of(rule).path(placement.extension)
         if kind == 'tvshow':
             return Layout.of(rule_folder(rule)).show_nfo
+        if kind == 'collection_readme':
+            return _readme_path(Film.of(rule).collection_folder)
         if kind == 'folder_readme':
             return _readme_path(rule_folder(rule))
         if kind == 'artwork' and rule.show and placement.show_artwork_path:

@@ -1377,10 +1377,15 @@ changes no mode and no owner.
   or of `movies/` under a rule with `movie`, follows that folder. It gets
   a `keep` row when the folder keeps its name, and a `move` row to the new
   folder when the plan gives the folder another name, also under a rule
-  with `rest`. When a rule with `readme` writes release notes into the same
+  with `rest`. A `README.md` directly in a collection folder of `movies/`
+  under a rule with `collection` follows the collection folder in the same
+  way. When a rule with `readme` writes release notes into the same
   folder, `plan` stops with `new path used 2 times`. This rule does not
-  cover a `README.md` in another folder, such as the folder of a
-  collection.
+  cover a `README.md` in another folder, such as a film folder of a
+  collection. A film folder with videos only in its sub folders, such as
+  `CD1/`, counts as a collection folder here, so its `README.md` goes to
+  the folder of the collection. A rule with `readme` for that file, above
+  the film rule, puts its text in the film folder.
 - A rule that places the episodes or the extras of a show sets
   `regular_seasons`: the number of regular seasons that TMDb lists for the
   series, without season 0. With two or more, each episode goes to a
