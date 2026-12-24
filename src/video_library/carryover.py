@@ -752,20 +752,8 @@ class Carryover:
 
     def _old_info(self, path: str) -> InfoText:
         """Return the text of the copy of the old INFO.yaml at `path`.
-
-        Raises
-        ------
-        ValueError
-            The copy holds more than `NFO_LIMIT` bytes.
-        """
-        try:
-            text = self._read_text(path, NFO_LIMIT)
-        except LimitError:
-            raise ValueError(
-                f'old INFO.yaml over {NFO_LIMIT} bytes: {escaped(path)}; '
-                'shorten the old file and its copy under the limit'
-            ) from None
-        return InfoText(text, path)
+        Raises as `old_info` does."""
+        return old_info(self._read_text, path)
 
     @cached_property
     def _id_folders(self) -> dict[str, set[str]]:
@@ -1218,6 +1206,35 @@ class Carryover:
             kept = self._kept_entries.get(folder, {})
             keys[folder] = frozenset(names - kept.keys())
         return keys
+
+
+def old_info(read_text: Callable[[str, int], str], path: str) -> InfoText:
+    """Return the text of the copy of the old INFO.yaml at `path`.
+
+    Parameters
+    ----------
+    read_text
+        The reader of a text copy, by its old path and the most bytes that
+        the read takes.
+    path
+        The old path of the INFO.yaml.
+
+    Raises
+    ------
+    OSError
+        The copy cannot be read.
+    ValueError
+        `read_text` refuses the copy, or the copy holds more than
+        `NFO_LIMIT` bytes.
+    """
+    try:
+        text = read_text(path, NFO_LIMIT)
+    except LimitError:
+        raise ValueError(
+            f'old INFO.yaml over {NFO_LIMIT} bytes: {escaped(path)}; '
+            'shorten the old file and its copy under the limit'
+        ) from None
+    return InfoText(text, path)
 
 
 def _covered_error(
