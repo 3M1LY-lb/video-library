@@ -1684,27 +1684,119 @@ class IdentityTests(TestCase):
 
             t.assertEqual(ret, [])
 
-    @patch(f'{SRC}.FolderName', autospec=True)
-    def test__other_name_question(t, folder_name: Mock) -> None:
-        merge = 'merge its 2 folders by hand'
-        year = 'add its year to the arrival name'
-        for label, show_year, folder_year, way in (
-            ('names the merge', 2001, 2001, merge),
-            ('names it for a folder without a year', None, None, merge),
-            ('names the year for a show without 1', None, 2001, year),
+    @patch(f'{SRC}.ShowFolder', autospec=True)
+    def test__other_name_question(t, show_folder: Mock) -> None:
+        entry = Mock(spec=identity.Entry)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._library_shows = ['folder', 's2']
+        for label, years, tells, year, library_name, way in (
+            (
+                'names tidy for a folder that tidy renames',
+                [2001],
+                False,
+                2001,
+                's1',
+                'run tidy on it first',
+            ),
+            (
+                'names a rename for a change of the letter case',
+                [None],
+                False,
+                None,
+                'FOLDER',
+                'rename its folder by hand to FOLDER',
+            ),
+            (
+                'names tidy before the year of the folder',
+                [2001, 2011],
+                True,
+                2001,
+                's1.2001',
+                'run tidy on it first',
+            ),
+            (
+                'names the merge of 2 folders',
+                [2001, None],
+                False,
+                2001,
+                's1',
+                'merge its 2 folders by hand',
+            ),
+            (
+                'names the year of a folder that keeps its name',
+                [2001, 2011],
+                True,
+                2001,
+                'folder',
+                'give the arrival name the year of the folder',
+            ),
+            (
+                'names no year for a folder without 1',
+                [None],
+                False,
+                None,
+                'folder',
+                'leave the year out of the arrival name',
+            ),
         ):
             with t.subTest(label):
-                folder_name.reset_mock()
-                folder_name.return_value.year = folder_year
-                t.identity._show_year = show_year
+                t.identity._own_years = years
+                t.identity._year_tells = tells
+                show_folder.return_value.year = year
+                show_folder.return_value.library_name.return_value = (
+                    library_name
+                )
 
                 ret = t.identity._other_name_question('folder')
 
                 t.assertEqual(
                     ret,
                     'question: the library holds the show at another name: '
-                    f'run tidy on it first, or {way}',
+                    f'{way}',
                 )
+
+        with t.subTest('gives tidy the other folders'):
+            show_folder.reset_mock()
+            t.identity._own_years = [2001]
+
+            ret = t.identity._other_name_question('folder')
+
+            t.assertTrue(ret.startswith('question: '), ret)
+            show_folder.assert_called_once_with('folder', t.cache)
+            show_folder.return_value.library_name.assert_called_once_with(
+                entry, ['s2']
+            )
+
+    def test__year_tells(t) -> None:
+        for label, show_year, years, tells in (
+            ('tells 2 folders with a year each', None, [2001, 2011], True),
+            (
+                'does not tell a folder without a year',
+                None,
+                [2001, None],
+                False,
+            ),
+            ('does not tell 2 folders of 1 year', None, [2001, 2001], False),
+            ('does not tell with a known year', 2001, [2001, 2011], False),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_year_tells', None)
+                t.identity._show_year = show_year
+                t.identity._own_years = years
+
+                ret = t.identity._year_tells
+
+                t.assertIs(ret, tells)
+
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__own_years(t, folder_name: Mock) -> None:
+        folder_name.return_value.year = 2001
+        t.identity._show_folders = {'own': True, 'other': False, 'plain': None}
+
+        ret = t.identity._own_years
+
+        t.assertEqual(ret, [2001])
+        folder_name.assert_called_once_with('own')
 
     @patch(f'{SRC}.ShowFolder', autospec=True)
     @patch(f'{SRC}.FolderName', autospec=True)

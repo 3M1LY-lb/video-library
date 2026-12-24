@@ -1006,6 +1006,18 @@ class Identity:
             )
         return question
 
+    @cached_property
+    def _year_tells(self) -> bool:
+        """Whether a year in the arrival name tells the folders of the show
+        apart: no year of the show is known, and each folder has a year word
+        of its own."""
+        raise NotImplementedError
+
+    @cached_property
+    def _own_years(self) -> list[int | None]:
+        """The year word, or None, of each folder that holds the show."""
+        raise NotImplementedError
+
     def _other_name_question(self, name: str) -> str:
         """Return the text of the question of the folder `name` that holds
         the show at another name than the rule gives: `tidy`, or the way out

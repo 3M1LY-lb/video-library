@@ -108,6 +108,96 @@ class WaysOutTests(TestCase):
 
                 t.assert_settled(ret)
 
+    def test_identify_show_tidy(t) -> None:
+        shows = [show(7, 'Show X', 2001)]
+        write_library(t.base, ['Show X (2001)'], shows)
+        arrival = ('Show.X.2001.S02', '--type', 'series')
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.identify(*arrival)
+        tidied = t.tidy('Show X (2001)')
+
+        t.assertIn('another name: run tidy on it first\t', asked.stdout)
+        t.assert_settled(tidied)
+
+        write_library(t.base, ['show.x'], shows)
+        ret = t.identify(*arrival)
+
+        t.assert_settled(ret)
+
+    def test_identify_show_case(t) -> None:
+        shows = [show(7, 'Show X', 2001)]
+        write_library(t.base, ['Show.X'], shows)
+        arrival = ('Show.X.S02', '--type', 'series')
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.identify(*arrival)
+
+        t.assertIn(
+            'another name: rename its folder by hand to show.x\t',
+            asked.stdout,
+        )
+        t.assertNotIn('run tidy', asked.stdout)
+
+        write_library(t.base, ['show.x'], shows)
+        ret = t.identify(*arrival)
+
+        t.assert_settled(ret)
+
+    def test_identify_show_merge(t) -> None:
+        shows = [show(7, 'Show X', 2001)]
+        folders = ['Show X', 'show.x.2001']
+        write_library(t.base, folders, shows)
+        arrival = ('Show.X.S02', '--type', 'series')
+
+        # Two cycles, because the remedy changes the library.
+        asked = t.identify(*arrival)
+
+        t.assertEqual(
+            re.findall('another name: (.*)\tpath=shows/(.*)', asked.stdout),
+            [('merge its 2 folders by hand', folder) for folder in folders],
+        )
+
+        write_library(t.base, ['show.x'], shows)
+        ret = t.identify(*arrival)
+
+        t.assert_settled(ret)
+
+    def test_identify_show_year(t) -> None:
+        shows = [show(7, 'Show X', None), show(8, 'Show X', 2011)]
+        for label, folders, pinned, arrival, way, remedy in (
+            (
+                'give the year',
+                ['show.x.2001', 'show.x.2011'],
+                {'show.x': 7},
+                'Show.X.S02',
+                'give the arrival name the year of the folder',
+                'Show.X.2001.S02',
+            ),
+            (
+                'leave out the year',
+                ['show.x', 'show.x.2011'],
+                {'show.x': 7, 'show.x.2011': 8},
+                'Show.X.2001.S02',
+                'leave the year out of the arrival name',
+                'Show.X.S02',
+            ),
+        ):
+            with t.subTest(label):
+                write_library(t.base, folders, shows)
+                for name, ident in pinned.items():
+                    t.enter(f'lookup pin --kind tv --name {name} --id {ident}')
+
+                # Two cycles, because the remedy changes the arrival.
+                asked = t.identify(arrival, '--type', 'series')
+
+                t.assertIn(f'another name: {way}\t', asked.stdout)
+                t.assertNotIn('run tidy', asked.stdout)
+
+                ret = t.identify(remedy, '--type', 'series')
+
+                t.assert_settled(ret)
+
     def test_tidy_pin(t) -> None:
         shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]
         write_library(t.base, ['show.x'], shows)

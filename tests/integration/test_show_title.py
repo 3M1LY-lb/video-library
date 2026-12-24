@@ -189,7 +189,7 @@ class IdentityShowTests(TestCase):
                 t.assertEqual(
                     question,
                     'question: the library holds the show at another name: '
-                    'run tidy on it first, or merge its 2 folders by hand'
+                    'run tidy on it first'
                     f'\tpath=shows/{folder}',
                 )
                 t.assertEqual(name, 'show.x')
@@ -209,9 +209,8 @@ class IdentityShowTests(TestCase):
 
             t.assertEqual(
                 question,
-                'question: the library holds the show at another name: run '
-                'tidy on it first, or merge its 2 folders by hand'
-                '\tpath=shows/show.x.2001',
+                'question: the library holds the show at another name: merge '
+                'its 2 folders by hand\tpath=shows/show.x.2001',
             )
 
             write_library(base, ['show.x'], shows)
@@ -233,11 +232,12 @@ class IdentityShowTests(TestCase):
             question = identified(base, 'Show.X.S02', '--id', '1001')
 
             text = (
-                'question: the library holds the show at another name: run '
-                'tidy on it first, or add its year to the arrival name'
-                '\tpath=shows/show.x.'
+                'question: the library holds the show at another name: give '
+                'the arrival name the year of the folder\tpath=shows/show.x.'
             )
+            names = (tidied(base, 'show.x.2001'), tidied(base, 'show.x.2011'))
             t.assertEqual(question, f'{text}2001\n{text}2011')
+            t.assertEqual(names, ('show.x.2001', 'show.x.2011'))
 
             ret = identified(base, 'Show.X.2001.S02', '--id', '1001')
 
@@ -287,8 +287,7 @@ class IdentityShowTests(TestCase):
             t.assertEqual(
                 question,
                 'question: the library holds the show at another name: run '
-                'tidy on it first, or merge its 2 folders by hand'
-                '\tpath=shows/show.1999',
+                'tidy on it first\tpath=shows/show.1999',
             )
             t.assertEqual(name, 'show.1999.2001')
 
