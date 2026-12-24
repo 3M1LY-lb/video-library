@@ -876,6 +876,8 @@ class DriveRun:
             yield f'removed folder: {row.old}'
             return
         yield from self._make_folders(row)
+        # Test the row again after its folder lines.
+        self._check_row(row)
         self._begin('start', row)
         if row.action == 'create':
             source = self._write_partial(row)
@@ -907,6 +909,15 @@ class DriveRun:
         scratch = self._scratch(row)
         if row.action == 'create' and self._exists(scratch):
             raise RunStopped(f'scratch path exists: {scratch}')
+
+    def _check_row(self, row: Row) -> None:
+        """Raise RunStopped when a read test of a step refuses its row."""
+        if refusal := self._preview_refusal(row):
+            raise RunStopped(refusal)
+        self._check_step(row)
+        for folder in folders_of(row.new):
+            if problem := self._folder_problem(folder):
+                raise RunStopped(problem)
 
     def _write_partial(self, row: Row) -> Path:
         """Write the preview file of a create row under its scratch name."""
