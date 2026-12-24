@@ -136,6 +136,8 @@ class Carryover:
             The old INFO.yaml of a collection folder holds a TMDb id.
             The TMDb id of an old file reaches two new files.
             The TMDb id of an old file reaches no new file.
+            The line `held_titles` of an old file reaches two new files.
+            The line `held_titles` of an old file reaches no new file.
             A kept video loses its old entry without a new INFO.yaml.
         """
         if self._orphans:
@@ -158,6 +160,12 @@ class Carryover:
                 f'TMDb id {self.old_infos[self._lost_folders[0]].tmdb} of '
                 f'{path} reaches '
                 'no new INFO.yaml; keep the old file'
+            )
+        if self._lost_held:
+            path = escaped(Layout.of(self._lost_held[0]).info)
+            raise ValueError(
+                f'held_titles of {path} reaches no new INFO.yaml; keep the '
+                'old file'
             )
         if self._dropped_without_file:
             names = escaped(', '.join(self._dropped_without_file))
@@ -296,7 +304,7 @@ class Carryover:
     def held_titles(self) -> frozenset[str]:
         """The library folders whose new INFO.yaml takes the line
         `held_titles` of an old file."""
-        raise NotImplementedError
+        return frozenset().union(*self._held_folders.values())
 
     @cached_property
     def info_folders(self) -> frozenset[str]:
@@ -579,7 +587,7 @@ class Carryover:
     def _lost_held(self) -> list[str]:
         """The folder of each old INFO.yaml whose line `held_titles`
         reaches none of `_file_folders` (`_lost_in`)."""
-        raise NotImplementedError
+        return self._lost_in(self._held_folders)
 
     def _lost_in(self, reached: Mapping[str, set[str]]) -> list[str]:
         """Return the folder of each old INFO.yaml of `reached` whose title
@@ -785,13 +793,22 @@ class Carryover:
         ValueError
             The line of an old file reaches two new files.
         """
-        raise NotImplementedError
+        facts = {
+            folder: 'held_titles'
+            for folder, info in self.old_infos.items()
+                if info.held_titles
+        }  # fmt: skip
+        return self._reached_folders(facts, 'held_titles', self._film_folders)
 
     @cached_property
     def _film_folders(self) -> frozenset[str]:
         """Each folder below `movies/` with an old INFO.yaml that `plan`
         reads or with a new INFO.yaml."""
-        raise NotImplementedError
+        return frozenset(
+            folder
+            for folder in self.old_infos.keys() | self.info_folders
+                if folder.startswith('movies/')
+        )  # fmt: skip
 
     def _reached_folders(
         self, facts: Mapping[str, str], key: str, barred: Container[str]

@@ -501,9 +501,9 @@ class InfoFile:
 
 
 class InfoTitle:
-    """The show, the collection, the order, and the TMDb id of the new
-    INFO.yaml of one library folder, from the rules of its videos and from
-    the old files."""
+    """The show, the collection, the order, the TMDb id, and the choice of
+    the held titles of the new INFO.yaml of one library folder, from the
+    rules of its videos and from the old files."""
 
     _OPEN: _FilmKeys = (None, None, None)
 
@@ -519,6 +519,7 @@ class InfoTitle:
         self._videos = videos
         self._old_infos = old_infos
         self._old_ids = old_ids
+        self._old_held = old_held
 
     @property
     def show(self) -> str:
@@ -543,20 +544,25 @@ class InfoTitle:
     @property
     def held_titles(self) -> bool:
         """Whether the show keeps its held titles."""
-        raise NotImplementedError
+        return self._facts[4]
 
     @cached_property
-    def _facts(self) -> tuple[str, str, str, int | None]:
-        """The show, the collection, the order, and the TMDb id.
+    def _facts(self) -> tuple[str, str, str, int | None, bool]:
+        """The show, the collection, the order, the TMDb id, and whether
+        the show keeps its held titles.
 
         Raises
         ------
         ValueError
             A film stops: its keys, or 2 values of 1 key in 2 films. Else
             the TMDb ids stop: 2 old ids, 2 rule ids, or a rule id against
-            the old id.
+            the old id. Else 2 rules stop with 2 values of `held_titles`.
         """
-        return (*self._keys, self._rule_id or self._old_id)
+        return (
+            *self._keys,
+            self._rule_id or self._old_id,
+            self._held_titles,
+        )
 
     @cached_property
     def _keys(self) -> tuple[str, str, str]:
@@ -650,7 +656,7 @@ class InfoTitle:
     def _held_titles(self) -> bool:
         """Whether the show keeps its held titles: the value of the rules,
         else whether an old file holds the line."""
-        raise NotImplementedError
+        return self._old_held if self._rule_held is None else self._rule_held
 
     @cached_property
     def _rule_held(self) -> bool | None:
@@ -661,12 +667,21 @@ class InfoTitle:
         ValueError
             Two rules give 2 values.
         """
-        raise NotImplementedError
+        if len(self._rule_choices) > 1:
+            raise ValueError(
+                f'two values of held_titles for {escaped(self._info)}: false, '
+                'true; give each rule of the folder the same held_titles'
+            )
+        return next(iter(self._rule_choices), None)
 
     @cached_property
     def _rule_choices(self) -> frozenset[bool]:
         """Each value of `held_titles` that a rule gives."""
-        raise NotImplementedError
+        return frozenset(
+            video.rule.held_titles
+            for video in self._videos
+                if video.rule.held_titles is not None
+        )  # fmt: skip
 
     @property
     def _info(self) -> str:

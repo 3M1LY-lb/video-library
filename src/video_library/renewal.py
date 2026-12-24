@@ -96,17 +96,20 @@ class InfoRenewal:
         kept entries carries none of them, kept entries or CRC32 values without
         a new file, a kept video that loses its old entry, the TMDb id of a
         collection folder, a TMDb id that reaches 2 new files, a TMDb id that
-        reaches no new file, and a kept video that loses its old entry without
-        a new INFO.yaml; a stop of an old INFO.yaml (a kept key
+        reaches no new file, a line `held_titles` that reaches 2 new files, a
+        line `held_titles` that reaches no new file, and a kept video that
+        loses its old entry without a new INFO.yaml; a stop of an old
+        INFO.yaml (a kept key
         without an entry, a size over the limit, or a CRC32 date of a carried
         or moved value that is no date or after the date of this run) comes
         where the plan first reads that value. The title facts stop in 1 pass:
         folder by folder in sorted order; in 1 folder, the films stop in
-        old-path order before the TMDb ids, and the old ids before the rule
-        ids. After the pass, an old CRC32 value under the new name of a renamed
-        or moved file stops, then a `crc32_verified` of kept values that is no
-        date or after the date of this run, and then the text of a new
-        INFO.yaml stops on a kept entry that covers a new file.
+        old-path order before the TMDb ids, the old ids before the rule ids,
+        and the ids before 2 values of `held_titles`. After the pass, an old
+        CRC32 value under the new name of a renamed or moved file stops, then a
+        `crc32_verified` of kept values that is no date or after the date of
+        this run, and then the text of a new INFO.yaml stops on a kept entry
+        that covers a new file.
 
         Raises
         ------
@@ -127,6 +130,9 @@ class InfoRenewal:
             The old INFO.yaml of a collection folder holds a TMDb id.
             Two rules give two TMDb ids to one new file.
             A rule gives another TMDb id than the old file.
+            The line `held_titles` of an old file reaches no new file.
+            The line `held_titles` of an old file reaches two new files.
+            Two rules give two values of `held_titles` to one new file.
         """
         if self._carryover.leaving_files:
             names = escaped(', '.join(self._carryover.leaving_files))
@@ -163,6 +169,7 @@ class InfoRenewal:
                 collection=self._info_titles[folder].collection,
                 order=self._info_titles[folder].order,
                 tmdb=self._info_titles[folder].tmdb,
+                held_titles=self._info_titles[folder].held_titles,
             )
             for folder in sorted(items)
         }
@@ -235,7 +242,7 @@ class InfoRenewal:
                 self._info_videos.get(folder, []),
                 self._carryover.old_infos,
                 self._carryover.old_ids.get(folder, []),
-                old_held=False,
+                old_held=folder in self._carryover.held_titles,
             )
             for folder in self._carryover.info_folders
         }
