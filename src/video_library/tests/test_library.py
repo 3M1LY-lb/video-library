@@ -130,6 +130,7 @@ class LibraryTests(TestCase):
         with t.subTest('returns the rows'):
             t.library._rows = [Row('move', 'a/one.mkv', 'b/one.mkv', '')]
             t.library._shared_problems = []
+            t.library._split_files = {}
 
             ret = t.library.rows
 
@@ -150,6 +151,196 @@ class LibraryTests(TestCase):
                 'new path used 2 times: a/one.mkv; first; '
                 'new path used 3 times: b/two.mkv; second',
             )
+
+        with t.subTest('stops at a file that a keep rule parts from a video'):
+            t.library.__dict__.pop('rows', None)
+            t.library._shared_problems = []
+            t.library._split_names = ['one.srt of one.mkv', 'b of two.mkv']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library.rows
+
+            t.assertEqual(
+                str(caught.exception),
+                'keep rule of a file whose video takes a new name: one.srt '
+                'of one.mkv, b of two.mkv; take each of these rules out of '
+                'the catalog, so that the file follows its video, or give '
+                'the video a rule that keeps its name',
+            )
+
+    def test__split_names(t) -> None:
+        t.library._split_files = {
+            'a/one\t.srt': 'a/one\t.mkv',
+            'a/two.nfo': 'a/two.mkv',
+        }
+
+        ret = t.library._split_names
+
+        t.assertEqual(
+            ret,
+            [
+                "'a/one\\t.srt' of 'a/one\\t.mkv'",
+                'a/two.nfo of a/two.mkv',
+            ],
+        )
+
+    @patch.object(Library, '_follows', autospec=True)
+    @patch.object(Library, '_video_stem', autospec=True)
+    def test__split_files(t, video_stem: Mock, follows: Mock) -> None:
+        keep = rule(action='keep')
+        stems = {
+            'a/two.nfo': 'a/two',
+            'a/one.srt': 'a/one',
+            'a/one.txt': 'a/one',
+            'a/old.srt': 'a/old',
+            'a/extra.jpg': 'a/extra',
+        }
+        t.library._rules = {
+            **dict.fromkeys(stems, keep),
+            'a/one.en.srt': rule(show='x'),
+            'a/.nomedia': None,
+        }
+        t.library._renamed_videos = {
+            'a/one': 'a/one.mkv',
+            'a/two': 'a/two.avi',
+            'a/extra': 'a/extra.mkv',
+        }
+        t.library._placements = {
+            'a/one.mkv': placement('episode'),
+            'a/two.avi': placement('movie'),
+            'a/extra.mkv': placement('extra'),
+        }
+        video_stem.side_effect = lambda _, path: stems[path]
+        follows.side_effect = lambda _, path, video: path != 'a/one.txt'
+
+        ret = t.library._split_files
+
+        t.assertEqual(
+            list(ret.items()),
+            [('a/one.srt', 'a/one.mkv'), ('a/two.nfo', 'a/two.avi')],
+        )
+        t.assertEqual(
+            follows.mock_calls,
+            [
+                call(t.library, 'a/one.srt', 'a/one.mkv'),
+                call(t.library, 'a/one.txt', 'a/one.mkv'),
+                call(t.library, 'a/two.nfo', 'a/two.avi'),
+            ],
+        )
+
+    def test__renamed_videos(t) -> None:
+        t.library._video_targets = {
+            'a/moved.avi': 'b/new.avi',
+            'a/moved.mkv': 'b/new.mkv',
+            'a/held.mkv': 'a/held.mkv',
+            'a/case.MKV': 'a/case.mkv',
+            'a/half.avi': 'b/half.avi',
+            'a/half.mkv': 'a/half.mkv',
+            'a/twin.avi': 'b/twin.avi',
+            'a/twin.mkv': 'a/twin.mkv',
+        }
+        t.library._videos_by_stem = {
+            'a/moved': ['a/moved.avi', 'a/moved.mkv'],
+            'a/held': ['a/held.mkv'],
+            'a/case': ['a/case.MKV'],
+            'a/half': ['a/half.avi', 'a/half.mkv'],
+            'a/twin': ['a/twin.avi'],
+        }
+        t.library._kept_stems = {'a/twin'}
+
+        ret = t.library._renamed_videos
+
+        t.assertEqual(ret, {'a/moved': 'a/moved.avi'})
+
+    def test__kept_stems(t) -> None:
+        t.library._kept_videos = {
+            'a': ['a/one.x.mkv', 'a/two.avi'],
+            'b': ['b/three.mkv'],
+        }
+
+        ret = t.library._kept_stems
+
+        t.assertEqual(ret, {'a/one.x', 'a/two', 'b/three'})
+
+    def test__video_stem(t) -> None:
+        t.library._listed_videos = frozenset(('a/one', 'a/one-b', 'a/two.x'))
+        for label, path, stem in (
+            ('takes a stem before a dot', 'a/one.en.srt', 'a/one'),
+            ('takes a stem before a hyphen', 'a/one-thumb.jpg', 'a/one'),
+            ('takes the longest stem', 'a/one-b.en.srt', 'a/one-b'),
+            ('takes no stem before another character', 'a/one_b.srt', ''),
+            ('takes no stem of another folder', 'a/one.d/c.srt', ''),
+        ):
+            with t.subTest(label):
+                ret = t.library._video_stem(path)
+
+                t.assertEqual(ret, stem)
+
+    @patch.object(Library, '_is_kodi_nfo', autospec=True)
+    @patch(f'{SRC}.Placement', autospec=True)
+    def test__follows(t, placement_class: Mock, is_kodi_nfo: Mock) -> None:
+        show, film = rule(show='x'), rule(movie='x')
+        other = rule(other='x')
+        t.library._listed_videos = frozenset(('a/one',))
+        is_kodi_nfo.side_effect = lambda _, path, video_rule: (
+            video_rule is not other and path != 'a/one.bad.nfo'
+        )
+        for path, video_rule, kind, owner, is_nfo, follows in (
+            ('a/one.x.en.srt', show, 'subtitle', '', False, True),
+            ('a/one-b.en.srt', show, 'subtitle', '', False, False),
+            ('a/one.NFO', show, 'nfo', '', True, True),
+            ('a/one.x.nfo', show, 'nfo', '', True, False),
+            ('a/one.x.nfo', film, 'nfo', '', True, True),
+            ('a/one-b.nfo', film, 'nfo', '', True, False),
+            ('a/one.bad.nfo', film, 'remove', '', False, False),
+            ('a/one.nfo', other, 'remove', '', False, False),
+            ('a/one-thumb.jpg', show, 'thumb', 'a/one', False, True),
+            ('a/one-b-thumb.jpg', show, 'thumb', 'a/one-b', False, False),
+            ('a/one.art.jpg', show, 'image', 'a/one', False, True),
+            ('a/one.x_b.jpg', show, 'image', 'a/one.x', False, False),
+            ('a/one-poster.jpg', film, 'artwork', 'a/one', False, True),
+            ('a/one.txt', show, 'unplanned', '', False, False),
+        ):
+            with t.subTest(kind, path=path, follows=follows):
+                placement_class.reset_mock()
+                placement_class.return_value = placement(kind)
+                placement_class.return_value.image_owner = owner
+                t.library._rules = {'a/one.mkv': video_rule}
+
+                ret = t.library._follows(path, 'a/one.mkv')
+
+                t.assertIs(ret, follows)
+                placement_class.assert_called_once_with(
+                    path,
+                    video_rule,
+                    movie_nfo=is_nfo,
+                    listed_videos=frozenset(('a/one',)),
+                )
+
+    @patch(f'{SRC}._kodi_roots', autospec=True)
+    @patch.object(Library, '_nfo_text', autospec=True)
+    def test__is_kodi_nfo(t, nfo_text: Mock, kodi_roots: Mock) -> None:
+        video_rule = rule(show='x')
+        nfo_text.return_value = Mock(spec=['values'])
+        kodi_roots.return_value = ('root', 'other')
+        for label, root, error, is_kodi in (
+            ('a root element of the rule', 'other', None, True),
+            ('another root element', 'text', None, False),
+            ('a text without a root element', '', None, False),
+            ('a refused text', 'root', ValueError('one.nfo'), False),
+            ('a missing text', 'root', FileNotFoundError('one.nfo'), False),
+        ):
+            with t.subTest(label):
+                kodi_roots.reset_mock()
+                nfo_text.return_value.values = Mock(spec=['root'], root=root)
+                nfo_text.side_effect = error
+
+                ret = t.library._is_kodi_nfo('a/one.nfo', video_rule)
+
+                t.assertIs(ret, is_kodi)
+                nfo_text.assert_called_with(t.library, 'a/one.nfo')
+                if error is None:
+                    kodi_roots.assert_called_once_with(video_rule, 'a/one.nfo')
 
     @patch.object(Library, '_readme_ways', autospec=True)
     @patch.object(Library, '_source', autospec=True)

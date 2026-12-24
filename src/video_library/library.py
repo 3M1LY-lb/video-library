@@ -436,6 +436,28 @@ class Library:
         return f'{row.old}{kept}{by}'
 
     @cached_property
+    def _split_files(self) -> dict[str, str]:
+        """The video of each file that a `keep` rule parts from it, by the
+        old path of the file, in order."""
+        raise NotImplementedError
+
+    @cached_property
+    def _renamed_videos(self) -> dict[str, str]:
+        """The first video of each old stem whose videos all take another
+        stem, by that path without extension."""
+        raise NotImplementedError
+
+    def _video_stem(self, path: str) -> str:
+        """Return the longest path without extension of a listed video that
+        starts `path` before a `.` or `-` of its file name, or ''."""
+        raise NotImplementedError
+
+    def _follows(self, path: str, video: str) -> bool:
+        """Return whether the file at `path` would follow `video` under the
+        rule of `video`."""
+        raise NotImplementedError
+
+    @cached_property
     def _rows(self) -> list[Row]:
         """The row of each listed file, of each new file and of each
         emptied folder, in plan order."""

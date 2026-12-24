@@ -1587,6 +1587,15 @@ class OtherTargetTests(TestCase):
 
         for case, path, match, expected in (
             (
+                'the match finds nothing in the path',
+                'Pack/Clip.txt',
+                '^Pack/(?=[^/]*[.]mp4$)',
+                (
+                    "no match of the rule '^Pack/(?=[^/]*[.]mp4$)': "
+                    'Pack/Clip.txt'
+                ),
+            ),
+            (
                 'the match takes the whole path',
                 'Pack/Clip.mp4',
                 r'^Pack/Clip\.mp4$',
