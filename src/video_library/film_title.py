@@ -40,5 +40,8 @@ class FilmTitle:
     @property
     def _folder_year(self) -> int | None:
         """The year of the cache entry, or else the year word of the given
-        name, or None."""
+        name, or None. The year word can repeat the last word of the title,
+        and is then no year."""
+        if self._words.endswith(f'.{self._name_year}'):
+            return self._year
         return self._year or self._name_year

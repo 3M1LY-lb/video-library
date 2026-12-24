@@ -80,6 +80,8 @@ class FilmFolder:
         """
         if self._is_pinned:
             return self.id == entry.id
+        if self.has_year_word(entry):
+            return True
         # The cache also finds a film of another year by the title alone.
         if self.year and entry.year and self.year != entry.year:
             return self._holds_other_year(entry)
@@ -113,16 +115,17 @@ class FilmFolder:
         ValueError
             The cache folder is a symbolic link.
         """
-        raise NotImplementedError
+        whole = joined(f'{self.title} {self.year}')
+        if self.year is None or whole not in entry.joined_names:
+            return False
+        return not held_entries(self._cache, 'movie', self.title, self.year)
 
     def _holds_other_year(self, entry: Entry) -> bool:
         """Return whether the folder holds the film of `entry` although the
-        name gives another year: no film fits the year, and its year word is
-        the last word of the title, or only a pin gives the film the name."""
+        name gives another year: no film fits the year, and only a pin gives
+        the film the name."""
         if held_entries(self._cache, 'movie', self.title, self.year):
             return False
-        if joined(f'{self.title} {self.year}') in entry.joined_names:
-            return True
         if joined(self.title) in entry.joined_names:
             return False
         return slug(self.title) in self._cache.pin_names('movie', entry.id)

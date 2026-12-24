@@ -963,10 +963,12 @@ class Identity:
             return ''
         if not in_place and (self._joins or self._name_taken(folder, name)):
             return f'{head}merge its 2 folders by hand'
+        is_year_word = film.has_year_word(self._answer.entry)
         if folder.untagged == name:
             # Only without a year in the cache do the 2 names differ.
             if name != self._name_form:
-                return f'{head}{_year_way(film.year)}'
+                year = None if is_year_word else film.year
+                return f'{head}{_year_way(year)}'
             if in_collection:
                 return _collection_question(folder.place.top)
             return ''
@@ -979,6 +981,7 @@ class Identity:
             in_collection
             or len(film_videos(folder.path, self._listed_paths)) > 1
             or film.year not in (None, self._answer.entry.year)
+            or is_year_word
         ):
             return f'{head}rename its folder by hand to {name}'
         return f'{head}{_rename_way(folder.untagged, name)}'
