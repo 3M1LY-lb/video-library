@@ -30,6 +30,7 @@ EXCEPTIONS = {
 WRITE_CALLS = frozenset(
     (
         'write_text', 'write_bytes', 'touch', 'mkstemp',
+        'TemporaryFile', 'SpooledTemporaryFile',
         'NamedTemporaryFile', 'copyfile', 'copyfileobj', 'copy2', 'copytree',
     )
 )  # fmt: skip
@@ -74,6 +75,8 @@ class WriterTests(TestCase):
             'from os import O_WRONLY as FLAG',
             'path.touch()',
             'mkstemp(dir=folder)',
+            'TemporaryFile(dir=folder)',
+            'SpooledTemporaryFile(dir=folder)',
             'NamedTemporaryFile(dir=folder)',
             'shutil.copyfile(old, new)',
             'shutil.copyfileobj(source, target)',
