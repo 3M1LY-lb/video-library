@@ -50,6 +50,10 @@ from .tmdb import Cache, Entry, Miss, pin_command
 from .whole_title import WholeTitle
 from .wholefile import write_whole
 
+# The season, the episode, the count of the episodes and the 3D label of a
+# video.
+type _LabelledCode = tuple[int | None, int | None, int, str]
+
 # The side folders whose title folders the show tidy plans.
 _SIDES = frozenset(('shows',))
 _REMOVE = 'action = "remove"\n'
@@ -1359,7 +1363,7 @@ class Tidy(_Tidy):
         ):
             return _Step('keep', _KEEP)
         if is_video(path):
-            return self._video_step(placement)
+            return self._video_step(path, placement)
         if placement.kind == 'unplanned':
             return _Step('ruling', _REMOVE, 'unknown')
         if self._orphan(path, placement):
@@ -1397,9 +1401,9 @@ class Tidy(_Tidy):
         )
         return self._show if kept else ''
 
-    def _video_step(self, placement: Placement) -> '_Step':
-        """Return the step of a video from its `placement` under the show
-        rule."""
+    def _video_step(self, path: str, placement: Placement) -> '_Step':
+        """Return the step of the video `path` from its `placement` under
+        the show rule."""
         code = (placement.season, placement.episode)
         if None in code:
             return _Step('ruling', _REMOVE, 'no-code')
@@ -1407,14 +1411,13 @@ class Tidy(_Tidy):
         if placement.episode_count > 1:
             if (whole := self._whole_title(placement)) is not None:
                 parts = 0 if whole == title else placement.episode_count
-                keys = self._title_keys(whole)
+                keys = self._title_keys(path, whole)
                 return _Step('title', keys, title=whole, parts=parts)
-            return _Step(
-                'ruling', self._title_keys(title), 'two-codes', title or ''
-            )
+            keys = self._title_keys(path, title)
+            return _Step('ruling', keys, 'two-codes', title or '')
         if title is None:
             return _Step('ruling', self._show_keys, 'missing-code')
-        return _Step('title', self._title_keys(title), title=title)
+        return _Step('title', self._title_keys(path, title), title=title)
 
     @cached_property
     def _episodes(self) -> dict[tuple[int, int], str]:
@@ -1431,11 +1434,29 @@ class Tidy(_Tidy):
         ]
         return WholeTitle(titles).text
 
-    def _title_keys(self, title: str | None) -> str:
+    def _title_keys(self, path: str, title: str | None) -> str:
         """Return the show keys, with the key `title` when `title` is not
         None."""
         title_key = '' if title is None else f'title = {toml_value(title)}\n'
         return f'{self._show_keys}{title_key}'
+
+    def _label(self, path: str, title: str | None) -> str:
+        """Return the 3D label of the name of the video `path`, or '' where
+        `plan` stops at that label: when the words of `title` are empty or
+        hold a 3D part, or when another video of the same episodes has the
+        same label."""
+        raise NotImplementedError
+
+    def _labelled_code(self, path: str) -> _LabelledCode:
+        """Return the season, the episode and the count of the episodes of
+        the video `path`, with the 3D label of its name."""
+        raise NotImplementedError
+
+    @cached_property
+    def _label_counts(self) -> Counter[_LabelledCode]:
+        """The count of the videos of each `_labelled_code`, without the
+        videos of a sample folder and of `extras/`."""
+        raise NotImplementedError
 
     def _orphan(self, path: str, placement: Placement) -> bool:
         """Return whether the saved file `path` of `placement` follows a
@@ -1882,6 +1903,11 @@ class _Step(NamedTuple):
         """Whether a `keep` rule holds the file, with or without a
         ruling."""
         return self.keys == _KEEP
+
+
+def _label_key(label: str) -> str:
+    """Return the line of the key `label`, or '' for an empty label."""
+    raise NotImplementedError
 
 
 def _rule_table(path: str, keys: str, ruling: str) -> str:

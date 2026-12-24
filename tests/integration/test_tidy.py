@@ -1016,6 +1016,75 @@ class TidyPlanTests(TestCase):
                 )
                 t.assertEqual(len(tables['ruling']), 1)
 
+    def test_label(t) -> None:
+        held = f'{SHOW}/show.x.s00e01.f1.3d.hsbs.mkv'
+        copies = [
+            f'{SHOW}/Show.X.S01E01.3D.HTAB.{size}-GRP.mkv'
+            for size in ('1080p', '720p')
+        ]
+        first = f'{SHOW}/show.x.s01e01'
+        for label, title, names, targets in (
+            ('a held 3D special keeps its name', 'A', [held], [held]),
+            (
+                'a 3D episode keeps its label',
+                'Pilot One',
+                copies[:1],
+                [f'{first}.pilot.one.3d.htab.mkv'],
+            ),
+            (
+                '2 copies of 1 layout take no label',
+                'Pilot One',
+                copies,
+                [f'{first}.pilot.one.copy{number}.mkv' for number in (1, 2)],
+            ),
+            (
+                'a 3D episode with a title of no word takes no label',
+                '\u7b2c',
+                copies[:1],
+                [f'{first}.mkv'],
+            ),
+            (
+                'a 3D episode with a 3D part in its title takes no label',
+                'The 3D Tab',
+                copies[:1],
+                [f'{first}.the.3d.tab.mkv'],
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label
+                base.mkdir()
+                document = proof_document()
+                season = document['facts']['seasons'][1]
+                season['episodes'][0]['title'] = title
+
+                codes, printed, rows, _ = proof_run(
+                    base, SHOW, False, names, document
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(
+                    [row[2] for row in rows if row[2].endswith('.mkv')],
+                    targets,
+                )
+
+        with t.subTest('a show with a 3D part in its title gives no label'):
+            base = t.base / 'show'
+            base.mkdir()
+            show = 'shows/3d.tab'
+            document = proof_document()
+            document['facts']['title'] = '3D Tab'
+            names = [f'{SHOW}/3D.Tab.S01E01.1080p-GRP.mkv']
+
+            codes, printed, rows, _ = proof_run(
+                base, show, True, names, document
+            )
+
+            t.assertEqual(codes, [0, 0, 0, 0], printed)
+            t.assertEqual(
+                [row[2] for row in rows if row[2].endswith('.mkv')],
+                [f'{show}/3d.tab.s01e01.pilot.one.mkv'],
+            )
+
 
 def proof_run(
     base: Path,

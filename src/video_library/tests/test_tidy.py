@@ -1849,7 +1849,9 @@ class TidyTests(TestCase):
             ret = t.tidy._step('shows/x/x.s01e01.mkv')
 
             t.assertEqual(ret, _video_step.return_value)
-            _video_step.assert_called_once_with(t.tidy, Placement.return_value)
+            _video_step.assert_called_once_with(
+                t.tidy, 'shows/x/x.s01e01.mkv', Placement.return_value
+            )
 
         with t.subTest(
             'places tvshow.nfo of a renamed folder by the show rule'
@@ -1892,11 +1894,18 @@ class TidyTests(TestCase):
     )
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     @patch.object(tidy.Tidy, '_whole_title', autospec=True, return_value=None)
+    @patch.object(tidy.Tidy, '_label', autospec=True, return_value='3d.hsbs')
     def test__video_step(
-        t, _whole_title: Mock, _entry: PropertyMock, _show_keys: Mock
+        t,
+        _label: Mock,
+        _whole_title: Mock,
+        _entry: PropertyMock,
+        _show_keys: Mock,
     ) -> None:
         _entry.return_value = entry_of('x', 2001)
-        title = 'title = "Pilot One"\n'
+        path = 'shows/x/s1/a.mkv'
+        label_key = 'label = "3d.hsbs"\n'
+        title = f'title = "Pilot One"\n{label_key}'
         for label, placement, step in (
             (
                 'rules a video without a code',
@@ -1920,29 +1929,38 @@ class TidyTests(TestCase):
             ),
         ):
             with t.subTest(label):
-                ret = t.tidy._video_step(placement)
+                ret = t.tidy._video_step(path, placement)
 
                 t.assertEqual(ret, step)
+
+        with t.subTest('reads the label of the video for each title'):
+            t.assertEqual(
+                _label.mock_calls, [call(t.tidy, path, 'Pilot One')] * 2
+            )
 
         with t.subTest('titles a video of 2 episodes with their title'):
             _whole_title.reset_mock()
             _whole_title.return_value = 'Whole'
             placement = placement_of('episode', 1, 1, 2)
 
-            ret = t.tidy._video_step(placement)
+            ret = t.tidy._video_step(path, placement)
 
             t.assertEqual(
                 ret,
                 tidy._Step(
-                    'title', KEYS + 'title = "Whole"\n', title='Whole', parts=2
+                    'title',
+                    f'{KEYS}title = "Whole"\n{label_key}',
+                    title='Whole',
+                    parts=2,
                 ),
             )
+            _label.assert_called_with(t.tidy, path, 'Whole')
             _whole_title.assert_called_once_with(t.tidy, placement)
 
         with t.subTest('counts no part of a video of equal titles'):
             _whole_title.return_value = 'Pilot One'
 
-            ret = t.tidy._video_step(placement_of('episode', 1, 1, 2))
+            ret = t.tidy._video_step(path, placement_of('episode', 1, 1, 2))
 
             t.assertEqual(
                 ret, tidy._Step('title', KEYS + title, title='Pilot One')
@@ -1953,9 +1971,106 @@ class TidyTests(TestCase):
             t.tidy._episodes = {(1, 1): ''}
             _whole_title.return_value = ''
 
-            ret = t.tidy._video_step(placement_of('episode', 1, 1, 2))
+            ret = t.tidy._video_step(path, placement_of('episode', 1, 1, 2))
 
-            t.assertEqual(ret, tidy._Step('title', KEYS + 'title = ""\n'))
+            keys = f'{KEYS}title = ""\n{label_key}'
+            t.assertEqual(ret, tidy._Step('title', keys))
+
+    @patch(
+        f'{SRC}.Tidy._show_keys',
+        new_callable=PropertyMock,
+        return_value='show = "x"\n',
+    )
+    @patch.object(tidy.Tidy, '_label', autospec=True)
+    def test__title_keys(t, _label: Mock, _show_keys: PropertyMock) -> None:
+        path = 'shows/x/s1/a.mkv'
+        for label, title, name_label, keys in (
+            ('no title and no label', None, '', KEYS),
+            ('a title', 'A', '', f'{KEYS}title = "A"\n'),
+            (
+                'a title and a label',
+                'A',
+                '3d.tab',
+                f'{KEYS}title = "A"\nlabel = "3d.tab"\n',
+            ),
+        ):
+            with t.subTest(label):
+                _label.reset_mock()
+                _label.return_value = name_label
+
+                ret = t.tidy._title_keys(path, title)
+
+                t.assertEqual(ret, keys)
+                _label.assert_called_once_with(t.tidy, path, title)
+
+    @patch(f'{SRC}.count_3d_parts', autospec=True)
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='x')
+    @patch(f'{SRC}.Tidy._label_counts', new_callable=PropertyMock)
+    @patch.object(tidy.Tidy, '_labelled_code', autospec=True)
+    def test__label(
+        t,
+        _labelled_code: Mock,
+        _label_counts: PropertyMock,
+        _show: PropertyMock,
+        count_3d_parts: Mock,
+    ) -> None:
+        code = (1, 1, 1, '3d.tab')
+        _labelled_code.return_value = code
+        for label, title, named, count, expected in (
+            ('the label of the name', 'A B', '', 1, '3d.tab'),
+            ('no label without a title', None, '', 1, ''),
+            ('no label with a title of no word', '\u7b2c', '', 1, ''),
+            ('no label with a 3D part in the title', 'A B', 'a.b', 1, ''),
+            ('no label with a 3D part in the show', 'A B', 'x', 1, ''),
+            ('no label that another copy has', 'A B', '', 2, ''),
+        ):
+            with t.subTest(label):
+                _labelled_code.reset_mock()
+                count_3d_parts.side_effect = lambda words, name=named: int(
+                    words == name
+                )
+                _label_counts.return_value = {code: count}
+
+                ret = t.tidy._label('shows/x/s1/a.mkv', title)
+
+                t.assertEqual(ret, expected)
+                _labelled_code.assert_called_once_with(
+                    t.tidy, 'shows/x/s1/a.mkv'
+                )
+
+    @patch(f'{SRC}.label_3d', autospec=True, return_value='3d.tab')
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    def test__labelled_code(t, _placement: Mock, label_3d: Mock) -> None:
+        _placement.return_value = placement_of('episode', 1, 2, 3)
+
+        ret = t.tidy._labelled_code('shows/x/s1/a.mkv')
+
+        t.assertEqual(ret, (1, 2, 3, '3d.tab'))
+        _placement.assert_called_once_with(t.tidy, 'shows/x/s1/a.mkv')
+        label_3d.assert_called_once_with('a.mkv')
+
+    @patch.object(tidy.Tidy, '_labelled_code', autospec=True)
+    def test__label_counts(t, _labelled_code: Mock) -> None:
+        code = (1, 1, 1, '3d.tab')
+        _labelled_code.return_value = code
+        t.batch.files = [
+            listed('shows/x/a.mkv', 1),
+            listed('shows/x/a.srt', 1),
+            listed('shows/x/s1/a.mkv', 1),
+            listed('shows/x/s1/Sample/a.mkv', 1),
+            listed('shows/x/extras/a.mkv', 1),
+        ]
+
+        ret = t.tidy._label_counts
+
+        t.assertEqual(ret, {code: 2})
+        t.assertEqual(
+            _labelled_code.mock_calls,
+            [
+                call(t.tidy, 'shows/x/a.mkv'),
+                call(t.tidy, 'shows/x/s1/a.mkv'),
+            ],
+        )
 
     @patch(f'{SRC}.WholeTitle', autospec=True)
     @patch(
@@ -3799,6 +3914,19 @@ class StepTests(TestCase):
             with t.subTest(label):
                 ret = step.is_kept
                 t.assertEqual(ret, kept)
+
+
+class LabelKeyTests(TestCase):
+    """Unit tests for video_library.tidy._label_key."""
+
+    def test__label_key(t) -> None:
+        for label, name_label, expected in (
+            ('a label', '3d.tab', 'label = "3d.tab"\n'),
+            ('no label', '', ''),
+        ):
+            with t.subTest(label):
+                ret = tidy._label_key(name_label)
+                t.assertEqual(ret, expected)
 
 
 class RulingTableTests(TestCase):
