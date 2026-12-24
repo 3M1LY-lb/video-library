@@ -354,13 +354,19 @@ class Carryover:
     @cached_property
     def unkeyed(self) -> frozenset[str]:
         """The old paths of the videos that stay in their library folder
-        under no key of their own in its old INFO.yaml with kept entries."""
+        under no key of their own in its old INFO.yaml with kept entries, and
+        that take no old entry (`old_entries`)."""
         unkeyed = set()
         for path in self._videos:
             folder = self._tree.place(path).folder
             info = self._kept_infos.get(folder)
             stays = folder == self._tree.place(self._targets[path]).folder
-            if stays and info and path.rpartition('/')[2] not in info.entries:
+            if (
+                stays
+                and info
+                and path.rpartition('/')[2] not in info.entries
+                and path not in self.old_entries
+            ):
                 unkeyed.add(path)
         return frozenset(unkeyed)
 

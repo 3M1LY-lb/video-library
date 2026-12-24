@@ -3257,7 +3257,11 @@ a kept range key, because a range key covers the one file of an episode
 that has no key of its own (see Plan files). A kept range key, such as
 `s01e01-s01e02`, covers a library copy that the plan renames when the old
 file holds no key for that copy. The new file then holds no entry for
-that copy, and the range entry stays. Each new copy gets a key of its
+that copy, and the range entry stays. When 2 or more copies of the episode
+have no key of their own, a kept copy included, the old file does not say
+which of them the range key names. Each placed copy then gets a key of its
+own without a value of the range entry. Each new copy, and each copy that
+takes the values of another old key, also gets a key of its
 own. A library copy that the plan renames, with a key of its own in the
 old file, keeps that key, and the key keeps the lines of the old entry
 only when `kept_entries` lists the old name of the copy (see Inputs). A

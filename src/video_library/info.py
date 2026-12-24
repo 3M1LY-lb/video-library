@@ -274,10 +274,13 @@ class InfoFile:
         """Return whether a kept range key covers a copy that its folder
         holds under no key of its own.
 
-        A range entry covers each file of its episodes that has no entry of
-        its own.
+        A range entry covers the 1 file of an episode that has no entry of
+        its own. With 2 or more such files (`_unkeyed_counts`), it covers no
+        copy.
         """
         if not (item.copy and item.unkeyed):
+            return False
+        if self._unkeyed_counts[item.code, item.count] > 1:
             return False
         return self._in_kept_range(item)
 
@@ -285,13 +288,20 @@ class InfoFile:
     def _unkeyed_counts(self) -> Counter[tuple[Code | None, int]]:
         """The count of the `_unkeyed_items` that hold the same episodes, by
         their first code and their count of episodes."""
-        raise NotImplementedError
+        return Counter((item.code, item.count) for item in self._unkeyed_items)
 
     @cached_property
     def _unkeyed_items(self) -> list[InfoItem]:
         """The new files (`InfoItem.unkeyed`) and the kept files
         (`_kept_entries`) without a key of their own."""
-        raise NotImplementedError
+        return [
+            *(item for item in self._items if item.unkeyed),
+            *(
+                item
+                for item in self._kept_files
+                    if item.name not in self._kept_entries
+            ),
+        ]  # fmt: skip
 
     def _in_kept_range(self, item: InfoItem) -> bool:
         """Return whether a kept range key covers an episode of a new
