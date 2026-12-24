@@ -208,9 +208,9 @@ class TextCopies:
             The copy cannot be read.
         ValueError
             The path leaves the folder of the copies, a folder of the path
-            is a link or lies on another device than the folder of the
-            copies, or the copy is a link, is not a regular file, or holds
-            more than `limit` bytes.
+            is a link, lies on another device than the folder of the
+            copies, or gives no permission, or the copy is a link, is not
+            a regular file, or holds more than `limit` bytes.
         """
         _check_inside(path, 'copies')
         copy = PurePosixPath(path)
@@ -219,9 +219,10 @@ class TextCopies:
                 named(self._root / path),
                 _open_folder(self._root) as root,
                 folder_below(root, copy.parent) as folder,
-                regular_file(copy.name, os.O_NOFOLLOW, folder) as file,
             ):
-                return read_limited(file, path, limit)
+                check_search(folder, copy.parent)
+                with regular_file(copy.name, os.O_NOFOLLOW, folder) as file:
+                    return read_limited(file, path, limit)
         except BadFile as error:
             raise BadFile(f'bad text copy {escaped(path)}: {error}') from error
 
@@ -278,6 +279,7 @@ def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
         A folder below `root` is a link, or lies on another device than
         `root`.
         A folder below `root` gives no read permission.
+        `root` or a folder above the last one gives no search permission.
     """
     check_below(path)
     device = os.fstat(root).st_dev
@@ -285,6 +287,7 @@ def folder_below(root: int, path: PurePosixPath) -> Iterator[int]:
     try:
         for count, part in enumerate(path.parts, start=1):
             folder = escaped('/'.join(path.parts[:count]))
+            check_search(descriptor, PurePosixPath(*path.parts[: count - 1]))
             status = os.stat(part, dir_fd=descriptor, follow_symlinks=False)
             if S_ISLNK(status.st_mode):
                 raise BadFile(
@@ -327,7 +330,13 @@ def check_search(descriptor: int, folder: PurePosixPath) -> None:
     OSError
         A call of the system fails.
     """
-    raise NotImplementedError
+    try:
+        os.stat('.', dir_fd=descriptor)
+    except PermissionError as error:
+        raise BadFile(
+            f'folder {escaped(str(folder))} is not searchable; give the '
+            'folder search permission'
+        ) from error
 
 
 def check_below(path: PurePosixPath) -> None:

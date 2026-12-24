@@ -15,6 +15,7 @@ from .controls import escaped
 from .files import (
     BadFile,
     check_below,
+    check_search,
     folder_below,
     named,
     other_device,
@@ -113,7 +114,7 @@ class Drive:
         DriveRefusal
             The path leaves the root, it or a folder of it is a symbolic
             link, or a folder lies on another device than the root.
-            A folder of the path gives no read permission.
+            A folder of the path gives no read or no search permission.
         OSError
             A call of the system fails.
         """
@@ -123,6 +124,7 @@ class Drive:
                 self._refusals(path),
                 folder_below(self._descriptor, place.parent) as folder,
             ):
+                check_search(folder, place.parent)
                 status = os.stat(
                     # The path of the root itself has no last name.
                     place.name or '.',

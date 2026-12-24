@@ -659,8 +659,9 @@ command again`.
 
 A run uses only a path below the root that goes through no link and through
 no folder on another device. The root itself can be a link. A run opens each
-folder of a path, so it needs the read permission on each. `preflight`,
-`apply`, `undo` and `delete` refuse each other path, also without `--real`:
+folder of a path, so it needs the read and the search permission on each.
+`preflight`, `apply`, `undo` and `delete` refuse each other path, also
+without `--real`:
 
 - `path leaves the root: <path>; a path below the root, then run the command
   again`
@@ -672,6 +673,8 @@ folder of a path, so it needs the read permission on each. `preflight`,
   it, then run the command again`
 - `folder <folder> does not open: Permission denied; give the folder read
   permission, then run the command again`
+- `folder <folder> is not searchable; give the folder search permission, then
+  run the command again`, where the folder `.` is the root
 
 The command then continues with the same journal. A new scan and a new
 plan also clear a refusal, but only before the first step of the plan: a new
@@ -683,7 +686,7 @@ So a real run stops at each of these:
   file, a deleted file, or a folder of a delete.
 - A `delete` whose journal holds a done row behind a link.
 - A folder on another device.
-- A folder or a root without read permission.
+- A folder or a root without read or search permission.
 - An `undo` of an older run that went through a link. Put the folder itself
   in place of the link, then run `undo` again.
 
@@ -834,7 +837,8 @@ changes no mode and no owner.
   at a symbolic link in place of a folder below the folder of the copies,
   and at such a folder on another device, with `bad text copy <old path>:
   other device: <folder>; put the folder on the device of the folder above
-  it`.
+  it`. At a folder without search permission, the line ends with
+  `folder <folder> is not searchable; give the folder search permission`.
 - The text copies are the small text files of the drive, at their old
   paths. A file named as release notes in the catalog becomes a
   `README.md`. `plan` also reads the copy of each `.nfo` file of a film or

@@ -57,7 +57,9 @@ class DriveRun:
         """Each preflight failure of the steps and the keep rows of this
         run."""
         failures = []
-        if not self._drive.writable:
+        if refusal := self._drive.refusal('.'):
+            failures.append(refusal)
+        elif not self._drive.writable:
             failures.append(f'root is not writable: {self._drive.root}')
         failures.extend(self._journal_failures)
         failures.extend(
