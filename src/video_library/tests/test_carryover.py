@@ -6,6 +6,11 @@ from video_library import carryover
 from video_library.carryover import Carryover
 
 SRC = 'video_library.carryover'
+# The way out of an unreadable line of an old INFO.yaml.
+LINE_WAY = (
+    '; correct the line in the old file and its copy, then scan the drive '
+    'again'
+)
 
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
@@ -627,7 +632,7 @@ class CarryoverTests(TestCase):
         t.assertEqual(ret, {'shows/x': info_text_class.return_value})
         t.read_text.assert_called_once_with('shows/x/INFO.yaml', 1_048_576, 5)
         info_text_class.assert_called_once_with(
-            sentinel.text, 'shows/x/INFO.yaml'
+            sentinel.text, 'shows/x/INFO.yaml', LINE_WAY
         )
 
     @patch(f'{SRC}._has_entry', autospec=True)
@@ -957,7 +962,7 @@ class CarryoverTests(TestCase):
                 'shows/x/INFO.yaml', 1_048_576, 5
             )
             info_text_class.assert_called_once_with(
-                sentinel.text, 'shows/x/INFO.yaml'
+                sentinel.text, 'shows/x/INFO.yaml', LINE_WAY
             )
 
         with t.subTest('reads no file with a keep row or kept entries'):
@@ -981,7 +986,7 @@ class CarryoverTests(TestCase):
                 'shows/w/INFO.yaml', 1_048_576, 6
             )
             info_text_class.assert_called_once_with(
-                sentinel.text, 'shows/w/INFO.yaml'
+                sentinel.text, 'shows/w/INFO.yaml', LINE_WAY
             )
 
     @patch(f'{SRC}.InfoText', autospec=True)
@@ -996,7 +1001,7 @@ class CarryoverTests(TestCase):
                 'shows/x/INFO.yaml', 1_048_576, 5
             )
             info_text_class.assert_called_once_with(
-                sentinel.text, 'shows/x/INFO.yaml'
+                sentinel.text, 'shows/x/INFO.yaml', LINE_WAY
             )
 
         with t.subTest('stops at a copy over the limit'):

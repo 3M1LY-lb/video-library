@@ -1,1 +1,1 @@
-plan stopped: cannot read line 1 of shows/x/INFO.yaml: 'tmdb: 07'
+plan stopped: cannot read line 1 of shows/x/INFO.yaml: 'tmdb: 07'; correct the line in the old file and its copy, then scan the drive again

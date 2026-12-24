@@ -1561,7 +1561,8 @@ class CarriedValuesTests(TestCase):
                 str(caught.exception),
                 "cannot read line 1 of shows/x/INFO.yaml: 'notes: "
                 + 'y' * 293
-                + "'...",
+                + "'...; correct the line in the old file and its copy, then "
+                'scan the drive again',
             )
             t.assertFalse(out.exists())
 

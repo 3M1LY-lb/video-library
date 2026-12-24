@@ -1496,6 +1496,16 @@ class WaysOutTests(TestCase):
                 ),
             ),
             (
+                'a bad TMDb id',
+                'tmdb: 07\n',
+                '=',
+                (
+                    f"cannot read line 1 of {path}: 'tmdb: 07'; correct the "
+                    'line in the old file and its copy, then scan the drive '
+                    'again'
+                ),
+            ),
+            (
                 'the value false',
                 'held_titles: false\n',
                 '=',

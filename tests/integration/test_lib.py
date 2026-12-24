@@ -7841,7 +7841,9 @@ collection = 'film.x.collection'
 
             t.assertEqual(
                 str(caught.exception),
-                "cannot read line 1 of movies/saga/INFO.yaml: 'series: saga'",
+                "cannot read line 1 of movies/saga/INFO.yaml: 'series: saga'"
+                '; correct the line in the old file and its copy, then scan '
+                'the drive again',
             )
 
         with t.subTest('check stops at a preview file'):

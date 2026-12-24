@@ -1872,6 +1872,29 @@ class InfoTextTests(TestCase):
 
                 t.assertEqual(str(caught.exception), expected)
 
+        with t.subTest('ends the error with the way out of the caller'):
+            t.info_text._text = 'tmdb: 07\n'
+            t.info_text._way_out = '; correct it'
+            t.info_text.__dict__.pop('_sections', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_text._sections
+
+            t.assertEqual(
+                str(caught.exception),
+                "cannot read line 1 of shows/x/INFO.yaml: 'tmdb: 07'; "
+                'correct it',
+            )
+
+        with t.subTest('keeps the way out of a line held_titles'):
+            t.info_text._text = 'held_titles: false\n'
+            t.info_text.__dict__.pop('_sections', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_text._sections
+
+            t.assertNotIn('correct it', str(caught.exception))
+
     def test__lines(t) -> None:
         for name, text, expected in (
             ('ends a line at a line feed', 'show: x\nfiles:\n',

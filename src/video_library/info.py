@@ -941,11 +941,13 @@ def key_owner(paths: Collection[str], folder: str, key: str) -> str:
 
 class InfoText:
     """The text of an `INFO.yaml` file that this module wrote, and the path
-    of that file for messages."""
+    of that file for messages. `way_out` ends the error of an unreadable line
+    that has no way out of its own."""
 
-    def __init__(self, text: str, path: str) -> None:
+    def __init__(self, text: str, path: str, way_out: str = '') -> None:
         self._text = text
         self._path = path
+        self._way_out = way_out
 
     @property
     def entries(self) -> dict[str, str]:
