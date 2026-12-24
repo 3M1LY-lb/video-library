@@ -284,6 +284,8 @@ class DriveRunTests(TestCase):
         run = t.drive_run
         run._drive = create_autospec(apply._DriveModel, instance=True)
         folder_problem.return_value = ''
+        run._drive.entry.side_effect = {'kept': FOLDER}.get
+        kept_move = Row('move', 'old/moved.mkv', 'kept/moved.mkv', '')
         doubles = {
             'check_step': check_step,
             'preview_data': preview_data,
@@ -296,11 +298,15 @@ class DriveRunTests(TestCase):
             ('takes no old folder that holds an entry', MADE_AGAIN, False,
              'not empty: old', ['not empty: old'], []),
             ('takes a move after its tests', MOVE, False, '',
-             ['move: old/moved.mkv -> new/moved.mkv'],
+             ['make folder: new', 'move: old/moved.mkv -> new/moved.mkv'],
              [call.check_step(run, MOVE), call.folder_problem(run, 'new'),
               call.take(MOVE)]),
+            ('makes no folder that is there', kept_move, False, '',
+             ['move: old/moved.mkv -> kept/moved.mkv'],
+             [call.check_step(run, kept_move),
+              call.folder_problem(run, 'kept'), call.take(kept_move)]),
             ('reads the preview file of a new file', CREATED, False, '',
-             ['create: new/INFO.yaml'],
+             ['make folder: new', 'create: new/INFO.yaml'],
              [call.check_step(run, CREATED), call.preview_data(run, CREATED),
               call.folder_problem(run, 'new'), call.take(CREATED)]),
         ):  # fmt: skip

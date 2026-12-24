@@ -532,6 +532,7 @@ class DriveRunTests(TestCase):
             t.assertEqual(
                 ret,
                 [
+                    'make folder: shows/x/s01',
                     (
                         'move: shows/x/x.s01e01.en.srt -> '
                         'shows/x/s01/x.s01e01.en.srt'
@@ -619,6 +620,9 @@ class DriveRunTests(TestCase):
             t.assertEqual(
                 ret,
                 [
+                    'make folder: _removed',
+                    'make folder: _removed/shows',
+                    'make folder: _removed/shows/x',
                     'remove: shows/x/INFO.yaml -> _removed/shows/x/INFO.yaml',
                     (
                         'remove: shows/x/x.s01e01.mkv -> '
@@ -997,7 +1001,14 @@ class DriveRunTests(TestCase):
             before = tree(t.root)
             ret = list(t.drive_run.apply(real=False))
             t.assertEqual(tree(t.root), before)
-            t.assertEqual(ret[0], 'move: Old/a.mkv -> shows/x/x.s01e01.mkv')
+            t.assertEqual(
+                ret[:3],
+                [
+                    'make folder: shows',
+                    'make folder: shows/x',
+                    'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
+                ],
+            )
             t.assertIn('create: shows/x/INFO.yaml', ret)
             t.assertNotIn('delete: Bad/bad.mkv', '\n'.join(ret))
             t.assertFalse(t.paths['journal'].exists())
@@ -1037,6 +1048,40 @@ class DriveRunTests(TestCase):
         with t.subTest('a second run counts the moved rows as done'):
             ret = list(t.make(ROWS).apply(real=True))
             t.assertIn('done before: Old/a.mkv', ret)
+
+    def test_apply_made_folders(t) -> None:
+        folders = ['make folder: shows', 'make folder: shows/x']
+        move = 'move: Old/a.mkv -> shows/x/x.s01e01.mkv'
+
+        with t.subTest('a dry run lists each folder that the run makes'):
+            ret = t.dry_apply(ROWS[:1])
+            t.assertEqual(ret, ([*folders, move], ''))
+
+        with t.subTest('a real run lists the folders of a step that stops'):
+            stand_in = plant_after(
+                'start', ROWS[0], t.root / 'shows/x/x.s01e01.mkv'
+            )
+            with patch.object(
+                Journal, 'record', autospec=True, side_effect=stand_in
+            ):
+                ret = t.lines_and_stop(t.make(ROWS[:1]).apply(real=True))
+            t.assertEqual(
+                ret, (folders, 'new path exists: shows/x/x.s01e01.mkv')
+            )
+
+        with t.subTest('a real run lists the lines of the dry run'):
+            t.reset()
+            ret = list(t.make(ROWS[:1]).apply(real=True))
+            t.assertEqual(ret, [*folders, move])
+
+        with t.subTest('a real run makes a folder before it gives the line'):
+            t.reset()
+            made = [
+                (t.root / line.removeprefix('make folder: ')).is_dir()
+                for line in t.make(ROWS[:1]).apply(real=True)
+                    if line in folders
+            ]  # fmt: skip
+            t.assertEqual(made, [True, True])
 
     def test_apply_no_overwrite(t) -> None:
         (t.root / 'shows/x').mkdir(parents=True)
@@ -1078,7 +1123,7 @@ class DriveRunTests(TestCase):
         ret = list(run.apply(real=True))
 
         t.assertEqual(failures, [])
-        t.assertEqual(ret, ['move: Old/a.mkv -> shows/x/x.s01e01.mkv'])
+        t.assertEqual(ret[-1], 'move: Old/a.mkv -> shows/x/x.s01e01.mkv')
         moved = t.root / 'shows/x/x.s01e01.mkv'
         t.assertEqual(moved.read_bytes(), b'grown')
 
@@ -1208,7 +1253,7 @@ class DriveRunTests(TestCase):
 
             ret = list(t.make([ROWS[0]]).apply(real=True))
 
-            t.assertEqual(ret, ['move: Old/a.mkv -> shows/x/x.s01e01.mkv'])
+            t.assertEqual(ret[-1], 'move: Old/a.mkv -> shows/x/x.s01e01.mkv')
 
         with t.subTest('a shorter root at a line of a resumed run'):
             t.reset()
@@ -1270,6 +1315,8 @@ class DriveRunTests(TestCase):
         t.assertEqual(
             ret,
             [
+                'make folder: shows',
+                'make folder: shows/x',
                 'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
                 'move: Old/a.srt -> shows/x/x.s01e01.en.srt',
             ],
@@ -1556,6 +1603,8 @@ class DriveRunTests(TestCase):
                         'row has an open ruling: Old/a.srt; ruling '
                         "'case' is open in the plan"
                     ),
+                    'make folder: _removed',
+                    'make folder: _removed/Old',
                     'remove: Old/junk.nfo -> _removed/Old/junk.nfo',
                     'create: shows/x/INFO.yaml',
                 ],
@@ -1634,6 +1683,9 @@ class DriveRunTests(TestCase):
                 ret,
                 (
                     [
+                        'make folder: _removed',
+                        'make folder: _removed/shows',
+                        'make folder: _removed/shows/x',
                         (
                             'remove: shows/x/INFO.yaml -> '
                             '_removed/shows/x/INFO.yaml'
@@ -1677,6 +1729,8 @@ class DriveRunTests(TestCase):
                         'journal line 1 matches no row of the plan: move '
                         f'Old/a.srt shows/x/x.s01e01.en.srt; journal {journal}'
                     ),
+                    'make folder: shows',
+                    'make folder: shows/x',
                     'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
                 ],
             )
@@ -1691,6 +1745,8 @@ class DriveRunTests(TestCase):
         t.assertEqual(
             ret,
             [
+                'make folder: shows',
+                'make folder: shows/x',
                 'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
                 'move: Old/a.srt -> shows/x/x.s01e01.en.srt',
                 'create: shows/x/INFO.yaml',
@@ -1734,6 +1790,8 @@ class DriveRunTests(TestCase):
                 [
                     'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
                     'move: Old/a.srt -> shows/x/x.s01e01.en.srt',
+                    'make folder: _removed',
+                    'make folder: _removed/Old',
                     'remove: Old/junk.nfo -> _removed/Old/junk.nfo',
                     'create: shows/x/INFO.yaml',
                     'not empty: Bad',

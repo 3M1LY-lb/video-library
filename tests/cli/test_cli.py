@@ -3981,7 +3981,7 @@ class ApplyCommandTests(TestCase):
             ret = run('apply', *t.common, *t.scope)
             t.assertEqual(ret.returncode, 0, ret.stdout)
             t.assertTrue(
-                ret.stdout.endswith('dry run: 4 steps, nothing changed\n')
+                ret.stdout.endswith('dry run: 6 steps, nothing changed\n')
             )
             t.assertFalse((t.root / 'shows').exists())
 
@@ -3990,7 +3990,7 @@ class ApplyCommandTests(TestCase):
             t.assertEqual(ret.returncode, 0, ret.stdout)
             t.assertTrue(
                 ret.stdout.endswith(
-                    'run done: 4 steps\nverify passed: 4 rows\n'
+                    'run done: 6 steps\nverify passed: 4 rows\n'
                 )
             )
             t.assertTrue(
@@ -4006,6 +4006,38 @@ class ApplyCommandTests(TestCase):
                     / f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
                 ).exists()
             )
+
+    def test_apply_prints_each_folder_that_it_makes(t) -> None:
+        # The second real run starts from the drive that the first one leaves.
+        folders = ['make folder: shows', 'make folder: shows/show.one']
+        for name, options, expected in (
+            ('a dry run', (), folders),
+            ('a real run', ('--real',), folders),
+            ('a second real run makes none', ('--real',), []),
+        ):
+            with t.subTest(name):
+                ret = run('apply', *t.common, *t.scope, *options)
+
+                lines = ret.stdout.splitlines()
+                made = [line for line in lines if 'folder' in line]
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                t.assertEqual(made, expected)
+
+    def test_apply_escapes_the_line_of_a_folder(t) -> None:
+        t.inputs['listing'].write_text(
+            'd\t0\tOld\xa0x\nf\t4\tOld\xa0x/a.txt\n'
+        )
+        (t.out / 'plan.tsv').write_text(
+            'remove\tOld\xa0x/a.txt\t_removed/Old\xa0x/a.txt\t\n'
+            'rmdir\tOld\xa0x\t\t\n'
+        )
+        (t.root / 'Old\xa0x').mkdir()
+        (t.root / 'Old\xa0x/a.txt').write_bytes(b'0123')
+
+        ret = run('apply', *t.common)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertIn('make folder: _removed/Old\\xa0x\n', ret.stdout)
 
     def test_apply_dry_run_reports_each_refused_row(t) -> None:
         old = f'{SHOW}/Show.One.S01E02.1080p.WEB-DL.x264-GRP.mkv'
@@ -4137,7 +4169,7 @@ class ApplyCommandTests(TestCase):
         t.assertRegex(
             ret.stdout,
             r'\Anote: no planned INFO\.yaml: movies/film\.title\.2001\n'
-            r'(?:.+\n)+dry run: 4 steps, nothing changed\n\Z',
+            r'(?:.+\n)+dry run: 6 steps, nothing changed\n\Z',
         )
 
     def test_preflight_prints_a_note_first(t) -> None:
@@ -4279,7 +4311,7 @@ class ApplyCommandTests(TestCase):
             ret.stdout,
         )
         t.assertTrue(
-            ret.stdout.endswith('run done: 3 steps\nverify passed: 3 rows\n'),
+            ret.stdout.endswith('run done: 5 steps\nverify passed: 3 rows\n'),
             ret.stdout,
         )
         t.assertFalse((t.root / info).exists())

@@ -159,8 +159,8 @@ vl verify $d1
 
 ```text
 preflight passed: 23 steps
-dry run: 23 steps, nothing changed
-run done: 23 steps
+dry run: 38 steps, nothing changed
+run done: 38 steps
 verify passed: 23 rows
 ```
 
@@ -218,7 +218,7 @@ vl verify $d2
 rulings: 0
 check passed: 8 rows
 preflight passed: 5 steps
-run done: 5 steps
+run done: 8 steps
 verify passed: 5 rows
 ```
 

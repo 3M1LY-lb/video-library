@@ -2358,11 +2358,16 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 applied,
                 [
+                    'make folder: _removed',
+                    'make folder: _removed/shows',
+                    'make folder: _removed/shows/x',
                     (
                         'remove: shows/x/x.s01e01.mkv -> '
                         '_removed/shows/x/x.s01e01.mkv'
                     ),
                     f'move: {NEW} -> shows/x/x.s01e01.mkv',
+                    'make folder: _removed/movies',
+                    'make folder: _removed/movies/film.2001',
                     (
                         'remove: movies/film.2001/film.2001.nfo -> '
                         '_removed/movies/film.2001/film.2001.nfo'
@@ -4866,6 +4871,8 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 applied,
                 [
+                    'make folder: movies',
+                    'make folder: movies/film.2002',
                     (
                         'move: films/Film.2002.mkv -> '
                         'movies/film.2002/film.2002.mkv'
@@ -5145,6 +5152,8 @@ class WritePlanTests(TestCase):
     def test_outcomes_of_two_copies_of_an_episode(t) -> None:
         # The sub-tests of one outcome run the steps of one drive in turn.
         film_steps = [
+            'make folder: movies',
+            'make folder: movies/film.2002',
             'move: films/Film.2002.mkv -> movies/film.2002/film.2002.mkv',
             'create: movies/film.2002/INFO.yaml',
             'create: shows/x/INFO.yaml',
@@ -5169,6 +5178,9 @@ class WritePlanTests(TestCase):
                         'move: copies/one/Show.X.S01E01.Pilot.mkv -> '
                         'shows/x/x.s01e01.pilot.mkv'
                     ),
+                    'make folder: _removed',
+                    'make folder: _removed/copies',
+                    'make folder: _removed/copies/two',
                     (
                         'remove: copies/two/Show.X.S01E01.Pilot.mkv -> '
                         '_removed/copies/two/Show.X.S01E01.Pilot.mkv'
@@ -5256,7 +5268,10 @@ class WritePlanTests(TestCase):
                 problems = run.verify_problems
                 text = (root / 'shows/x/INFO.yaml').read_text()
 
-                t.assertEqual(applied, [*copy_steps, *film_steps])
+                show_folders = ['make folder: shows', 'make folder: shows/x']
+                t.assertEqual(
+                    applied, [*show_folders, *copy_steps, *film_steps]
+                )
                 t.assertEqual(problems, [])
                 t.assertEqual(text, info)
 
