@@ -223,6 +223,15 @@ def folder_link(folder: str) -> str:
     )
 
 
+def other_kind(scratch: str) -> str:
+    """Return the refusal of an entry at a `scratch` path that is not a
+    regular file."""
+    return (
+        f'scratch path is not a regular file: {scratch}; remove that entry, '
+        'then run the command again'
+    )
+
+
 def path_link(path: str) -> str:
     """Return the refusal of a link at `path`."""
     return (
@@ -1439,6 +1448,72 @@ class DriveRunTests(TestCase):
         t.root = link
         list(t.make([row]).undo(real=True))
         t.assertEqual(tree(root), before)
+
+    def test_scratch_other_kind(t) -> None:
+        scratch = 'shows/x/.INFO.yaml.video-library-partial'
+        commands = {
+            'apply': lambda run: list(run.apply(real=True)),
+            'undo dry run': lambda run: list(run.undo(real=False)),
+            'undo': lambda run: list(run.undo(real=True)),
+            'verify': lambda run: run.verify_problems,
+            'delete': lambda run: list(run.delete()),
+        }
+        mine, entry = t.base / 'mine', t.root / scratch
+        for kind, make, remove in (
+            ('a link to a file', lambda: entry.symlink_to(mine), entry.unlink),
+            ('a link to nothing', lambda: entry.symlink_to('none'),
+             entry.unlink),
+            ('a folder', entry.mkdir, entry.rmdir),
+            ('a FIFO', lambda: os.mkfifo(entry), entry.unlink),
+        ):  # fmt: skip
+            t.reset()
+            mine.write_bytes(b'mine')
+            entry.parent.mkdir(parents=True)
+            make()
+            with t.subTest('before the first line', kind=kind):
+                t.assert_refused(ROWS[4], other_kind(scratch))
+
+            t.paths['journal'].write_text(entry_line('start', ROWS[4]))
+            before = tree(t.base)
+            for name, command in commands.items():
+                with t.subTest(name, kind=kind):
+                    with t.assertRaises(RunStopped) as caught:
+                        command(t.make(ROWS))
+
+                    t.assertEqual(
+                        str(caught.exception),
+                        f'journal line 1: {other_kind(scratch)}; journal '
+                        f'{t.paths["journal"]}',
+                    )
+                    t.assertEqual(tree(t.base), before)
+
+            with t.subTest('goes on after the removal', kind=kind):
+                remove()
+                list(t.make([ROWS[4]]).apply(real=True))
+                t.assertEqual((t.root / ROWS[4].new).read_text(), 'files:\n')
+                t.assertEqual(mine.read_bytes(), b'mine')
+
+    def test_resume_scratch_link(t) -> None:
+        entry = t.root / 'shows/x/.INFO.yaml.video-library-partial'
+        entry.parent.mkdir(parents=True)
+        entry.write_bytes(b'fil')
+        t.paths['journal'].write_text(entry_line('start', ROWS[4]))
+
+        def link(run: DriveRun) -> None:
+            entry.unlink()
+            entry.symlink_to('none')
+
+        with (
+            patch.object(DriveRun, '_probe', autospec=True, side_effect=link),
+            t.assertRaises(RunStopped) as caught,
+        ):
+            list(t.make(ROWS).apply(real=True))
+
+        t.assertEqual(
+            str(caught.exception),
+            other_kind('shows/x/.INFO.yaml.video-library-partial'),
+        )
+        t.assertEqual(entry.readlink(), Path('none'))
 
     def test_failures_scratch_path(t) -> None:
         root, link = t.root, t.base / 'r'
