@@ -3,12 +3,13 @@
 import os
 import re
 from collections import Counter
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
+from stat import S_IWGRP, S_IWOTH
 from typing import NamedTuple
 
 from .controls import CONTROLS
-from .files import TABLE_LIMIT
+from .files import TABLE_LIMIT, table_lines
 from .table import double_path_fault, header_fault, row_fields
 from .wholefile import SHOWN_PATH, shown
 
@@ -73,13 +74,15 @@ def trusted_lines(
         Another account owns the table or can write it, or `table_lines`
         refuses the file.
     """
-    raise NotImplementedError
+    return table_lines(path, limit, partial(_check_writers, path, stop))
 
 
 def _check_writers(path: Path, stop: str, status: os.stat_result) -> None:
     """Raise ValueError with `stop` when `status`, of the open table at
     `path`, is of a file that another account owns or can write."""
-    raise NotImplementedError
+    writers = status.st_mode & (S_IWGRP | S_IWOTH)
+    if writers or status.st_uid != os.geteuid():
+        raise ValueError(f'{stop}: {shown(str(path), SHOWN_PATH)}')
 
 
 class StreamTable:

@@ -12,13 +12,12 @@ from pathlib import Path
 
 from .catalog_text import toml_value
 from .controls import escaped
-from .files import table_lines
 from .identity import SIDES, Identity
 from .listing import DriveListing, Listing
 from .nfo import NFO_LIMIT
 from .reading import DriveScan, RootFolder
 from .records import record_fields
-from .streams import COLUMNS, StreamTable
+from .streams import COLUMNS, StreamTable, trusted_lines
 from .wholefile import SHOWN_PATH, shown
 
 _STREAMS_LIMIT = 1_048_576
@@ -287,9 +286,9 @@ class Addition:
         OSError
             The read of the streams file fails.
         ValueError
-            The streams file holds more than 1 MiB or a byte that is not
-            UTF-8, is out of form, or names a path that is not a file of an
-            arrival.
+            Another account owns the streams file or can write it, or the
+            file holds more than 1 MiB or a byte that is not UTF-8, is out
+            of form, or names a path that is not a file of an arrival.
         """
         for path in self._table.paths:
             if path not in self._arrival_files:
@@ -309,7 +308,7 @@ class Addition:
         """The lines of the streams file, or the header line alone."""
         if self._raw_streams is None:
             return ['\t'.join(COLUMNS)]
-        return table_lines(self._raw_streams, _STREAMS_LIMIT)
+        return trusted_lines(self._raw_streams, _STREAMS_LIMIT)
 
     @cached_property
     def _arrival_files(self) -> set[str]:

@@ -10,14 +10,13 @@ from functools import cached_property
 from os.path import realpath
 from pathlib import Path
 from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
-from stat import S_IWGRP, S_IWOTH
 from threading import Event, Thread
 from typing import NamedTuple
 
 from .apply import counted
 from .batch import SaveFile
 from .controls import CONTROLS
-from .files import TABLE_LIMIT, table_lines
+from .files import TABLE_LIMIT
 from .listing import ListedFile
 from .paths import in_removed, is_video
 from .reading import ReadRefusal, RootFolder
@@ -27,7 +26,7 @@ from .stream_reader import (
     StreamCells,
     StreamReader,
 )
-from .streams import COLUMNS
+from .streams import COLUMNS, trusted_lines
 from .wholefile import SHOWN_PATH, shown, write_whole
 
 _HEADER = '\t'.join((*COLUMNS, 'size', 'mtime_ns'))
@@ -35,6 +34,12 @@ _TIME = re.compile('-?[0-9]{1,20}')
 _FILE_MODE = 0o600
 _NEW_SCAN = (
     'run inspect scan to a new save file, then this command with that file'
+)
+_OTHER_WRITERS = (
+    'another account can write the streams file, so its rows can be false; '
+    'give a new --out in a folder that only your account can write, on a '
+    'drive that holds modes, or, when no other account wrote the file, take '
+    'the write access of group and others away with chmod go-w'
 )
 _DAMAGED = 'if a read fails again, play that video; plan runs without its row'
 _READS_PER_SAVE = 50
@@ -481,7 +486,7 @@ class _StreamsFile:
                     'the folder, or give another --out'
                 )
             return []
-        lines = table_lines(self._path, check=self._check_writers)
+        lines = trusted_lines(self._path, stop=_OTHER_WRITERS)
         if lines[:1] != [_HEADER]:
             raise ValueError(
                 'the file at --out is not a table of inspect streams: '
@@ -489,19 +494,6 @@ class _StreamsFile:
             )
         rows = map(_VideoRow.of, lines[1:])
         return [row for row in rows if row is not None]
-
-    def _check_writers(self, status: os.stat_result) -> None:
-        """Raise ValueError when `status` is of a table that another account
-        can write."""
-        writers = status.st_mode & (S_IWGRP | S_IWOTH)
-        if writers or status.st_uid != os.geteuid():
-            raise ValueError(
-                'another account can write the streams file, so its rows can '
-                'be false; give a new --out in a folder that only your '
-                'account can write, on a drive that holds modes, or, when no '
-                'other account wrote the file, take the write access of group '
-                f'and others away with chmod go-w: {self._shown_path}'
-            )
 
     @property
     def _shown_path(self) -> str:

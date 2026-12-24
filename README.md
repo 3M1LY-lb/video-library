@@ -798,6 +798,15 @@ changes no mode and no owner.
     numbers, such as `8 / 6`, and `INFO.yaml` takes the first. It can be
     empty, and `INFO.yaml` then takes the format alone, such as `AAC`.
 
+  The account of the run owns the table, and the group and others cannot
+  write it, also for a table without a row. `plan` and `add` test this before
+  they use the first line. At any other table they stop with `plan stopped:
+  the owner or the mode of the streams file lets another account write it, so
+  its rows can be false; when your account owns the file and no other account
+  wrote it, take the write access of group and others away with chmod go-w,
+  else make the table again with inspect streams: <file>`. `inspect streams`
+  also stops at such a table, so give it a new `--out`.
+
   A table without a row needs only the column `path`.
   `plan` and `add` stop at a table out of form. `plan` checks the table when
   it looks up the first video, so a plan that looks up no video takes a
@@ -3767,8 +3776,9 @@ command again. Each stop line and its remedy:
   add compares only the files.
 - `plan stopped: bad table <file>: more than 1048576 bytes; a table of at
   most 1048576 bytes`: give a smaller streams file.
-- `plan stopped: <stop>`: a stop at a stream table out of form. Do what
-  the line names (see [Inputs](#inputs)).
+- `plan stopped: <stop>`: a stop at a stream table out of form, or at one
+  that another account owns or can write. Do what the line names (see
+  [Inputs](#inputs)).
 - `plan stopped: the streams file names a path that is not a file of an
   arrival: <path>`: remove the row, or give its arrival folder.
 - `plan stopped: <reason>`: a walk, a read, or the plan stops. The read

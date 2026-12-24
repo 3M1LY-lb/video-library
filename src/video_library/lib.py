@@ -28,7 +28,7 @@ from .report import (
     rulings_text,
 )
 from .stream_scan import StreamScan
-from .streams import StreamTable
+from .streams import StreamTable, trusted_lines
 from .tree import (
     Holdings,
     LibraryTree,
@@ -54,7 +54,8 @@ def write_plan(
         The drive listing: kind, size and path per line. A save file
         gives the listed paths of its batch in its place.
     streams
-        The stream table of the video files.
+        The stream table of the video files, which only the account of the
+        run owns and can write.
     damage
         The damage record.
     crc32
@@ -76,7 +77,7 @@ def write_plan(
     library = Library(
         _listed(listing),
         Catalog(catalog_text(catalog)),
-        StreamTable(table_lines(streams)),
+        StreamTable(trusted_lines(streams)),
         DamageRecord(table_lines(damage)),
         Crc32Table(table_lines(crc32), crc32),
         TextCopies(texts).read,
