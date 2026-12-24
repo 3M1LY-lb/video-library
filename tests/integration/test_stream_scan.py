@@ -3,14 +3,14 @@ answers without a program."""
 
 import os
 from collections.abc import Callable
-from errno import EACCES
+from errno import EACCES, EIO
 from pathlib import Path
 from signal import SIGINT, default_int_handler, raise_signal, signal
 from stat import S_ISDIR
 from tempfile import TemporaryDirectory
 from typing import Self
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from video_library.lib import import_listing, scan_root, scan_streams
 from video_library.noreplace import rename
@@ -564,6 +564,77 @@ class StopTests(TestCase):
 
         t.assertRegex(ret, '^3 failed reads in a row; act on their causes, ')
         t.assertEqual(t.drive.reads, [path.encode() for path in paths[1:]])
+
+    @patch(
+        'video_library.stream_scan.os.pread',
+        autospec=True,
+        side_effect=OSError(EIO, 'Input/output error'),
+    )
+    def test_stops_at_a_drive_that_gives_read_errors(t, _: Mock) -> None:
+        paths = [f'movies/{name}.mkv' for name in 'abcd']
+        t.drive.write(*paths)
+        for path in paths:
+            t.drive.answers[path.encode()] = lambda: Reading(
+                cells=CELLS._replace(container='')
+            )
+
+        ret = t.drive.scan()
+
+        t.assertRegex(ret, '^3 failed reads in a row; act on their causes, ')
+        t.assertEqual(
+            t.drive.lines[1:],
+            [
+                *(f'failed: Input/output error: {path}' for path in paths[:3]),
+                'saved: 0 of 4',
+            ],
+        )
+        t.assertEqual(t.drive.rows(), {})
+
+    @patch(
+        'video_library.stream_scan.os.pread',
+        autospec=True,
+        side_effect=OSError(EIO, 'Input/output error'),
+    )
+    def test_names_the_way_on_after_a_read_error_of_1_video(
+        t, _: Mock
+    ) -> None:
+        paths = [f'movies/{name}.mkv' for name in 'abcd']
+        t.drive.write(*paths)
+        t.drive.answers[paths[1].encode()] = lambda: Reading(
+            cells=CELLS._replace(container='')
+        )
+        for label in ('the first run', 'the same command again'):
+            with t.subTest(label):
+                ret = t.drive.scan()
+
+                t.assertEqual(
+                    ret,
+                    '1 video without a row; run the same command again to '
+                    'read it; if a read fails again, play that video; plan '
+                    'runs without its row.',
+                )
+                t.assertEqual(
+                    t.drive.lines[1], f'failed: Input/output error: {paths[1]}'
+                )
+                t.assertEqual(
+                    list(t.drive.rows()), [paths[0], paths[2], paths[3]]
+                )
+
+    def test_gives_a_row_to_an_empty_file(t) -> None:
+        t.drive.write('movies/a.mkv', 'movies/b.mkv')
+        (t.drive.root / 'movies/b.mkv').write_bytes(b'')
+        t.drive.list_drive()
+        t.drive.answers[b''] = lambda: Reading(
+            cells=CELLS._replace(container='')
+        )
+
+        ret = t.drive.scan()
+
+        t.assertEqual(ret, '')
+        t.assertEqual(t.drive.lines[1], 'unreadable: movies/b.mkv')
+        t.assertEqual(
+            t.drive.rows(), {'movies/a.mkv': 'Matroska', 'movies/b.mkv': ''}
+        )
 
     def test_tests_the_reader_after_3_other_failures(t) -> None:
         paths = [f'movies/{name}.mkv' for name in 'abcdef']

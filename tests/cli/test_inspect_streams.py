@@ -26,6 +26,13 @@ from video_library import cli, stream_reader
 stream_reader._COMMAND = {WITH_PYTHON!r}
 sys.exit(cli.main())
 """
+# This part of the driver fails the first read of a video by the tool.
+READ_ERROR = """
+import errno, os
+def fail(*_):
+    raise OSError(errno.EIO, os.strerror(errno.EIO))
+os.pread = fail
+"""
 READER = f"""#!{PYTHON} -I
 import json, sys, time
 if sys.argv[1] == '--Version':
@@ -89,8 +96,9 @@ class InspectStreamsCommandTests(TestCase):
             t.command, capture_output=True, text=True, check=False
         )
 
-    def plan(t) -> subprocess.CompletedProcess[str]:
-        """Run `plan` with the table, for the videos `film` and `other`."""
+    def plan(t, *names: str) -> subprocess.CompletedProcess[str]:
+        """Run `plan` with the table, for the videos `film`, `other`, and
+        `names`."""
         (t.folder / 'texts').mkdir()
         (t.folder / 'damage.tsv').write_text('')
         (t.folder / 'crc32.tsv').write_text(
@@ -99,6 +107,10 @@ class InspectStreamsCommandTests(TestCase):
         (t.folder / 'catalog.toml').write_text(
             "[[rule]]\nmatch = '^in/film'\nmovie = 'film.one.2001'\n"
             "[[rule]]\nmatch = '^in/other'\nmovie = 'film.two.2001'\n"
+            + ''.join(
+                f"[[rule]]\nmatch = '^in/{name}'\nmovie = 'film.{name}.2001'\n"
+                for name in names
+            )
         )
         return run(
             'plan', '--batch', str(t.batch), '--streams', str(t.out),
@@ -190,6 +202,24 @@ class InspectStreamsCommandTests(TestCase):
                 t.assertRegex(ret.stdout, '; plan runs without its row.\n$')
         with t.subTest('plan with the table of the last run'):
             ret = t.plan()
+
+            t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+            t.assertIn('INFO.yaml entry without a value for 1 ', ret.stdout)
+
+    def test_plan_runs_without_the_row_of_a_read_error(t) -> None:
+        t.write(film='video', other='empty', c='video', d='video')
+        t.command[3] = DRIVER.replace('sys.exit(', f'{READ_ERROR}sys.exit(')
+        for label in ('the first run', 'the same command again'):
+            with t.subTest(label):
+                ret = t.streams()
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertIn(
+                    '\nfailed: Input/output error: in/other.mkv\n', ret.stdout
+                )
+                t.assertRegex(ret.stdout, '; plan runs without its row.\n$')
+        with t.subTest('plan with the table of the last run'):
+            ret = t.plan('c', 'd')
 
             t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
             t.assertIn('INFO.yaml entry without a value for 1 ', ret.stdout)
