@@ -169,12 +169,14 @@ AUTO_RULINGS = {
             ),
             (
                 'b: keep all files. Give the rule of each file a label, '
-                'and rule this case in the catalog. The words of a label '
+                'apart from 1 file that may stand plain beside the others, '
+                'and rule this case in the catalog. tidy writes the 3D '
+                'label of an old name by itself. The words of a label '
                 'stand after the title, and the 3D part of the label ends '
                 'the file name.'
             ),
         ),
-        recommendation='a, because Kodi has no versions of an episode.',
+        recommendation='b, because it keeps every file.',
     ),
 }
 
