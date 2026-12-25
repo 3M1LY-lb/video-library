@@ -6318,9 +6318,14 @@ class LibraryTests(TestCase):
         with t.subTest('returns the tool case of an id without a part'):
             ret = t.library._ruling('stream-unreadable')
             t.assertEqual(
-                (ret.id, ret.recommendation),
+                (ret.id, ret.case, ret.recommendation),
                 (
                     'stream-unreadable',
+                    (
+                        'mediainfo read no container from these videos, so '
+                        'they may hold no readable stream. Until a rule '
+                        'settles the case, the plan rows hold option a.'
+                    ),
                     (
                         'b, because a file without a readable stream does '
                         'not play.'

@@ -8,7 +8,8 @@ entries: 1
 
 id: stream-unreadable
 case: mediainfo read no container from these videos, so
-  they may hold no readable stream.
+  they may hold no readable stream. Until a rule settles
+  the case, the plan rows hold option a.
 option a: keep them under the planned names.
 option b: move them to _removed.
 option c: delete them.
