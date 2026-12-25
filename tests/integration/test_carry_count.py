@@ -35,11 +35,15 @@ class EpisodeCountTests(TestCase):
         t.base = Path(folder.name)
 
     def plan(
-        t, videos: dict[str, str], info: str, streams: str = ''
+        t,
+        videos: dict[str, str],
+        info: str,
+        streams: str = '',
+        kept: str = '',
     ) -> tuple[str, list[str]]:
         """Return the new INFO.yaml and the notes of the plan of a show
-        folder: `videos` holds the rule lines of each video, and `streams`
-        the rows of the stream table."""
+        folder: `videos` holds the rule lines of each video, `streams` the
+        rows of the stream table, and `kept` a key of `kept_entries`."""
         base = t.base / str(len([*t.base.iterdir()]))
         rules = [
             f"[[rule]]\nmatch = '^{FOLDER}/{re.escape(name)}$'\n"
@@ -50,7 +54,10 @@ class EpisodeCountTests(TestCase):
             base,
             f'files:\n{info}',
             '\n'.join(
-                ["[[rule]]\nmatch = 'INFO\\.yaml$'\naction = 'remove'\n"]
+                [
+                    "[[rule]]\nmatch = 'INFO\\.yaml$'\naction = 'remove'\n"
+                    + (f"kept_entries = ['{kept}']\n" if kept else '')
+                ]
                 + rules
             ),
             (f'{FOLDER}/INFO.yaml', *(f'{FOLDER}/{name}' for name in videos)),
@@ -58,6 +65,7 @@ class EpisodeCountTests(TestCase):
         )
         out = base / 'plan'
         t.info = out / 'preview' / FOLDER / 'INFO.yaml'
+        t.catalog = inputs['catalog']
         t.check = partial(
             check_plan,
             inputs['listing'],
@@ -203,6 +211,63 @@ class EpisodeCountTests(TestCase):
                 'the new name: correct the line, or take it out, in the old '
                 'file and its copy, then scan the drive again',
             )
+
+    def test_kept_entry(t) -> None:
+        """An entry of `kept_entries` holds the text of the user, so no
+        command tests its line `episodes`."""
+        entry = f'{VALUES}    episodes: s01e03-s01e04\n'
+        third = 'show.x.s01e03.b.avi'
+        for name, videos, expected in (
+            ('a renamed video', {ONE_CODE: "title = 'other'\n"},
+             f'files:\n  show.x.s01e01.other.avi:\n{entry}'),
+            ('a video of another number',
+             {ONE_CODE: 'season = 1\nepisode = 5\n'},
+             f'files:\n  show.x.s01e05.tale.avi:\n{entry}'),
+            ('a kept video', {ONE_CODE: "action = 'keep'\n", third: ''},
+             f'files:\n  {third}:\n  {ONE_CODE}:\n{entry}'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                info = f'  {ONE_CODE}:\n{entry}'
+
+                ret, _ = t.plan(videos, info, kept=ONE_CODE)
+
+                t.assertEqual(ret, expected)
+
+    def test_ordinary_entry(t) -> None:
+        """`plan` carries no kept entry of an `INFO.yaml` in a season folder
+        and none under a key with a folder part. When the catalog gains such
+        a key after the plan, `check` still tests the line of the video."""
+        text, _ = t.plan(
+            {f's01/{ONE_CODE}': "title = 'other'\n", 's01/INFO.yaml': ''},
+            '  s01:\n',
+        )
+        t.info.write_text(f'{text}    episodes: s01e03-s01e04\n')
+        rules = t.catalog.read_text()
+        for path, key in (
+            ('s01/INFO.yaml', ONE_CODE),
+            ('INFO.yaml', f's01/{ONE_CODE}'),
+        ):
+            with t.subTest(path):
+                t.catalog.write_text(
+                    f"[[rule]]\nmatch = '^{FOLDER}/{re.escape(path)}$'\n"
+                    f"action = 'remove'\nkept_entries = ['{key}']\n\n{rules}"
+                )
+
+                ret = t.check().problems
+
+                t.assertEqual(
+                    ret,
+                    [
+                        (
+                            'the line episodes s01e03-s01e04 of '
+                            'show.x.s01e01.other.avi in '
+                            'shows/show.x/INFO.yaml does not start at the '
+                            'first code of the new name: correct the line, '
+                            'or take it out, in the old file and its copy, '
+                            'then scan the drive again'
+                        )
+                    ],
+                )
 
     def test_check(t) -> None:
         text, _ = t.plan({TALE: ONE}, f'  s01e01-s01e02:\n{VALUES}')

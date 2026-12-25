@@ -2294,6 +2294,45 @@ class PlanCheckTests(TestCase):
                     sentinel.old_paths, 'shows/a', 'a.clip.mkv'
                 )
 
+    def test__carried_paths(t) -> None:
+        t.plan_check._kept_owners = {'a.mkv', 'kept.mkv'}
+        t.plan_check._rows = [
+            Row('move', 'a.mkv', 'carried.mkv', ''),
+            Row('move', 'b.mkv', 'moved.mkv', ''),
+            Row('keep', 'kept.mkv', 'kept.mkv', ''),
+        ]
+
+        ret = t.plan_check._carried_paths
+
+        t.assertEqual(ret, {'carried.mkv'})
+
+    @patch(f'{SRC}.PlanCheck._rule_keys', new_callable=PropertyMock)
+    @patch(f'{SRC}.key_owner', autospec=True)
+    def test__kept_owners(
+        t, key_owner: Mock, _rule_keys: PropertyMock
+    ) -> None:
+        _rule_keys.return_value = {
+            'shows/a/INFO.yaml': ['a.mkv', 's01/b.mkv'],
+            'shows/a/s01/INFO.yaml': ['c.mkv'],
+        }
+        t.plan_check._old_paths = sentinel.old_paths
+        t.plan_check._old_video_folders = {'shows/a'}
+
+        ret = t.plan_check._kept_owners
+
+        t.assertEqual(ret, {key_owner.return_value})
+        key_owner.assert_called_once_with(
+            sentinel.old_paths, 'shows/a', 'a.mkv'
+        )
+
+    def test__old_video_folders(t) -> None:
+        video, film = 'shows/a/s01/a.mkv', 'movies/c/f1/f1.mkv'
+        t.plan_check._old_paths = {video, 'shows/a/s01/INFO.yaml', film}
+
+        ret = t.plan_check._old_video_folders
+
+        t.assertEqual(ret, {'shows/a', 'movies/c/f1'})
+
     def test__old_paths(t) -> None:
         t.plan_check._rows = [
             Row('keep', 'shows/b/b.mkv', 'shows/b/b.mkv', ''),
@@ -2407,6 +2446,13 @@ class PlanCheckTests(TestCase):
             'x.s01e03.mkv': '',
             's01': 'w',
             'kept.mkv': 'k',
+            'carried.mkv': 'c',
+            'placed.mkv': 'p',
+        }
+        carried = 'shows/x/s01/carried.mkv'
+        t.plan_check._carried_paths = {carried, 'shows/y/placed.mkv'}
+        t.plan_check._placed_videos = {
+            'shows/x': [carried, 'shows/x/placed.mkv']
         }
         t.plan_check._kept_keys = {'shows/x/INFO.yaml': ['kept.mkv']}
         _cover_infos.return_value = {
@@ -2422,6 +2468,7 @@ class PlanCheckTests(TestCase):
             [
                 'v [(1, 1), (1, 2)] x.s01e01e02.mkv shows/x/INFO.yaml',
                 'w [] s01 shows/x/INFO.yaml',
+                'p [] placed.mkv shows/x/INFO.yaml',
             ],
         )
 

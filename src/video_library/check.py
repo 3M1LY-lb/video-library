@@ -614,6 +614,18 @@ class PlanCheck:
         return key_owner(self._old_paths, folder, key) in self._moved_paths
 
     @cached_property
+    def _carried_paths(self) -> set[str]:
+        """The new path of each file that takes its kept entry along: the
+        move rows of `_kept_owners`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_owners(self) -> set[str]:
+        """The old path of the owner of each key of `_rule_keys`
+        (`key_owner` on `_old_paths`), and '' for a key without one."""
+        raise NotImplementedError
+
+    @cached_property
     def _old_paths(self) -> frozenset[str]:
         """The old path of each row that has one."""
         return frozenset(
@@ -621,6 +633,11 @@ class PlanCheck:
             for row in self._rows
                 if row.old
         )  # fmt: skip
+
+    @cached_property
+    def _old_video_folders(self) -> set[str]:
+        """The library folder of each video of `_old_paths`."""
+        raise NotImplementedError
 
     @cached_property
     def _moved_paths(self) -> list[str]:
