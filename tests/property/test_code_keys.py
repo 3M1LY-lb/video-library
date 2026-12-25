@@ -51,12 +51,13 @@ class CodeKeyTests(TestCase):
         values (`Run.refused`), each of them 1 time. `check` finds no
         problem of an INFO.yaml (`Run.problems`).
         When `plan` stops and prints a `kept_entries` line, the test adds that
-        line, as the README asks. A stop without that line must name a range
-        key that also covers a placed video."""
+        line, as the README asks. A stop without that line must name only
+        keys that also cover a placed video (`Folder.covering`)."""
         ret = run(folder)
 
         if ret.planned.code and not ret.kept:
-            t.assertRegex(ret.said, 'leave out .*-.*, which also covers', ret)
+            t.assertTrue(ret.left_out, ret)
+            t.assertLessEqual(ret.left_out, ret.folder.covering, ret)
             return
         t.assertEqual((ret.planned.code, ret.problems), (0, []), ret)
         t.assertEqual(ret.held, ret.expected, ret)
@@ -64,6 +65,29 @@ class CodeKeyTests(TestCase):
         t.assertLessEqual(ret.lost, {*ret.named}, ret)
         t.assertLessEqual({*ret.named.values()}, {1}, ret)
         t.assertEqual(ret.foreign, [], ret)
+
+    def test_uncounted(t) -> None:
+        """The `keep` rule gives a video of episode 2 the number 1, so `plan`
+        sees no copy of the video that it places at episode 2. The key of the
+        kept file name then covers the placed video."""
+        form = Form('show.x.s01e0{0}.{2}', 1)
+        folder = Folder(
+            (
+                Video(form, 1, 'jj', 'moved', rule=2),
+                Video(form, 2, 'kk', 'kept', rule=1),
+            ),
+            (
+                Key('s01e01', 'code', frozenset({1}), ('entry',)),
+                Key('s01e02', 'code', frozenset({2}), ('entry',)),
+                Key('s01e03', 'code', frozenset({3}), ('entry',)),
+                Key('show.x.s01e02.kk.mkv', 'name', frozenset(), ('entry',)),
+            ),
+        )
+
+        ret = run(folder)
+
+        t.assertEqual(ret.left_out, {'show.x.s01e02.kk.mkv'})
+        t.assertEqual(ret.folder.covering, {'show.x.s01e02.kk.mkv'})
 
 
 class RunTests(TestCase):
@@ -192,6 +216,11 @@ class Video(NamedTuple):
         return frozenset(range(first, first + count))
 
     @property
+    def placed(self) -> frozenset[int]:
+        """The episodes of the new name of a moved video."""
+        return frozenset(number + self.offset for number in self._given)
+
+    @property
     def uncounted(self) -> frozenset[int]:
         """The episodes of the name of a kept video that `plan` does not see
         when it looks for copies, because it counts the number of the `keep`
@@ -279,6 +308,28 @@ class Folder(NamedTuple):
         return '\n'.join(
             [f'{rule}{kept_line}\n', *(video.catalog for video in self.videos)]
         )
+
+    @property
+    def covering(self) -> set[str]:
+        """The keys that, as a key of `kept_entries`, cover a video that the
+        plan places: each range key of one of its episodes, and the file name
+        of each kept video of such an episode that `plan` does not count
+        (`Video.uncounted`)."""
+        placed = {
+            episode
+            for video in self.videos
+                if video.state == 'moved'
+            for episode in video.placed
+        }  # fmt: skip
+        return {
+            *(
+                key.text
+                for key in self.keys
+                    if key.kind == 'range'
+                    and key.episodes & placed
+            ),
+            *(video.name for video in self.videos if video.uncounted & placed),
+        }  # fmt: skip
 
     def held_by(
         self, video: Video, section: str, episodes: frozenset[int]
@@ -535,6 +586,12 @@ class Run(NamedTuple):
     def said(self) -> str:
         """The output of `plan`."""
         return self.planned.stdout + self.planned.stderr
+
+    @property
+    def left_out(self) -> set[str]:
+        """The keys that a stop asks to leave out of `kept_entries`."""
+        found = re.search('leave out (.*?), which also covers', self.said)
+        return {*re.findall('"([^"]+)"', found[1])} if found else set()
 
     @property
     def held(self) -> dict[tuple[str, str], set[str]]:
