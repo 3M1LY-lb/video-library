@@ -9,10 +9,12 @@ from .controls import quoted_if_needed, quoted_list
 from .health import DamageRecord
 from .info import (
     ATTRIBUTES,
+    EPISODES,
     InfoFile,
     InfoItem,
     InfoTitle,
     InfoVideo,
+    range_key,
 )
 from .paths import VIDEOS, Layout
 from .placement import Placement, Show
@@ -266,10 +268,16 @@ class InfoRenewal:
             width = show.width(target.rpartition('/')[0])
         place = self._tree.place(target)
         crc32 = self._carryover.video_crc32[path]
+        attributes = self._attributes[path]
+        held = self._carryover.episode_counts.get(path)
+        if held:
+            last = (placement.season, placement.episode + held - 1)
+            line = range_key(code, last, (width, width))
+            attributes = attributes | {EPISODES: line}
         return InfoItem(
             target.rsplit('/', 1)[-1],
             code,
-            self._attributes[path],
+            attributes,
             crc32.value,
             crc32.verified,
             place.sub,

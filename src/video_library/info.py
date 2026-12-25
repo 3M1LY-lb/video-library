@@ -40,6 +40,9 @@ ATTRIBUTES = (
 # The key of a video entry that records the episodes of the video when
 # its name states fewer.
 EPISODES = 'episodes'
+# The most digits of a number in a value of `EPISODES`: they hold each number
+# that a rule can give.
+_EPISODES_DIGITS = 5
 # The attributes of a video entry that a row of the streams table gives.
 STREAM_ATTRIBUTES = frozenset(
     ('resolution', 'video', 'hdr', 'audio', 'languages')
@@ -462,9 +465,12 @@ class InfoFile:
 
     @cached_property
     def valueless_count(self) -> int:
-        """The count of the new videos whose entry holds no value. The count
-        leaves out a copy under a kept range key."""
-        return sum(not any(item.attributes.values()) for item in self._keyed)
+        """The count of the new videos whose entry holds no value of
+        `ATTRIBUTES`. The count leaves out a copy under a kept range key."""
+        return sum(
+            not any(map(item.attributes.get, ATTRIBUTES))
+            for item in self._keyed
+        )
 
     @property
     def _season_bounds(self) -> dict[int, tuple[int, int]]:
@@ -540,8 +546,9 @@ class InfoFile:
         of a range takes the width of its item."""
         if len(run) == 1:
             return run[0].name
-        first_season, first_episode = run[0].code
-        last_season, last_episode = run[-1].last_code
+        first, last = run[0].code, run[-1].last_code
+        first_season, first_episode = first
+        last_season, last_episode = last
         whole = (
             first_season < last_season
             and first_episode == self._season_bounds[first_season][0]
@@ -550,10 +557,7 @@ class InfoFile:
         )
         if whole:
             return f's{first_season:02d}-s{last_season:02d}'
-        return (
-            f's{first_season:02d}e{first_episode:0{run[0].width}d}-'
-            f's{last_season:02d}e{last_episode:0{run[-1].width}d}'
-        )
+        return range_key(first, last, (run[0].width, run[-1].width))
 
 
 class InfoTitle:
@@ -824,9 +828,24 @@ def _keys_text(keys: _FilmKeys) -> str:
 
 def held_codes(value: str) -> list[Code]:
     """Return the code of each episode that a value of the key `episodes`
-    names, such as `s01e01-s01e02`. A value of another form gives none: 2
-    codes of 1 season, the second after the first."""
-    raise NotImplementedError
+    names, such as `s01e01-s01e02`. The form is 2 codes of 1 season, the
+    second after the first. A value of another form gives none."""
+    found = EPISODE_RANGE.fullmatch(value)
+    if not found or max(map(len, found.groups())) > _EPISODES_DIGITS:
+        return []
+    season, first, last_season, last = map(int, found.groups())
+    if season != last_season or last <= first:
+        return []
+    return [(season, number) for number in range(first, last + 1)]
+
+
+def range_key(first: Code, last: Code, widths: tuple[int, int]) -> str:
+    """Return the range from the code `first` to the code `last`, such as
+    `s01e01-s01e02`, with the digit count of each episode number."""
+    return '-'.join(
+        f's{season:02d}e{episode:0{width}d}'
+        for (season, episode), width in zip((first, last), widths, strict=True)
+    )
 
 
 def shown_key(key: str, form: Callable[[str], str]) -> str:

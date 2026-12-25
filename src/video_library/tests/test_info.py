@@ -12,6 +12,7 @@ from video_library.info import (
     held_codes,
     key_owner,
     names_episodes,
+    range_key,
     rekeyed,
     scalar,
 )
@@ -2500,6 +2501,15 @@ class KeyOwnerTests(TestCase):
             with t.subTest(name):
                 ret = key_owner(paths, 'x', 'k.mkv')
                 t.assertEqual(ret, expected)
+
+
+class RangeKeyTests(TestCase):
+    """Unit tests for video_library.info.range_key."""
+
+    def test_range(t) -> None:
+        ret = range_key((1, 2), (10, 4), (3, 2))
+
+        t.assertEqual(ret, 's01e002-s10e04')
 
 
 class HeldCodesTests(TestCase):

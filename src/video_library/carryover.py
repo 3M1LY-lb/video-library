@@ -19,6 +19,7 @@ from .files import LimitError
 from .health import Crc32Table, DamageRecord
 from .info import (
     ATTRIBUTES,
+    EPISODES,
     KEY_COUNT,
     OLD_FILES,
     STREAM_ATTRIBUTES,
@@ -29,6 +30,7 @@ from .info import (
     code_key,
     entry_keys,
     first_of,
+    held_codes,
     key_covers,
     key_owner,
     names_episodes,
@@ -349,7 +351,12 @@ class Carryover:
     def episode_counts(self) -> dict[str, int]:
         """The count of the episodes that a video holds (`_held_codes`), by
         its old path, for each video whose new name states fewer."""
-        raise NotImplementedError
+        counts = {}
+        for path in self._videos:
+            held = len(self._held_codes(path))
+            if held > self._placements[path].episode_count:
+                counts[path] = held
+        return counts
 
     @cached_property
     def video_crc32(self) -> dict[str, '_VideoCrc32']:
@@ -405,7 +412,11 @@ class Carryover:
         """Return the episodes that a placed video holds, or none: those of
         the line `episodes` of its old entry, else those of its old name when
         its rule gives the first of them (`_readings`)."""
-        raise NotImplementedError
+        line = self.old_entries.get(path, {}).get(EPISODES)
+        if line:
+            return held_codes(line)
+        named, ruled = self._readings(path)
+        return named if named == ruled else []
 
     def _lacks_value(self, path: str, folder: str, key: str) -> bool:
         """Return whether a value of the old key `key` of `folder` is open
@@ -560,7 +571,7 @@ class Carryover:
             key = self._old_key(path, info)
             if key is not None:
                 attributes = info.attributes[key]
-                unknown = sorted(attributes.keys() - ATTRIBUTES)
+                unknown = sorted(attributes.keys() - {*ATTRIBUTES, EPISODES})
                 long = sorted(
                     key
                     for key, value in attributes.items()

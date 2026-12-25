@@ -1799,6 +1799,21 @@ changes no mode and no owner.
   episode. A rule can set `episode_count`,
   the number of episodes of the file, in place of the number that the
   name states.
+- When the new name of a video states fewer episodes than the video holds,
+  `plan` writes the episodes in its `INFO.yaml` entry, such as with the line
+  `episodes: s01e01-s01e02` for `Show.X.S01E01E02.mkv` and
+  `episode_count = 1`. The video holds the episodes of that line in its old
+  entry, or else the episodes of its old name when its rule gives the first
+  of them. `plan` carries the line into each later entry of the video, and
+  leaves it out when the new name states each episode. These limits apply:
+  - The numbers of the copies of an episode and the largest episode number
+    of a season come from the names, and `inspect node` shows the codes of
+    the name.
+  - An old name that states more episodes than the video holds gives a false
+    line. Take the line out of the `INFO.yaml` after the run: the next plan
+    then writes none.
+  - An entry of `kept_entries` stands as it is, so it gets no new line.
+  - A version of the tool that does not know the key `episodes` stops at it.
 - A name with more than one episode code in any other form states one
   episode, the first, such as `x.s01e01e03.title.mkv`,
   `x.s01e1e2.title.mkv` or `x.s01e01.s01e02.title.mkv`. The words after
@@ -2982,7 +2997,8 @@ mark that does not decode, such as <old path>
   names. A video that a rule keeps does not count. A copy that stays under
   a kept range key does not count. A video whose old entry the plan carries
   into the new `INFO.yaml` as it stands does not count, also when that
-  entry holds no value. The part from `plan drops` names each other old
+  entry holds no value. The line `episodes` is no value here. The part from
+  `plan drops` names each other old
   key with an entry or a CRC32 value that no new `INFO.yaml` holds. An entry
   without a value does not count, and neither does a key when a `remove` rule
   takes out each video that the key names, by its old name or by its rule. The
