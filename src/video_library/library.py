@@ -146,7 +146,8 @@ AUTO_RULINGS = {
         id='subtitle-language',
         case=(
             'These subtitle names state no language, and the catalog '
-            'gives none.'
+            'gives none. Until a rule settles the case, the plan rows hold '
+            'option a.'
         ),
         options=(
             'a: tag them und (undetermined) for now.',
