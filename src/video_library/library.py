@@ -158,7 +158,8 @@ AUTO_RULINGS = {
         id='stream-unreadable',
         case=(
             'mediainfo read no container from these videos, so they may '
-            'hold no readable stream.'
+            'hold no readable stream. Until a rule settles the case, the '
+            'plan rows hold option a.'
         ),
         options=(
             'a: keep them under the planned names.',
