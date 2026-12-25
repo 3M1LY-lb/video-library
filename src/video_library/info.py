@@ -7,7 +7,12 @@ from functools import cached_property
 from typing import NamedTuple
 
 from .catalog import LIBRARY_ROOTS, ORDER, Rule
-from .controls import CONTROLS, controls_escaped, escaped
+from .controls import (
+    CONTROLS,
+    controls_escaped,
+    escaped,
+    quoted_if_needed,
+)
 from .episode_name import EpisodeName, key_codes
 from .names import NAME
 from .paths import Layout
@@ -855,7 +860,20 @@ def episodes_stop(
     of the `INFO.yaml` at `path`, or '' for a line that fits a new name of
     the codes `codes`: a range (`held_codes`) that starts at the first code
     and holds each of them."""
-    raise NotImplementedError
+    held = held_codes(value)
+    if not held:
+        fault = 'is not a range of 1 season, such as s01e01-s01e02'
+    elif held[0] not in codes[:1]:
+        fault = 'does not start at the first code of the new name'
+    elif held[-1] < codes[-1]:
+        fault = 'ends before the last code of the new name'
+    else:
+        return ''
+    return (
+        f'the line episodes {shown_key(value, quoted_if_needed)} of '
+        f'{shown_key(key, escaped)} in {escaped(path)} {fault}: correct the '
+        f'line, or take it out, in {OLD_FILES}'
+    )
 
 
 def shown_key(key: str, form: Callable[[str], str]) -> str:
@@ -1125,7 +1143,12 @@ class InfoText:
     def episode_lines(self) -> dict[str, str]:
         """The value of the line `episodes` of each entry under `files` with
         the line, by the key as text."""
-        raise NotImplementedError
+        return {
+            key: value
+            for key, lines in self._keyed_entries
+            for name, value in map(_attribute, lines.splitlines()[1:])
+                if name == EPISODES
+        }  # fmt: skip
 
     def refuse_repeated(self, keys: Iterable[str]) -> None:
         """Raise the stop at a key of `keys` that the text repeats.

@@ -21,6 +21,7 @@ from .info import (
     InfoItem,
     InfoText,
     covers,
+    episodes_stop,
     key_owner,
 )
 from .kodi import clean_title, episodes, stacks
@@ -119,6 +120,7 @@ class PlanCheck:
             *self._cover_problems,
             *self._repeated_key_problems,
             *self._film_line_problems,
+            *self._episode_line_problems,
             *self._kept_key_problems,
             *self._both_preview_problems,
             *self._copy_problems,
@@ -738,8 +740,16 @@ class PlanCheck:
     def _episode_line_problems(self) -> list[str]:
         """The stop of each line `episodes` of a planned `INFO.yaml` in
         `_cover_infos` that does not fit the name of its key
-        (`episodes_stop`)."""
-        raise NotImplementedError
+        (`episodes_stop`). An entry of `_kept_keys` stands as it is."""
+        stops = []
+        for path, info in self._cover_infos.items():
+            folder = path.rpartition('/')[0]
+            for key, value in info.episode_lines.items():
+                if key in self._kept_keys.get(path, ()):
+                    continue
+                codes = _info_item(f'{folder}/{key}', folder).codes
+                stops.append(episodes_stop(value, codes, key, path))
+        return [stop for stop in stops if stop]
 
     @property
     def _kept_key_problems(self) -> list[str]:

@@ -29,6 +29,7 @@ from .info import (
     InfoText,
     code_key,
     entry_keys,
+    episodes_stop,
     first_of,
     held_codes,
     key_covers,
@@ -41,7 +42,7 @@ from .info import (
 )
 from .nfo import NFO_LIMIT
 from .paths import VIDEOS, Layout
-from .placement import Placement
+from .placement import Placement, episode_codes
 from .streams import StreamTable
 from .tree import LibraryTree
 
@@ -565,6 +566,7 @@ class Carryover:
             An old entry holds a key that a new entry cannot hold.
             An old value that the new entry takes is longer than
             `VALUE_LIMIT`.
+            The line `episodes` of an old entry does not fit the new name.
         """
         entries = {}
         for path, info in self._old_video_infos.items():
@@ -576,6 +578,7 @@ class Carryover:
                     key
                     for key, value in attributes.items()
                         if len(value) > VALUE_LIMIT
+                        and key != EPISODES
                         and key not in self.given_by(path)
                 )  # fmt: skip
                 if unknown or long:
@@ -596,6 +599,8 @@ class Carryover:
                         f'{VALUE_LIMIT} characters: shorten the line in '
                         f'{OLD_FILES}'
                     )
+                if EPISODES in attributes:
+                    self._refuse_episodes(path, key, attributes[EPISODES])
                 entries[path] = attributes
         return entries
 
@@ -603,7 +608,12 @@ class Carryover:
         """Raise the stop at the line `episodes` with `value` of the old entry
         `key` of one video when it does not fit the new name
         (`episodes_stop`)."""
-        raise NotImplementedError
+        placement = self._placements[path]
+        codes = episode_codes(placement) if placement.kind == 'episode' else []
+        info_path = Layout.of(self._tree.place(path).folder).info
+        stop = episodes_stop(value, codes, key, info_path)
+        if stop:
+            raise ValueError(stop)
 
     @cached_property
     def _kept_entries(self) -> dict[str, dict[str, str]]:

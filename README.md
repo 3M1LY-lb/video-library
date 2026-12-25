@@ -1805,7 +1805,14 @@ changes no mode and no owner.
   `episode_count = 1`. The video holds the episodes of that line in its old
   entry, or else the episodes of its old name when its rule gives the first
   of them. `plan` carries the line into each later entry of the video, and
-  leaves it out when the new name states each episode. These limits apply:
+  leaves it out when the new name states each episode. `plan` stops at a line
+  that is not such a range of 1 season, that does not start at the first code
+  of the new name, or that ends before its last code, such as with `the line
+  episodes s01e03-s01e04 of show.x.s01e01.tale.avi in shows/show.x/INFO.yaml
+  does not start at the first code of the new name: correct the line, or take
+  it out, in the old file and its copy, then scan the drive again`. `check`
+  reports such a line of a planned `INFO.yaml` with the same text, but not in
+  an entry of `kept_entries`. These limits apply:
   - The numbers of the copies of an episode and the largest episode number
     of a season come from the names, and `inspect node` shows the codes of
     the name.
@@ -1813,6 +1820,9 @@ changes no mode and no owner.
     line. Take the line out of the `INFO.yaml` after the run: the next plan
     then writes none.
   - An entry of `kept_entries` stands as it is, so it gets no new line.
+  - `plan` also stops at a line that fitted the old name when a rule sets
+    `episode_offset`, or when it makes the video an extra or a film. Take the
+    line out then.
   - A version of the tool that does not know the key `episodes` stops at it.
 - A name with more than one episode code in any other form states one
   episode, the first, such as `x.s01e01e03.title.mkv`,
