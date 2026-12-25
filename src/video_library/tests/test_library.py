@@ -6315,6 +6315,22 @@ class LibraryTests(TestCase):
                 ),
             )
 
+        with t.subTest('returns the language case of the subtitles'):
+            ret = t.library._ruling('subtitle-language')
+            t.assertEqual(
+                (ret.id, ret.case, ret.options[0], ret.recommendation),
+                (
+                    'subtitle-language',
+                    (
+                        'These subtitle names state no language, and the '
+                        'catalog gives none. Until a rule settles the case, '
+                        'the plan rows hold option a.'
+                    ),
+                    'a: tag them und (undetermined) for now.',
+                    'b, because Kodi shows und as an unknown language.',
+                ),
+            )
+
         with t.subTest('returns the tool case of an id without a part'):
             ret = t.library._ruling('stream-unreadable')
             t.assertEqual(
