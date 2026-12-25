@@ -1910,7 +1910,9 @@ class TidyTests(TestCase):
         t.tidy._episodes = {(1, 1): ''}
         for code, held in (((1, 1), True), ((1, 1, 2), False)):
             with t.subTest(code):
-                ret = t.tidy._has_episodes(placement_of('episode', *code))
+                ret = t.tidy._has_episodes(
+                    'a.mkv', placement_of('episode', *code)
+                )
 
                 t.assertIs(ret, held)
 
@@ -2383,7 +2385,24 @@ class TidyTests(TestCase):
                 ),
             )
             _label.assert_called_with(t.tidy, path, 'Whole')
-            _whole_title.assert_called_with(t.tidy, placement)
+            _whole_title.assert_called_with(t.tidy, path, placement)
+
+        with t.subTest('titles a video by its line `episodes`'):
+            t.tidy._episode_lines = {path: 's01e01-s01e03'}
+
+            ret = t.tidy._video_step(path, placement_of('episode', 1, 1))
+
+            t.assertEqual(
+                ret,
+                tidy._Step(
+                    'title',
+                    f'{KEYS}title = "Whole"\n{label_key}',
+                    title='Whole',
+                    parts=3,
+                    by_line=True,
+                ),
+            )
+            t.tidy._episode_lines = {}
 
         with t.subTest('counts no part of a video of equal titles'):
             _whole_title.return_value = 'Pilot One'
@@ -2720,13 +2739,13 @@ class TidyTests(TestCase):
             with t.subTest(whole=whole):
                 _whole_title.return_value = whole
 
-                ret = t.tidy._rule_title(placement)
+                ret = t.tidy._rule_title('a.mkv', placement)
 
                 t.assertEqual(ret, title)
-                _whole_title.assert_called_with(t.tidy, placement)
+                _whole_title.assert_called_with(t.tidy, 'a.mkv', placement)
 
         with t.subTest('a video without an episode code'):
-            ret = t.tidy._rule_title(placement_of('other'))
+            ret = t.tidy._rule_title('a.mkv', placement_of('other'))
 
             t.assertIsNone(ret)
 
@@ -3176,6 +3195,71 @@ class TidyTests(TestCase):
 
             EpisodeName.assert_called_once_with('x.s01e01.mkv')
 
+    @patch(f'{SRC}.episode_codes', autospec=True)
+    @patch(f'{SRC}.held_codes', autospec=True)
+    @patch(f'{SRC}.episodes_stop', autospec=True)
+    def test__held_codes(
+        t, episodes_stop: Mock, held_codes: Mock, episode_codes: Mock
+    ) -> None:
+        path, placement = 'shows/x/a.mkv', placement_of('episode', 1, 1)
+        t.tidy._episode_lines = {path: 'line'}
+        for name, video, stop, expected in (
+            ('the name without a line', 'shows/x/b.mkv', '',
+             episode_codes.return_value),
+            ('the line', path, '', held_codes.return_value),
+        ):  # fmt: skip
+            with t.subTest(name):
+                episodes_stop.return_value = stop
+
+                ret = t.tidy._held_codes(video, placement)
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('stops at a line that plan refuses'):
+            episodes_stop.return_value = 'the stop'
+
+            with t.assertRaisesRegex(ValueError, '^the stop$'):
+                t.tidy._held_codes(path, placement)
+
+            held_codes.assert_called_once_with('line')
+            episodes_stop.assert_called_with(
+                'line',
+                episode_codes.return_value,
+                'a.mkv',
+                t.tidy._info_path,
+            )
+
+    @patch(
+        f'{SRC}.key_owner',
+        autospec=True,
+        side_effect=lambda paths, folder, key: f'{len(paths)} {folder} {key}',
+    )
+    @patch(f'{SRC}.Tidy._old_info', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._files', new_callable=PropertyMock)
+    def test__episode_lines(
+        t, _files: PropertyMock, _old_info: PropertyMock, key_owner: Mock
+    ) -> None:
+        folder, info = t.tidy._folder, t.tidy._info_path
+        lines = {'a.mkv': 'line', 's01e02': 'other'}
+        _old_info.return_value = Mock(
+            spec=['episode_lines'], episode_lines=lines
+        )
+        files = [info, f'{folder}/s01/a.mkv']
+        for name, read_text, saved, expected in (
+            ('no reader', None, files, {}),
+            ('no saved INFO.yaml', sentinel.read_text, files[1:], {}),
+            ('the owner of each key', sentinel.read_text, files,
+             {f'2 {folder} a.mkv': 'line', f'2 {folder} s01e02': 'other'}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.tidy.__dict__.pop('_episode_lines', None)
+                t.tidy._read_text = read_text
+                _files.return_value = saved
+
+                ret = t.tidy._episode_lines
+
+                t.assertEqual(ret, expected)
+
     @patch(f'{SRC}.WholeTitle', autospec=True)
     @patch(
         f'{SRC}.episode_codes', autospec=True, return_value=[(1, 1), (1, 2)]
@@ -3188,7 +3272,7 @@ class TidyTests(TestCase):
         WholeTitle.return_value.text = 'Whole'
         placement = placement_of('episode', 1, 1, 2)
 
-        ret = t.tidy._whole_title(placement)
+        ret = t.tidy._whole_title('a.mkv', placement)
 
         t.assertEqual(ret, 'Whole')
         episode_codes.assert_called_once_with(placement)
@@ -3250,7 +3334,11 @@ class TidyTests(TestCase):
 
         t.assertEqual(ret, Tidy.return_value)
         Tidy.assert_called_once_with(
-            'shows/x', t.batch, t.tidy._cache, titles='held'
+            'shows/x',
+            t.batch,
+            t.tidy._cache,
+            read_text=t.tidy._read_text,
+            titles='held',
         )
 
     @patch(f'{SRC}.Tidy._record_note', new_callable=PropertyMock)
@@ -3541,6 +3629,25 @@ class TidyTests(TestCase):
                 ret = t.tidy.whole_title_notes
 
                 t.assertEqual(ret, notes)
+
+        with t.subTest('names the line that gives the count'):
+            _steps.return_value = {
+                'shows/x/a.mkv': whole._replace(by_line=True)
+            }
+            _renamed.return_value = frozenset(moved)
+
+            ret = t.tidy.whole_title_notes
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        "note: the video '<shows/x/a.mkv>' of 2 episodes by "
+                        "its line episodes takes the title '<Whole>', without "
+                        'its part markers'
+                    )
+                ],
+            )
 
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
