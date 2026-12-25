@@ -551,9 +551,10 @@ digit counts, the line ends in a way out. It is 1 of 3:
   holds videos of 2 digits: list all files of shows/x and the new videos
   in 1 listing, give INFO.yaml a remove rule with kept_entries, each video
   outside extras/ with a capital letter in its name or without an entry a
-  rule with the show, and each other file a keep rule, and run plan
-  again`. `plan` then renames the videos of the other digit count, and the
-  new `INFO.yaml` holds their entries.
+  rule with the show that also fits its subtitles, .nfo files and images,
+  and each other file a keep rule, and run plan again`. `plan` then
+  renames the videos of the other digit count, and the new `INFO.yaml`
+  holds their entries.
 - It lists none: `--library holds videos of 2 digits: list all files of
   shows/x and the new videos in 1 listing, give each file of shows/x
   outside extras/ a rule with the show, not a keep rule, and run plan
