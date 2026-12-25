@@ -175,7 +175,9 @@ AUTO_RULINGS = {
         case=(
             'This episode has more than one video file. Files that the '
             'show folder already holds count too. Kodi lists each file as '
-            'a row of its own with the same episode number.'
+            'a row of its own with the same episode number. Until a rule '
+            'settles the case, the plan rows keep all files, and a copy '
+            'without a label can take a provisional label, such as copy1.'
         ),
         options=(
             (

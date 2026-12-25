@@ -10,7 +10,9 @@ id: copies-x.s01e02
 case: This episode has more than one video file. Files
   that the show folder already holds count too. Kodi lists
   each file as a row of its own with the same episode
-  number.
+  number. Until a rule settles the case, the plan rows
+  keep all files, and a copy without a label can take a
+  provisional label, such as copy1.
 option a: keep one file, and move the others to _removed
   by a remove rule.
 option b: keep all files. Give the rule of each file a
