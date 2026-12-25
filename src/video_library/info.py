@@ -37,6 +37,9 @@ ATTRIBUTES = (
     'resolution', 'source', 'video', 'hdr', 'audio', 'languages',
     'edition', 'group', 'damaged',
 )  # fmt: skip
+# The key of a video entry that records the episodes of the video when
+# its name states fewer.
+EPISODES = 'episodes'
 # The attributes of a video entry that a row of the streams table gives.
 STREAM_ATTRIBUTES = frozenset(
     ('resolution', 'video', 'hdr', 'audio', 'languages')
@@ -817,6 +820,13 @@ def _keys_text(keys: _FilmKeys) -> str:
     return ', '.join(
         escaped((key or '')[:VALUE_LIMIT]) or 'none' for key in keys
     )
+
+
+def held_codes(value: str) -> list[Code]:
+    """Return the code of each episode that a value of the key `episodes`
+    names, such as `s01e01-s01e02`. A value of another form gives none: 2
+    codes of 1 season, the second after the first."""
+    raise NotImplementedError
 
 
 def shown_key(key: str, form: Callable[[str], str]) -> str:

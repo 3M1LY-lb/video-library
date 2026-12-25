@@ -9,6 +9,7 @@ from video_library.info import (
     InfoText,
     covers,
     entry_key,
+    held_codes,
     key_owner,
     names_episodes,
     rekeyed,
@@ -934,6 +935,8 @@ class InfoFileTests(TestCase):
              [item('x.s01e01.mkv', (1, 1), {}),
               item('x.s01e02.mkv', (1, 2), {'audio': '', 'group': ''}),
               extra('a.mkv', {'audio': ''})], 3),
+            ('counts a video with only the line `episodes`',
+             [item('x.s01e01.mkv', (1, 1), {'episodes': 's01e01-s01e02'})], 1),
             ('leaves out a video with a value',
              [item('x.s01e01.mkv', (1, 1), {'audio': '', 'group': 'GRP'}),
               item('x.s01e02.mkv', (1, 2), {'audio': ''})], 1),
@@ -2496,4 +2499,27 @@ class KeyOwnerTests(TestCase):
         ):  # fmt: skip
             with t.subTest(name):
                 ret = key_owner(paths, 'x', 'k.mkv')
+                t.assertEqual(ret, expected)
+
+
+class HeldCodesTests(TestCase):
+    """Unit tests for video_library.info.held_codes."""
+
+    def test_codes(t) -> None:
+        for value, expected in (
+            ('s01e01-s01e02', [(1, 1), (1, 2)]),
+            ('S01E099-S01E101', [(1, 99), (1, 100), (1, 101)]),
+            ('s01e99999-s1e99998', []),
+            ('s01e01-s01e01', []),
+            ('s01e01-s02e02', []),
+            ('s01e01-s01e100000', []),
+            ('s01e01', []),
+            ('s01-s02', []),
+            ('s01e01-s01e02 ', []),
+            ('s01e01-s01e0\u0662', []),
+            ('', []),
+        ):
+            with t.subTest(value=value):
+                ret = held_codes(value)
+
                 t.assertEqual(ret, expected)

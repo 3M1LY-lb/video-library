@@ -346,6 +346,12 @@ class Carryover:
         ]
 
     @cached_property
+    def episode_counts(self) -> dict[str, int]:
+        """The count of the episodes that a video holds (`_held_codes`), by
+        its old path, for each video whose new name states fewer."""
+        raise NotImplementedError
+
+    @cached_property
     def video_crc32(self) -> dict[str, '_VideoCrc32']:
         """The CRC32 facts of the new entry of each video, by its old
         path."""
@@ -394,6 +400,12 @@ class Carryover:
             for (folder, key), paths in self._refusals.items()
         }
         return {place: paths for place, paths in lacking.items() if paths}
+
+    def _held_codes(self, path: str) -> list[Code]:
+        """Return the episodes that a placed video holds, or none: those of
+        the line `episodes` of its old entry, else those of its old name when
+        its rule gives the first of them (`_readings`)."""
+        raise NotImplementedError
 
     def _lacks_value(self, path: str, folder: str, key: str) -> bool:
         """Return whether a value of the old key `key` of `folder` is open

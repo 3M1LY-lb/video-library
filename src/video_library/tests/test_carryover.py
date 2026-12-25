@@ -2858,6 +2858,43 @@ class CarryoverTests(TestCase):
                 'then scan the drive again',
             )
 
+    @patch.object(Carryover, '_held_codes', autospec=True)
+    def test_episode_counts(t, _held_codes: Mock) -> None:
+        held = {'more.mkv': 3, 'equal.mkv': 2, 'none.mkv': 0}
+        _held_codes.side_effect = lambda _, path: [(1, 1)] * held[path]
+        t.carryover._videos = [*held]
+        t.carryover._placements = dict.fromkeys(
+            held, Mock(spec=['episode_count'], episode_count=2)
+        )
+
+        ret = t.carryover.episode_counts
+
+        t.assertEqual(ret, {'more.mkv': 3})
+
+    @patch(f'{SRC}.held_codes', autospec=True)
+    @patch.object(Carryover, '_readings', autospec=True)
+    def test__held_codes(t, _readings: Mock, held_codes: Mock) -> None:
+        t.carryover.old_entries = {
+            'line.mkv': {'episodes': 's01e01-s01e02'},
+            'entry.mkv': {'group': 'GRP'},
+        }
+        named, other = [(1, 1), (1, 2)], [(1, 5)]
+        for name, path, ruled, expected in (
+            ('the line of the old entry', 'line.mkv', other,
+             held_codes.return_value),
+            ('the old name beside an entry', 'entry.mkv', named, named),
+            ('the old name without an entry', 'a.mkv', named, named),
+            ('none for another number of the rule', 'a.mkv', other, []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                _readings.return_value = named, ruled
+
+                ret = t.carryover._held_codes(path)
+
+                t.assertEqual(ret, expected)
+
+        held_codes.assert_called_once_with('s01e01-s01e02')
+
     def test__old_video_infos(t) -> None:
         folders = {
             'shows/x/a.mkv': 'shows/x',

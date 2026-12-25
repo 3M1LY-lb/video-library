@@ -49,7 +49,8 @@ class CodeKeyTests(TestCase):
         (`Run.expected`). The note names each key with a value without a
         place, and beside them only a key that held a video without its
         values (`Run.refused`), each of them 1 time. `check` finds no
-        problem of an INFO.yaml (`Run.problems`).
+        problem of an INFO.yaml (`Run.problems`). The line `episodes` stands
+        exactly where the model puts it (`Run.expected_lines`).
         When `plan` stops and prints a `kept_entries` line, the test adds that
         line, as the README asks. A stop without that line must name only
         keys that also cover a placed video (`Folder.covering`)."""
@@ -65,6 +66,7 @@ class CodeKeyTests(TestCase):
         t.assertLessEqual(ret.lost, {*ret.named}, ret)
         t.assertLessEqual({*ret.named.values()}, {1}, ret)
         t.assertEqual(ret.foreign, [], ret)
+        t.assertEqual(ret.lines, ret.expected_lines, ret)
 
     def test_uncounted(t) -> None:
         """The `keep` rule gives a video of episode 2 the number 1, so `plan`
@@ -674,6 +676,31 @@ class Run(NamedTuple):
                     found = {key.text}
                 if found:
                     expected[key.text, section] = found
+        return expected
+
+    @property
+    def lines(self) -> dict[str, str]:
+        """The value of each line `episodes` of the new INFO.yaml, by the key
+        of its entry."""
+        form = r"^  '?([^ '].*?)'?:\n(?:    group: .*\n)?    episodes: (.+)$"
+        return dict(re.findall(form, self.text, re.MULTILINE))
+
+    @property
+    def expected_lines(self) -> dict[str, str]:
+        """`lines` by the model: each video of `Video.drops` has a line, from
+        the episode of its new name, with as many episodes as its old name
+        states. An entry of `kept_entries` stands as it is, and a copy can
+        stay under a kept range key without an entry."""
+        expected = {}
+        for video in self.folder.videos:
+            name = self._new_name(video)
+            bare = f'  {name}:' not in self._entries
+            under_kept = bare and self.kept and self._copied(video)
+            if not video.drops or video.name in self.kept or under_kept:
+                continue
+            [digits] = re.findall(r'^show\.x\.s01e(\d+)', name)
+            last = int(digits) + len(video.named) - 1
+            expected[name] = f's01e{digits}-s01e{last:0{len(digits)}}'
         return expected
 
     def _takers(self, key: Key, section: str) -> list[Video]:

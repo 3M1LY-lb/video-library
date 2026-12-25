@@ -247,6 +247,7 @@ class InfoRenewalTests(TestCase):
         t.renewal._carryover.kept_files = {'shows/x': sentinel.kept_files}
         t.renewal._copy_cases = {}
         t.renewal._carryover.unkeyed = frozenset()
+        t.renewal._carryover.episode_counts = {}
         t.renewal._moved = frozenset()
         info_shows.return_value = defaultdict(str, {'movies/m.2001': 'x'})
         t.renewal._info_titles = defaultdict(
@@ -1221,6 +1222,35 @@ class InfoRenewalTests(TestCase):
         t.assertEqual(
             ret, [('shows/x/INFO.yaml', '1999-01-01', {'2001-02-03': 1})]
         )
+
+    @patch.object(renewal, 'range_key', autospec=True, return_value='the line')
+    def test__info_item(t, range_key: Mock) -> None:
+        placed = placement('episode', season=1, episode=2, episode_count=1)
+        t.renewal._placements = {'more.mkv': placed, 'equal.mkv': placed}
+        t.renewal._rules = dict.fromkeys(t.renewal._placements, rule(show='x'))
+        t.renewal._shows = {'x': Mock(spec=['width'])}
+        t.renewal._shows['x'].width.return_value = 3
+        t.renewal._tree = Mock(spec=['place'])
+        t.renewal._tree.place.return_value = Mock(spec=['sub'], sub='')
+        t.renewal._attributes = {
+            path: {'group': 'GRP'} for path in t.renewal._placements
+        }
+        t.renewal._copy_cases = {}
+        t.renewal._moved = frozenset()
+        t.renewal._carryover = Mock(spec=renewal.Carryover)
+        t.renewal._carryover.video_crc32 = defaultdict(crc32_facts)
+        t.renewal._carryover.unkeyed = frozenset()
+        t.renewal._carryover.episode_counts = {'more.mkv': 3}
+        for path, expected in (
+            ('more.mkv', {'group': 'GRP', 'episodes': 'the line'}),
+            ('equal.mkv', {'group': 'GRP'}),
+        ):
+            with t.subTest(path):
+                ret = t.renewal._info_item(path, 'shows/x/x.s01e002.mkv')
+
+                t.assertEqual(ret.attributes, expected)
+
+        range_key.assert_called_once_with((1, 2), (1, 4), (3, 3))
 
     @patch.object(
         InfoRenewal,

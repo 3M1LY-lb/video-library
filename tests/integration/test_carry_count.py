@@ -9,15 +9,17 @@ from video_library.lib import check_plan
 
 FOLDER = 'shows/show.x'
 TALE, SECOND = 'show.x.s01e01e02.tale.avi', 'show.x.s01e02.b.avi'
+ONE_CODE = 'show.x.s01e01.tale.avi'
 VALUES = '    source: DVD\n    video: Xvid\n    group: GRP\n'
 ONE = 'episode_count = 1\n'
+LINE = '    episodes: s01e01-s01e02\n'
 OLD_CRC32 = "crc32:\n  s01e01e02: 'AAAAAAA1'\ncrc32_verified: 2001-01-01\n"
 CARRIED = (
     'files:\n'
     '  show.x.s01e01.tale.avi:\n'
     '    source: DVD\n'
     '    video: Xvid\n'
-    '    group: GRP\n'
+    f'    group: GRP\n{LINE}'
 )
 
 
@@ -79,11 +81,13 @@ class EpisodeCountTests(TestCase):
              f'  s01e01-s01e02:\n{VALUES}', CARRIED),
             ('2 of 3 episodes', {three: 'episode_count = 2\n'},
              f'  s01e01-s01e03:\n{VALUES}',
-             f'files:\n  show.x.s01e01e02.tale.avi:\n{VALUES}'),
+             (f'files:\n  show.x.s01e01e02.tale.avi:\n{VALUES}'
+              '    episodes: s01e01-s01e03\n')),
             ('2 videos of other episodes under 1 range key',
              {TALE: ONE, 'show.x.s01e03e04.b.avi': ONE},
              f'  s01e01-s01e04:\n{VALUES}',
-             f'files:\n  s01e01-s01e03:\n{VALUES}'),
+             (f'{CARRIED}  show.x.s01e03.b.avi:\n{VALUES}'
+              '    episodes: s01e03-s01e04\n')),
         ):  # fmt: skip
             with t.subTest(name):
                 ret, notes = t.plan(videos, info)
@@ -95,24 +99,56 @@ class EpisodeCountTests(TestCase):
         for name, videos, key, expected in (
             ('an episode of 1 range key', {TALE: ONE, SECOND: ''},
              's01e01-s01e02',
-             ('files:\n  show.x.s01e01.tale.avi:\n'
+             (f'files:\n  show.x.s01e01.tale.avi:\n{LINE}'
               f'  show.x.s01e02.b.avi:\n{VALUES}')),
             ('an episode of 2 rules that change the count',
              {TALE: ONE, 'show.x.s01e02e03.b.avi': ONE}, 's01e01-s01e03',
-             'files:\n  s01e01-s01e02:\n'),
+             (f'files:\n  show.x.s01e01.tale.avi:\n{LINE}'
+              '  show.x.s01e02.b.avi:\n'
+              '    episodes: s01e02-s01e03\n')),
             ('the same joined codes',
              {TALE: ONE, 'show.x.s01e01e02.b.avi': ONE}, 's01e01e02',
-             ('files:\n  show.x.s01e01.b.copy1.avi:\n'
-              '  show.x.s01e01.tale.copy2.avi:\n')),
+             (f'files:\n  show.x.s01e01.b.copy1.avi:\n{LINE}'
+              f'  show.x.s01e01.tale.copy2.avi:\n{LINE}')),
             ('the folder key', {f's01/{TALE}': ONE, f's01/{SECOND}': ''},
-             's01', f'files:\n  s01e01-s01e02:\n{VALUES}'),
+             's01', f'{CARRIED}  show.x.s01e02.b.avi:\n{VALUES}'),
             ('the code key of the first episode',
              {TALE: ONE, 'show.x.s01e01.b.avi': ''}, 's01e01',
              (f'files:\n  show.x.s01e01.b.copy1.avi:\n{VALUES}'
-              '  show.x.s01e01.tale.copy2.avi:\n')),
+              f'  show.x.s01e01.tale.copy2.avi:\n{LINE}')),
         ):  # fmt: skip
             with t.subTest(name):
                 ret, _ = t.plan(videos, f'  {key}:\n{VALUES}')
+
+                t.assertEqual(ret, expected)
+
+    def test_episodes_line(t) -> None:
+        held = f'  show.x.s01e01.tale.avi:\n{VALUES}{LINE}'
+        renamed = "title = 'other'\n"
+        for name, videos, info, expected in (
+            ('a later plan carries it', {ONE_CODE: renamed}, held,
+             f'files:\n  show.x.s01e01.other.avi:\n{VALUES}{LINE}'),
+            ('the old line goes before the old name', {TALE: ONE},
+             f'  {TALE}:\n    episodes: S01E01-S01E03\n',
+             ('files:\n  show.x.s01e01.tale.avi:\n'
+              '    episodes: s01e01-s01e03\n')),
+            ('the new name states each episode',
+             {ONE_CODE: 'episode_count = 2\n'}, held,
+             f'files:\n  {TALE}:\n{VALUES}'),
+            ('an offset moves the first episode',
+             {TALE: f'{ONE}episode_offset = 10\n'}, '  s01:\n',
+             ('files:\n  show.x.s01e11.tale.avi:\n'
+              '    episodes: s01e11-s01e12\n')),
+            ('3 digits', {TALE: ONE, 'show.x.s01e100.b.avi': ''}, '  s01:\n',
+             ('files:\n  show.x.s01e001.tale.avi:\n'
+              '    episodes: s01e001-s01e002\n'
+              '  show.x.s01e100.b.avi:\n')),
+            ('no line for another number of the rule',
+             {TALE: f'season = 1\nepisode = 5\n{ONE}'}, '  s01:\n',
+             'files:\n  show.x.s01e05.tale.avi:\n'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret, _ = t.plan(videos, info)
 
                 t.assertEqual(ret, expected)
 
