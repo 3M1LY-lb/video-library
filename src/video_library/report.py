@@ -25,7 +25,8 @@ RULINGS_HEAD = (
     'RULINGS\n'
     '\n'
     'Each entry is a case that the decisions do not settle.\n'
-    'The plan holds the recommended option for now.\n'
+    'The plan holds the recommended option for now, '
+    'unless a case names another one.\n'
     'The plan rows of the listed files carry the entry id.'
 )
 DISAGREEMENTS_HEAD = (
