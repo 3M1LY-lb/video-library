@@ -35,3 +35,4 @@ that gives each name.
 | 0076 | [Keep a film name by hand when Kodi does not read the name of the title whole](0076-film-name-by-hand.md), superseded in part by 0077 |
 | 0077 | [Give a folder name to 1 title only](0077-one-title-per-name.md) |
 | 0078 | [Read the words that Kodi cuts before the year](0078-read-cut-words.md) |
+| 0082 | [Record the episodes that the name of a video does not state](0082-episodes-on-record.md) |

@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 71
+to this table and to the README of the group. The table lists all 72
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -77,6 +77,7 @@ decisions, grouped as the folders are.
 | [0076](0000-foundational/0024-library-format/0076-film-name-by-hand.md) | Keep a film name by hand when Kodi does not read the name of the title whole | Accepted, superseded in part by 0077 | 2026-12-24 |
 | [0077](0000-foundational/0024-library-format/0077-one-title-per-name.md) | Give a folder name to 1 title only | Accepted | 2026-12-24 |
 | [0078](0000-foundational/0024-library-format/0078-read-cut-words.md) | Read the words that Kodi cuts before the year | Accepted | 2026-12-24 |
+| [0082](0000-foundational/0024-library-format/0082-episodes-on-record.md) | Record the episodes that the name of a video does not state | Accepted | 2026-12-24 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |
