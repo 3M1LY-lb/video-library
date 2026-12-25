@@ -583,24 +583,29 @@ class PlanCheck:
 
     @cached_property
     def _kept_keys(self) -> dict[str, list[str]]:
-        """The kept keys of each `INFO.yaml` in a Kodi library that a
-        remove or delete row takes and a create row writes again, by its
-        path: the `kept_entries` of its first fitting rule of the catalog,
-        without each key that `_carried` finds. Each path passes the path
-        tests. Empty without a catalog."""
+        """The kept keys of each `INFO.yaml` of `_rule_keys` that a create
+        row writes again, by its path, without each key that `_carried`
+        finds."""
+        return {
+            path: [key for key in keys if not self._carried(path, key)]
+            for path, keys in self._rule_keys.items()
+                if path in self._created_paths
+        }  # fmt: skip
+
+    @property
+    def _rule_keys(self) -> dict[str, tuple[str, ...]]:
+        """The `kept_entries` of the first fitting rule of the catalog for
+        each `INFO.yaml` in a Kodi library that a remove or delete row takes,
+        by its path. Each path passes the path tests. Empty without a
+        catalog."""
         if self._catalog is None:
             return {}
         return {
-            row.old: [
-                key
-                for key in rule.kept_entries
-                    if not self._carried(row.old, key)
-            ]
+            row.old: tuple(rule.kept_entries)
             for row in self._rows
                 if row.action in ('remove', 'delete')
                 and row.old.endswith('/INFO.yaml')
                 and read_path(row.old).side
-                and row.old in self._created_paths
                 and (rule := self._catalog.rule(row.old))
                 and rule.kept_entries
                 and not path_problem(row.old)
@@ -617,13 +622,27 @@ class PlanCheck:
     def _carried_paths(self) -> set[str]:
         """The new path of each file that takes its kept entry along: the
         move rows of `_kept_owners`."""
-        raise NotImplementedError
+        return {
+            row.new
+            for row in self._rows
+                if row.action == 'move'
+                and row.old in self._kept_owners
+        }  # fmt: skip
 
     @cached_property
     def _kept_owners(self) -> set[str]:
         """The old path of the owner of each key of `_rule_keys`
-        (`key_owner` on `_old_paths`), and '' for a key without one."""
-        raise NotImplementedError
+        (`key_owner` on `_old_paths`), and '' for a key without one. `plan`
+        carries only an entry of the `INFO.yaml` of a library folder, and
+        only under a key without a folder part."""
+        return {
+            key_owner(self._old_paths, folder, key)
+            for path, keys in self._rule_keys.items()
+                if (folder := path.rpartition('/')[0])
+                in self._old_video_folders
+            for key in keys
+                if '/' not in key
+        }  # fmt: skip
 
     @cached_property
     def _old_paths(self) -> frozenset[str]:
@@ -637,7 +656,7 @@ class PlanCheck:
     @cached_property
     def _old_video_folders(self) -> set[str]:
         """The library folder of each video of `_old_paths`."""
-        raise NotImplementedError
+        return {*_videos_by_folder([*self._old_paths])}
 
     @cached_property
     def _moved_paths(self) -> list[str]:
@@ -757,12 +776,20 @@ class PlanCheck:
     def _episode_line_problems(self) -> list[str]:
         """The stop of each line `episodes` of a planned `INFO.yaml` in
         `_cover_infos` that does not fit the name of its key
-        (`episodes_stop`). An entry of `_kept_keys` stands as it is."""
+        (`episodes_stop`). A kept entry stands as it is, under a key of
+        `_kept_keys` or under the new name of a file of `_carried_paths`."""
         stops = []
         for path, info in self._cover_infos.items():
             folder = path.rpartition('/')[0]
+            carried = self._carried_paths.intersection(
+                self._placed_videos.get(folder, ())
+            )
+            kept = {
+                *self._kept_keys.get(path, ()),
+                *(new.rpartition('/')[2] for new in carried),
+            }
             for key, value in info.episode_lines.items():
-                if key in self._kept_keys.get(path, ()):
+                if key in kept:
                     continue
                 codes = _info_item(f'{folder}/{key}', folder).codes
                 stops.append(episodes_stop(value, codes, key, path))
