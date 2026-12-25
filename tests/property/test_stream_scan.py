@@ -136,7 +136,9 @@ class StreamScanTests(TestCase):
         table = StreamTable(table_lines(out))
         ret = table.paths
         empty = sum(not table.row(path).container for path in ret)
+        shown = sum(line.startswith('unreadable: ') for line in printed[:-1])
         read = printed[2].rpartition(' ')[2]
         t.assertLessEqual(set(ret), set(PATHS))
         t.assertEqual(printed[-2], f'rows: {len(ret)}')
         t.assertEqual(printed[-1], f'unreadable: {empty} of {read}')
+        t.assertEqual(shown, empty)

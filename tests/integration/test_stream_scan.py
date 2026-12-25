@@ -356,6 +356,7 @@ class RerunTests(TestCase):
 
         t.assertEqual(ret, '')
         t.assertEqual(t.drive.reads, [])
+        t.assertEqual(t.drive.lines[-1], 'unreadable: 0 of 0')
         t.assertEqual(
             t.drive.rows(),
             {'movies/a.mkv': 'Matroska', 'shows/x/b.mkv': 'Matroska'},
