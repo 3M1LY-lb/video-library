@@ -139,7 +139,12 @@ _CASES = {
         ),
     ),
     'two-codes': (
-        'a video of 2 or more episodes',
+        (
+            'a video of 2 or more episodes. Until a rule settles the case, '
+            'the plan rows hold the title of the first episode, or the title '
+            'of the old name when the cache lacks that episode, and a new '
+            'name without such a title ends at the codes.'
+        ),
         ('the title of the first episode', 'another title'),
     ),
     'label-title': (
