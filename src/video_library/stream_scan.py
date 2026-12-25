@@ -327,6 +327,11 @@ class StreamScan:
         again = f'{missing}; run the same command again to read {them}'
         return f'{again}; {_DAMAGED}.' if self._of_video else f'{again}.'
 
+    @property
+    def _unreadable(self) -> int:
+        """The count of videos that this run read without a container."""
+        raise NotImplementedError
+
 
 def _row_of(
     video: ListedFile, reader: StreamReader, root: RootFolder

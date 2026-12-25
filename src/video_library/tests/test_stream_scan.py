@@ -83,7 +83,10 @@ class StreamScanTests(TestCase):
     ) -> None:
         video = listed('b.mkv')
         t.stream_scan._videos = [listed('a.mkv'), video]
-        t.stream_scan._rows = {'a.mkv': row('a.mkv'), 'b.mkv': row('b.mkv')}
+        t.stream_scan._rows = {
+            'a.mkv': row('a.mkv'),
+            'b.mkv': row('b.mkv', container=''),
+        }
         unread.return_value = [video]
         read_video.return_value = None
 
@@ -91,6 +94,7 @@ class StreamScanTests(TestCase):
 
         check_root.assert_called_once_with(t.stream_scan)
         t.assertEqual(t.lines[2], 'videos: 2; read before: 1; to read: 1')
+        t.assertEqual(t.lines[-1], 'unreadable: 1 of 1')
         unread.assert_called_once_with(t.stream_scan, t.root)
         read_video.assert_called_once_with(
             t.stream_scan, video, t.reader, t.root
@@ -137,6 +141,7 @@ class StreamScanTests(TestCase):
                     'videos: 2; read before: 0; to read: 2',
                     'streams file written to out.tsv',
                     'rows: 2',
+                    'unreadable: 0 of 2',
                 ],
             )
             t.assertEqual(
@@ -588,6 +593,16 @@ class StreamScanTests(TestCase):
         t.stream_scan._rows = {'b.mkv': row('b.mkv'), 'c.mkv': row('c.mkv')}
 
         ret = t.stream_scan._missing
+
+        t.assertEqual(ret, 1)
+
+    def test__unreadable(t) -> None:
+        t.stream_scan._rows = {
+            'a.mkv': row('a.mkv'),
+            'b.mkv': row('b.mkv', container=''),
+        }
+
+        ret = t.stream_scan._unreadable
 
         t.assertEqual(ret, 1)
 

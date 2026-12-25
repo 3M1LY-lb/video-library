@@ -132,6 +132,7 @@ class InspectStreamsCommandTests(TestCase):
                     'unreadable: in/other.mkv\n'
                     f'streams file written to {t.out}\n'
                     'rows: 2\n'
+                    'unreadable: 1 of 2\n'
                 ),
                 '',
             ),
@@ -183,6 +184,7 @@ class InspectStreamsCommandTests(TestCase):
                     'videos: 2; read before: 1; to read: 1',
                     f'streams file written to {t.out}',
                     'rows: 2',
+                    'unreadable: 0 of 1',
                 ],
             )
 

@@ -133,6 +133,10 @@ class StreamScanTests(TestCase):
                 t.save_file, None, out, folders, '/reader', printed.append
             )
 
-        ret = StreamTable(table_lines(out)).paths
+        table = StreamTable(table_lines(out))
+        ret = table.paths
+        empty = sum(not table.row(path).container for path in ret)
+        read = printed[2].rpartition(' ')[2]
         t.assertLessEqual(set(ret), set(PATHS))
-        t.assertEqual(printed[-1], f'rows: {len(ret)}')
+        t.assertEqual(printed[-2], f'rows: {len(ret)}')
+        t.assertEqual(printed[-1], f'unreadable: {empty} of {read}')

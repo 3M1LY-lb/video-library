@@ -133,6 +133,7 @@ class StreamScanTests(TestCase):
                 'unreadable: movies/b.avi',
                 f'streams file written to {t.drive.out}',
                 'rows: 2',
+                'unreadable: 1 of 2',
             ],
         )
         t.assertEqual(
@@ -254,6 +255,7 @@ class RerunTests(TestCase):
             t.assertEqual(
                 t.drive.lines[0], 'videos: 2; read before: 2; to read: 0'
             )
+            t.assertEqual(t.drive.lines[-1], 'unreadable: 0 of 0')
             t.assertEqual(t.drive.reads, [])
         with t.subTest('another time'):
             os.utime(video, ns=(1, 1))
@@ -339,6 +341,7 @@ class RerunTests(TestCase):
                 'videos: 2; read before: 1; to read: 1',
                 f'streams file written to {t.drive.out}',
                 'rows: 3',
+                'unreadable: 0 of 1',
             ],
         )
 
@@ -453,6 +456,7 @@ class StopTests(TestCase):
                 'saved: 50 of 51',
                 f'streams file written to {t.drive.out}',
                 'rows: 51',
+                'unreadable: 0 of 51',
             ],
         )
 
