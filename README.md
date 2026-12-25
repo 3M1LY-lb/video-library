@@ -4409,6 +4409,15 @@ or read it:
   After a read without the line, the catalog holds `held_titles = false`,
   so that `plan` gives the same titles.
 
+With `--texts`, also beside `--titles`, the command reads the line `episodes`
+of the entry of each video under its file name in that copy (see "Inputs").
+It then stops without the copy of an `INFO.yaml` that the save file lists,
+and at a copy or at a line that `plan` refuses.
+The title that the episodes of a video share, and its held title, then count
+each episode of the line. So `show.x.s01e01.tale.avi` with the line
+`episodes: s01e01-s01e02` keeps its name when the cache holds `Tale (1)` and
+`Tale (2)`. Without `--texts`, the command counts the episodes of the name.
+
 Without `--titles` and without `--texts`, the command cannot know the
 choice. The choice can change a name when a held title differs from the
 database, or when the cache lacks the code of a video with a held title.
@@ -4573,7 +4582,8 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     to 10, and digits count up to 99. When the title leaves out part
     markers and the video gets the field `renamed=yes`, the command prints
     1 `note:` line with the path of the video, the count of its episodes,
-    and the title. When the plan of the catalog stops, the line comes for
+    the words `by its line episodes` when that line gives the count, and
+    the title. When the plan of the catalog stops, the line comes for
     each video whose title leaves out part markers. When the cache holds
     each episode of the video and none has a title, the name ends at the
     codes, without a ruling. When the titles do not agree in one of

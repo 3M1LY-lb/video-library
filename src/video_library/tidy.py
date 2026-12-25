@@ -26,7 +26,13 @@ from .film_folder import FilmFolder, film_videos
 from .film_title import misread_question, year_words
 from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
-from .info import HELD_LINE
+from .info import (
+    HELD_LINE,
+    InfoText,
+    episodes_stop,
+    held_codes,
+    key_owner,
+)
 from .kodi import episodes, holds_sub_episode
 from .library import (
     IMAGE_FOLLOWERS,
@@ -1222,8 +1228,8 @@ class _Tidy:
         when the plan stops (`note`). Raises as `records` does."""
         return [
             f"note: the video '{escaped(path)}' of {step.parts} episodes "
-            f"takes the title '{escaped(step.title)}', without its part "
-            'markers'
+            f'{"by its line episodes " if step.by_line else ""}takes the '
+            f"title '{escaped(step.title)}', without its part markers"
             for path, step in self._steps.items()
                 if step.parts
                 and (self.note or path in self._renamed)
@@ -1645,15 +1651,34 @@ class Tidy(_Tidy):
 
     def _held_codes(self, path: str, placement: Placement) -> list[_Code]:
         """Return the code of each episode of the video `path` of
-        `placement`."""
-        return episode_codes(placement)
+        `placement`: those of its line `episodes` (`_episode_lines`), else
+        those of its name.
+
+        Raises
+        ------
+        ValueError
+            `plan` refuses the line (`episodes_stop`).
+        """
+        codes = episode_codes(placement)
+        line = self._episode_lines.get(path)
+        if line is None:
+            return codes
+        name = path.rpartition('/')[2]
+        if stop := episodes_stop(line, codes, name, self._info_path):
+            raise ValueError(stop)
+        return held_codes(line)
 
     @cached_property
     def _episode_lines(self) -> dict[str, str]:
         """The value of each line `episodes` in the text copy of the old
         INFO.yaml, by the path of the video that owns its key: none for a run
         without a reader, or without a saved INFO.yaml."""
-        raise NotImplementedError
+        if self._read_text is None or self._info_path not in self._files:
+            return {}
+        return {
+            key_owner(self._files, self._folder, key): value
+            for key, value in self._old_info.episode_lines.items()
+        }
 
     def _title_differs(self, path: str) -> bool:
         """Return whether the video `path` holds a title other than the
@@ -1675,7 +1700,13 @@ class Tidy(_Tidy):
     @cached_property
     def _held_tidy(self) -> 'Tidy':
         """The tidy of the same folder with the held titles."""
-        return Tidy(self._folder, self._batch, self._cache, titles='held')
+        return Tidy(
+            self._folder,
+            self._batch,
+            self._cache,
+            read_text=self._read_text,
+            titles='held',
+        )
 
     @cached_property
     def _entry(self) -> Entry:
@@ -1800,14 +1831,18 @@ class Tidy(_Tidy):
         `held_titles: true`: False for a run that reads no choice
         (`_reads_choice`). Raises as `old_info` does, and stops at a line
         that `plan` cannot read, with that line in its escape form."""
-        if not self._reads_choice:
-            return False
+        return self._reads_choice and self._old_info.held_titles
+
+    @property
+    def _old_info(self) -> InfoText:
+        """The text copy of the old INFO.yaml, which the save file lists.
+        Raises as `old_info` does."""
         size = next(
             size
             for _, size, path in self._entries
                 if path == self._info_path
         )  # fmt: skip
-        return old_info(self._read_text, self._info_path, size).held_titles
+        return old_info(self._read_text, self._info_path, size)
 
     @property
     def _reads_choice(self) -> bool:
@@ -1871,11 +1906,15 @@ class Tidy(_Tidy):
             return self._sub_episode_step(path, placement)
         if case:
             return self._held_step(path, case)
+        count = len(self._held_codes(path, placement))
+        if whole is not None and count > 1:
+            parts = 0 if whole == title else count
+            keys = self._title_keys(path, whole)
+            by_line = path in self._episode_lines
+            return _Step(
+                'title', keys, title=whole, parts=parts, by_line=by_line
+            )
         if placement.episode_count > 1:
-            if whole is not None:
-                parts = 0 if whole == title else placement.episode_count
-                keys = self._title_keys(path, whole)
-                return _Step('title', keys, title=whole, parts=parts)
             keys = self._title_keys(path, title)
             return _Step('ruling', keys, 'two-codes', title or '')
         if title is None:
@@ -3025,14 +3064,16 @@ class FilmTidy(_Tidy):
 class _Step(NamedTuple):
     """What the catalog does with 1 saved file: the word of its record,
     the keys of its own rule or '', the case of its ruling or '', the
-    title of the key `title` or '', and the count of the episodes
-    whose part markers that title leaves out."""
+    title of the key `title` or '', the count of the episodes whose part
+    markers that title leaves out, and whether the line `episodes` of the
+    video gives its episodes."""
 
     rule: str
     keys: str = ''
     case: str = ''
     title: str = ''
     parts: int = 0
+    by_line: bool = False
 
     @property
     def is_kept(self) -> bool:
