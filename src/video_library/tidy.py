@@ -106,6 +106,12 @@ _HELD = (
     'remove that rule when the video gets a rule by hand. Then also write '
     'action = "remove" in the rule of the old INFO.yaml where it holds keep'
 )
+# The end of the text of each case with the options `_HAND`, because the
+# recommendation of such a case can differ from its rows.
+_REMOVED_ROWS = (
+    '. Until a rule settles the case, the plan rows move this file under '
+    '_removed/.'
+)
 # The text of each case of a ruling, and its options, the default
 # recommendation first.
 _CASES = {
@@ -215,8 +221,14 @@ _CASES = {
             'keep it in place, because its video comes to this folder',
         ),
     ),
-    'picture': ('a folder picture that the film leaves behind', _HAND),
-    'extra': ('a file below extras/ that no rule places', _HAND),
+    'picture': (
+        f'a folder picture that the film leaves behind{_REMOVED_ROWS}',
+        _HAND,
+    ),
+    'extra': (
+        f'a file below extras/ that no rule places{_REMOVED_ROWS}',
+        _HAND,
+    ),
     'held-extra': (
         (
             'a file of extras/ that the rule of the extras cannot place. '
@@ -240,9 +252,15 @@ _CASES = {
         ),
         ('keep', 'remove'),
     ),
-    'film-file': ('a file of a kind that plan does not place', _HAND),
+    'film-file': (
+        f'a file of a kind that plan does not place{_REMOVED_ROWS}',
+        _HAND,
+    ),
     'film-orphan': (
-        'a file of a film without a video of its stem in its folder',
+        (
+            'a file of a film without a video of its stem in its folder'
+            f'{_REMOVED_ROWS}'
+        ),
         _HAND,
     ),
 }
