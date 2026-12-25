@@ -6483,6 +6483,34 @@ class RulingTableTests(TestCase):
             'recommendation = <<option>>\n',
         )
 
+    @patch(
+        f'{SRC}.toml_value',
+        autospec=True,
+        side_effect=lambda text: f'<{text}>',
+    )
+    def test_film_file(t, toml_value: Mock) -> None:
+        for case, text in (
+            ('picture', 'a folder picture that the film leaves behind'),
+            ('extra', 'a file below extras/ that no rule places'),
+            ('film-file', 'a file of a kind that plan does not place'),
+            (
+                'film-orphan',
+                'a file of a film without a video of its stem in its folder',
+            ),
+        ):
+            with t.subTest(case):
+                ret = tidy._ruling_table('<id>', '<path>', case, '<option>')
+
+                t.assertEqual(
+                    ret,
+                    '[[ruling]]\nid = <<id>>\n'
+                    f'case = <<path>: {text}. Until a rule settles the case, '
+                    'the plan rows move this file under _removed/.>\n'
+                    'options = [<remove it>, '
+                    '<place it by a hand row in the folder of the film>]\n'
+                    'recommendation = <<option>>\n',
+                )
+
 
 class SiblingTests(TestCase):
     """Unit tests for video_library.tidy._sibling."""
