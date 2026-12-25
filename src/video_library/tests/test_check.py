@@ -120,7 +120,11 @@ class PlanCheckTests(TestCase):
                 leaving_paths=[],
             )
             t.plan_check._planned_infos = {
-                'a/INFO.yaml': Mock(spec=['repeated_keys'], repeated_keys={})
+                'a/INFO.yaml': Mock(
+                    spec=['episode_lines', 'repeated_keys'],
+                    episode_lines={},
+                    repeated_keys={},
+                )
             }
 
             ret = t.plan_check.problems
@@ -625,7 +629,8 @@ class PlanCheckTests(TestCase):
             t.plan_check._kept_keys = {'shows/a/INFO.yaml': ['a.kept.mkv']}
             t.plan_check._planned_infos = {
                 'shows/a/INFO.yaml': Mock(
-                    spec=['entries', 'repeated_keys'],
+                    spec=['entries', 'episode_lines', 'repeated_keys'],
+                    episode_lines={},
                     entries={},
                     repeated_keys={},
                 ),
@@ -647,7 +652,9 @@ class PlanCheckTests(TestCase):
             t.plan_check._kept_keys = {}
             t.plan_check._planned_infos = {
                 'shows/a/INFO.yaml': Mock(
-                    spec=['repeated_keys'], repeated_keys={'a.mkv': 2}
+                    spec=['episode_lines', 'repeated_keys'],
+                    episode_lines={},
+                    repeated_keys={'a.mkv': 2},
                 ),
             }
 
@@ -2381,6 +2388,40 @@ class PlanCheckTests(TestCase):
             [
                 'INFO.yaml key used 2 times: a.mkv in shows/a/INFO.yaml',
                 'INFO.yaml key used 3 times: b.mkv in shows/a/INFO.yaml',
+            ],
+        )
+
+    @patch(f'{SRC}.PlanCheck._cover_infos', new_callable=PropertyMock)
+    @patch(
+        f'{SRC}.episodes_stop',
+        autospec=True,
+        side_effect=lambda value, codes, key, path: (
+            value and f'{value} {codes} {key} {path}'
+        ),
+    )
+    def test__episode_line_problems(
+        t, episodes_stop: Mock, _cover_infos: PropertyMock
+    ) -> None:
+        lines = {
+            'x.s01e01e02.mkv': 'v',
+            'x.s01e03.mkv': '',
+            's01': 'w',
+            'kept.mkv': 'k',
+        }
+        t.plan_check._kept_keys = {'shows/x/INFO.yaml': ['kept.mkv']}
+        _cover_infos.return_value = {
+            'shows/x/INFO.yaml': Mock(
+                spec=['episode_lines'], episode_lines=lines
+            )
+        }
+
+        ret = t.plan_check._episode_line_problems
+
+        t.assertEqual(
+            ret,
+            [
+                'v [(1, 1), (1, 2)] x.s01e01e02.mkv shows/x/INFO.yaml',
+                'w [] s01 shows/x/INFO.yaml',
             ],
         )
 

@@ -1,4 +1,5 @@
 import re
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -56,14 +57,19 @@ class EpisodeCountTests(TestCase):
             {'streams': streams},
         )
         out = base / 'plan'
+        t.info = out / 'preview' / FOLDER / 'INFO.yaml'
+        t.check = partial(
+            check_plan,
+            inputs['listing'],
+            out / 'plan.tsv',
+            catalog=inputs['catalog'],
+        )
 
         ret = write_plan(**inputs, verified_on='2001-02-03', out=out)
 
-        check = check_plan(
-            inputs['listing'], out / 'plan.tsv', catalog=inputs['catalog']
-        )
-        t.assertEqual(check.problems, [])
-        return (out / 'preview' / FOLDER / 'INFO.yaml').read_text(), ret.notes
+        checked = t.check()
+        t.assertEqual(checked.problems, [])
+        return t.info.read_text(), ret.notes
 
     def test_first_episodes(t) -> None:
         three = 'show.x.s01e01e02e03.tale.avi'
@@ -151,6 +157,72 @@ class EpisodeCountTests(TestCase):
                 ret, _ = t.plan(videos, info)
 
                 t.assertEqual(ret, expected)
+
+    def test_episodes_stop(t) -> None:
+        way = (
+            ': correct the line, or take it out, in the old file and its '
+            'copy, then scan the drive again'
+        )
+        form = 'is not a range of 1 season, such as s01e01-s01e02'
+        start = 'does not start at the first code of the new name'
+        for value, rule, fault in (
+            ('s01e01', ONE, form),
+            ('s01e01-s02e02', ONE, form),
+            ('s01e02-s01e01', ONE, form),
+            ('s01e01-s01e99999999', ONE, form),
+            ("''", ONE, form),
+            ('s01e02-s01e03', ONE, start),
+            ('s01e01-s01e02', f'{ONE}episode_offset = 10\n', start),
+            ('s01e01-s01e02', 'extra = true\n', start),
+            ('s01e01-s01e02', 'episode_count = 3\n',
+             'ends before the last code of the new name'),
+        ):  # fmt: skip
+            with t.subTest(value=value, rule=rule):
+                info = f'  {ONE_CODE}:\n    episodes: {value}\n'
+
+                with t.assertRaises(ValueError) as caught:
+                    t.plan({ONE_CODE: rule}, info)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'the line episodes {value} of {ONE_CODE} in '
+                    f'shows/show.x/INFO.yaml {fault}{way}',
+                )
+
+        with t.subTest('the whole line of a range from another episode'):
+            with t.assertRaises(ValueError) as caught:
+                t.plan(
+                    {ONE_CODE: ''},
+                    f'  {ONE_CODE}:\n    episodes: s01e03-s01e04\n',
+                )
+
+            t.assertEqual(
+                str(caught.exception),
+                'the line episodes s01e03-s01e04 of show.x.s01e01.tale.avi in '
+                'shows/show.x/INFO.yaml does not start at the first code of '
+                'the new name: correct the line, or take it out, in the old '
+                'file and its copy, then scan the drive again',
+            )
+
+    def test_check(t) -> None:
+        text, _ = t.plan({TALE: ONE}, f'  s01e01-s01e02:\n{VALUES}')
+        for value, fault in (
+            ('s01e01', 'is not a range of 1 season, such as s01e01-s01e02'),
+            ('s01e03-s01e04',
+             'does not start at the first code of the new name'),
+        ):  # fmt: skip
+            with t.subTest(value):
+                t.info.write_text(text.replace('s01e01-s01e02', value))
+
+                ret = t.check().problems
+
+                stop = (
+                    f'the line episodes {value} of show.x.s01e01.tale.avi in '
+                    f'shows/show.x/INFO.yaml {fault}: correct the line, or '
+                    'take it out, in the old file and its copy, then scan '
+                    'the drive again'
+                )
+                t.assertEqual(ret, [stop])
 
     def test_note(t) -> None:
         moved = 'season = 1\nepisode = 5\n'

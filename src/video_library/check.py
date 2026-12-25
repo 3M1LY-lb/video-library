@@ -735,6 +735,13 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _episode_line_problems(self) -> list[str]:
+        """The stop of each line `episodes` of a planned `INFO.yaml` in
+        `_cover_infos` that does not fit the name of its key
+        (`episodes_stop`)."""
+        raise NotImplementedError
+
+    @property
     def _kept_key_problems(self) -> list[str]:
         """Kept keys of `_kept_keys` that are not a key under `files` of
         the planned `INFO.yaml` of their path in `_cover_infos`. A path

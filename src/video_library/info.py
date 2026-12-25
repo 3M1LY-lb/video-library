@@ -848,6 +848,16 @@ def range_key(first: Code, last: Code, widths: tuple[int, int]) -> str:
     )
 
 
+def episodes_stop(
+    value: str, codes: Sequence[Code], key: str, path: str
+) -> str:
+    """Return the stop of the line `episodes` with `value` in the entry `key`
+    of the `INFO.yaml` at `path`, or '' for a line that fits a new name of
+    the codes `codes`: a range (`held_codes`) that starts at the first code
+    and holds each of them."""
+    raise NotImplementedError
+
+
 def shown_key(key: str, form: Callable[[str], str]) -> str:
     """Return an old key for a line of the tool: its first `VALUE_LIMIT`
     characters in `form`, and `...` after them for a longer key."""
@@ -1110,6 +1120,12 @@ class InfoText:
             key: dict(_attribute(line) for line in lines.splitlines()[1:])
             for key, lines in self.entries.items()
         }
+
+    @property
+    def episode_lines(self) -> dict[str, str]:
+        """The value of the line `episodes` of each entry under `files` with
+        the line, by the key as text."""
+        raise NotImplementedError
 
     def refuse_repeated(self, keys: Iterable[str]) -> None:
         """Raise the stop at a key of `keys` that the text repeats.

@@ -599,6 +599,12 @@ class Carryover:
                 entries[path] = attributes
         return entries
 
+    def _refuse_episodes(self, path: str, key: str, value: str) -> None:
+        """Raise the stop at the line `episodes` with `value` of the old entry
+        `key` of one video when it does not fit the new name
+        (`episodes_stop`)."""
+        raise NotImplementedError
+
     @cached_property
     def _kept_entries(self) -> dict[str, dict[str, str]]:
         """The kept entries of each old INFO.yaml, by the folder of that

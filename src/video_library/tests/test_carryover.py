@@ -2765,6 +2765,25 @@ class CarryoverTests(TestCase):
                 'then scan the drive again',
             )
 
+        with t.subTest('tests the line episodes, also a long one'):
+            vars(t.carryover).pop('old_entries', None)
+            line = {'episodes': 's' * 301}
+            t.carryover._old_video_infos = {
+                'shows/x/a.mkv': Mock(
+                    spec=['attributes'], attributes={'a.mkv': line}
+                ),
+            }
+
+            with patch.object(
+                Carryover, '_refuse_episodes', autospec=True
+            ) as _refuse_episodes:
+                ret = t.carryover.old_entries
+
+            t.assertEqual(ret, {'shows/x/a.mkv': line})
+            _refuse_episodes.assert_called_once_with(
+                t.carryover, 'shows/x/a.mkv', 'a.mkv', 's' * 301
+            )
+
         with t.subTest('cuts the first key of the stop'):
             vars(t.carryover).pop('old_entries', None)
             odd = {'a.mkv': {'z' * 400: 'x'}}
@@ -2894,6 +2913,36 @@ class CarryoverTests(TestCase):
                 t.assertEqual(ret, expected)
 
         held_codes.assert_called_once_with('s01e01-s01e02')
+
+    @patch(f'{SRC}.episode_codes', autospec=True)
+    @patch(f'{SRC}.episodes_stop', autospec=True)
+    def test__refuse_episodes(
+        t, episodes_stop: Mock, episode_codes: Mock
+    ) -> None:
+        t.carryover._tree = Mock(spec=['place'])
+        t.carryover._tree.place.return_value = Mock(
+            spec=['folder'], folder='shows/x'
+        )
+        for kind, codes in (
+            ('episode', episode_codes.return_value), ('extra', []),
+        ):  # fmt: skip
+            with t.subTest(kind):
+                t.carryover._placements = {'a': Mock(spec=['kind'], kind=kind)}
+                episodes_stop.return_value = 'the stop'
+
+                with t.assertRaisesRegex(ValueError, '^the stop$'):
+                    t.carryover._refuse_episodes('a', 'key', 'value')
+
+                episodes_stop.assert_called_with(
+                    'value', codes, 'key', 'shows/x/INFO.yaml'
+                )
+
+        with t.subTest('a line that fits'):
+            episodes_stop.return_value = ''
+
+            ret = t.carryover._refuse_episodes('a', 'key', 'value')
+
+            t.assertIsNone(ret)
 
     def test__old_video_infos(t) -> None:
         folders = {
