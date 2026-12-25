@@ -2455,7 +2455,8 @@ class WaysOutTests(TestCase):
               f"[[rule]]\nmatch = '^shows/x/(x[.]s01e99|extras/)'\n{keep}"),
              ('INFO.yaml a remove rule with kept_entries, each video outside '
               'extras/ with a capital letter in its name or without an entry '
-              'a rule with the show, and each other file a keep rule')),
+              'a rule with the show that also fits its subtitles, .nfo files '
+              'and images, and each other file a keep rule')),
             ('without an INFO.yaml', videos,
              (f"[[rule]]\nmatch = '^shows/x/[^/]+$'\n{show}"
               f"[[rule]]\nmatch = '^shows/x/extras/'\n{keep}"),

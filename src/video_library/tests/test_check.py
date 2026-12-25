@@ -2725,7 +2725,8 @@ class PlanCheckTests(TestCase):
             ('names the rules of a folder with an INFO.yaml', True,
              ('INFO.yaml a remove rule with kept_entries, each video outside '
               'extras/ with a capital letter in its name or without an entry '
-              'a rule with the show, and each other file a keep rule')),
+              'a rule with the show that also fits its subtitles, .nfo files '
+              'and images, and each other file a keep rule')),
             ('names the rule of a folder without an INFO.yaml', False,
              ('each file of shows/show.one outside extras/ a rule with the '
               'show, not a keep rule')),
