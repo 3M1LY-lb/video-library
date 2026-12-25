@@ -3687,6 +3687,11 @@ The lines of a run, in order, with each path under the rule of
   read fails, the video gets a `failed:` line and no row.
 - `streams file written to streams.tsv` and `rows: 119`: the table and the
   count of all its rows.
+- `unreadable: 1 of 40`: the last line of a run that reaches its end, also at
+  a count of 0. The first number counts the `unreadable:` lines above. The
+  second number counts the videos that this run read or tried to read, which
+  is the number after `to read:`. A run that ends with `inspect stopped:` does
+  not print this line.
 
 The exit code is 0 when each video in scope has a row. It is 1 at a stop,
 and when a video has no row. The last line is then, for example,
