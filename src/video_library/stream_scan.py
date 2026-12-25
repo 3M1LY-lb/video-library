@@ -139,6 +139,7 @@ class StreamScan:
         self._say(f'rows: {len(self._rows)}')
         if self._missing:
             raise ValueError(self._missing_stop)
+        self._say(f'unreadable: {self._unreadable} of {len(unread)}')
 
     def _check_root(self) -> None:
         """Raise ValueError for a root with a control character, or for an
@@ -330,7 +331,7 @@ class StreamScan:
     @property
     def _unreadable(self) -> int:
         """The count of videos that this run read without a container."""
-        raise NotImplementedError
+        return sum(not row.cells.container for row in self._rows.values())
 
 
 def _row_of(
