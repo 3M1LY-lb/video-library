@@ -6511,6 +6511,26 @@ class RulingTableTests(TestCase):
                     'recommendation = <<option>>\n',
                 )
 
+    @patch(
+        f'{SRC}.toml_value',
+        autospec=True,
+        side_effect=lambda text: f'<{text}>',
+    )
+    def test_two_codes(t, toml_value: Mock) -> None:
+        ret = tidy._ruling_table('<id>', '<path>', 'two-codes', '<option>')
+
+        t.assertEqual(
+            ret,
+            '[[ruling]]\nid = <<id>>\n'
+            'case = <<path>: a video of 2 or more episodes. Until a rule '
+            'settles the case, the plan rows hold the title of the first '
+            'episode, or the title of the old name when the cache lacks that '
+            'episode, and a new name without such a title ends at the '
+            'codes.>\n'
+            'options = [<the title of the first episode>, <another title>]\n'
+            'recommendation = <<option>>\n',
+        )
+
 
 class SiblingTests(TestCase):
     """Unit tests for video_library.tidy._sibling."""
