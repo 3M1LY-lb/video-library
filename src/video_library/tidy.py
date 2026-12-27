@@ -2246,12 +2246,12 @@ class Tidy(_Tidy):
         """Return whether the saved file `path` of `placement` follows a
         video that does not stand in its folder: a subtitle or a thumb
         without a saved video of its episode, or an `.nfo` file without a
-        saved video of its stem that is neither `tvshow.nfo` nor the `.nfo`
-        file of a season."""
+        saved video of its stem, or with one of `_removed_stems`, that is
+        neither `tvshow.nfo` nor the `.nfo` file of a season."""
         if path.lower().endswith('.nfo'):
-            return (
-                not _FOLDER_NFO.fullmatch(path.rpartition('/')[2])
-                and path.rpartition('.')[0] not in self._videos
+            stem = path.rpartition('.')[0]
+            return not _FOLDER_NFO.fullmatch(path.rpartition('/')[2]) and (
+                stem not in self._videos or stem in self._removed_stems
             )
         code = _code(path, placement)
         return (
@@ -2259,6 +2259,17 @@ class Tidy(_Tidy):
             and None not in code
             and code not in self._video_codes
         )
+
+    @cached_property
+    def _removed_stems(self) -> frozenset[str]:
+        """The path without extension of each video that its step removes,
+        such as a video without an episode code."""
+        return frozenset(
+            path.rpartition('.')[0]
+            for path in self._files
+                if is_video(path)
+                and self._step(path).keys == _REMOVE
+        )  # fmt: skip
 
     @cached_property
     def _video_codes(self) -> frozenset[tuple[str, int | None, int | None]]:

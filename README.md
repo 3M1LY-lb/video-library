@@ -4661,10 +4661,11 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     ruling `orphan.<n>` when no video of that episode stands in its
     folder. For a file in a subtitle folder, the video stands in the
     folder above that subtitle folder. An `.nfo` file gets the same
-    ruling when no video of its stem stands in its folder, except
-    `tvshow.nfo` and the `.nfo` file of a season (`season.nfo`,
-    `season01.nfo`). The ruling offers to remove the file, or to keep
-    it in place because its video comes to that folder.
+    ruling when no video of its stem stands in its folder, or when that
+    video gets `remove`, except `tvshow.nfo` and the `.nfo` file of a
+    season (`season.nfo`, `season01.nfo`). The ruling offers to
+    remove the file, or to keep it in place because its video comes to
+    that folder.
   - A video of a code that the cache lacks gets the show keys and a
     ruling. A held title of a show that keeps them comes before the
     next rules. A video of 2 or more episodes gets the title that its
@@ -5001,8 +5002,8 @@ catalog, without a `keep` rule for a file at its own path, and prints
 1 line `note: ...` after the count lines, with the stop text of that
 plan, and no `plan` command. That plan reads no file text, so a stop of
 `plan` on the text of an `.nfo` file prints no `note:` line. The
-`orphan.<n>` ruling of an `.nfo` file without a video of its stem
-prevents that stop.
+`orphan.<n>` ruling of an `.nfo` file without a video of its stem, or
+beside a video that gets `remove`, prevents that stop.
 
 #### The 3D label of a held name
 
