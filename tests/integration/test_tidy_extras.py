@@ -294,6 +294,9 @@ class TidyExtrasTests(TestCase):
             'extras/Disc 1/Intro.en.srt',
             'extras/Disc 1/Intro.mkv',
             'extras/Disc 2/Intro.mkv',
+            'extras/a.sample.en.srt',
+            'extras/a.sample.mkv',
+            'extras/c.sample/d.pdf',
             'extras/other.srt',
         ]
         for title in (SHOW, FILM):
@@ -374,6 +377,14 @@ class TidyExtrasTests(TestCase):
                 ('a sub folder without a letter', ['$/a.pdf'], '$/a.pdf'),
                 ('a space in an extension', ['Vol. 1 notes'], 'Vol. 1 notes'),
                 ('a sign in an extension', ['a.$$$'], 'a.$$$'),
+                (
+                    'the word sample',
+                    ['a.sample.en.srt', 'a.sample.mkv'],
+                    'a.sample.mkv',
+                ),
+                ('a new word sample', ['A Sample.mkv'], 'A Sample.mkv'),
+                ('a dot file sample', ['.sample'], '.sample'),
+                ('a sample book', ['c.sample/d.pdf'], 'c.sample/d.pdf'),
                 ('an INFO.yaml', ['INFO.yaml'], 'INFO.yaml'),
                 ('a subtitle without its video', ['other.srt'], 'other.srt'),
                 ('a hidden character', ['\u200b.mkv'], r'\u200b.mkv'),
@@ -476,33 +487,6 @@ class TidyExtrasTests(TestCase):
                             for name, moved in extras.items()
                         ],
                     )
-
-    def test_names_that_check_refuses(t) -> None:
-        for title, folder in (
-            (SHOW, 'shows/Show X (2001)'),
-            (FILM, 'movies/Film X (2001)'),
-        ):
-            new = f'{title.folder}/extras'
-            for name, line in (
-                (
-                    'a.sample.mkv',
-                    f'sample in path: {new}/{title.name}.a.sample.mkv\n',
-                ),
-            ):
-                with t.subTest(name, folder=folder):
-                    codes, printed, _, _ = info_run(
-                        t.base / f'{title.name} {name}',
-                        [
-                            f'{folder}/INFO.yaml',
-                            f'{folder}/{title.video}',
-                            f'{folder}/extras/{name}',
-                        ],
-                        info_of([title.video.rpartition('/')[2]], []),
-                        title.document,
-                    )
-
-                    t.assertEqual(codes, [0, 0, 1], printed)
-                    t.assertIn(line, printed)
 
     def test_files_that_keep_a_ruling(t) -> None:
         for title, cases in (

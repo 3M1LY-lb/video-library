@@ -1293,6 +1293,24 @@ class _TidyTests(TestCase):
                 )
                 rule_folder.assert_called_with(sentinel.rule)
 
+        _extra_placement.return_value = placement_of('extra')
+        for label, folder, name, key in (
+            ('is empty for the word sample', 'x', 'x.a.sample.mkv', ''),
+            (
+                'passes the word sample of the folder',
+                'x.sample',
+                'x.sample.a.mkv',
+                'x.sample.a.mkv',
+            ),
+        ):
+            with t.subTest(label):
+                rule_folder.return_value = f'shows/{folder}'
+                extra_path.return_value = f'shows/{folder}/extras/{name}'
+
+                ret = t.tidy._extra_key(old)
+
+                t.assertEqual(ret, key)
+
         with t.subTest('is empty for a book without a name'):
             extra_path.side_effect = ValueError
             ret = t.tidy._extra_key('shows/Show.X/extras/$.pdf')
@@ -6550,11 +6568,13 @@ class RulingTableTests(TestCase):
             'case = <<path>: '
             'a file of extras/ that the rule of the extras cannot place. '
             'The cause is 1 of these: 2 files take 1 name; its name or the '
-            'name of its sub folder holds no Latin letter and no digit; its '
+            'name of its sub folder holds no Latin letter and no digit, or '
+            'holds the word sample; its '
             'extension holds a sign outside a-z and 0-9; it is an INFO.yaml; '
             'it is a subtitle without its video; it follows a video that has '
             'a ruling. '
-            'To place the file, act before you apply the plan: give 1 of the '
+            'To place the file, act before you apply the plan: take the word '
+            'sample out of its path, give 1 of the '
             'files a name with another start or another extension, or put '
             "the video beside the subtitle. Then run 'inspect scan' and "
             "'tidy' again. "
