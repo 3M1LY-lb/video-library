@@ -2778,6 +2778,33 @@ class FilmTidy(_Tidy):
         ]
 
     @property
+    def actor_notes(self) -> list[str]:
+        """The note of each name of `_actor_images` with 2 or more images.
+        Raises as `_entry` does."""
+        return [
+            f'note: the actor images {" and ".join(map(_quoted, paths))} '
+            'have 1 name, letter case and extension ignored: to keep 1 of '
+            'them (of paths that differ only in letter case, the last), give '
+            'each other one a rule with action = "remove" above each rule '
+            'that fits it in catalog.toml, then run plan'
+            for paths in self._actor_images.values()
+                if len(paths) > 1
+        ]  # fmt: skip
+
+    @property
+    def _actor_images(self) -> dict[str, list[str]]:
+        """The sorted paths of the images in the `.actors/` folders below
+        the target folder, by their name without its extension, letter case
+        ignored."""
+        images: dict[str, list[str]] = {}
+        for path in sorted(self._files):
+            placement = self._placement(path)
+            if placement.in_actors and placement.extension in IMAGES:
+                name = path.rpartition('/')[2].rpartition('.')[0]
+                images.setdefault(name.casefold(), []).append(path)
+        return images
+
+    @property
     def _candidates_question(self) -> str:
         """The question of a folder that can hold 2 or more films: a pin of
         its whole name tells the film."""
@@ -3425,6 +3452,11 @@ def _shared_way(
         f'{merge}, or, when they hold 2 {title_word}s, pin the {title_word} '
         f"of each folder with '{pins[0]}' and '{pins[1]}'"
     )
+
+
+def _quoted(path: str) -> str:
+    """Return `path` in its escape form between quotes."""
+    return f"'{escaped(path)}'"
 
 
 def _is_year(year: int | None, entry: Entry) -> bool:

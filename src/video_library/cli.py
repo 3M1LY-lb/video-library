@@ -888,6 +888,7 @@ def _tidy(arguments: Namespace) -> int:
             *tidy.symbol_notes,
             *tidy.whole_title_notes,
             *tidy.code_notes,
+            *tidy.actor_notes,
         ):
             _print(note)
         _print(TIDY_NOTE)

@@ -4874,6 +4874,22 @@ note: the title 'Film$X' loses $ in its name: to set the words by hand,
   change the key movie of the rule of the film folder in catalog.toml
 ```
 
+For a film, the command also prints 1 `note:` line per name that 2 or
+more images in the `.actors/` folders of the film share, letter case and
+extension ignored. The line names the path of each image. Without a rule
+by hand, `plan` decides on 2 images of 1 new path by their size (see
+"Inputs"). `check` refuses 2 paths that differ only in letter case when 1
+of them gets a new path. 2 images with 2 extensions both stay. Of paths
+that differ only in letter case, keep the last in the order of the line,
+because `check` can refuse a plan that keeps another one:
+
+```text
+note: the actor images '<path>' and '<path>' have 1 name, letter case and
+  extension ignored: to keep 1 of them (of paths that differ only in letter
+  case, the last), give each other one a rule with action = "remove" above
+  each rule that fits it in catalog.toml, then run plan
+```
+
 When the plan of the catalog does not stop, the last line is the
 `plan` command that reads the 5 files, with `--verified-on` set to the
 date of the run and the new plan folder `plan` in `--out`. Each option
