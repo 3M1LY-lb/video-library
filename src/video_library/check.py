@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .apply import counted
 from .catalog import (
+    FILM_FOLDER,
     ORDER,
     ORDER_FORM,
     RULING_ID,
@@ -136,6 +137,7 @@ class PlanCheck:
             *self._subtitle_problems,
             *self._image_problems,
             *self._film_nfo_problems,
+            *self._show_film_problems,
             *self._folder_problems,
         ]
 
@@ -1327,13 +1329,32 @@ class PlanCheck:
     def _show_film_problems(self) -> list[str]:
         """Regular episodes beside a `.nomedia` file in the folder of a film
         of a show, where one of the two is new."""
-        raise NotImplementedError
+        return [
+            (
+                f'film folder {folder} holds a regular episode and a '
+                f'.nomedia file: {name} and .nomedia; place the episode in '
+                'its season folder, or give .nomedia a rule with action = '
+                "'remove'"
+            )
+            for folder, files in self._show_film_files.items()
+                if '.nomedia' in files
+            for name, new in files.items()
+                if _is_regular_episode(name)
+                and (new or files['.nomedia'])
+        ]  # fmt: skip
 
     @cached_property
     def _show_film_files(self) -> dict[str, dict[str, bool]]:
         """Whether each file in the folder of a film of a show is new, by
         folder and by file name, for the kept and the settled paths."""
-        raise NotImplementedError
+        folders: dict[str, dict[str, bool]] = {}
+        for paths, new in ((self._own.kept, False), (self._own.settled, True)):
+            for path in paths:
+                place = read_path(path)
+                if place.side == 'shows' and FILM_FOLDER.fullmatch(place.sub):
+                    folder = f'{place.folder}/{place.sub}'
+                    folders.setdefault(folder, {})[place.name] = new
+        return folders
 
     @property
     def _folder_problems(self) -> list[str]:
@@ -1620,7 +1641,8 @@ def _episode_code(season: int, episode: int, sub: int) -> str:
 def _is_regular_episode(name: str) -> bool:
     """Return whether a file name is the name of a video of a season other
     than 0, with case ignored. The films of a show stand in season 0."""
-    raise NotImplementedError
+    code = _EPISODE_NAME.search(name.lower())
+    return is_video(name) and code is not None and int(code[1]) > 0
 
 
 def _movie_problems(path: str) -> list[str]:

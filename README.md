@@ -497,6 +497,15 @@ not verified. The test reads a kept `movie.nfo` in `movies/` and in each
 folder below it, apart from the `extras/` folders. It skips a row with an
 open ruling.
 
+`check` refuses a regular episode and a `.nomedia` file together in the
+folder of a film of a show (see `film_folder` in "Inputs"), such as with
+`film folder shows/show.x/s01.film.c.2001 holds a regular episode and a
+.nomedia file: show.x.s01e02.two.mkv and .nomedia; place the episode in
+its season folder, or give .nomedia a rule with action = 'remove'`. Kodi
+reads no video of a folder with that file. A regular episode is a video of
+a season other than 0. The test skips 2 kept files, and a row with an open
+ruling.
+
 `check` refuses a plan after which one folder holds episode videos with
 two digit counts in their episode numbers, such as a kept
 `some.show.s01e01.pilot.mkv` beside a new `some.show.s01e002.second.mkv`
