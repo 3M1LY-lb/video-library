@@ -5389,7 +5389,9 @@ expired, so write the time of your own read.
 ### `lookup pin`
 
 `lookup pin` pins a name of a show or a film to 1 TMDb id. A pin does not
-need an entry of the title.
+need an entry of the title. A question prints this command without the name of
+the program: put `video-library` before it, and a value in the place of each
+placeholder, such as `<movie>`.
 
 ```sh
 video-library lookup pin --kind tv --name x --id 7 --cache ~/tmdb-cache

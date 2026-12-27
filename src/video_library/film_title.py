@@ -76,7 +76,7 @@ def misread_question(entry: Entry, name: str, label: str) -> str:
         f'name {name}, and Kodi reads {reading} from it: write the rule of '
         f'the film by hand, with {label_key}a movie name that holds the year '
         'and no 3D part, and that Kodi reads whole, then pin that name with '
-        f"'lookup pin --kind film --name <movie> --id {entry.id}'"
+        f"'lookup pin --kind film --id {entry.id} --name <movie>'"
     )
 
 

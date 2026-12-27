@@ -2702,8 +2702,8 @@ class FilmTidy(_Tidy):
             f"'{self._name_film.title}'{year_words(self._name_film)}: when "
             f"the folder holds '{self._name_film.title}', give the name to it "
             f"with '{self._name_pin}'; else {self._hand_rule}, pin that name "
-            "with 'lookup pin --kind film --name <movie> --id "
-            f"{self._entry.id}', and then run the first command"
+            f"with 'lookup pin --kind film --id {self._entry.id} --name "
+            "<movie>', and then run the first command"
         )
         return printed(record_fields(question, path=self._folder))
 
@@ -2760,7 +2760,7 @@ class FilmTidy(_Tidy):
         `_entry` does."""
         return (
             f"{self._hand_rule}, and pin that name with 'lookup pin --kind "
-            f"film --name <movie> --id {self._entry.id}'"
+            f"film --id {self._entry.id} --name <movie>'"
         )
 
     @property
