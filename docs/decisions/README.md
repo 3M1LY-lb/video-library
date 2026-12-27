@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 72
+to this table and to the README of the group. The table lists all 73
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -50,7 +50,7 @@ decisions, grouped as the folders are.
 | [0074](0000-foundational/0019-untrusted-input/0074-no-key-calls-in-the-reader.md) | Refuse the 3 key calls of the kernel in the stream reader | Accepted | 2026-12-24 |
 | [0024](0000-foundational/0024-library-format/) | **Library format** | | |
 | [0025](0000-foundational/0024-library-format/0025-episode-width-by-folder.md) | Give episode numbers one width per folder | Accepted | 2026-11-30 |
-| [0026](0000-foundational/0024-library-format/0026-numbers-follow-the-database.md) | Number a file by the episodes that the database lists | Accepted | 2026-11-28 |
+| [0026](0000-foundational/0024-library-format/0026-numbers-follow-the-database.md) | Number a file by the episodes that the database lists | Accepted, superseded in part by 0083 | 2026-11-28 |
 | [0027](0000-foundational/0024-library-format/0027-film-of-a-show.md) | Place a film of a show in a folder of the show, numbered from 900 | Accepted | 2026-12-09 |
 | [0028](0000-foundational/0024-library-format/0028-year-only-when-needed.md) | Give a folder a year only to tell 2 equal names apart | Superseded by 0053 | 2026-12-01 |
 | [0029](0000-foundational/0024-library-format/0029-labelled-copies.md) | Keep two copies of a title; the listed copy keeps the plain name | Accepted, superseded in part by 0072 | 2026-11-29 |
@@ -77,7 +77,8 @@ decisions, grouped as the folders are.
 | [0076](0000-foundational/0024-library-format/0076-film-name-by-hand.md) | Keep a film name by hand when Kodi does not read the name of the title whole | Accepted, superseded in part by 0077 | 2026-12-24 |
 | [0077](0000-foundational/0024-library-format/0077-one-title-per-name.md) | Give a folder name to 1 title only | Accepted | 2026-12-24 |
 | [0078](0000-foundational/0024-library-format/0078-read-cut-words.md) | Read the words that Kodi cuts before the year | Accepted | 2026-12-24 |
-| [0082](0000-foundational/0024-library-format/0082-episodes-on-record.md) | Record the episodes that the name of a video does not state | Accepted | 2026-12-24 |
+| [0082](0000-foundational/0024-library-format/0082-episodes-on-record.md) | Record the episodes that the name of a video does not state | Accepted, superseded in part by 0083 | 2026-12-24 |
+| [0083](0000-foundational/0024-library-format/0083-first-code-by-default.md) | Give a video of several episodes its first code by default | Accepted | 2026-12-27 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |

@@ -8,7 +8,7 @@ that gives each name.
 | Number | Title |
 | ------ | ----- |
 | 0025 | [Give episode numbers one width per folder](0025-episode-width-by-folder.md) |
-| 0026 | [Number a file by the episodes that the database lists](0026-numbers-follow-the-database.md) |
+| 0026 | [Number a file by the episodes that the database lists](0026-numbers-follow-the-database.md), superseded in part by 0083 |
 | 0027 | [Place a film of a show in a folder of the show, numbered from 900](0027-film-of-a-show.md) |
 | 0028 | [Give a folder a year only to tell 2 equal names apart](0028-year-only-when-needed.md), superseded by 0053 |
 | 0029 | [Keep two copies of a title; the listed copy keeps the plain name](0029-labelled-copies.md), superseded in part by 0072 |
@@ -35,4 +35,5 @@ that gives each name.
 | 0076 | [Keep a film name by hand when Kodi does not read the name of the title whole](0076-film-name-by-hand.md), superseded in part by 0077 |
 | 0077 | [Give a folder name to 1 title only](0077-one-title-per-name.md) |
 | 0078 | [Read the words that Kodi cuts before the year](0078-read-cut-words.md) |
-| 0082 | [Record the episodes that the name of a video does not state](0082-episodes-on-record.md) |
+| 0082 | [Record the episodes that the name of a video does not state](0082-episodes-on-record.md), superseded in part by 0083 |
+| 0083 | [Give a video of several episodes its first code by default](0083-first-code-by-default.md) |
