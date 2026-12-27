@@ -1834,6 +1834,12 @@ class Tidy(_Tidy):
         rule."""
         return Placement(path, self._show_rule, listed_videos=self._videos)
 
+    def _kept_count(self, path: str, placement: Placement) -> int:
+        """Return the count of the episode codes that the video `path` of
+        `placement` keeps by its own rule, or 0. A library name that states 2
+        or more codes keeps them, because it states a choice of the user."""
+        raise NotImplementedError
+
     @cached_property
     def _show_rule(self) -> Rule | None:
         """The rule of `_show_table`, as `plan` reads it."""
@@ -2029,6 +2035,12 @@ class Tidy(_Tidy):
         title_key = '' if title is None else f'title = {toml_value(title)}\n'
         label_key = _label_key(self._label(path, title))
         return f'{self._show_keys}{title_key}{label_key}'
+
+    def _count_key(self, path: str) -> str:
+        """Return the line of the key `episode_count` of the video `path`: a
+        TOML comment for a video that does not keep its codes (`_kept_count`),
+        and '' for a video of 1 episode."""
+        raise NotImplementedError
 
     def _label_case(self, path: str, title: str | None) -> str:
         """Return the case of the ruling of the video `path` whose 3D label

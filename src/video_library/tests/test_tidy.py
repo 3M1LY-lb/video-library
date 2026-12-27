@@ -2412,17 +2412,67 @@ class TidyTests(TestCase):
                 t.tidy, 'shows/x/x.s01e09.srt'
             )
 
+    @patch.object(tidy.Tidy, '_kept_count', autospec=True)
     @patch(f'{SRC}.Placement', autospec=True)
     @patch(f'{SRC}.Tidy._show_rule', new_callable=PropertyMock)
-    def test__placement(t, _show_rule: PropertyMock, Placement: Mock) -> None:
-        ret = t.tidy._placement('shows/x/s1/a.srt')
-
-        t.assertEqual(ret, Placement.return_value)
-        Placement.assert_called_once_with(
-            'shows/x/s1/a.srt',
-            _show_rule.return_value,
-            listed_videos=frozenset({'shows/x/s1/a'}),
+    def test__placement(
+        t, _show_rule: PropertyMock, Placement: Mock, _kept_count: Mock
+    ) -> None:
+        path, videos = 'shows/x/s1/a.mkv', frozenset({'shows/x/s1/a'})
+        rule = _show_rule.return_value = Mock(spec=['_replace'])
+        under_show = call(path, rule, listed_videos=videos)
+        under_count = call(
+            path, rule._replace.return_value, listed_videos=videos
         )
+        for label, count, calls in (
+            ('under the show rule', 0, [under_show]),
+            ('with the count of its codes', 2, [under_show, under_count]),
+        ):
+            with t.subTest(label):
+                Placement.reset_mock()
+                _kept_count.return_value = count
+
+                ret = t.tidy._placement(path)
+
+                t.assertEqual(ret, Placement.return_value)
+                t.assertEqual(Placement.call_args_list, calls)
+        rule._replace.assert_called_once_with(episode_count=2)
+
+    def test__kept_count(t) -> None:
+        for name, codes, count in (
+            ('x.s01e01e02.a.mkv', (1, 1, 2), 2),
+            ('x.s01e01e02.mkv', (1, 1, 2), 2),
+            ('x.s01e01.a.mkv', (1, 1), 0),
+            ('X.S01E01E02.A.mkv', (1, 1, 2), 0),
+            ('x.s01e01e02.a.srt', (1, 1, 2), 0),
+        ):
+            with t.subTest(name):
+                placement = placement_of('episode', *codes)
+
+                ret = t.tidy._kept_count(f'shows/x/{name}', placement)
+
+                t.assertEqual(ret, count)
+
+    @patch.object(tidy.Tidy, '_held_codes', autospec=True)
+    @patch.object(tidy.Tidy, '_kept_count', autospec=True)
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    def test__count_key(
+        t, _placement: Mock, _kept_count: Mock, _held_codes: Mock
+    ) -> None:
+        for label, kept, held, line in (
+            ('a kept count', 2, 3, 'episode_count = 2\n'),
+            ('a comment', 0, 3, '# episode_count = 3\n'),
+            ('1 episode', 0, 1, ''),
+        ):
+            with t.subTest(label):
+                _kept_count.return_value = kept
+                _held_codes.return_value = [(1, 1)] * held
+
+                ret = t.tidy._count_key('a.mkv')
+
+                t.assertEqual(ret, line)
+        for reader in (_kept_count, _held_codes):
+            reader.assert_called_with(t.tidy, 'a.mkv', _placement.return_value)
 
     @patch(
         f'{SRC}.Tidy._show_keys',
@@ -2430,6 +2480,7 @@ class TidyTests(TestCase):
         return_value='show = "x"\n',
     )
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    @patch.object(tidy.Tidy, '_count_key', autospec=True, return_value='')
     @patch.object(tidy.Tidy, '_whole_title', autospec=True, return_value=None)
     @patch.object(tidy.Tidy, '_label', autospec=True, return_value='3d.hsbs')
     @patch.object(tidy.Tidy, '_label_case', autospec=True, return_value='')
@@ -2446,6 +2497,7 @@ class TidyTests(TestCase):
         _label_case: Mock,
         _label: Mock,
         _whole_title: Mock,
+        _count_key: Mock,
         _entry: PropertyMock,
         _show_keys: Mock,
     ) -> None:
@@ -2483,6 +2535,17 @@ class TidyTests(TestCase):
         with t.subTest('reads the label of the video for each title'):
             t.assertEqual(
                 _label.mock_calls, [call(t.tidy, path, 'Pilot One')] * 2
+            )
+
+        with t.subTest('rules a video of 2 episodes by its line'):
+            t.tidy._episode_lines = {path: 's01e01-s01e02'}
+
+            ret = t.tidy._video_step(path, placement_of('episode', 1, 1))
+
+            t.tidy._episode_lines = {}
+            keys = KEYS + title
+            t.assertEqual(
+                ret, tidy._Step('ruling', keys, 'two-codes', 'Pilot One')
             )
 
         with t.subTest('titles a video of 2 episodes with their title'):
@@ -2655,17 +2718,22 @@ class TidyTests(TestCase):
         new_callable=PropertyMock,
         return_value='show = "x"\n',
     )
+    @patch.object(
+        tidy.Tidy, '_count_key', autospec=True, return_value='count\n'
+    )
     @patch.object(tidy.Tidy, '_label', autospec=True)
-    def test__title_keys(t, _label: Mock, _show_keys: PropertyMock) -> None:
+    def test__title_keys(
+        t, _label: Mock, _count_key: Mock, _show_keys: PropertyMock
+    ) -> None:
         path = 'shows/x/s1/a.mkv'
         for label, title, name_label, keys in (
-            ('no title and no label', None, '', KEYS),
-            ('a title', 'A', '', f'{KEYS}title = "A"\n'),
+            ('no title and no label', None, '', f'{KEYS}count\n'),
+            ('a title', 'A', '', f'{KEYS}title = "A"\ncount\n'),
             (
                 'a title and a label',
                 'A',
                 '3d.tab',
-                f'{KEYS}title = "A"\nlabel = "3d.tab"\n',
+                f'{KEYS}title = "A"\ncount\nlabel = "3d.tab"\n',
             ),
         ):
             with t.subTest(label):
@@ -2676,6 +2744,7 @@ class TidyTests(TestCase):
 
                 t.assertEqual(ret, keys)
                 _label.assert_called_once_with(t.tidy, path, title)
+        _count_key.assert_called_with(t.tidy, path)
 
     @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='x')
     @patch.object(tidy.Tidy, '_label', autospec=True, return_value='')
@@ -2777,12 +2846,19 @@ class TidyTests(TestCase):
     @patch(f'{SRC}.Tidy._name', new_callable=PropertyMock, return_value='x')
     @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._show_keys', new_callable=PropertyMock)
+    @patch.object(
+        tidy.Tidy, '_count_key', autospec=True, return_value='count\n'
+    )
     def test__held_step(
-        t, _show_keys: PropertyMock, _show: PropertyMock, _name: PropertyMock
+        t,
+        _count_key: Mock,
+        _show_keys: PropertyMock,
+        _show: PropertyMock,
+        _name: PropertyMock,
     ) -> None:
         _show_keys.return_value = KEYS
         ruled = 'x.s01e01.the.first.3d.tab.mkv'
-        keys = f'{KEYS}title = "the.first"\nlabel = "3d.tab"\n'
+        keys = f'{KEYS}title = "the.first"\ncount\nlabel = "3d.tab"\n'
         for label, name, show, case, step in (
             (
                 'a ruling for an old name',
