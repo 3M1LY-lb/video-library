@@ -483,6 +483,18 @@ class _Tidy:
         )
 
     @property
+    def _extra_question(self) -> str:
+        """The question of a file of `extras/` that cannot move along into a
+        folder with a new name, or ''."""
+        raise NotImplementedError
+
+    @property
+    def _held_extra(self) -> str:
+        """The first file of `extras/` that the plan cannot place, a
+        video before each other file, or ''."""
+        raise NotImplementedError
+
+    @property
     def _pin_question(self) -> str:
         """The question of a new name of the target folder that a pin gives to
         another title, or '': the next run reads the renamed folder as that

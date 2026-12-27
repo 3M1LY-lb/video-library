@@ -78,6 +78,89 @@ class _TidyTests(TestCase):
 
         t.assertEqual(ret, 'question: p')
 
+    @patch(f'{SRC}._Tidy._info_question', 'question: q')
+    @patch(f'{SRC}._Tidy._split_folders', [])
+    @patch(f'{SRC}._Tidy._extra_question', 'question: e')
+    @patch(f'{SRC}._Tidy._pin_question', '')
+    def test_question_of_an_extra(t) -> None:
+        ret = t.tidy.question
+
+        t.assertEqual(ret, 'question: e')
+
+    @patch(f'{SRC}._Tidy._info_kept', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._held_extra', new_callable=PropertyMock)
+    def test__extra_question(
+        t, _held_extra: PropertyMock, _info_kept: PropertyMock
+    ) -> None:
+        for label, held, stays, kept, named in (
+            ('asks for another name', 'x/a.mkv', False, False, 'x/a.mkv'),
+            (
+                'escapes a hidden character',
+                'x/\u200b.mkv',
+                False,
+                False,
+                r'x/\u200b.mkv',
+            ),
+            (
+                'asks nothing in a folder that keeps its name',
+                'x/a.mkv',
+                True,
+                False,
+                '',
+            ),
+            (
+                'asks nothing when the catalog keeps the folder',
+                'x/a.mkv',
+                False,
+                True,
+                '',
+            ),
+            ('asks nothing when each extra moves along', '', False, False, ''),
+        ):
+            with t.subTest(label):
+                _held_extra.return_value = held
+                _info_kept.return_value = kept
+                t.tidy._stays = stays
+
+                ret = t.tidy._extra_question
+
+                t.assertEqual(
+                    ret,
+                    f'question: {named} cannot move along into the new '
+                    'folder: give the file another name (a subtitle takes the '
+                    'stem of a video beside it), or another sub folder when '
+                    'it is no video, or move it out of extras/, then run '
+                    "'inspect scan' and 'tidy' again"
+                    if named
+                    else '',
+                )
+
+    def test__held_extra(t) -> None:
+        held = tidy._Step('ruling', KEEP, 'held-extra')
+        for label, steps, expected in (
+            (
+                'names the first video',
+                {'a.srt': held, 'b.mkv': held, 'c.mkv': held},
+                'b.mkv',
+            ),
+            (
+                'names the first file without a video',
+                {'a.srt': held, 'b.pdf': held},
+                'a.srt',
+            ),
+            (
+                'is empty when each extra moves along',
+                {'a.mkv': tidy._Step('extra')},
+                '',
+            ),
+        ):
+            with t.subTest(label):
+                t.tidy._placed_steps = steps
+
+                ret = t.tidy._held_extra
+
+                t.assertEqual(ret, expected)
+
     def test__pin_question(t) -> None:
         t.tidy._folder = 'shows/x'
         t.tidy._entry = sentinel.entry
@@ -111,6 +194,7 @@ class _TidyTests(TestCase):
     @patch(f'{SRC}._Tidy._target_in_scan', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._clash', new_callable=PropertyMock)
     @patch(f'{SRC}._Tidy._split_folders', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._extra_question', '')
     @patch(f'{SRC}._Tidy._pin_question', '')
     def test_question(
         t,
@@ -6474,14 +6558,10 @@ class RulingTableTests(TestCase):
             'files a name with another start or another extension, or put '
             "the video beside the subtitle. Then run 'inspect scan' and "
             "'tidy' again. "
-            'The option keep leaves the file at its path. In a folder that '
-            'gets a new name, that path lies in the old folder, so the '
-            'folder splits. After an apply, move the file by hand to extras/ '
-            'of the new folder. '
+            'The option keep leaves the file at its path. '
             'When the old INFO.yaml holds an entry of a video with a ruling, '
             'plan can stop. Then give the video and its key there another '
-            'name. In a folder that gets a new name, action = "keep" in the '
-            'rule of that INFO.yaml also ends the stop.>\n'
+            'name.>\n'
             'options = [<keep>, <remove>]\n'
             'recommendation = <<option>>\n',
         )

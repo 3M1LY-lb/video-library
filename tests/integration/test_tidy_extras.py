@@ -2,6 +2,7 @@
 video_library.tidy plans, with video_library.cli.main: plan and check read
 the files of tidy."""
 
+from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, NamedTuple
@@ -295,37 +296,11 @@ class TidyExtrasTests(TestCase):
             'extras/Disc 2/Intro.mkv',
             'extras/other.srt',
         ]
-        renamed = [
-            *twins,
-            'extras/$-thumb.jpg',
-            'extras/$.en.srt',
-            'extras/$.jpg',
-            'extras/$.mkv',
-            'extras/$.nfo',
-            'extras/$/a.pdf',
-            'extras/Book One.pdf',
-            'extras/Book.One.pdf',
-            'extras/Trip.mkv',
-            'extras/Vol. 1 notes',
-            'extras/a.$$$',
-        ]
-        for title, folder, names in (
-            (
-                SHOW,
-                'shows/Show X (2001)',
-                [*renamed, 'extras/Show X Trip.mkv'],
-            ),
-            (SHOW, SHOW.folder, twins),
-            (
-                FILM,
-                'movies/Film X (2001)',
-                [*renamed, 'extras/more/Film X 2001 Trip.mkv'],
-            ),
-            (FILM, FILM.folder, twins),
-        ):
+        for title in (SHOW, FILM):
+            folder = title.folder
             for option, edit in (('keep', None), ('remove', removed)):
                 with t.subTest(folder=folder, option=option):
-                    held = sorted(f'{folder}/{name}' for name in names)
+                    held = [f'{folder}/{name}' for name in twins]
                     base = t.base / f'{folder} {option}'.replace('/', ' ')
 
                     codes, printed, rows, _ = info_run(
@@ -359,41 +334,98 @@ class TidyExtrasTests(TestCase):
                         [[option, path, f'{twin}{path}'] for path in held],
                     )  # fmt: skip
 
-    def test_images_of_one_new_name(t) -> None:
-        for title, folder in (
-            (SHOW, 'shows/Show X (2001)'),
-            (FILM, 'movies/Film X (2001)'),
+    def test_question_of_a_folder_that_gets_a_new_name(t) -> None:
+        for (title, folder), (label, extras, named) in product(
+            (
+                (SHOW, 'shows/Show X (2001)'),
+                (FILM, 'movies/Film X (2001)'),
+            ),
+            (
+                (
+                    '2 videos of 1 file name',
+                    [
+                        'Disc 1/Intro.en.srt',
+                        'Disc 1/Intro.mkv',
+                        'Disc 2/Intro.mkv',
+                    ],
+                    'Disc 1/Intro.mkv',
+                ),
+                (
+                    '2 videos of 1 new name',
+                    ['Trip.mkv', 'more/{x} Trip.mkv'],
+                    'Trip.mkv',
+                ),
+                (
+                    'a video without a letter and its followers',
+                    ['$-thumb.jpg', '$.en.srt', '$.jpg', '$.mkv', '$.nfo'],
+                    '$.mkv',
+                ),
+                (
+                    '2 books of 1 new name',
+                    ['Book One.pdf', 'Book.One.pdf'],
+                    'Book One.pdf',
+                ),
+                (
+                    '2 images of 1 new name',
+                    ['Clip.JPG', 'Clip.jpg', 'Clip.mkv'],
+                    'Clip.JPG',
+                ),
+                ('2 dot files of 1 name', ['.Notes', '.notes'], '.Notes'),
+                ('a sub folder without a letter', ['$/a.pdf'], '$/a.pdf'),
+                ('a space in an extension', ['Vol. 1 notes'], 'Vol. 1 notes'),
+                ('a sign in an extension', ['a.$$$'], 'a.$$$'),
+                ('an INFO.yaml', ['INFO.yaml'], 'INFO.yaml'),
+                ('a subtitle without its video', ['other.srt'], 'other.srt'),
+                ('a hidden character', ['\u200b.mkv'], r'\u200b.mkv'),
+            ),
         ):
-            with t.subTest(folder=folder):
-                images = [
-                    f'{folder}/extras/Clip.{end}' for end in ('JPG', 'jpg')
-                ]
-                clip = f'{folder}/extras/Clip.mkv'
+            with t.subTest(label, folder=folder):
+                base = t.base / f'{title.name} {label}'
 
-                codes, printed, rows, _ = info_run(
-                    t.base / title.name,
+                codes, printed, _, _ = info_run(
+                    base,
                     [
                         f'{folder}/INFO.yaml',
                         f'{folder}/{title.video}',
-                        clip,
-                        *images,
+                        *(
+                            f'{folder}/extras/{name.format(x=title.name)}'
+                            for name in extras
+                        ),
                     ],
                     info_of([title.video.rpartition('/')[2]], []),
                     title.document,
                 )
 
-                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(codes, [0], printed)
                 t.assertEqual(
-                    ruled(printed), [(path, 'held-extra') for path in images]
+                    printed,
+                    f'question: {folder}/extras/{named} cannot move along into '
+                    'the new folder: give the file another name (a subtitle '
+                    'takes the stem of a video beside it), or another sub '
+                    'folder when it is no video, or move it out of extras/, '
+                    "then run 'inspect scan' and 'tidy' again\n",
                 )
-                new = f'{title.folder}/extras/{title.name}.clip.mkv'
                 t.assertEqual(
-                    rows_below(rows, f'{folder}/extras'),
-                    [
-                        *(['keep', path, path] for path in images),
-                        ['move', clip, new],
-                    ],
+                    [path.name for path in (base / 'tidy').iterdir()],
+                    ['listing.tsv'],
                 )
+
+    def test_show_folder_of_extras_alone(t) -> None:
+        folder = 'shows/Show X (2001)'
+        held = [
+            f'{folder}/extras/Disc {number}/Intro.mkv' for number in (1, 2)
+        ]
+
+        codes, printed, _, _ = info_run(
+            t.base / 'extras alone',
+            [f'{folder}/INFO.yaml', *held],
+            info_of(['a.mkv'], []),
+            SHOW.document,
+        )
+
+        t.assertEqual(codes[0], 0, printed)
+        t.assertNotIn('question:', printed)
+        t.assertEqual(ruled(printed), [(path, 'held-extra') for path in held])
 
     def test_stems_that_meet(t) -> None:
         for title, folder in (
