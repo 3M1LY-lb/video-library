@@ -1403,9 +1403,9 @@ class Identity:
 
     @cached_property
     def _rule_questions(self) -> list[list[str]]:
-        """The question of a cache title without a name form, of a film name
-        that Kodi does not read whole, and of a rule that the catalog
-        refuses."""
+        """The question of a cache title without a name form, of a rule that
+        the catalog refuses, or of a film name that Kodi does not read
+        whole."""
         if self._answer.entry is not None and not self._name_form:
             return [
                 [
@@ -1415,8 +1415,6 @@ class Identity:
                     )
                 ]
             ]
-        if self._misread_question:
-            return [[self._misread_question]]
         if self._refusal:
             return [
                 record_fields(
@@ -1424,6 +1422,8 @@ class Identity:
                     refusal=self._refusal,
                 )
             ]
+        if self._misread_question:
+            return [[self._misread_question]]
         return []
 
     @cached_property

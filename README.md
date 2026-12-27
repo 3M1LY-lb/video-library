@@ -4104,7 +4104,10 @@ skips a video with the word `sample` in its name. When the library does not hold
 such a film, `identify` asks for a name by hand, and `add` writes no plan. Write
 the rule of the arrival by hand for `plan`, with a
 name that the question describes, and then pin that name. The next arrival
-joins the folder when `tidy` keeps its name.
+joins the folder when `tidy` keeps its name. A `--label` that the catalog
+refuses, such as `Extended Cut`, first gives the question `the catalog refuses
+the rule: change the flag`, but only after you answer each question on an
+article or on the year word of a folder.
 
 When the library holds the film, a question on each of its folders names
 the next step. Before you give `--label`, compare the folder of the `new`
