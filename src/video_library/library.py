@@ -1390,6 +1390,19 @@ class Library:
         return [note]
 
     @cached_property
+    def _late_notes(self) -> list[str]:
+        """One line with the count of the late files of `_late_joins` and
+        with the first of them, or no line without such a file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _late_joins(self) -> list[tuple[str, str]]:
+        """The old path of each late file that joins a kept video, and the
+        path of that video, in old path order. A file of the library folder
+        of its video is not late."""
+        raise NotImplementedError
+
+    @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
         """The new path and the open case of each subtitle."""
         subtitles = {
@@ -2681,6 +2694,12 @@ def _marked_note(count: int, path: str) -> str:
         f'note: the source of {count} {readmes} holds text after its byte '
         f'order mark that does not decode, such as {escaped(path)}'
     )
+
+
+def _late_note(count: int, path: str, video: str) -> str:
+    """Return the note of the `count` late files that join a kept video,
+    such as the file at `path` with its `video`."""
+    raise NotImplementedError
 
 
 def _starts_ass_script(text: str) -> bool:

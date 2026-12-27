@@ -2629,6 +2629,38 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(str(caught.exception), stop.format(late))
 
+    def test_note_of_the_late_files_of_kept_videos(t) -> None:
+        kept = ['shows/x/x.s01e01.mkv', 'shows/x/x.s01e02.mkv']
+        thumb = 'late/A\u2800/Show.X.S01E01-thumb.jpg'
+        subtitle = 'late/Show.X.S01E01.srt'
+        end = (
+            ' with the video shows/x/x.s01e01.mkv; plan.tsv holds the full '
+            'list'
+        )
+        one = f'note: 1 late file joins a kept video, such as {subtitle}{end}'
+        three = (
+            'note: 3 late files join kept videos, such as '
+            f'late/A\\u2800/Show.X.S01E01-thumb.jpg{end}'
+        )
+        t.write_late_rules()
+
+        for name, files, late, expected in (
+            ('0 late files', ['staging/Show.X.S01E03.mkv'],
+             'late/Show.X.S01E03.srt', []),
+            ('1 late file', [], subtitle, [one]),
+            ('3 late files', [thumb, subtitle], 'late/Show.X.S01E02.nfo',
+             [three]),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.write_late(late, [*kept, *files])
+
+                ret = write_plan(
+                    **t.inputs, verified_on='2001-02-03', out=t.out
+                )
+                notes = [note for note in ret.notes if ' late file' in note]
+
+                t.assertEqual(notes, expected)
+
     def write_late_rules(t) -> None:
         """Write a catalog that keeps `shows/` and places each other video
         and late file in the show `x`."""

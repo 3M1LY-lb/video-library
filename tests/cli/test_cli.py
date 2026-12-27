@@ -1255,13 +1255,19 @@ class PlanCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 0, ret.stdout)
         t.assertEqual(
-            ret.stdout.splitlines()[-2:],
+            ret.stdout.splitlines()[-3:],
             [
                 'rulings: 0',
                 (
                     "sort title 'other' in "
                     'movies/x/010.0.film.one.2001/film.one.2001.nfo: the sort key is '
                     "'pre0100'"
+                ),
+                (
+                    'note: 1 late file joins a kept video, such as '
+                    'staging/film.one.2001.nfo with the video '
+                    'movies/x/010.0.film.one.2001/film.one.2001.mkv; plan.tsv '
+                    'holds the full list'
                 ),
             ],
         )

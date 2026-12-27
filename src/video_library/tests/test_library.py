@@ -1297,6 +1297,7 @@ class LibraryTests(TestCase):
         t.library._valueless_notes = ['valueless note']
         t.library._undecoded_notes = ['undecoded note']
         t.library._code_notes = ['code note']
+        t.library._late_notes = ['late note']
 
         ret = t.library.notes
 
@@ -1320,6 +1321,60 @@ class LibraryTests(TestCase):
                 'valueless note',
                 'undecoded note',
                 'code note',
+                'late note',
+            ],
+        )
+
+    @patch(f'{SRC}._late_note', autospec=True)
+    def test__late_notes(t, late_note: Mock) -> None:
+        with t.subTest('no line without a late file'):
+            t.library._late_joins = []
+
+            ret = t.library._late_notes
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('gives the count and the first file'):
+            t.library.__dict__.pop('_late_notes', None)
+            t.library._late_joins = [('a.srt', 'a.mkv'), ('b.srt', 'b.mkv')]
+
+            ret = t.library._late_notes
+
+            t.assertEqual(ret, [late_note.return_value])
+            late_note.assert_called_once_with(2, 'a.srt', 'a.mkv')
+
+    def test__late_joins(t) -> None:
+        episode, film = 'shows/x/x.s01e01.mkv', 'movies/m/m.mkv'
+        t.library._subtitle_videos = {
+            'late/b.srt': episode,
+            'late/new.srt': 'late/new.mkv',
+            'late/renamed.srt': 'shows/x/Show.X.S01E02.mkv',
+            'shows/x/x.s01e01.english.srt': episode,
+        }
+        t.library._nfo_videos = {'late/a.nfo': episode}
+        t.library._thumb_videos = {'late/a-thumb.jpg': episode}
+        t.library._picture_videos = {'late/poster.jpg': film}
+        t.library._placements = {
+            episode: placement('keep'),
+            film: placement('keep'),
+            'late/new.mkv': placement('episode'),
+            'shows/x/Show.X.S01E02.mkv': placement('episode'),
+        }
+        t.library._tree = Mock(spec=['place'])
+        t.library._tree.place.side_effect = lambda path: Mock(
+            spec=['folder'],
+            folder='' if path.startswith('late/') else path.rpartition('/')[0],
+        )
+
+        ret = t.library._late_joins
+
+        t.assertEqual(
+            ret,
+            [
+                ('late/a-thumb.jpg', episode),
+                ('late/a.nfo', episode),
+                ('late/b.srt', episode),
+                ('late/poster.jpg', film),
             ],
         )
 
@@ -7023,6 +7078,24 @@ class MarkedNoteTests(TestCase):
                     ret,
                     f'note: the source of {readmes} holds text after its byte '
                     'order mark that does not decode, such as New/a\\t.nfo',
+                )
+
+
+class LateNoteTests(TestCase):
+    """Unit tests for video_library.library._late_note."""
+
+    def test_count(t) -> None:
+        for count, files in (
+            (1, '1 late file joins a kept video'),
+            (3, '3 late files join kept videos'),
+        ):
+            with t.subTest(count=count):
+                ret = library._late_note(count, 'a\u2800.srt', 'v\u2800.mkv')
+
+                t.assertEqual(
+                    ret,
+                    f'note: {files}, such as a\\u2800.srt with the video '
+                    'v\\u2800.mkv; plan.tsv holds the full list',
                 )
 
 
