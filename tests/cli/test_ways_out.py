@@ -78,14 +78,16 @@ class WaysOutTests(TestCase):
         t.assertNotIn('question:', ret.stdout)
 
     def plan(
-        t, name: str, files: dict[str, str], catalog: str
+        t, name: str, files: dict[str, str], catalog: str, missing: str = ''
     ) -> CompletedProcess[str]:
         """Run plan on the listed `files`, each with its text, into the
-        folder `name`."""
+        folder `name`. The file `missing` has no text copy."""
         base = t.base / name
         base.mkdir()
         inputs = listed_inputs(base, files, list(files), catalog)
         list_copies(inputs['listing'], inputs['texts'])
+        if missing:
+            (inputs['texts'] / missing).unlink()
         tables = ('listing', 'streams', 'damage', 'crc32', 'texts', 'catalog')
         options = [
             part
@@ -250,6 +252,41 @@ class WaysOutTests(TestCase):
                         (0, 0),
                         planned.stdout + ret.stdout,
                     )
+
+    def test_plan_joined_readme_copy(t) -> None:
+        readme = 'shows/x/README.md'
+        files = {
+            'shows/x/x.s01e01.mkv': '',
+            readme: 'Old text\n',
+            'New/notes.txt': 'New text\n',
+        }
+        show = "show = 'x'\nregular_seasons = 1\n"
+        join = f'{show}readme = true\n'
+        catalog = (
+            rule(f'^{readme}$', join)
+            + rule('^shows/', show)
+            + rule('^New/', join)
+        )
+
+        # Two cycles, because the way out adds the copy.
+        stopped = t.plan('stopped', files, catalog, missing=readme)
+
+        t.assertEqual(
+            (stopped.returncode, stopped.stdout),
+            (
+                1,
+                (
+                    f'plan stopped: no file {readme}, or no text copy of it: '
+                    'copy the file from the drive to that path below the '
+                    'folder of --texts, or scan the drive again when it does '
+                    'not hold the file\n'
+                ),
+            ),
+        )
+
+        ret = t.plan('settled', files, catalog)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
 
     def test_identify_pin(t) -> None:
         shows = [show(7, 'Show X', 2001), show(8, 'Show X', 2011)]

@@ -4940,6 +4940,19 @@ class LibraryTests(TestCase):
                     'a.txt', encoding='cp1252', errors='strict'
                 )
 
+        with t.subTest('no text copy'):
+            t.read_text.side_effect = FileNotFoundError(2, 'none', 'a.txt')
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._release_note('a.txt')
+
+            t.assertEqual(
+                str(caught.exception),
+                'no file a.txt, or no text copy of it: copy the file from the '
+                'drive to that path below the folder of --texts, or scan the '
+                'drive again when it does not hold the file',
+            )
+
     def test__note_codec(t) -> None:
         t.library._rules = {
             'a.txt': rule(readme=True),
