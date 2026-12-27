@@ -2289,6 +2289,36 @@ class MediaTests(TestCase):
             ret = t.media.kept_episode((1, 3))
             t.assertEqual(ret, [])
 
+    def test_placed_episode(t) -> None:
+        kept, one, two, pair = (
+            Mock(
+                spec=['source', 'kept', 'codes'],
+                source=source,
+                kept=source == 'kept.mkv',
+                codes=codes,
+            )
+            for source, codes in (
+                ('kept.mkv', [(1, 1)]),
+                ('one.mkv', [(1, 1)]),
+                ('two.mkv', [(1, 1)]),
+                ('pair.mkv', [(1, 2), (1, 3)]),
+            )
+        )
+        for name, code, copies, expected in (
+            ('the placed video', (1, 1), [one], ['one.mkv']),
+            ('a kept and a placed video', (1, 1), [kept, one], []),
+            ('2 placed videos', (1, 1), [one, two], []),
+            ('the first episode of a video', (1, 2), [pair], ['pair.mkv']),
+            ('the second episode of a video', (1, 3), [pair], []),
+            ('an episode without a video', (1, 4), None, []),
+        ):
+            with t.subTest(name):
+                t.media.by_code = {code: copies} if copies else {}
+
+                ret = t.media.placed_episode(code)
+
+                t.assertEqual(ret, expected)
+
     def test__kept_episodes(t) -> None:
         t.media.copies = [
             Mock(

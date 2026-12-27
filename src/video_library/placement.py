@@ -1380,6 +1380,23 @@ class Media:
         """
         return self._kept_episodes.get(code, [])
 
+    def placed_episode(self, code: tuple[int | None, int]) -> list[str]:
+        """Return the one video that the plan places for an episode, when
+        `code` is its first episode and the show keeps no video of it.
+
+        Parameters
+        ----------
+        code
+            The season and the number of an episode.
+
+        Returns
+        -------
+        list[str]
+            The old path of the video, or nothing when the plan places no
+            video or 2 or more videos for the episode.
+        """
+        raise NotImplementedError
+
     @cached_property
     def _kept_episodes(self) -> dict[tuple[int | None, int], list[str]]:
         """The old paths of the kept copies, in the order of the copies, by

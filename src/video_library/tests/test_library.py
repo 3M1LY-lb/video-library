@@ -3583,7 +3583,9 @@ class LibraryTests(TestCase):
             ret = t.library._thumb_videos
 
             t.assertEqual(ret, {'late/d-thumb.jpg': 'shows/x/x.s01e01.mkv'})
-            rule_video.assert_called_once_with(t.library, 'late/d-thumb.jpg')
+            rule_video.assert_called_once_with(
+                t.library, 'late/d-thumb.jpg', False
+            )
 
         with t.subTest('raises ValueError for a late thumb without a video'):
             t.library.__dict__.pop('_thumb_videos', None)
@@ -3611,11 +3613,17 @@ class LibraryTests(TestCase):
         }
         t.library._listed_videos = frozenset({'s/a', 's/b', 's/e'})
         rule_video.return_value = 'shows/x/x.s01e01.mkv'
+
+        with t.subTest('default parameters'):
+            ret = t.library._episode_videos('late/c', 'late/c.nfo')
+
+            t.assertEqual(ret, ['shows/x/x.s01e01.mkv'])
+            rule_video.assert_called_once_with(t.library, 'late/c.nfo', False)
+
         for owner, expected in (
             ('s/a', ['s/a.mkv']),
             ('s/b', []),
             ('s/e', ['s/e.mkv', 's/e.mp4']),
-            ('late/c', ['shows/x/x.s01e01.mkv']),
         ):
             with t.subTest(owner=owner):
                 ret = t.library._episode_videos(owner, f'{owner}.nfo')
@@ -3625,13 +3633,16 @@ class LibraryTests(TestCase):
         with t.subTest('a late file of an episode without a kept video'):
             rule_video.return_value = ''
 
-            ret = t.library._episode_videos('late/d', 'late/d.nfo')
+            ret = t.library._episode_videos('late/d', 'late/d.nfo', True)
 
             t.assertEqual(ret, [])
 
         t.assertEqual(
             rule_video.mock_calls,
-            [call(t.library, 'late/c.nfo'), call(t.library, 'late/d.nfo')],
+            [
+                call(t.library, 'late/c.nfo', False),
+                call(t.library, 'late/d.nfo', True),
+            ],
         )
 
     def test__videos_by_stem(t) -> None:
@@ -3776,8 +3787,10 @@ class LibraryTests(TestCase):
     def test__nfo_video(t, video_of: Mock, episode_videos: Mock) -> None:
         film = rule(movie='f', collection='x', order='010.0')
         t.library._rules = defaultdict(
-            lambda: film, {'e/e.nfo': rule(show='x')}
+            lambda: film,
+            {'e/e.nfo': rule(show='x'), 'late/e.nfo': rule(show='x')},
         )
+        t.library._video_folders = frozenset({'e'})
         t.library._placements = {
             's/f.mkv': placement('movie'),
             's/g.mkv': placement('movie'),
@@ -3892,7 +3905,20 @@ class LibraryTests(TestCase):
             ret = t.library._nfo_video('e/e.nfo')
 
             t.assertEqual(ret, 'e/e.mkv')
-            episode_videos.assert_called_once_with(t.library, 'e/e', 'e/e.nfo')
+            episode_videos.assert_called_once_with(
+                t.library, 'e/e', 'e/e.nfo', False
+            )
+
+        with t.subTest('lets a placed video take a late episode .nfo'):
+            episode_videos.reset_mock()
+            episode_videos.return_value = ['e/e.mkv']
+
+            ret = t.library._nfo_video('late/e.nfo')
+
+            t.assertEqual(ret, 'e/e.mkv')
+            episode_videos.assert_called_once_with(
+                t.library, 'late/e', 'late/e.nfo', True
+            )
 
         with t.subTest('raises ValueError for an episode .nfo without video'):
             episode_videos.return_value = []
@@ -5822,6 +5848,46 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, ['shows/x/a.mkv'])
             show_media.kept_episode.assert_called_once_with((1, 2))
+
+        for name, kept, placed, expected in (
+            ('returns the placed video of the episode', [], True, ['s/b.mkv']),
+            ('returns no placed video without placed', [], False, []),
+            ('prefers the kept videos', ['a.mkv'], True, ['a.mkv']),
+        ):
+            with t.subTest(name):
+                show_media = Mock(spec=['kept_episode', 'placed_episode'])
+                show_media.kept_episode.return_value = kept
+                show_media.placed_episode.return_value = ['s/b.mkv']
+                t.library._media = {'x': show_media}
+                t.library._rules['s/b.mkv'] = rule(show='x')
+
+                ret = t.library._rule_videos('d.srt', placed)
+
+                t.assertEqual(ret, expected)
+
+        for name, path, label, video_label, expected in (
+            ('the label of the rule', 'd.srt', 'en', 'en', ['s/b.mkv']),
+            ('a label beside a plain rule', 'd.srt', '', 'en', ['s/b.mkv']),
+            ('no label for a subtitle with one', 'd.srt', 'en', '', []),
+            ('no label for a .nfo file with one', 'd.nfo', 'en', '', []),
+        ):
+            with t.subTest('a placed video with ' + name):
+                show_media = Mock(spec=['kept_episode', 'placed_episode'])
+                show_media.kept_episode.return_value = []
+                show_media.placed_episode.return_value = ['s/b.mkv']
+                t.library._media = {'x': show_media}
+                t.library._placements = {
+                    'd.srt': placement('subtitle', season=1, episode=2),
+                    'd.nfo': placement('nfo', season=1, episode=2),
+                }
+                t.library._rules = {
+                    path: rule(show='x', label=label),
+                    's/b.mkv': rule(show='x', label=video_label),
+                }
+
+                ret = t.library._rule_videos(path, True)
+
+                t.assertEqual(ret, expected)
 
         with t.subTest('returns no video for a show without staged media'):
             t.library._media = {}

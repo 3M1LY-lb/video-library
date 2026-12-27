@@ -2551,6 +2551,106 @@ class WritePlanTests(TestCase):
                 f"shows/x/x.s01e01.mkv and {nfo} kept by rule '^shows/'",
             )
 
+    def test_late_files_of_a_placed_episode(t) -> None:
+        one = 'staging/Show.X.S01E01.WEB-GRP.mkv'
+        special = 'staging/Show.X.S00E01.WEB-GRP.mkv'
+        both = 'staging/Show.X.S01E01E02.WEB-GRP.mkv'
+        labelled = 'staging/Show.X.S01E01.Extended.mkv'
+        t.write_late_rules()
+
+        for name, video, late, new in (
+            ('a subtitle', one, 'S01E01.en.srt', 'x.s01e01.en.srt'),
+            ('a .nfo file', one, 'S01E01.nfo', 'x.s01e01.nfo'),
+            ('a subtitle of a special', special, 'S00E01.en.srt',
+             'x.s00e01.en.srt'),
+            ('a .nfo file of a special', special, 'S00E01.nfo',
+             'x.s00e01.nfo'),
+            ('a subtitle with each code', both, 'S01E01E02.en.srt',
+             'x.s01e01.en.srt'),
+            ('a subtitle with the first code', both, 'S01E01.en.srt',
+             'x.s01e01.en.srt'),
+            ('a .nfo file with each code', both, 'S01E01E02.nfo',
+             'x.s01e01.nfo'),
+            ('a .nfo file with the first code', both, 'S01E01.nfo',
+             'x.s01e01.nfo'),
+            ('a labelled subtitle of a labelled video', labelled,
+             'S01E01.Extended.en.srt', 'x.s01e01.extended.en.srt'),
+            ('a labelled .nfo file of a labelled video', labelled,
+             'S01E01.Extended.nfo', 'x.s01e01.extended.nfo'),
+            ('a plain subtitle of a labelled video', labelled,
+             'S01E01.en.srt', 'x.s01e01.extended.en.srt'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                late = f'late/Show.X.{late}'
+                t.write_late(late, [video])
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+                problems = check_plan(
+                    t.inputs['listing'], t.out / 'plan.tsv'
+                ).problems
+
+                t.assertIn(f'move\t{late}\tshows/x/{new}\t', rows)
+                t.assertEqual(problems, [])
+
+    def test_late_files_without_one_placed_episode(t) -> None:
+        one = 'staging/Show.X.S01E01.WEB-GRP.mkv'
+        copy = 'staging/Show.X.S01E01.Extended.mkv'
+        both = 'staging/Show.X.S01E01E02.WEB-GRP.mkv'
+        subtitle_stop = 'subtitle without a video: {}; no video matches it'
+        nfo_stop = (
+            ".nfo file without a video: {}; give it a rule with action = 'keep' "
+            "(it stays at its path) or 'remove' (it moves under _removed/) "
+            'above each rule that fits it'
+        )
+        t.write_late_rules()
+
+        for name, videos, late, stop in (
+            ('a subtitle beside 2 videos', [one, copy], 'late/Show.X.S01E01.srt',
+             subtitle_stop),
+            ('a .nfo file beside 2 videos', [one, copy],
+             'late/Show.X.S01E01.nfo', nfo_stop),
+            ('a subtitle of the second code', [both], 'late/Show.X.S01E02.srt',
+             subtitle_stop),
+            ('a .nfo file of the second code', [both],
+             'late/Show.X.S01E02.nfo', nfo_stop),
+            ('a .nfo file in the folder of the video', [one],
+             'staging/Other.S01E01.nfo', nfo_stop),
+            ('a labelled subtitle beside a plain video', [one],
+             'late/Show.X.S01E01.Extended.en.srt', subtitle_stop),
+            ('a labelled .nfo file beside a plain video', [one],
+             'late/Show.X.S01E01.Extended.nfo', nfo_stop),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.write_late(late, videos)
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(str(caught.exception), stop.format(late))
+
+    def write_late_rules(t) -> None:
+        """Write a catalog that keeps `shows/` and places each other video
+        and late file in the show `x`."""
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n\n"
+            "[[rule]]\nmatch = 'Extended'\nshow = 'x'\nregular_seasons = 1\n"
+            "label = 'extended'\n\n"
+            "[[rule]]\nmatch = '^(staging|late)/'\nshow = 'x'\n"
+            'regular_seasons = 1\n'
+        )
+
+    def write_late(t, late: str, videos: list[str]) -> None:
+        """Write the listing of `videos` and of the file `late`, and the text
+        copy of a `.nfo` file."""
+        t.inputs['listing'].write_text(listing_of([*videos, late]))
+        if late.endswith('.nfo'):
+            text = t.inputs['texts'] / late
+            text.parent.mkdir(exist_ok=True)
+            text.write_text(
+                '<episodedetails><title>One</title></episodedetails>'
+            )
+
     def test_film_folder(t) -> None:
         film = 'staging/X.The.Film.2001'
         stem = 'shows/x/s01.the.film.2001/x.s00e900.the.film'

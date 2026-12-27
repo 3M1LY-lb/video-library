@@ -1126,7 +1126,9 @@ class Library:
                 videos[path] = video
         return videos
 
-    def _episode_videos(self, owner: str, path: str) -> list[str]:
+    def _episode_videos(
+        self, owner: str, path: str, placed: bool = False
+    ) -> list[str]:
         """Return the videos of a file that follows an episode: each placed
         video whose path without extension is `owner`, or, when no listed
         video has that path, the kept video of the episode of the file at
