@@ -47,7 +47,14 @@ from .library import (
 )
 from .library_name import LibraryName
 from .listing import Listing
-from .names import NAME_LIMIT, holds_sample, long_names, slug, symbol_note
+from .names import (
+    NAME,
+    NAME_LIMIT,
+    holds_sample,
+    long_names,
+    slug,
+    symbol_note,
+)
 from .paths import SHOW_NFO, SUBTITLE_FOLDERS, SubtitlePath, is_video
 from .placement import (
     ARTWORK,
@@ -1831,14 +1838,25 @@ class Tidy(_Tidy):
 
     def _placement(self, path: str) -> Placement:
         """Return the placement of the saved file `path` under the show
-        rule."""
-        return Placement(path, self._show_rule, listed_videos=self._videos)
+        rule, with the `_kept_count` of a video that keeps its codes."""
+        placement = Placement(
+            path, self._show_rule, listed_videos=self._videos
+        )
+        count = self._kept_count(path, placement)
+        if not count:
+            return placement
+        rule = self._show_rule._replace(episode_count=count)
+        return Placement(path, rule, listed_videos=self._videos)
 
     def _kept_count(self, path: str, placement: Placement) -> int:
         """Return the count of the episode codes that the video `path` of
         `placement` keeps by its own rule, or 0. A library name that states 2
         or more codes keeps them, because it states a choice of the user."""
-        raise NotImplementedError
+        name = path.rpartition('/')[2]
+        if not is_video(path) or not NAME.fullmatch(name):
+            return 0
+        count = len(placement.old_codes)
+        return count if count > 1 else 0
 
     @cached_property
     def _show_rule(self) -> Rule | None:
@@ -1980,7 +1998,7 @@ class Tidy(_Tidy):
             return _Step(
                 'title', keys, title=whole, parts=parts, by_line=by_line
             )
-        if placement.episode_count > 1:
+        if count > 1:
             keys = self._title_keys(path, title)
             return _Step('ruling', keys, 'two-codes', title or '')
         if title is None:
@@ -2031,16 +2049,22 @@ class Tidy(_Tidy):
 
     def _title_keys(self, path: str, title: str | None) -> str:
         """Return the show keys of the video `path`, with the key `title`
-        when `title` is not None, and with the key `label` of `_label`."""
+        when `title` is not None, with the line of `_count_key`, and with the
+        key `label` of `_label`."""
         title_key = '' if title is None else f'title = {toml_value(title)}\n'
+        video_keys = f'{title_key}{self._count_key(path)}'
         label_key = _label_key(self._label(path, title))
-        return f'{self._show_keys}{title_key}{label_key}'
+        return f'{self._show_keys}{video_keys}{label_key}'
 
     def _count_key(self, path: str) -> str:
         """Return the line of the key `episode_count` of the video `path`: a
         TOML comment for a video that does not keep its codes (`_kept_count`),
         and '' for a video of 1 episode."""
-        raise NotImplementedError
+        placement = self._placement(path)
+        if kept := self._kept_count(path, placement):
+            return f'episode_count = {kept}\n'
+        count = len(self._held_codes(path, placement))
+        return f'# episode_count = {count}\n' if count > 1 else ''
 
     def _label_case(self, path: str, title: str | None) -> str:
         """Return the case of the ruling of the video `path` whose 3D label
@@ -2076,8 +2100,9 @@ class Tidy(_Tidy):
             return ruling
         if not count_3d_parts(self._show):
             title_key = f'title = {toml_value(title)}\n'
+            video_keys = f'{title_key}{self._count_key(path)}'
             return _Step(
-                'title', f'{self._show_keys}{title_key}{_label_key(label)}'
+                'title', f'{self._show_keys}{video_keys}{_label_key(label)}'
             )
         own = path.rpartition('/')[2].startswith(f'{self._name}.')
         if own and not count_3d_parts(self._name):

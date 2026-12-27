@@ -57,10 +57,10 @@ class KeepSplitTests(TestCase):
         )  # fmt: skip
 
     def test_video_of_2_episodes_with_1_code(t) -> None:
-        title = 'title = "Tale"\n'
+        count = 'episode_count = 2\n'
         text = (t.tidy / 'catalog.toml').read_text()
-        t.assertEqual((text.count(title), text.count('"keep"')), (1, 3))
-        catalog = text.replace(title, f'{title}episode_count = 1\n')
+        t.assertEqual((text.count(count), text.count('"keep"')), (1, 3))
+        catalog = text.replace(count, 'episode_count = 1\n')
 
         with t.subTest('stops at the keep rules of its files'):
             ret = t.planned(catalog)
