@@ -63,6 +63,7 @@ from .placement import (
     ARTWORK,
     IMAGES,
     LANGUAGE_NAME,
+    TEXT_SUBTITLES,
     Placement,
     episode_codes,
     extra_path,
@@ -887,10 +888,10 @@ class _Tidy:
     @cached_property
     def _own_paths(self) -> frozenset[str]:
         """The path of each file that the plan of `_draft` moves onto its
-        own path, letter case ignored, of each file except a video that it
-        keeps at its own path, and of each saved `.nfo` file with the name
-        of a video of `_own_videos`. It holds no path when the plan stops
-        (`note`).
+        own path, letter case ignored, of each file except a video or a
+        file of `_is_ruled` that it keeps at its own path, and of each saved
+        `.nfo` file with the name of a video of `_own_videos`. It holds no
+        path when the plan stops (`note`).
         """
         if self.note:
             return frozenset()
@@ -899,12 +900,36 @@ class _Tidy:
             for row in self._draft_plan.rows
                 if row.action in ('move', 'keep')
                 and row.old.casefold() == row.new.casefold()
-                and (row.action == 'move' or not is_video(row.old))
+                and (
+                    row.action == 'move'
+                    or not (is_video(row.old) or self._is_ruled(row.old))
+                )
         ).union(
             path
             for path in self._files
                 if path.lower().endswith('.nfo')
                 and path.rpartition('.')[0] in self._own_videos
+        )  # fmt: skip
+
+    def _is_ruled(self, path: str) -> bool:
+        """Return whether the rule of the title folder places the file
+        `path`, which the plan of `_draft` keeps at its own path: a text
+        subtitle, because only `plan` reads whether it is an ASS script, but
+        not a subtitle of a video that the catalog keeps (`_case_starts`)."""
+        text = path.rpartition('.')[2].lower() in TEXT_SUBTITLES
+        return text and not path.casefold().startswith(self._case_starts)
+
+    @cached_property
+    def _case_starts(self) -> tuple[str, ...]:
+        """The path of each video that the plan of `_draft` moves to a path
+        that differs only in letter case, up to the dot of its extension,
+        with its letter case folded."""
+        return tuple(
+            f'{row.old.rpartition(".")[0]}.'.casefold()
+            for row in self._draft_plan.rows
+                if row.action == 'move'
+                and is_video(row.old)
+                and row.old.casefold() == row.new.casefold()
         )  # fmt: skip
 
     @cached_property

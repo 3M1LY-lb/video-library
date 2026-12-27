@@ -1920,10 +1920,14 @@ changes no mode and no owner.
   of the subtitle (see below). A subtitle that follows its video in a
   library folder takes `.ass` only when no other such subtitle and no kept
   file takes that path, letter case ignored. Else it keeps its extension.
-  `check` and `tidy` do not read the text copies. `tidy` writes a `keep`
-  rule for a subtitle that already stands at its library name, and `plan`
-  then keeps its extension without a note. The file gets `.ass` when a
-  person removes that `keep` rule from the catalog.
+  `check` and `tidy` do not read the text copies. So `tidy` writes no `keep`
+  rule for an `srt`, `sub` or `smi` subtitle that already stands at its
+  library name beside its video, and `plan` gives it `.ass` when it is an
+  ASS script. The subtitle of a video with a `keep` rule still gets `keep`,
+  and so does a film subtitle with the `movie` value as its stem, alone or
+  with subtitle tags, beside a video of an old name: each keeps its
+  extension. Another subtitle directly in the film folder whose name joins
+  no video gets `remove` and the open ruling `film-orphan.<n>`.
 - A subtitle in a folder `Subs/<key>/` or `Subtitles/<key>/` joins the
   video in the folder above that has the key as its stem. When no stem is
   the key, it joins the video that has the season and the episode of the
@@ -4661,7 +4665,12 @@ folder without an `INFO.yaml`, because no line has the same meaning.
   - Each other file that the plan of the other rules leaves at its own
     path, letter case ignored, gets `keep`, and so does the episode
     `.nfo` file with the name of a video that this plan leaves at its
-    own path.
+    own path. An `srt`, `sub` or `smi` subtitle of a video without a `keep`
+    rule gets no rule of its own when its name does not change, also not in
+    letter case. The last rule of the catalog places it, so `plan` can give
+    it `.ass` (see "Inputs"). Its row takes the open case of its video: the
+    copies case, `two-codes` or `missing-code`. That case is open for the
+    video already, so the row adds no ruling.
   - The old `INFO.yaml` gets `keep` when the plan keeps 1 or more
     videos at their own paths, letter case ignored, and the catalog
     keeps each other file of the folder: the plan then places no video,
