@@ -204,6 +204,12 @@ WAY_OUT = (
 )
 
 
+def carry_notes(notes: list[str]) -> list[str]:
+    """Return `notes` without the note on the videos that take only their
+    first code, which `test_first_code` tests."""
+    return [note for note in notes if 'first code' not in note]
+
+
 def dropped_notes(
     valueless: int, keys: tuple[str, ...], refused: tuple[str, ...] = ()
 ) -> list[str]:
@@ -1249,7 +1255,8 @@ class CarriedValuesTests(TestCase):
                 placed = tuple(path for path in files if 'old.mkv' not in path)
                 refused = placed if label in shared else ()
                 t.assertEqual(
-                    ret.notes, dropped_notes(valueless, lost, refused)
+                    carry_notes(ret.notes),
+                    dropped_notes(valueless, lost, refused),
                 )
                 t.assertEqual(check.problems, [])
 

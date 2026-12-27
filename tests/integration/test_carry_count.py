@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from tests.integration.test_carry import inputs_of
+from tests.integration.test_carry import carry_notes, inputs_of
 from tests.integration.text_copies import write_plan
 from video_library.lib import check_plan
 
@@ -77,7 +77,7 @@ class EpisodeCountTests(TestCase):
 
         checked = t.check()
         t.assertEqual(checked.problems, [])
-        return t.info.read_text(), ret.notes
+        return t.info.read_text(), carry_notes(ret.notes)
 
     def test_first_episodes(t) -> None:
         three = 'show.x.s01e01e02e03.tale.avi'

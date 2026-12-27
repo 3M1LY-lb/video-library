@@ -3773,6 +3773,92 @@ class TidyTests(TestCase):
 
                 t.assertEqual(ret, add.replace('shows/x', name))
 
+    @patch(f'{SRC}.Tidy._kept_codes_note', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._first_code_note', new_callable=PropertyMock)
+    def test_code_notes(t, *members: PropertyMock) -> None:
+        for notes in (['note: f', 'note: k'], []):
+            with t.subTest(notes):
+                for member, note in zip(members, notes or [''] * 2):
+                    member.return_value = note
+
+                ret = t.tidy.code_notes
+
+                t.assertEqual(ret, notes)
+
+    @patch(f'{SRC}.Tidy._coded_videos', new_callable=PropertyMock)
+    def test__first_code_note(t, _coded_videos: PropertyMock) -> None:
+        end = (
+            '; to keep each code, remove the # before episode_count in the '
+            'rule of the video in catalog.toml, or run tidy again with '
+            '--codes all'
+        )
+        many = {f'{number}.mkv': 1 for number in range(10, 31)}
+        names = ', '.join([*many][:20])
+        for label, videos, note in (
+            ('1 video', {'a\u2800.mkv': 1, 'b.mkv': 2},
+             f'note: 1 video gets only its first code: a\\u2800.mkv{end}'),
+            ('2 videos', {'a.mkv': 1, 'b.mkv': 1},
+             f'note: 2 videos get only their first code: a.mkv, b.mkv{end}'),
+            ('more than 20 videos', many,
+             f'note: 21 videos get only their first code: {names} and 1 more'
+             + end),
+            ('no such video', {'b.mkv': 2}, ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                _coded_videos.return_value = videos
+
+                ret = t.tidy._first_code_note
+
+                t.assertEqual(ret, note)
+
+    @patch(f'{SRC}.Tidy._coded_videos', new_callable=PropertyMock)
+    def test__kept_codes_note(t, _coded_videos: PropertyMock) -> None:
+        end = (
+            '; to give each video its first code, run tidy again with --codes '
+            'first; for a # by hand before episode_count in the rule of the '
+            'video, also take the keep rules of the files of that video out '
+            'of catalog.toml, because plan stops at a keep rule that parts a '
+            'file from its video'
+        )
+        for label, choice, videos, note in (
+            ('1 video', 'held', {'a\u2800.mkv': 2, 'b.mkv': 1},
+             f'note: 1 video keeps each code of its name: a\\u2800.mkv{end}'),
+            ('2 videos', 'held', {'a.mkv': 2, 'b.mkv': 3},
+             f'note: 2 videos keep each code of their names: a.mkv, b.mkv{end}'),
+            ('no such video', 'held', {'b.mkv': 1}, ''),
+            ('another choice', 'all', {'a.mkv': 2}, ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                t.tidy._code_choice = choice
+                _coded_videos.return_value = videos
+
+                ret = t.tidy._kept_codes_note
+
+                t.assertEqual(ret, note)
+
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    def test__coded_videos(t, _steps: PropertyMock, _placement: Mock) -> None:
+        two = tidy._Step('title', KEYS)
+        _steps.return_value = {
+            'b.mkv': two,
+            'a.mkv': tidy._Step('ruling', KEYS, 'two-codes'),
+            'one.mkv': two,
+            'kept.mkv': tidy._Step('ruling', KEEP, 'label-form'),
+            'removed.mkv': tidy._Step('ruling', REMOVE, 'sample'),
+            'extra.mkv': tidy._Step('extra'),
+            'b.srt': tidy._Step('show'),
+        }
+        _placement.side_effect = lambda _, path: Mock(
+            spec=['old_codes', 'episode_count'],
+            old_codes=[(1, 1), (1, 2)][: 1 if path == 'one.mkv' else 2],
+            episode_count=2 if path == 'a.mkv' else 1,
+        )
+
+        ret = t.tidy._coded_videos
+
+        t.assertEqual([*ret.items()], [('a.mkv', 2), ('b.mkv', 1)])
+
     @patch(f'{SRC}.symbol_note', autospec=True)
     @patch(f'{SRC}.Tidy._titles', new_callable=PropertyMock)
     def test_symbol_notes(t, _titles: PropertyMock, symbol_note: Mock) -> None:
@@ -6398,6 +6484,10 @@ class FilmTidyTests(TestCase):
                 )
             ],
         )
+
+    def test_code_notes(t) -> None:
+        ret = t.tidy.code_notes
+        t.assertEqual(ret, [])
 
 
 class SharedWayTests(TestCase):

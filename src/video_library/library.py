@@ -1365,6 +1365,13 @@ class Library:
         return [f'note: {"; ".join(clauses)}'] if clauses else []
 
     @cached_property
+    def _code_notes(self) -> list[str]:
+        """One line with the videos whose old name states 2 or more codes
+        and that take only the first, because their rule holds no key
+        `episode_count`, or no line without such a video."""
+        raise NotImplementedError
+
+    @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
         """The new path and the open case of each subtitle."""
         subtitles = {

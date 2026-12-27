@@ -1296,6 +1296,12 @@ class _Tidy:
                 and (self.note or path in self._renamed)
         ]  # fmt: skip
 
+    @property
+    def code_notes(self) -> list[str]:
+        """The notes on the episode codes of the videos of a show, or no
+        note."""
+        raise NotImplementedError
+
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
         or the new path of a file that follows it: the stem of `new`, then
@@ -2391,6 +2397,30 @@ class Tidy(_Tidy):
             f'{edit} that file and its text copy by hand, then run '
             "'inspect scan' again"
         )
+
+    @property
+    def code_notes(self) -> list[str]:
+        """The note of the videos that lose codes, and the note of those
+        that keep them by their name. Raises as `records` does."""
+        raise NotImplementedError
+
+    @property
+    def _first_code_note(self) -> str:
+        """The note of the videos of `_coded_videos` that keep only their
+        first code, or ''."""
+        raise NotImplementedError
+
+    @property
+    def _kept_codes_note(self) -> str:
+        """The note of the videos of `_coded_videos` that keep their codes
+        by their name, or ''. It is '' for a choice other than `held`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _coded_videos(self) -> dict[str, int]:
+        """The `episode_count` of each video that a show rule places and whose
+        old name states 2 or more codes, by its path, in path order."""
+        raise NotImplementedError
 
     @property
     def _titles(self) -> list[tuple[str, str]]:

@@ -1296,6 +1296,7 @@ class LibraryTests(TestCase):
         t.library._rootless_notes = ['rootless note']
         t.library._valueless_notes = ['valueless note']
         t.library._undecoded_notes = ['undecoded note']
+        t.library._code_notes = ['code note']
 
         ret = t.library.notes
 
@@ -1318,8 +1319,42 @@ class LibraryTests(TestCase):
                 'rootless note',
                 'valueless note',
                 'undecoded note',
+                'code note',
             ],
         )
+
+    def test__code_notes(t) -> None:
+        way = (
+            '; to keep each code, give the rule of the video the key '
+            'episode_count with the count of its episodes'
+        )
+        for label, videos, kind, given, codes, notes in (
+            ('1 video', ['a\u2800'], 'episode', None, 2,
+             [f'note: 1 video gets only its first code: a\\u2800{way}']),
+            ('2 videos', ['b', 'a'], 'episode', None, 3,
+             [f'note: 2 videos get only their first code: a, b{way}']),
+            ('a rule with the key', ['a'], 'episode', 1, 2, []),
+            ('a name of 1 code', ['a'], 'episode', None, 1, []),
+            ('an extra', ['a'], 'extra', None, 2, []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                t.library.__dict__.pop('_code_notes', None)
+                t.library._videos = videos
+                t.library._rules = dict.fromkeys(
+                    videos, Mock(spec=['episode_count'], episode_count=given)
+                )
+                t.library._placements = dict.fromkeys(
+                    videos,
+                    Mock(
+                        spec=['kind', 'old_codes'],
+                        kind=kind,
+                        old_codes=[(1, 1)] * codes,
+                    ),
+                )
+
+                ret = t.library._code_notes
+
+                t.assertEqual(ret, notes)
 
     @patch(f'{SRC}._rootless_note', autospec=True)
     def test__rootless_notes(t, rootless_note: Mock) -> None:

@@ -70,7 +70,7 @@ class FirstCodeTests(TestCase):
     def planned(t) -> set[str]:
         """Run `plan` on the files of `tidy`, and return the name of each
         file that it leaves in the folder, without the INFO.yaml."""
-        t.run_main(
+        t.said = t.run_main(
             'plan', '--listing', f'{t.out}/listing.tsv',
             '--streams', f'{t.out}/no-streams.tsv',
             '--damage', f'{t.out}/no-damage.tsv',
@@ -141,6 +141,35 @@ class FirstCodeTests(TestCase):
 
                 t.assertEqual(ret, {f'{new}{tail}' for tail in TAILS})
                 t.assertEqual(t.count_line(), line)
+
+    def test_notes(t) -> None:
+        """`tidy` names the videos that lose codes, and those that keep them
+        by their name. `plan` names those that lose codes."""
+        lost = f'note: 1 video gets only its first code: {FOLDER}/'
+        kept = f'note: 1 video keeps each code of its name: {FOLDER}/'
+        for choice, stem, info, start, planned in (
+            ('held', BOTH, '', kept, False),
+            ('held', SOURCE, '', lost, True),
+            ('held', FIRST, RECORD, '', False),
+            ('held', FIRST, '', '', False),
+            ('first', BOTH, '', lost, True),
+            ('all', SOURCE, '', '', False),
+        ):
+            with t.subTest(choice, stem=stem):
+                printed = t.tidied(stem, info, '--codes', choice)
+                t.planned()
+
+                ret = [
+                    [
+                        line.partition(';')[0]
+                        for line in text.splitlines()
+                            if 'each code' in line
+                    ]
+                    for text in (printed, t.said)
+                ]  # fmt: skip
+
+                notes = [f'{start}{stem}.avi'] if start else []
+                t.assertEqual(ret, [notes, notes if planned else []])
 
     def test_names_of_an_active_line(t) -> None:
         t.tidied(SOURCE, '')
