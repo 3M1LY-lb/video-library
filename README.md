@@ -1849,17 +1849,23 @@ changes no mode and no owner.
 - A file name states two or more episodes when each episode number is
   one more than the number before it, such as `S01E01E02`,
   `S01E01E02E03` or `s01e01-002`. A form with a hyphen states two
-  episodes at most. The new name of such a file holds each code, such as
-  `<show>.s01e01e02e03.<title>.<ext>`. Its `INFO.yaml` entry covers each
-  episode. A rule can set `episode_count`,
-  the number of episodes of the file, in place of the number that the
-  name states.
+  episodes at most. The new name of such a file holds only the first code,
+  such as `<show>.s01e01.<title>.<ext>`. A rule can set `episode_count`, the
+  number of codes that the new name takes. So `episode_count = 3` gives
+  `<show>.s01e01e02e03.<title>.<ext>`, and the `INFO.yaml` entry of that name
+  covers each episode. `plan` prints 1 `note:` line with the videos whose old
+  name states 2 or more codes and whose rule holds no `episode_count`.
 - When the new name of a video states fewer episodes than the video holds,
   `plan` writes the episodes in its `INFO.yaml` entry, such as with the line
-  `episodes: s01e01-s01e02` for `Show.X.S01E01E02.mkv` and
-  `episode_count = 1`. The video holds the episodes of that line in its old
-  entry, or else the episodes of its old name when its rule gives the first
-  of them. `plan` carries the line into each later entry of the video, and
+  `episodes: s01e01-s01e02` for `Show.X.S01E01E02.mkv` without
+  `episode_count`. The video holds the episodes of that line in its old
+  entry, or else the episodes of its old name. The line starts at the first
+  code of the new name, so a rule with `episode = 5` and no `episode_count`
+  gives that video the code `s01e05` and the line `episodes: s01e05-s01e06`.
+  A rule with another `season` or `episode` and with `episode_count` corrects
+  the old name: `plan` then does not count the episodes of that name, so
+  `episode_count = 1` gives 1 code, and a line only when the old entry holds
+  one. `plan` carries the line into each later entry of the video, and
   leaves it out when the new name states each episode. `plan` stops at a line
   that is not such a range of 1 season, that does not start at the first code
   of the new name, or that ends before its last code, such as with `the line
@@ -1874,7 +1880,12 @@ changes no mode and no owner.
   - An old name that states more episodes than the video holds gives a false
     line. Take the line out of the `INFO.yaml` after the run: the next plan
     then writes none.
-  - An entry of `kept_entries` stands as it is, so it gets no new line.
+  - An entry of `kept_entries` gets the line only when the plan renames its
+    video. Each other such entry stands as it is.
+  - The player lists each episode after the first as missing.
+  - An `.nfo` file with a block for each episode keeps its blocks. Remove the
+    blocks of the later episodes by hand.
+  - `plan` sees no copy when a second video holds only a later episode.
   - `plan` also stops at a line that fitted the old name when a rule sets
     `episode_offset`, or when it makes the video an extra or a film. Take the
     line out then.
@@ -2320,7 +2331,9 @@ changes no mode and no owner.
 - When the plan renames a listed video inside its library folder, and the
   old file holds an entry of `kept_entries` under the old file name of
   that video, the new file holds that entry under the new file name, with
-  its lines as they stand. The plan computes no second entry for that
+  its lines as they stand. The entry also gets the line `episodes` when the
+  new name states fewer episodes than the video holds. The plan computes no
+  second entry for that
   video, and the stop for an entry that covers a placed file does not
   apply to it. The move has two limits. A new file that takes the old name
   still stops the plan, such as with
@@ -2342,7 +2355,7 @@ changes no mode and no owner.
 - When the plan moves a listed video to another library folder, and the
   old file holds an entry of `kept_entries` under the old file name of
   that video, the new `INFO.yaml` of the new folder holds that entry under
-  the new file name, with its lines as they stand. The CRC32 value of the
+  the new file name, with its lines in the same way. The CRC32 value of the
   old file follows the video to its new name. This holds in a film folder
   and in a show folder, for the video that owns the key (see above). An
   entry under an episode code, such as
@@ -2401,11 +2414,12 @@ changes no mode and no owner.
   `Show.X.Ep02.DD5.1x264.mkv`, whose name reads as season 1, episode 264. Such a
   video counts as a video of both numbers, and it takes no value of an episode
   code or of a range key. It takes the values of the key of its folder only when
-  no episode code and no range key names one of its numbers. A rule that gives
-  a video the first episodes of its name, such as `episode_count = 1` for
-  `Show.X.S01E01E02.mkv`, changes only the count. The video then takes the
-  values of its old key as without the rule, but it takes a range key only
-  when no other video, without its own key and without an episode code key
+  no episode code and no range key names one of its numbers. A video
+  that takes only the first codes of its name, by default or by
+  `episode_count`, such as `s01e01` for `Show.X.S01E01E02.mkv`, changes only
+  the count. The video then takes the values of its old key as with each of
+  its codes, but it takes a range key only when no other video, without its own
+  key and without an episode code key
   for its name or its rule, has one of the episodes of its name. The number of a
   `keep` or `remove` rule changes no old key of the video. `plan` still counts
   the number of a `keep` rule when it looks for copies of an episode.
@@ -2465,7 +2479,9 @@ changes no mode and no owner.
   value fails, or when the name of the video gives another value than
   the old value.
   In a folder whose rule sets `kept_entries`, each kept entry stands as
-  it is. Each other placed video of the folder carries its old entry and
+  it is, apart from the line `episodes` that the entry of a renamed or moved
+  video can get (see above). Each other placed video of the folder carries its
+  old entry and
   its old CRC32 value as in a folder without `kept_entries`, also under a
   new name or in a new folder.
   `plan` stops at an old entry key that a new entry cannot hold, at an
@@ -4471,7 +4487,30 @@ and at a copy or at a line that `plan` refuses.
 The title that the episodes of a video share, and its held title, then count
 each episode of the line. So `show.x.s01e01.tale.avi` with the line
 `episodes: s01e01-s01e02` keeps its name when the cache holds `Tale (1)` and
-`Tale (2)`. Without `--texts`, the command counts the episodes of the name.
+`Tale (2)`, unless `--codes all` gives it both codes. Without `--texts`, the
+command counts the episodes of the name.
+
+A video of 2 or more episodes takes only its first code, unless its rule
+holds the key `episode_count` (see "Inputs"). Each rule that places such
+a video has a line with that key, and `--codes` chooses the form of the line:
+
+- `--codes held`, the default, writes `episode_count = 2` for a library name
+  of 2 codes, such as `show.x.s01e01e02.tale.avi`, which then keeps its codes.
+  A name in lower case with dots, such as `show.x.s01e01e02.720p.grp.avi`, is
+  such a name too.
+  It writes `# episode_count = 2`, a comment, for each other video of 2
+  episodes.
+- `--codes first` writes each line with the `#`, so that each video takes its
+  first code.
+- `--codes all` writes each line without the `#`, so that each video takes
+  each of its codes.
+
+To choose for 1 video, add or remove the `#` in its rule. When the video had
+kept its name before that edit, also take the `keep` rules of the files that
+follow it out of the catalog, because `plan` stops at a `keep` rule that
+parts a file from its video. 1 `note:` line names the videos that lose codes,
+and both ways to keep them. With `--codes held`, 1 more line names the videos
+that keep their codes by their name, and the way to convert them.
 
 Without `--titles` and without `--texts`, the command cannot know the
 choice. The choice can change a name when a held title differs from the
@@ -4533,8 +4572,8 @@ that the cache lacks keeps its held title and its ruling. `identify --type
 series` writes no `title` key, so an arrival of such a show takes the title
 of its release name, and a later `tidy` keeps that title. To give the
 arrival another title, set the key `title` in its rule before you plan it.
-A film has no episode title, so `--titles` stops for a folder of `movies/`,
-and `--texts` has no effect there.
+A film has no episode title and no episode code, so `--titles` and `--codes`
+stop for a folder of `movies/`, and `--texts` has no effect there.
 
 After the count lines, 1 `note:` line gives the count of the held titles
 that differ from the database, and says which titles the plan gives. The
@@ -4640,10 +4679,10 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     the words `by its line episodes` when that line gives the count, and
     the title. When the plan of the catalog stops, the line comes for
     each video whose title leaves out part markers. When the cache holds
-    each episode of the video and none has a title, the name ends at the
-    codes, without a ruling. When the titles do not agree in one of
+    each episode of the video and none has a title, the name ends at its
+    code or codes, without a ruling. When the titles do not agree in one of
     these ways, or the cache lacks an episode, the video gets the title
-    of the first episode and a ruling. The name then ends at the codes
+    of the first episode and a ruling. The name then ends at its code or codes
     when the cache holds that first episode without a title.
 - 1 rule of the held extras, when the folder `extras/` directly in the
   show folder holds a file that the rule places: the keys of the show rule
