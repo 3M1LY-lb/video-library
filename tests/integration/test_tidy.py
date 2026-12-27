@@ -894,6 +894,24 @@ class TidyPlanTests(TestCase):
                     [ruling for _, ruling in rulings],
                 )
 
+        with t.subTest('the text of the ruling of a file without its video'):
+            base = t.base / 'text'
+            base.mkdir()
+            names = [
+                f'{SHOW}/Show.X.S01E02.Second-GRP.mkv',
+                f'{SHOW}/extra.nfo',
+            ]
+
+            _, printed, _, tables = proof_run(
+                base, SHOW, False, names, proof_document()
+            )
+
+            t.assertEqual(len(tables['ruling']), 1, printed)
+            t.assertIn(
+                f'{SHOW}/extra.nfo: a file without its video in its folder',
+                tables['ruling'][0].values(),
+            )
+
         with t.subTest('a plan of the catalog that stops'):
             base = t.base / 'stop'
             base.mkdir()
