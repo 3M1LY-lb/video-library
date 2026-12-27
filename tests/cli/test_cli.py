@@ -3260,6 +3260,25 @@ class PlanCommandTests(TestCase):
             ret.stdout,
         )
 
+    def test_check_episode_in_film_folder(t) -> None:
+        folder = 'shows/show.x/s01.film.c.2001'
+        kept = f'{folder}/.nomedia'
+        ret = check_table(
+            t,
+            f'f\t0\t{kept}\nf\t10\tnew/a.mkv\n',
+            f'keep\t{kept}\t{kept}\t\n'
+            f'move\tnew/a.mkv\t{folder}/show.x.s01e02.two.mkv\t\n',
+        )
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertIn(
+            f'film folder {folder} holds a regular episode and a .nomedia '
+            'file: show.x.s01e02.two.mkv and .nomedia; place the episode in '
+            'its season folder, or give .nomedia a rule with action = '
+            "'remove'\ncheck failed: 1 problem\n",
+            ret.stdout,
+        )
+
     def test_check_collection_stack(t) -> None:
         t.inputs['listing'].write_text(
             ''.join(f'{kind}\t10\t{path}\n' for kind, path in COPIES_LISTING)

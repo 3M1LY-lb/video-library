@@ -17,6 +17,7 @@ from video_library.check import (
     PlanRows,
     Row,
     _info_item,
+    _is_regular_episode,
     _labelled_beside_plain,
     _movie_problems,
     _names_by_folder,
@@ -1198,6 +1199,47 @@ class PlanCheckTests(TestCase):
             {
                 'movies/f': 'movies/F/Movie.nfo',
                 'movies/c/010.0.g': 'movies/c/010.0.g/movie.nfo',
+            },
+        )
+
+    def test__show_film_problems(t) -> None:
+        folder = 'shows/x/s01.f'
+        episode = 'x.s01e02.mkv'
+        line = (
+            'film folder shows/x/s01.f holds a regular episode and a '
+            '.nomedia file: x.s01e02.mkv and .nomedia; place the episode in '
+            "its season folder, or give .nomedia a rule with action = 'remove'"
+        )
+        for case, files, expected in (
+            ('a new episode', {episode: True, '.nomedia': False}, [line]),
+            ('a new .nomedia', {episode: False, '.nomedia': True}, [line]),
+            ('2 kept files', {episode: False, '.nomedia': False}, []),
+            ('no .nomedia', {episode: True}, []),
+            ('the film', {'x.s00e900.f.mkv': True, '.nomedia': True}, []),
+        ):
+            with t.subTest(case):
+                t.plan_check._show_film_files = {folder: files}
+                ret = t.plan_check._show_film_problems
+                t.assertEqual(ret, expected)
+
+    def test__show_film_files(t) -> None:
+        t.plan_check._rows = [
+            Row('keep', 'shows/x/s01.f/.nomedia', 'shows/x/s01.f/.nomedia',
+                ''),
+            Row('keep', 'shows/x/s01/.nomedia', 'shows/x/s01/.nomedia', ''),
+            Row('keep', 'movies/x/s01.f/a.mkv', 'movies/x/s01.f/a.mkv', ''),
+            Row('move', 'New/a.mkv', 'shows/x/s01.f/x.s01e02.mkv', ''),
+            Row('move', 'New/b.mkv', 'shows/x/s01.2.g/x.s00e901.mkv', ''),
+            Row('move', 'New/c.mkv', 'shows/x/s01.f/x.s01e03.mkv', 'case'),
+        ]  # fmt: skip
+
+        ret = t.plan_check._show_film_files
+
+        t.assertEqual(
+            ret,
+            {
+                'shows/x/s01.f': {'.nomedia': False, 'x.s01e02.mkv': True},
+                'shows/x/s01.2.g': {'x.s00e901.mkv': True},
             },
         )
 
@@ -4221,6 +4263,22 @@ class NamesByFolderTests(TestCase):
     def test_leaves_out_other_files(t) -> None:
         ret = _names_by_folder(['folder/film.en.srt', 'folder/INFO.yaml'])
         t.assertEqual(ret, {})
+
+
+class IsRegularEpisodeTests(TestCase):
+    """Unit tests for video_library.check._is_regular_episode."""
+
+    def test_reads_the_season(t) -> None:
+        for name, expected in (
+            ('x.s01e02.two.mkv', True),
+            ('X.S10E02.MKV', True),
+            ('x.s00e900.film.mkv', False),
+            ('x.s01e02.two.en.srt', False),
+            ('film.mkv', False),
+        ):
+            with t.subTest(name):
+                ret = _is_regular_episode(name)
+                t.assertIs(ret, expected)
 
 
 class MovieProblemsTests(TestCase):

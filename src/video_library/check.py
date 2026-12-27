@@ -1324,6 +1324,18 @@ class PlanCheck:
         }  # fmt: skip
 
     @property
+    def _show_film_problems(self) -> list[str]:
+        """Regular episodes beside a `.nomedia` file in the folder of a film
+        of a show, where one of the two is new."""
+        raise NotImplementedError
+
+    @cached_property
+    def _show_film_files(self) -> dict[str, dict[str, bool]]:
+        """Whether each file in the folder of a film of a show is new, by
+        folder and by file name, for the kept and the settled paths."""
+        raise NotImplementedError
+
+    @property
     def _folder_problems(self) -> list[str]:
         """Listed folders that the plan empties without exactly one `rmdir`
         row in place, `rmdir` rows of the listed folders that the plan
@@ -1603,6 +1615,12 @@ def _episode_code(season: int, episode: int, sub: int) -> str:
     """Return an episode as Kodi numbers it, such as `S01E02`."""
     code = f'S{season:02d}E{episode:02d}'
     return f'{code}.{sub}' if sub else code
+
+
+def _is_regular_episode(name: str) -> bool:
+    """Return whether a file name is the name of a video of a season other
+    than 0, with case ignored. The films of a show stand in season 0."""
+    raise NotImplementedError
 
 
 def _movie_problems(path: str) -> list[str]:
