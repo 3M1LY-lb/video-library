@@ -69,6 +69,7 @@ MOVED = {
     'y 2.mkv': '{x}.y.2.mkv',
     'y 2.en.srt': '{x}.y.2.en.srt',
     'y 2.nfo': '{x}.y.2.nfo',
+    'more/.My Notes.txt': 'more/.My Notes.txt',
     'more/Book One.PDF': 'more/book.one.pdf',
     'Photo 1.jpg': 'photo.1.jpg',
     'poster.jpg': 'poster.jpg',
@@ -400,6 +401,25 @@ class HeldExtrasTests(TestCase):
                     [row for row in rows if '.nomedia' in f'{row}'],
                     [[action, old, new]],
                 )
+                t.assertEqual(code, 0)
+
+    def test_dot_file_under_the_rule_of_the_extras(t) -> None:
+        for number, folder in enumerate((FILM.folder, 'movies/Old Name')):
+            with t.subTest(folder=folder):
+                old = f'{folder}/extras/.notes'
+                new = f'{FILM.folder}/extras/.notes'
+                base = t.base / f'{number}'
+                inputs = inputs_of(
+                    base,
+                    info_of(['Clip.mkv'], ['Clip.mkv']),
+                    catalog_of(FILM, folder).replace('/[^.]', '/'),
+                    (f'{folder}/INFO.yaml', f'{folder}/extras/Clip.mkv', old),
+                )
+
+                rows, _, code = plan_and_check(inputs, base, FILM)
+
+                action = 'keep' if old == new else 'move'
+                t.assertIn([action, old, new], rows)
                 t.assertEqual(code, 0)
 
     def test_new_extra_of_a_film(t) -> None:

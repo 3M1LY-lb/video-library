@@ -1189,6 +1189,9 @@ class _TidyTests(TestCase):
              'Old 1.mkv'),
             ('takes the new path of a book', 'extra_file', '',
              'shows/x/extras/b/old.1.pdf', 'shows/x/extras/b/old.1.pdf'),
+            ('folds the letter case of a new path', 'extra_file', '',
+             'shows/x/extras/.Notes', 'shows/x/extras/.notes'),
+            ('takes the path of a held book', 'extra_file', '', old, old),
         ):  # fmt: skip
             with t.subTest(label):
                 extra_path.reset_mock()
@@ -6464,9 +6467,9 @@ class RulingTableTests(TestCase):
             'a file of extras/ that the rule of the extras cannot place. '
             'The cause is 1 of these: 2 files take 1 name; its name or the '
             'name of its sub folder holds no Latin letter and no digit; its '
-            'name starts with a dot; its extension holds a sign outside a-z '
-            'and 0-9; it is an INFO.yaml; it is a subtitle without its '
-            'video; it follows a video that has a ruling. '
+            'extension holds a sign outside a-z and 0-9; it is an INFO.yaml; '
+            'it is a subtitle without its video; it follows a video that has '
+            'a ruling. '
             'To place the file, act before you apply the plan: give 1 of the '
             'files a name with another start or another extension, or put '
             "the video beside the subtitle. Then run 'inspect scan' and "
