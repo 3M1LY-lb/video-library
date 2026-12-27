@@ -802,6 +802,10 @@ verifies the done rows. A step whose result is already on the drive counts
 as done. When the drive refuses a path of a journal line after the stop,
 `apply` prints a second `run stopped` line and verifies no row.
 
+A file that another program writes again at its old path during a run, such
+as `.DS_Store`, can keep a later start from its first step, until the user
+removes 1 of the 2 files. `undo` works in that state.
+
 Each drive command opens the root before it reads the drive. A root that
 does not open stops the command:
 `run stopped: root does not open: <root>: <cause>; connect the drive, or
