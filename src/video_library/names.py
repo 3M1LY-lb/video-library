@@ -212,9 +212,9 @@ def broken_name(path: str) -> str | None:
     -------
     str | None
         The first name that does not fit `NAME`, or None. `INFO.yaml`,
-        `README.md`, `.nomedia`, `.actors`, and a name directly in an
-        `.actors` folder break no rule. The name is empty for a double
-        slash.
+        `README.md`, `.nomedia`, `.actors`, a name directly in an
+        `.actors` folder, and a dot file below the `extras/` folder of a
+        title break no rule. The name is empty for a double slash.
     """
     parts = path.split('/')
     return next(
@@ -224,9 +224,20 @@ def broken_name(path: str) -> str | None:
                 if not NAME.fullmatch(part)
                 and part not in _MANDATED_NAMES
                 and not (index and parts[index - 1] == '.actors')
+                and not _is_extras_dot_file(parts, index)
         ),
         None,
     )  # fmt: skip
+
+
+def _is_extras_dot_file(parts: list[str], index: int) -> bool:
+    """Return whether the name `parts[index]` of a library path is a dot
+    file below the `extras/` folder of a title."""
+    return (
+        index == len(parts) - 1
+        and parts[index].startswith('.')
+        and 'extras' in parts[2:index]
+    )
 
 
 def holds_sample(path: str) -> bool:

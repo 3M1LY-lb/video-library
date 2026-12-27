@@ -321,10 +321,12 @@ class Placement:
 
     @property
     def _extra_file_name(self) -> str:
-        """The new file name of a file of the kind `extra_file`. The name
-        `.nomedia` has no stem and stays."""
+        """The new file name of a file of the kind `extra_file`. A dot file
+        keeps its name, and `.nomedia` takes lower case."""
         if self._file_name.lower() == '.nomedia':
             return '.nomedia'
+        if self._file_name.startswith('.'):
+            return self._file_name
         return f'{self._extra_stem}{self._extra_suffix}'
 
     @property

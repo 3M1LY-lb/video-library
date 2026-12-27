@@ -239,9 +239,9 @@ _CASES = {
             'a file of extras/ that the rule of the extras cannot place. '
             'The cause is 1 of these: 2 files take 1 name; its name or the '
             'name of its sub folder holds no Latin letter and no digit; its '
-            'name starts with a dot; its extension holds a sign outside a-z '
-            'and 0-9; it is an INFO.yaml; it is a subtitle without its '
-            'video; it follows a video that has a ruling. '
+            'extension holds a sign outside a-z and 0-9; it is an INFO.yaml; '
+            'it is a subtitle without its video; it follows a video that has '
+            'a ruling. '
             'To place the file, act before you apply the plan: give 1 of the '
             'files a name with another start or another extension, or put '
             "the video beside the subtitle. Then run 'inspect scan' and "
@@ -1322,8 +1322,10 @@ class _Tidy:
         """Return the text of the file `path` of `extras/` that no other
         file there may share: the new file name of a video, which is its key
         in the INFO.yaml, or the new path of another file. A file that `plan`
-        moves out gives its old path. The text is '' for a file whose new
-        name holds no letter and no digit."""
+        moves out gives its old path. A path in a folder with a new name has
+        its letter case folded, because a dot file keeps its capital
+        letters. The text is '' for a file whose new name holds no letter
+        and no digit."""
         placement = self._extra_placement(path)
         if placement.kind == 'remove':
             return path
@@ -1332,7 +1334,7 @@ class _Tidy:
         except ValueError:
             return ''
         if placement.kind != 'extra':
-            return new
+            return new if new == path else new.casefold()
         return new.rpartition('/')[2]
 
     def _stem_video(self, path: str) -> str:
