@@ -107,11 +107,12 @@ class FirstCodeTests(TestCase):
 
     def test_names(t) -> None:
         """The video and each file that follows it take 1 stem. `tidy`
-        writes a `keep` rule only for a follower that keeps its name."""
+        writes a `keep` rule only for a follower that keeps its name and is
+        no text subtitle."""
         for name, stem, info, new, kept in (
-            ('a library name of 2 codes', BOTH, '', BOTH, 3),
+            ('a library name of 2 codes', BOTH, '', BOTH, 2),
             ('a source name', SOURCE, '', FIRST, 0),
-            ('a line episodes', FIRST, RECORD, FIRST, 3),
+            ('a line episodes', FIRST, RECORD, FIRST, 2),
         ):
             with t.subTest(name):
                 t.tidied(stem, info)

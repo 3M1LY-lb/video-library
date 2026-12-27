@@ -4300,7 +4300,10 @@ class TidyTests(TestCase):
                 row_of('move', 'shows/x/a.srt', 'shows/x/a.srt'),
                 row_of('move', 'shows/x/b.srt', 'shows/x/c.srt'),
                 row_of('keep', 'shows/x/d.mkv', 'shows/x/d.mkv'),
-                row_of('keep', 'shows/x/h.srt', 'shows/x/h.srt'),
+                row_of('keep', 'shows/x/h.ass', 'shows/x/h.ass'),
+                row_of('keep', 'shows/x/j.srt', 'shows/x/j.srt'),
+                row_of('keep', 'shows/x/k.sub', 'shows/x/k.sub'),
+                row_of('keep', 'shows/x/l.SMI', 'shows/x/l.SMI'),
                 row_of('move', 'shows/x/e.mkv', 'shows/x/f.mkv'),
                 row_of('move', 'shows/x/G.srt', 'shows/x/g.srt'),
             ],
@@ -4321,21 +4324,31 @@ class TidyTests(TestCase):
                         'shows/x/a.srt',
                         'shows/x/G.srt',
                         'shows/x/d.nfo',
-                        'shows/x/h.srt',
+                        'shows/x/h.ass',
                     }
                 ),
             )
 
         with t.subTest('holds a video moved onto its path in another case'):
             t.tidy.__dict__.pop('_own_paths', None)
+            t.tidy.__dict__.pop('_case_starts', None)
             _draft_plan.return_value = Mock(
                 spec=['rows'],
-                rows=[row_of('move', 'shows/x/I.mkv', 'shows/x/i.mkv')],
+                rows=[
+                    row_of('move', 'shows/x/I.mkv', 'shows/x/i.mkv'),
+                    row_of('keep', 'shows/x/i.en.srt', 'shows/x/i.en.srt'),
+                    row_of('keep', 'shows/x/ij.srt', 'shows/x/ij.srt'),
+                ],
             )
 
             ret = t.tidy._own_paths
 
-            t.assertEqual(ret, frozenset({'shows/x/I.mkv', 'shows/x/d.nfo'}))
+            t.assertEqual(
+                ret,
+                frozenset(
+                    {'shows/x/I.mkv', 'shows/x/i.en.srt', 'shows/x/d.nfo'}
+                ),
+            )
 
         with t.subTest('holds no path when the plan stops'):
             t.tidy.__dict__.pop('_own_paths', None)

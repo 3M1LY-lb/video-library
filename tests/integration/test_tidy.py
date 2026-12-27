@@ -2214,13 +2214,6 @@ class TidyFilmPlanTests(TestCase):
                             'action': 'keep',
                         },
                         {
-                            'match': (
-                                r'^movies/film\.x\.2001/'
-                                r'film\.x\.2001\.srt\Z'
-                            ),
-                            'action': 'keep',
-                        },
-                        {
                             'match': r'^movies/film\.x\.2001/',
                             'movie': 'film.x.2001',
                             'tmdb': 1001,
@@ -2989,6 +2982,76 @@ class TidyFilmPlanTests(TestCase):
                 t.assertEqual(
                     run.printed.splitlines(), [f'tidy stopped: {stop}']
                 )
+
+    def test_ass_script(t) -> None:
+        film, show = f'{NEW}/film.x.2001', f'{SHOW}/show.x.s01e01'
+        script, text = '[Script Info]\n', '1\n'
+        for label, video, old, start, new in (
+            ('a settled film', f'{film}.mkv', f'{film}.en.srt', script,
+             f'{film}.en.ass'),
+            ('a new film', f'{OLD}/Film.mkv', f'{OLD}/Film.en.srt', script,
+             f'{film}.en.ass'),
+            ('a new title', f'{show}.mkv', f'{show}.en.srt', script,
+             f'{show}.pilot.one.en.ass'),
+            ('a settled show', f'{show}.pilot.one.mkv',
+             f'{show}.pilot.one.en.smi', script, f'{show}.pilot.one.en.ass'),
+            ('another text', f'{film}.mkv', f'{film}.en.srt', text,
+             f'{film}.en.srt'),
+            ('no language', f'{film}.mkv', f'{film}.srt', text,
+             f'{film}.srt'),
+            ('a number', f'{film}.mkv', f'{film}.en.2.srt', text,
+             f'{film}.en.2.srt'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                run = film_run(
+                    t.base / label.replace(' ', '-'),
+                    old.rpartition('/')[0],
+                    [video, old],
+                    {old: start},
+                    films=[film_document(), proof_document()],
+                )
+
+                action = 'keep' if old == new else 'move'
+                t.assertEqual(run.codes, [0, 0, 0], run.printed)
+                t.assertIn([action, old, new, ''], run.rows)
+                t.assertEqual(run.rulings, [])
+
+        with t.subTest('a kept file of the name with .ass'):
+            names = [f'{film}{tail}' for tail in ('.en.ass', '.en.srt')]
+
+            run = film_run(
+                t.base / 'crowded', NEW, [f'{film}.mkv', *names],
+                {names[1]: script},
+            )  # fmt: skip
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertEqual(run.kept, [*names, f'{film}.mkv'])
+            t.assertIn(
+                'note: plan keeps the extension of 1 subtitle with an ASS '
+                'script: with .ass, 2 files take one name\n',
+                run.printed,
+            )
+
+        for label, video in (
+            ('a stem that differs only in case', 'Film.X.2001.mkv'),
+            ('an extension that differs only in case', 'film.x.2001.MKV'),
+        ):
+            with t.subTest(label):
+                stem = f'{NEW}/{video[:-4]}'
+                paths = [
+                    f'{NEW}/{video}',
+                    f'{stem}.en.srt',
+                    f'{NEW}/INFO.yaml',
+                ]
+
+                run = film_run(
+                    t.base / label.replace(' ', '-'), NEW, paths,
+                    {paths[1]: script, paths[2]: old_info(paths[0])},
+                )  # fmt: skip
+
+                t.assertEqual(run.codes, [0, 0, 0], run.printed)
+                t.assertEqual(run.kept, sorted(paths))
+                t.assertEqual(len(run.rows), 3)
 
     def test_old_year(t) -> None:
         for year, folder in (

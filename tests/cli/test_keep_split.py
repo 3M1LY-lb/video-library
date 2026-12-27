@@ -59,7 +59,7 @@ class KeepSplitTests(TestCase):
     def test_video_of_2_episodes_with_1_code(t) -> None:
         count = 'episode_count = 2\n'
         text = (t.tidy / 'catalog.toml').read_text()
-        t.assertEqual((text.count(count), text.count('"keep"')), (1, 3))
+        t.assertEqual((text.count(count), text.count('"keep"')), (1, 2))
         catalog = text.replace(count, 'episode_count = 1\n')
 
         with t.subTest('stops at the keep rules of its files'):
@@ -69,8 +69,6 @@ class KeepSplitTests(TestCase):
                 ret.stdout,
                 'plan stopped: keep rule of a file whose video takes a new '
                 'name: shows/show.x/show.x.s01e01e02.tale-thumb.jpg of '
-                'shows/show.x/show.x.s01e01e02.tale.avi, '
-                'shows/show.x/show.x.s01e01e02.tale.en.srt of '
                 'shows/show.x/show.x.s01e01e02.tale.avi, '
                 'shows/show.x/show.x.s01e01e02.tale.nfo of '
                 'shows/show.x/show.x.s01e01e02.tale.avi; '
