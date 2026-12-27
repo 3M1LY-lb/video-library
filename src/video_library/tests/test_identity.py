@@ -2750,6 +2750,28 @@ class IdentityTests(TestCase):
 
             t.assertEqual(ret, [['question: m']])
 
+        with t.subTest('asks to change a refused flag first'):
+            vars(t.identity).pop('_rule_questions', None)
+            t.identity._answer = identity._Answer([], entry, '')
+            t.identity._name_form = 'f1.3d.2001'
+            t.identity._misread_question = 'question: m'
+            t.identity._refusal = "bad label: 'X'"
+
+            ret = t.identity._rule_questions
+
+            t.assertEqual(
+                ret,
+                [
+                    [
+                        (
+                            'question: the catalog refuses the rule: change '
+                            'the flag'
+                        ),
+                        "refusal=bad label: 'X'",
+                    ]
+                ],
+            )
+
     @patch(f'{SRC}.misread_question', autospec=True)
     def test__misread_question(t, misread_question: Mock) -> None:
         entry = Mock(spec=identity.Entry)

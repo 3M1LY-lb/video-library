@@ -1156,6 +1156,26 @@ class WaysOutTests(TestCase):
 
                 t.assertEqual(ret, f'movies/{hand}/{hand}.extended.mkv')
 
+    def test_identify_film_misread_label(t) -> None:
+        refusal = 'question: the catalog refuses the rule: change the flag\t'
+        by_hand = 'write the rule of the film by hand, with label = "{}" and '
+        for title, label, question in (
+            ('Tale 3D', 'Extended Cut', refusal),
+            ('Tale 3D', '3d', refusal),
+            ('Tale 3D', 'extended', by_hand),
+            ('3D Tab Tale 3D', '3d.hsbs', by_hand),
+        ):
+            with t.subTest(title, label=label):
+                facts = {'title': title, 'year': 2001}
+                t.write_films(['movies/other.2001'], [film_document(facts)])
+
+                ret = t.identify(
+                    'Tale.2001.1080p', '--id', '1001', '--label', label
+                )
+
+                [asked] = re.findall('question: .*', ret.stdout)
+                t.assertIn(question.format(label), asked)
+
     def test_identify_film_misread_folder(t) -> None:
         facts = {'title': 'Tale Extended', 'year': 2001}
         arrival = ('Tale.2001.1080p', '--id', '1001')
