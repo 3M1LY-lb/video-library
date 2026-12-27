@@ -1,7 +1,7 @@
 """The library name of a film, from its cache entry and its name."""
 
 from .folder_name import FolderName
-from .names import slug
+from .names import holds_sample, slug
 from .tmdb import Entry
 
 
@@ -70,13 +70,14 @@ def misread_question(entry: Entry, name: str, label: str) -> str:
     reading = FolderName(name).misreading
     if not reading:
         return ''
+    cause = ', because of the word sample' if holds_sample(name) else ''
     label_key = f'label = "{label}" and ' if label else ''
     return (
         f"question: the database title '{entry.title}' gives the film the "
-        f'name {name}, and Kodi reads {reading} from it: write the rule of '
-        f'the film by hand, with {label_key}a movie name that holds the year '
-        'and no 3D part, and that Kodi reads whole, then pin that name with '
-        f"'lookup pin --kind film --id {entry.id} --name <movie>'"
+        f'name {name}, and Kodi reads {reading} from it{cause}: write the rule '
+        f'of the film by hand, with {label_key}a movie name that holds the '
+        'year and no 3D part, and that Kodi reads whole, then pin that name '
+        f"with 'lookup pin --kind film --id {entry.id} --name <movie>'"
     )
 
 

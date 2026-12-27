@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 from .catalog import LAYOUT, ORDER
 from .kodi import clean_title, dated_text, kept_title, spaced
-from .names import YEAR_WORD, joined, slug, without_article
+from .names import YEAR_WORD, holds_sample, joined, slug, without_article
 
 # The slug of a folder name: the words, then a year word or nothing.
 _FORM = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
@@ -69,8 +69,11 @@ class FolderName:
     @property
     def misreading(self) -> str:
         """The title and the year that Kodi reads from a video of this name,
-        such as `'tale' 2001` for `tale.3d.2001`; empty when Kodi reads each
-        word of the name."""
+        such as `'tale' 2001` for `tale.3d.2001`; `nothing` for a name with
+        the word `sample`, because Kodi skips that video; empty when Kodi
+        reads each word of the name."""
+        if holds_sample(self._name):
+            return 'nothing'
         title, year = clean_title(f'{self._name}.mkv')
         if slug(title) == self.words:
             return ''

@@ -4015,6 +4015,9 @@ question: a pin gives this name to another title:
 question: no letter or digit in the cache title: write the rule by hand
 question: the database title '<title>' gives the film the name <name>, and
   Kodi reads '<words>' <year> from it: write the rule of the film by hand
+question: the database title '<title>' gives the film the name <name>, and
+  Kodi reads nothing from it, because of the word sample: write the rule of the
+  film by hand
 question: the walk of the folder stops: give an arrival folder
 question: the catalog refuses the rule: change the flag
 question: the name or the cache stops: fix what the stop names
@@ -4096,9 +4099,10 @@ answer with the year to tell them apart.
 `identify` trusts each entry of the cache folder, so keep that folder where
 only the account of the run can write.
 
-Kodi cuts some film names, such as `tale.3d.2001` of the film `Tale 3D`. When
-the library does not hold such a film, `identify` asks for a name by hand, and
-`add` writes no plan. Write the rule of the arrival by hand for `plan`, with a
+Kodi cuts some film names, such as `tale.3d.2001` of the film `Tale 3D`, and it
+skips a video with the word `sample` in its name. When the library does not hold
+such a film, `identify` asks for a name by hand, and `add` writes no plan. Write
+the rule of the arrival by hand for `plan`, with a
 name that the question describes, and then pin that name. The next arrival
 joins the folder when `tidy` keeps its name.
 
@@ -5097,12 +5101,16 @@ first word, and it drops a last word that is a file extension, such as
 `Tale 3D`, and `check` refuses that name. `tidy` then prints 1 `question:`
 line and writes no catalog, for a 3D copy and for each other copy, also when
 the film has that name already. The line names the title of the database, the
-name of the film, and the title and the year that Kodi reads. To end the
-question:
+name of the film, and the title and the year that Kodi reads. Kodi skips a
+video with the word `sample` in its name, so `tidy` asks the same for a film
+such as `Tale Sample`: the line then says that Kodi reads nothing from the name,
+because of that word. To end the question:
 
 1. Write a `catalog.toml` by hand beside the `listing.tsv` that `tidy`
-   writes, with a film name that Kodi reads whole. The name holds the year and
-   no 3D part. A 3D copy also gets its `label`, as the line gives it:
+   writes, with a film name that Kodi reads whole. The name holds the year, but
+   no 3D part and no word `sample`. An extra with that word in its file name,
+   such as `extras/Tale.Sample.Talk.mkv`, also needs a `name` without the word
+   in its rule. A 3D copy also gets its `label`, as the line gives it:
 
    ```toml
    [[rule]]
@@ -5135,9 +5143,6 @@ When the folder holds the other film, the first command ends the question. Else
 follow the 3 steps above with another name, such as `tale.long.2001`. The first
 command then gives the old name to the other film, so that a later folder of
 that name counts as that film.
-
-The question covers only a name that Kodi cuts. `tidy` does not ask about a
-title that `check` refuses for another reason, such as the word `sample`.
 
 #### A film folder
 
