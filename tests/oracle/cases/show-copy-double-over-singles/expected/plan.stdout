@@ -5,3 +5,4 @@ move: 1
 create: 1
 rmdir: 1
 rulings: 1
+note: 1 video gets only its first code: staging/X.S01E01E02.mkv; to keep each code, give the rule of the video the key episode_count with the count of its episodes

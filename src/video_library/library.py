@@ -373,7 +373,8 @@ class Library:
         not take the values of their old key. Then
         one line for the new README.md files with a source that does not
         decode, and one line for those with a source that does not decode
-        after its byte order mark."""
+        after its byte order mark. Then one line for the videos that take
+        only the first code of their old name."""
         return (
             [
                 f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
@@ -387,6 +388,7 @@ class Library:
             + self._rootless_notes
             + self._valueless_notes
             + self._undecoded_notes
+            + self._code_notes
         )
 
     @cached_property
@@ -1369,7 +1371,21 @@ class Library:
         """One line with the videos whose old name states 2 or more codes
         and that take only the first, because their rule holds no key
         `episode_count`, or no line without such a video."""
-        raise NotImplementedError
+        videos = [
+            path
+            for path in sorted(self._videos)
+                if self._placements[path].kind == 'episode'
+                and self._rules[path].episode_count is None
+                and len(self._placements[path].old_codes) > 1
+        ]  # fmt: skip
+        if not videos:
+            return []
+        note = (
+            f'note: {first_code_clause(videos)}; to keep each code, give the '
+            'rule of the video the key episode_count with the count of its '
+            'episodes'
+        )
+        return [note]
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
@@ -2695,6 +2711,15 @@ def _old_keys(keys: Iterable[tuple[str, str]]) -> str:
 def _first_names(names: list[str]) -> str:
     """Return the first 3 of `names`, escaped, and the count of the others."""
     return first_of([*map(escaped, names)], 3)
+
+
+def first_code_clause(videos: list[str]) -> str:
+    """Return the clause of a note that names the `videos` that take only
+    the first code of their old name."""
+    names = first_of([*map(escaped, videos)], KEY_COUNT)
+    if len(videos) == 1:
+        return f'1 video gets only its first code: {names}'
+    return f'{len(videos)} videos get only their first code: {names}'
 
 
 def _valueless_note(count: int) -> str:

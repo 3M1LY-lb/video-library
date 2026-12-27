@@ -28,8 +28,10 @@ from .folder_name import FolderName
 from .health import Crc32Table, DamageRecord
 from .info import (
     HELD_LINE,
+    KEY_COUNT,
     InfoText,
     episodes_stop,
+    first_of,
     held_codes,
     key_owner,
 )
@@ -38,6 +40,7 @@ from .library import (
     IMAGE_FOLLOWERS,
     Library,
     count_3d_parts,
+    first_code_clause,
     folders_of,
     is_3d_label,
     label_3d,
@@ -1300,7 +1303,7 @@ class _Tidy:
     def code_notes(self) -> list[str]:
         """The notes on the episode codes of the videos of a show, or no
         note."""
-        raise NotImplementedError
+        return []
 
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
@@ -2402,25 +2405,63 @@ class Tidy(_Tidy):
     def code_notes(self) -> list[str]:
         """The note of the videos that lose codes, and the note of those
         that keep them by their name. Raises as `records` does."""
-        raise NotImplementedError
+        notes = (self._first_code_note, self._kept_codes_note)
+        return [note for note in notes if note]
 
     @property
     def _first_code_note(self) -> str:
         """The note of the videos of `_coded_videos` that keep only their
         first code, or ''."""
-        raise NotImplementedError
+        videos = [
+            path for path, count in self._coded_videos.items() if count == 1
+        ]
+        if not videos:
+            return ''
+        return (
+            f'note: {first_code_clause(videos)}; to keep each code, remove '
+            'the # before episode_count in the rule of the video in '
+            'catalog.toml, or run tidy again with --codes all'
+        )
 
     @property
     def _kept_codes_note(self) -> str:
         """The note of the videos of `_coded_videos` that keep their codes
         by their name, or ''. It is '' for a choice other than `held`."""
-        raise NotImplementedError
+        videos = [
+            path for path, codes in self._coded_videos.items() if codes > 1
+        ]
+        if self._code_choice != 'held' or not videos:
+            return ''
+        count = len(videos)
+        keep = (
+            '1 video keeps each code of its name'
+            if count == 1
+            else f'{count} videos keep each code of their names'
+        )
+        return (
+            f'note: {keep}: {first_of([*map(escaped, videos)], KEY_COUNT)}; '
+            'to give each video its first code, run tidy again with --codes '
+            'first; for a # by hand before episode_count in the rule of the '
+            'video, also take the keep rules of the files of that video out '
+            'of catalog.toml, because plan stops at a keep rule that parts a '
+            'file from its video'
+        )
 
     @cached_property
     def _coded_videos(self) -> dict[str, int]:
         """The `episode_count` of each video that a show rule places and whose
         old name states 2 or more codes, by its path, in path order."""
-        raise NotImplementedError
+        placements = {
+            path: self._placement(path)
+            for path, step in sorted(self._steps.items())
+                if is_video(path)
+                and step.keys not in ('', _KEEP, _REMOVE)
+        }  # fmt: skip
+        return {
+            path: placement.episode_count
+            for path, placement in placements.items()
+                if len(placement.old_codes) > 1
+        }  # fmt: skip
 
     @property
     def _titles(self) -> list[tuple[str, str]]:
