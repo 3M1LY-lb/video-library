@@ -190,7 +190,7 @@ class InfoRenewal:
                 [item for _, item in sorted(items[folder], key=_target_of)],
                 show=self._info_shows[folder],
                 verified_on=self._verified_on,
-                kept_entries=self._carryover.carried_entries.get(folder, {}),
+                kept_entries=self._kept_entries(folder),
                 kept_crc32=self._carryover.kept_crc32.get(folder, {}),
                 kept_verified_on=self._carryover.dates.get(folder, {}),
                 kept_files=self._carryover.kept_files.get(folder, []),
@@ -269,11 +269,8 @@ class InfoRenewal:
         place = self._tree.place(target)
         crc32 = self._carryover.video_crc32[path]
         attributes = self._attributes[path]
-        held = self._carryover.episode_counts.get(path)
-        if held:
-            last = (placement.season, placement.episode + held - 1)
-            line = range_key(code, last, (width, width))
-            attributes = attributes | {EPISODES: line}
+        if value := self._episode_range(path, target):
+            attributes = attributes | {EPISODES: value}
         return InfoItem(
             target.rsplit('/', 1)[-1],
             code,
@@ -299,12 +296,31 @@ class InfoRenewal:
         (`Carryover.carried_entries`). The entry of a video whose new name
         states fewer episodes than the video holds gets the line
         `episodes`, unless it holds one."""
-        raise NotImplementedError
+        entries = self._carryover.carried_entries.get(folder, {})
+        for path, target in self._carryover.carried.items():
+            if self._tree.place(target).folder != folder:
+                continue
+            # An entry that stays in its folder keeps its old key.
+            stays = self._tree.place(path).folder == folder
+            key = (path if stays else target).rpartition('/')[2]
+            value = self._episode_range(path, target)
+            if value and f'\n    {EPISODES}: ' not in entries[key]:
+                entry = f'{entries[key]}\n    {EPISODES}: {value}'
+                entries = entries | {key: entry}
+        return entries
 
     def _episode_range(self, path: str, target: str) -> str:
         """Return the value of the line `episodes` of the video `path` with
         the new path `target`, or '' for a name that states each episode."""
-        raise NotImplementedError
+        held = self._carryover.episode_counts.get(path)
+        if not held:
+            return ''
+        placement = self._placements[path]
+        show = self._shows[self._rules[path].show]
+        width = show.width(target.rpartition('/')[0])
+        first = (placement.season, placement.episode)
+        last = (placement.season, placement.episode + held - 1)
+        return range_key(first, last, (width, width))
 
     @cached_property
     def _info_shows(self) -> dict[str, str]:
