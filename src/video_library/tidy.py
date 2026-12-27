@@ -75,7 +75,7 @@ from .wholefile import write_whole
 
 # The season and the episode of a video.
 type _Code = tuple[int | None, int | None]
-# The season, the episode, the count of the episodes, the words of the new
+# The season, the episode, the count of the codes, the words of the new
 # title and the 3D label of a video.
 type _LabelledCode = tuple[int | None, int | None, int, str, str]
 
@@ -150,7 +150,7 @@ _CASES = {
             'a video of 2 or more episodes. Until a rule settles the case, '
             'the plan rows hold the title of the first episode, or the title '
             'of the old name when the cache lacks that episode, and a new '
-            'name without such a title ends at the codes.'
+            'name without such a title ends at its code or codes.'
         ),
         ('the title of the first episode', 'another title'),
     ),
@@ -2061,8 +2061,8 @@ class Tidy(_Tidy):
         TOML comment for a video that does not keep its codes (`_kept_count`),
         and '' for a video of 1 episode."""
         placement = self._placement(path)
-        if kept := self._kept_count(path, placement):
-            return f'episode_count = {kept}\n'
+        if placement.episode_count > 1:
+            return f'episode_count = {placement.episode_count}\n'
         count = len(self._held_codes(path, placement))
         return f'# episode_count = {count}\n' if count > 1 else ''
 
@@ -2133,7 +2133,7 @@ class Tidy(_Tidy):
         return f'{lead}.{label}' if lead else label
 
     def _labelled_code(self, path: str) -> _LabelledCode:
-        """Return the season, the episode and the count of the episodes of
+        """Return the season, the episode and the count of the codes of
         the video `path`, then the words of its `_new_title` and its `_label`
         beside that title."""
         placement = self._placement(path)

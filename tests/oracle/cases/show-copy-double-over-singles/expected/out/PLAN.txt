@@ -18,7 +18,7 @@ was: here, this file stays
 x.s01e02.mkv
 was: here, this file stays
 
-x.s01e01e02.copy1.mkv
+x.s01e01.copy1.mkv
 was: staging/X.S01E01E02.mkv
 ruling: copies-x.s01e01
 

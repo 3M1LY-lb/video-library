@@ -194,16 +194,16 @@ class Video(NamedTuple):
     @property
     def ruled(self) -> frozenset[int]:
         """The episodes that the rule gives a moved video before its offset:
-        as many as the name states, unless the rule counts them. Another
-        video keeps those of its name, and so does a video of `drops`."""
+        1 episode, unless the rule counts them. Another video keeps those of
+        its name, and so does a video of `drops`."""
         if self.state != 'moved' or self.drops:
             return self.named
         return self._given
 
     @property
     def drops(self) -> bool:
-        """Whether the rule gives a moved video only the first episodes of
-        its name."""
+        """Whether a moved video takes only the first episodes of its
+        name."""
         return (
             self.state == 'moved'
             and self._given < self.named
@@ -214,8 +214,7 @@ class Video(NamedTuple):
     def _given(self) -> frozenset[int]:
         """The episodes by the number and the count of the rule."""
         first = self.rule or min(self.named)
-        count = self.count or max(self.form.count, 1)
-        return frozenset(range(first, first + count))
+        return frozenset(range(first, first + (self.count or 1)))
 
     @property
     def placed(self) -> frozenset[int]:

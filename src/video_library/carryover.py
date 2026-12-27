@@ -412,7 +412,7 @@ class Carryover:
     def _held_codes(self, path: str) -> list[Code]:
         """Return the episodes that a placed video holds, or none: those of
         the line `episodes` of its old entry, else those of its old name when
-        its rule gives the first of them (`_readings`)."""
+        the plan gives the first of them (`_readings`)."""
         line = self.old_entries.get(path, {}).get(EPISODES)
         if line:
             return held_codes(line)
@@ -1295,7 +1295,7 @@ class Carryover:
     def _old_key(self, path: str, info: InfoText) -> str | None:
         """Return the key of the old entry of one video in its old
         INFO.yaml (`_taken_key`), or None. A key that the folder keeps gives
-        None: its entry stands as it is."""
+        None: the kept entry holds the values."""
         key = self._taken_key(path, info.attributes)
         kept = self._kept_entries.get(self._tree.place(path).folder, {})
         return None if key in kept else key
@@ -1320,7 +1320,7 @@ class Carryover:
 
     @cached_property
     def _dropping_sharers(self) -> frozenset[str]:
-        """The old paths of the videos whose rule gives fewer episodes than
+        """The old paths of the videos whose plan gives fewer episodes than
         their old name, and that share a range key for 1 episode with another
         video (`_wide_key_videos`). The dropped episode can be that of the
         other video, so the plan sees no copy."""
@@ -1587,8 +1587,8 @@ class Carryover:
         the plan places as another kind, such as an extra, holds none, and
         neither does a kept or removed video below `extras/`. A kept or
         removed video has no new number, so its name gives both. The name also
-        gives both when the rule gives the first episodes of the name: such a
-        rule changes only the count."""
+        gives both when the plan gives the first episodes of the name: it
+        then changes only the count."""
         placement = self._placements[path]
         if placement.kind == 'episode':
             named, ruled = placement.old_codes, placement.ruled_codes

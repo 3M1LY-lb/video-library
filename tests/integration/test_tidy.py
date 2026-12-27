@@ -4913,7 +4913,7 @@ class WholeTitlePlanTests(TestCase):
                 'the title that the episodes share',
                 ('A (1)', 'A (2)'),
                 'Show.X.S01E01E02-GRP.avi',
-                ['move', 'show.x.s01e01e02.a.avi', ''],
+                ['move', 'show.x.s01e01.a.avi', ''],
             ),
             (
                 'a video that holds its name',
@@ -4925,7 +4925,7 @@ class WholeTitlePlanTests(TestCase):
                 'a ruling for 2 titles',
                 ('A', 'B'),
                 'Show.X.S01E01E02-GRP.avi',
-                ['move', 'show.x.s01e01e02.a.avi', 'two-codes.1'],
+                ['move', 'show.x.s01e01.a.avi', 'two-codes.1'],
             ),
             (
                 'no title for a placeholder',
@@ -4943,13 +4943,13 @@ class WholeTitlePlanTests(TestCase):
                 'no title for 2 placeholders',
                 ('Episode 1', 'Episode 2'),
                 'Show.X.S01E01E02-GRP.avi',
-                ['move', 'show.x.s01e01e02.avi', ''],
+                ['move', 'show.x.s01e01.avi', ''],
             ),
             (
                 'a ruling for a title after a placeholder',
                 ('Episode 1', 'B'),
                 'Show.X.S01E01E02-GRP.avi',
-                ['move', 'show.x.s01e01e02.avi', 'two-codes.1'],
+                ['move', 'show.x.s01e01.avi', 'two-codes.1'],
             ),
         ):
             with t.subTest(label):
@@ -4986,7 +4986,7 @@ class WholeTitlePlanTests(TestCase):
                 SHOW,
                 ['Show.X.S01E01E02.A.mkv'],
                 done,
-                [],
+                [('Show.X.S01E01E02.A.mkv', 'A')],
             ),
             ('1 of 2 new names', SHOW, [new, other], done, [(other, 'B')]),
             (

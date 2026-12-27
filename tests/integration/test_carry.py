@@ -567,10 +567,14 @@ class CarriedValuesTests(TestCase):
 
         with t.subTest('two copies that share a second episode take no value'):
             info = info_of(entry('s01e01-s01e02', '480p'), crc32='')
+            rule = (
+                "[[rule]]\nmatch = 'e01e02'\nshow = 'x'\nregular_seasons = 1\n"
+                'episode_count = 2\n\n'
+            )
             inputs = inputs_of(
                 t.base / 'p8',
                 info,
-                PLAIN_CATALOG,
+                rule + PLAIN_CATALOG,
                 (
                     'shows/x/INFO.yaml',
                     'shows/x/x.s01e01e02.mkv',
@@ -1137,12 +1141,14 @@ class CarriedValuesTests(TestCase):
         )
         old = 'x.s01e0{}.old.mkv'
         two, pair = 'X.S01E02-GRP.mkv', 'X.S01E02E03-GRP.mkv'
+        held = '    episodes: s01e02-s01e03\n'
         both_kept = '  x.s01e02.grp.mkv:\n' + both('s01e02')
         both_exact = (
             block('x.s01e02.grp.copy1.mkv')
-            + block('x.s01e02e03.grp.copy2.mkv', 'B')
+            + block('x.s01e02.grp.copy2.mkv', 'B')
+            + held
             + values(
-                ('x.s01e02.grp.copy1.mkv', 1), ('x.s01e02e03.grp.copy2.mkv', 2)
+                ('x.s01e02.grp.copy1.mkv', 1), ('x.s01e02.grp.copy2.mkv', 2)
             )
         )
         for label, info, kept, videos, expected, valueless, lost in (
@@ -1179,16 +1185,17 @@ class CarriedValuesTests(TestCase):
              '  x.s01e02.grp.copy1.mkv:\n  x.s01e02.old.copy2.mkv:\n', 2,
              ('s01e02',)),
             ('a key of 3 episodes', both('s01e01e02e03'), '',
-             ('X.S01E01E02E03-GRP.mkv',), both('x.s01e01e02e03.grp.mkv'), 0,
-             ()),
+             ('X.S01E01E02E03-GRP.mkv',),
+             block('x.s01e01.grp.mkv') + '    episodes: s01e01-s01e03\n'
+             + values(('x.s01e01.grp.mkv', 1)), 0, ()),
             ('a key of 3 episodes, a video of 2', both('s01e01e02e03'), '',
-             (pair,), '  x.s01e02e03.grp.mkv:\n', 1, ('s01e01e02e03',)),
+             (pair,), '  x.s01e02.grp.mkv:\n' + held, 1, ('s01e01e02e03',)),
             ('a video with a range in its name', both('s01e02'), '',
-             ('X.S01E02-E03-GRP.mkv',), '  x.s01e02e03.grp.mkv:\n', 1,
+             ('X.S01E02-E03-GRP.mkv',), '  x.s01e02.grp.mkv:\n' + held, 1,
              ('s01e02',)),
             ('a key of 1 episode of 2 videos', both('s01e02'), '',
              (pair, 'X.S01E03-GRP.mkv'),
-             '  x.s01e02e03.grp.copy1.mkv:\n  x.s01e03.grp.copy2.mkv:\n', 2,
+             f'  x.s01e02.grp.mkv:\n{held}  x.s01e03.grp.mkv:\n', 2,
              ('s01e02',)),
             ('2 removed videos of 1 episode',
              block('s01e01') + both('s01e02'), '',
@@ -1208,7 +1215,8 @@ class CarriedValuesTests(TestCase):
              block('s01e02') + values(('s01e01-s01e03', 1)), '', (two,),
              block('x.s01e02.grp.mkv'), 0, ('s01e01-s01e03',)),
             ('a kept video of 1 episode of a key', both('s01e02e03'), '',
-             (pair, 'x.s01e02.mkv'), both('x.s01e02e03.grp.copy1.mkv'), 0, ()),
+             (pair, 'x.s01e02.mkv'), block('x.s01e02.grp.copy1.mkv') + held
+             + values(('x.s01e02.grp.copy1.mkv', 1)), 0, ()),
         ):  # fmt: skip
             with t.subTest(label):
                 keep = f"kept_entries = ['{kept}']\n" if kept else ''
@@ -2661,7 +2669,7 @@ class CarriedValuesTests(TestCase):
             t.assertFalse(out.exists())
             own_path = (
                 "\n[[rule]]\nmatch = '^shows/x/x\\.s01e02e03\\.'\n"
-                "show = 'x'\nregular_seasons = 1\n"
+                "show = 'x'\nregular_seasons = 1\nepisode_count = 2\n"
             )
             inputs['catalog'].write_text(own_path + catalog)
 

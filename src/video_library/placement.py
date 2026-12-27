@@ -206,10 +206,12 @@ class Placement:
 
     @property
     def episode_count(self) -> int:
-        """The number of episodes that the file holds."""
+        """The number of episode codes that the file takes: the count of the
+        rule, else 1 for a video that the plan places as an episode, and the
+        count of the old name for each other file."""
         if self._rule and self._rule.episode_count is not None:
             return self._rule.episode_count
-        return self._name.episode_count
+        return 1 if self.kind == 'episode' else self._name.episode_count
 
     @property
     def old_codes(self) -> list[tuple[int, int]]:
@@ -240,7 +242,7 @@ class Placement:
     def ruled_codes(self) -> list[tuple[int, int]]:
         """The season and the number of each episode that the video takes
         before `episode_offset`, or none: the numbers of the rule and of its
-        pattern, else those of the old name."""
+        pattern, else the first of the old name, `episode_count` in all."""
         return _codes(self.season, self._base_episode, self.episode_count)
 
     @property

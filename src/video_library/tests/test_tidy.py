@@ -2454,25 +2454,23 @@ class TidyTests(TestCase):
                 t.assertEqual(ret, count)
 
     @patch.object(tidy.Tidy, '_held_codes', autospec=True)
-    @patch.object(tidy.Tidy, '_kept_count', autospec=True)
     @patch.object(tidy.Tidy, '_placement', autospec=True)
-    def test__count_key(
-        t, _placement: Mock, _kept_count: Mock, _held_codes: Mock
-    ) -> None:
+    def test__count_key(t, _placement: Mock, _held_codes: Mock) -> None:
+        placement = _placement.return_value = Mock(spec=['episode_count'])
         for label, kept, held, line in (
             ('a kept count', 2, 3, 'episode_count = 2\n'),
-            ('a comment', 0, 3, '# episode_count = 3\n'),
-            ('1 episode', 0, 1, ''),
+            ('a comment', 1, 3, '# episode_count = 3\n'),
+            ('1 episode', 1, 1, ''),
         ):
             with t.subTest(label):
-                _kept_count.return_value = kept
+                placement.episode_count = kept
                 _held_codes.return_value = [(1, 1)] * held
 
                 ret = t.tidy._count_key('a.mkv')
 
                 t.assertEqual(ret, line)
-        for reader in (_kept_count, _held_codes):
-            reader.assert_called_with(t.tidy, 'a.mkv', _placement.return_value)
+        _placement.assert_called_with(t.tidy, 'a.mkv')
+        _held_codes.assert_called_with(t.tidy, 'a.mkv', placement)
 
     @patch(
         f'{SRC}.Tidy._show_keys',
@@ -6707,8 +6705,8 @@ class RulingTableTests(TestCase):
             'case = <<path>: a video of 2 or more episodes. Until a rule '
             'settles the case, the plan rows hold the title of the first '
             'episode, or the title of the old name when the cache lacks that '
-            'episode, and a new name without such a title ends at the '
-            'codes.>\n'
+            'episode, and a new name without such a title ends at its '
+            'code or codes.>\n'
             'options = [<the title of the first episode>, <another title>]\n'
             'recommendation = <<option>>\n',
         )

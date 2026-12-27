@@ -11,6 +11,7 @@ label = 'long'
 [[rule]]
 match = '^staging/'
 show = 'x'
+episode_count = 2
 regular_seasons = 1
 label = 'long'
 

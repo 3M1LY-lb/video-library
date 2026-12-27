@@ -906,6 +906,7 @@ PAIR_COPIES_CATALOG = f"""
 match = '^copies/a/'
 show = 'x'
 regular_seasons = 1
+episode_count = 2
 label = 'a'
 
 [[rule]]
@@ -2148,6 +2149,8 @@ class WritePlanTests(TestCase):
             folder.mkdir()
             inputs = replacement_inputs(folder)
             old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
+            count = COUNT_CATALOG.replace('count = 1', 'count = 2')
+            inputs['catalog'].write_text(count)
             with inputs['listing'].open('a') as listing:
                 listing.write(f'f\t1\t{TWO_EPISODES}\n')
             with inputs['streams'].open('a') as streams:
@@ -2174,7 +2177,7 @@ class WritePlanTests(TestCase):
             inputs = replacement_inputs(folder)
             old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
             seasons = 'regular_seasons = 1\n'
-            catalog = inputs['catalog'].read_text()
+            catalog = COUNT_CATALOG.replace('count = 1', 'count = 2')
             inputs['catalog'].write_text(
                 catalog.replace(seasons, f'{seasons}episode_digits = 3\n')
             )
@@ -2196,12 +2199,11 @@ class WritePlanTests(TestCase):
             )
             t.assertIn('  s01e001-s01e003:', lines)
 
-        with t.subTest('a rule episode count of 1 keeps one episode code'):
+        with t.subTest('a two-episode file takes its first code'):
             folder = t.root.parent / 'count'
             folder.mkdir()
             inputs = replacement_inputs(folder)
             old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
-            inputs['catalog'].write_text(COUNT_CATALOG)
             with inputs['listing'].open('a') as listing:
                 listing.write(f'f\t1\t{TWO_EPISODES}\n')
 

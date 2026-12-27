@@ -1,6 +1,7 @@
 files:
-  x.s00e01e02e03.title.mkv:
+  x.s00e01.title.mkv:
     resolution: 1080p
     video: AVC
     audio: E-AC-3 5.1
     languages: en
+    episodes: s00e01-s00e03

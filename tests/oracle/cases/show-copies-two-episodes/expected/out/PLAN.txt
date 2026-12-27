@@ -20,7 +20,7 @@ x.s01e001.a.copy2.mkv
 was: shows/x/s01/x.s01e01.a.720p.mkv
 ruling: copies-x.s01e001
 
-x.s01e003e004.c.mkv
+x.s01e003.c.mkv
 was: shows/x/s01/x.s01e03e04.c.mkv
 
 x.s01e099.d.mkv

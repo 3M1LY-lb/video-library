@@ -1,1 +1,2 @@
-A new file of 2 episodes in a season, with its subtitle: the new name holds both codes.
+A new file of 2 episodes in a season, with its subtitle: the new
+name holds the first code, and the entry holds both episodes.
