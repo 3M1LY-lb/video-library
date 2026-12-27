@@ -1252,6 +1252,71 @@ class InfoRenewalTests(TestCase):
 
         range_key.assert_called_once_with((1, 2), (1, 4), (3, 3))
 
+    @patch(f'{SRC}.InfoRenewal._episode_range', autospec=True)
+    def test__kept_entries(t, _episode_range: Mock) -> None:
+        old, held = '  a:\n    group: OLD', '  a:\n    episodes: held'
+        t.renewal._tree = Mock(spec=['place'])
+        t.renewal._tree.place.side_effect = lambda path: Mock(
+            spec=['folder'], folder=path.rpartition('/')[0]
+        )
+        for label, path, key, entry, line, expected in (
+            ('a line under the old key', 'x/a.mkv', 'a.mkv', old, 'range',
+             f'{old}\n    episodes: range'),
+            ('a line under the new key', 'y/a.mkv', 'b.mkv', old, 'range',
+             f'{old}\n    episodes: range'),
+            ('no line for a name of each episode', 'x/a.mkv', 'a.mkv', old,
+             '', old),
+            ('the line of the entry', 'x/a.mkv', 'a.mkv', held, 'range', held),
+        ):  # fmt: skip
+            with t.subTest(label):
+                _episode_range.return_value = line
+                t.renewal._carryover = Mock(
+                    spec=['carried', 'carried_entries'],
+                    carried={path: 'x/b.mkv', 'x/c.mkv': 'z/c.mkv'},
+                    carried_entries={'x': {key: entry, 'd.mkv': 'd'}},
+                )
+
+                ret = t.renewal._kept_entries('x')
+
+                t.assertEqual(ret, {key: expected, 'd.mkv': 'd'})
+                _episode_range.assert_called_with(t.renewal, path, 'x/b.mkv')
+
+        with t.subTest('a folder without a kept entry'):
+            t.renewal._carryover = Mock(
+                spec=['carried', 'carried_entries'],
+                carried={},
+                carried_entries={},
+            )
+
+            ret = t.renewal._kept_entries('y')
+
+            t.assertEqual(ret, {})
+
+    @patch(f'{SRC}.range_key', autospec=True)
+    def test__episode_range(t, range_key: Mock) -> None:
+        show = Mock(spec=['width'])
+        show.width.return_value = 3
+        t.renewal._shows = {'x': show}
+        t.renewal._rules = {'a.mkv': Mock(spec=['show'], show='x')}
+        t.renewal._placements = {
+            'a.mkv': Mock(spec=['season', 'episode'], season=1, episode=4)
+        }
+        t.renewal._carryover = Mock(
+            spec=['episode_counts'], episode_counts={'a.mkv': 2}
+        )
+
+        with t.subTest('a name that states fewer episodes'):
+            ret = t.renewal._episode_range('a.mkv', 'shows/x/s1/b.mkv')
+
+            t.assertEqual(ret, range_key.return_value)
+            range_key.assert_called_once_with((1, 4), (1, 5), (3, 3))
+            show.width.assert_called_once_with('shows/x/s1')
+
+        with t.subTest('a name that states each episode'):
+            ret = t.renewal._episode_range('c.mkv', 'shows/x/s1/c.mkv')
+
+            t.assertEqual(ret, '')
+
     @patch.object(
         InfoRenewal,
         '_new_infos',

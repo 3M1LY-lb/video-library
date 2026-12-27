@@ -294,6 +294,18 @@ class InfoRenewal:
             crc32_failed=crc32.failed,
         )
 
+    def _kept_entries(self, folder: str) -> dict[str, str]:
+        """Return the kept entries of the new INFO.yaml of `folder`, by key
+        (`Carryover.carried_entries`). The entry of a video whose new name
+        states fewer episodes than the video holds gets the line
+        `episodes`, unless it holds one."""
+        raise NotImplementedError
+
+    def _episode_range(self, path: str, target: str) -> str:
+        """Return the value of the line `episodes` of the video `path` with
+        the new path `target`, or '' for a name that states each episode."""
+        raise NotImplementedError
+
     @cached_property
     def _info_shows(self) -> dict[str, str]:
         """The show of each new INFO.yaml, by its folder, in sorted folder

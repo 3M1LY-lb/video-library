@@ -142,6 +142,27 @@ class SecondTidyTests(TestCase):
 
             t.assertIn('renamed: 1\n', ret)
 
+    def test_kept_entry(t) -> None:
+        """The old entry has the file name of the video as its key, and a
+        rule keeps it."""
+        t.store_titles('Tale (1)', 'Tale (2)')
+        (t.folder / f'{OLD}.avi').write_text('x')
+        (t.folder / 'INFO.yaml').write_text(f'files:\n  {OLD}.avi:\n{VALUES}')
+        action = "action = 'remove'\n"
+        kept = f"{action}kept_entries = ['{OLD}.avi']\n"
+        first = t.tidied('first', '--texts', str(t.drive))
+        catalog = CATALOG.replace(action, kept)
+        (t.base / 'first/catalog.toml').write_text(catalog)
+
+        ret = t.apply('first', first)
+
+        t.assertEqual(ret, f'files:\n  {NEW}.avi:\n{VALUES}{LINE}')
+
+        with t.subTest('a second tidy'):
+            second = t.tidied('second', '--texts', str(t.drive))
+
+            t.assertIn('renamed: 0\n', second)
+
     def test_lacking_episode(t) -> None:
         t.store_titles('Tale')
         (t.folder / f'{NEW}.avi').write_text('x')
