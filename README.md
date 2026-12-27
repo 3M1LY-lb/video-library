@@ -4807,6 +4807,9 @@ video-library plan --listing=tidy-x/listing.tsv \
 each of the 3 files is a new file in the new folder `--out`: the
 command writes over no file and follows no link. A run with a question
 writes only `listing.tsv` and prints no command.
+After a new scan of the drive, run `tidy` again into a new folder and use
+the command that it prints, because the old command still reads the old
+`listing.tsv`.
 
 The planner of `plan` does not rename a file whose new name differs
 from its name only in letter case. So `tidy` keeps such a file at its
