@@ -6688,6 +6688,82 @@ collection = 'film.x.collection'
                 rows = (out / 'plan.tsv').read_text().splitlines()
                 t.assertIn(f'{action}\t{old}\t{new}\t', rows)
 
+    def test_readme_of_a_collection_film(t) -> None:
+        old = 'movies/tale/010.0.film.one.2001'
+        files = [f'{old}/film.one.2001.mkv', f'{old}/README.md']
+        film = "[[rule]]\nmatch = '^movies/'\nmovie = 'film.one.2001'\n"
+        collection = "collection = 'tale'\norder = '{}'\n"
+        for name, action, keys, new in (
+            ('keep', 'keep', collection.format('010.0'), old),
+            ('move', 'move', collection.format('020.0'),
+             'movies/tale/020.0.film.one.2001'),
+            ('rest', 'keep',
+             f"{collection.format('010.0')}rest = 'remove'\n", old),
+            ('move-out-rest', 'remove', "rest = 'remove'\n",
+             f'_removed/{old}'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                folder = t.root.parent / name
+                folder.mkdir()
+                inputs = listed_inputs(folder, {}, files, f'{film}{keys}')
+                out = folder / 'plan'
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                rows = (out / 'plan.tsv').read_text().splitlines()
+                problems = check_plan(inputs['listing'], out / 'plan.tsv')
+                t.assertIn(
+                    f'{action}\t{old}/README.md\t{new}/README.md\t', rows
+                )
+                t.assertEqual(problems.problems, [])
+
+        with t.subTest('move-out'):
+            folder = t.root.parent / 'move-out'
+            folder.mkdir()
+            inputs = listed_inputs(folder, {}, files, film)
+
+            with t.assertRaises(ValueError) as caught:
+                write_plan(
+                    **inputs, verified_on='2001-02-03', out=folder / 'plan'
+                )
+
+            t.assertEqual(
+                str(caught.exception),
+                f'unplanned files: {old}/README.md; give each an action rule '
+                'above each rule that fits it',
+            )
+
+    def test_readme_in_a_sub_folder_of_a_film(t) -> None:
+        film = 'movies/film.one.2001'
+        catalog = (
+            "[[rule]]\nmatch = '^movies/film.one.2001/{}/'\n"
+            "movie = 'film.one.2001'\nrest = 'remove'\n{}\n"
+        )
+        for name, videos, folders, rules in (
+            ('editions', ['extended/one.mkv', 'remastered/two.mkv'],
+             ['extended', 'remastered'],
+             [('extended', "label = 'extended'"),
+              ('remastered', "label = 'remastered'")]),
+            ('bonus', ['rip.x/one.mkv', 'bonus/clip.mkv'], ['bonus'],
+             [('rip.x', ''), ('bonus', 'extra = true')]),
+        ):  # fmt: skip
+            with t.subTest(name):
+                folder = t.root.parent / name
+                folder.mkdir()
+                readmes = [f'{film}/{sub}/README.md' for sub in folders]
+                files = [f'{film}/{video}' for video in videos]
+                rule_texts = [catalog.format(*rule) for rule in rules]
+                inputs = listed_inputs(
+                    folder, {}, [*files, *readmes], ''.join(rule_texts)
+                )
+                out = folder / 'plan'
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                rows = (out / 'plan.tsv').read_text().splitlines()
+                for readme in readmes:
+                    t.assertIn(f'remove\t{readme}\t_removed/{readme}\t', rows)
+
     def test_new_extras_beside_a_kept_nomedia(t) -> None:
         # The sub-tests of one catalog run the steps of one drive in turn.
         for name, catalog in (

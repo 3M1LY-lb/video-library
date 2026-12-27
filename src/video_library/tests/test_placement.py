@@ -1189,6 +1189,7 @@ class PlacementTests(TestCase):
 
     def test__folder_readme(t) -> None:
         film = {'movie': 'f', 'collection': 'c', 'order': '010.0'}
+        t.placement._listed_videos = frozenset({'movies/c/f/f'})
         for path, fields, expected in (
             ('shows/x/README.md', {'show': 'y'}, True),
             ('shows/x/s01/README.md', {'show': 'y'}, False),
@@ -1200,6 +1201,9 @@ class PlacementTests(TestCase):
             ('movies/x/extras/README.md', {'movie': 'f'}, False),
             ('movies/x/README.md', {'show': 'y'}, False),
             ('movies/x/README.md', film, True),
+            ('movies/c/f/README.md', film, True),
+            ('movies/c/f/README.md', {'movie': 'f'}, False),
+            ('movies/c/f/README.md', {'show': 'y'}, False),
         ):
             with t.subTest(path=path, fields=fields):
                 t.placement._path = path
@@ -1216,6 +1220,35 @@ class PlacementTests(TestCase):
             ret = t.placement._folder_readme
 
             t.assertEqual(ret, False)
+
+    def test__film_readme(t) -> None:
+        t.placement._listed_videos = frozenset(
+            {
+                'movies/c/f/f',
+                'movies/c/parts/cd1/f',
+                'movies/c/extras/c.a',
+                'movies/x/x',
+                'movies/x/sub/x',
+            }
+        )
+        for name, path, expected in (
+            ('a film folder', 'movies/c/f/README.md', True),
+            ('a video in a sub folder', 'movies/c/parts/README.md', True),
+            ('a folder without a video', 'movies/c/notes/README.md', False),
+            ('the collection folder', 'movies/c/README.md', False),
+            ('the extras of the collection', 'movies/c/extras/README.md',
+             False),
+            ('a folder of a single film', 'movies/x/sub/README.md', False),
+            ('a folder below the film', 'movies/c/f/more/README.md', False),
+            ('another letter case', 'movies/c/f/readme.md', False),
+            ('outside movies/', 'shows/c/f/README.md', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.placement._path = path
+
+                ret = t.placement._film_readme
+
+                t.assertIs(ret, expected)
 
     def test__collection_readme(t) -> None:
         film = {'movie': 'f', 'collection': 'c'}

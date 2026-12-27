@@ -111,6 +111,8 @@ class WaysOutTests(TestCase):
             # of the release notes names the folder by other.
             ('collection', 'movies/b', 'film.x/film.x.mkv', in_collection,
              "other = 'movies/c'\n", 'movies/c'),
+            ('collection-film', 'movies/c/film.x', 'film.x.mkv',
+             in_collection, in_collection, 'movies/c/film.y.2001'),
         ):  # fmt: skip
             readme = f'{old}/README.md'
             files = {

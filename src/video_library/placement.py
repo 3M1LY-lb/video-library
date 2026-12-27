@@ -631,6 +631,12 @@ class Placement:
         return bool(rule.show) and place.side == 'shows'
 
     @property
+    def _film_readme(self) -> bool:
+        """Whether the file is the `README.md` directly in a film folder of
+        a collection on the drive that holds a listed video."""
+        raise NotImplementedError
+
+    @property
     def _in_collection(self) -> bool:
         """Whether the folder of `movies/` with the file holds a listed
         video in a film folder, and none directly."""
