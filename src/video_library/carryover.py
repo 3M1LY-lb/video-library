@@ -411,13 +411,16 @@ class Carryover:
 
     def _held_codes(self, path: str) -> list[Code]:
         """Return the episodes that a placed video holds, or none: those of
-        the line `episodes` of its old entry, else those of its old name when
-        the plan gives the first of them (`_readings`)."""
+        the line `episodes` of its old entry, else those of its old name. A
+        rule that gives another number (`_readings`) and the key
+        `episode_count` corrects that name, so the name then gives none."""
         line = self.old_entries.get(path, {}).get(EPISODES)
         if line:
             return held_codes(line)
         named, ruled = self._readings(path)
-        return named if named == ruled else []
+        if named == ruled or self._rules[path].episode_count is None:
+            return named
+        return []
 
     def _lacks_value(self, path: str, folder: str, key: str) -> bool:
         """Return whether a value of the old key `key` of `folder` is open
