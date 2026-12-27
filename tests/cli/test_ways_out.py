@@ -1135,8 +1135,8 @@ class WaysOutTests(TestCase):
                             "' 2001 from it: write the rule of the film by hand, "
                             'with a movie name that holds the year and no 3D '
                             'part, and that Kodi reads whole, then pin that name '
-                            "with 'lookup pin --kind film --name <movie> --id "
-                            "1001'"
+                            "with 'lookup pin --kind film --id 1001 --name "
+                            "<movie>'"
                         )
                     ],
                 )

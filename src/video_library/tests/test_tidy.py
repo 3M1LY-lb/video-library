@@ -5286,8 +5286,8 @@ class FilmTidyTests(TestCase):
             "'Tale\\t3D', and it is the name of the film 'Tale' of 2001: when "
             "the folder holds 'Tale', give the name to it with 'lookup pin "
             "--kind film --name tale.2001 --replace --id 1002'; else h, pin "
-            "that name with 'lookup pin --kind film --name <movie> --id "
-            "1001', and then run the first command\tpath=movies/Tale (2001)"
+            "that name with 'lookup pin --kind film --id 1001 --name "
+            "<movie>', and then run the first command\tpath=movies/Tale (2001)"
         )
         for label, film, needs, expected in (
             ('asks for another name', other, True, question),
@@ -5331,8 +5331,8 @@ class FilmTidyTests(TestCase):
 
         t.assertEqual(
             ret,
-            "h, and pin that name with 'lookup pin --kind film --name <movie> "
-            "--id 1002'",
+            "h, and pin that name with 'lookup pin --kind film --id 1002 "
+            "--name <movie>'",
         )
 
     def test__name_pin(t) -> None:

@@ -1861,13 +1861,14 @@ class SharedNameTests(TestCase):
     ) -> str:
         """Return the question of a pin that gives the new name `name` of
         `folder`, which holds the title `ident`, to the title `old`."""
-        rule, key = 'show by hand, with another show name', 'show'
+        rule = 'show by hand, with another show name'
+        options = f'--name <show> --id {ident}'
         if kind == 'film':
             rule = (
                 'film by hand, with another movie name that holds the year '
                 'and no 3D part, and that Kodi reads whole'
             )
-            key = 'movie'
+            options = f'--id {ident} --name <movie>'
         return (
             'question: a pin gives the new name of this folder to another '
             f'title (id {old}): when the folder of that pin is gone or has '
@@ -1875,8 +1876,8 @@ class SharedNameTests(TestCase):
             "'lookup pin "
             f"--kind {kind} --name {name} --replace --id {ident}', then run "
             f'tidy again; else write the rule of the {rule}, and pin that '
-            f"name with 'lookup pin --kind {kind} --name <{key}> --id "
-            f"{ident}'; tidy asks again while the old pin stays"
+            f"name with 'lookup pin --kind {kind} {options}'; tidy asks again "
+            'while the old pin stays'
             f'\tpath={folder}'
         )
 
@@ -2068,7 +2069,7 @@ class SharedNameTests(TestCase):
             "--kind film --name tale.2001 --replace --id 1002'; else write "
             'the rule of the film by hand, with another movie name that holds '
             'the year and no 3D part, and that Kodi reads whole, pin that '
-            "name with 'lookup pin --kind film --name <movie> --id 1001', and "
+            "name with 'lookup pin --kind film --id 1001 --name <movie>', and "
             'then run the first command\tpath=movies/{}'
         )
         cut = 'Tale Extended'
@@ -3092,7 +3093,7 @@ class TidyFilmPlanTests(TestCase):
                     f'it: write the rule of the film by hand, with {label}a '
                     'movie name that holds the year and no 3D part, and that '
                     'Kodi reads whole, then pin that name with '
-                    "'lookup pin --kind film --name <movie> --id 1001'"
+                    "'lookup pin --kind film --id 1001 --name <movie>'"
                     f'\tpath=movies/{held}',
                 )
 

@@ -78,7 +78,7 @@ class MisreadQuestionTests(TestCase):
                     f'it: write the rule of the film by hand, with {words} '
                     'that holds the year and no 3D part, and that Kodi reads '
                     "whole, then pin that name with 'lookup pin --kind film "
-                    "--name <movie> --id 1001'",
+                    "--id 1001 --name <movie>'",
                 )
                 folder_name.assert_called_with('tale.3d.2001')
 
