@@ -1264,6 +1264,18 @@ class PlanCheck:
         return problems
 
     @property
+    def _image_problems(self) -> list[str]:
+        """Settled new images beside a kept image with another extension, in
+        one folder and with one stem, case ignored."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_images(self) -> dict[str, list[str]]:
+        """The kept images, by path without the extension, with case
+        folded."""
+        raise NotImplementedError
+
+    @property
     def _folder_problems(self) -> list[str]:
         """Listed folders that the plan empties without exactly one `rmdir`
         row in place, `rmdir` rows of the listed folders that the plan

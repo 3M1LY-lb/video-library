@@ -3225,6 +3225,23 @@ class PlanCommandTests(TestCase):
         ):
             t.assertIn(line, ret.stdout)
 
+    def test_check_image_beside_kept_image(t) -> None:
+        kept = 'shows/show.x/poster.png'
+        ret = check_table(
+            t,
+            f'f\t10\t{kept}\nf\t10\tnew/poster.jpg\n',
+            f'keep\t{kept}\t{kept}\t\n'
+            'move\tnew/poster.jpg\tshows/show.x/poster.jpg\t\n',
+        )
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertIn(
+            'new image beside a kept image of the same stem: '
+            'shows/show.x/poster.jpg and shows/show.x/poster.png; give 1 of '
+            "the 2 a rule with action = 'remove'\ncheck failed: 1 problem\n",
+            ret.stdout,
+        )
+
     def test_check_collection_stack(t) -> None:
         t.inputs['listing'].write_text(
             ''.join(f'{kind}\t10\t{path}\n' for kind, path in COPIES_LISTING)
@@ -7057,6 +7074,18 @@ def check_of(out: Path, plan: Path) -> subprocess.CompletedProcess[str]:
         '--plan', str(plan / 'plan.tsv'),
         '--catalog', str(out / 'catalog.toml'),
     )  # fmt: skip
+
+
+def check_table(
+    t: TestCase, listing: str, table: str
+) -> subprocess.CompletedProcess[str]:
+    """Run `check` on a hand table for the text of a listing."""
+    t.inputs['listing'].write_text(listing)
+    plan = t.root / 'plan.tsv'
+    plan.write_text(table)
+    return run(
+        'check', '--listing', str(t.inputs['listing']), '--plan', str(plan)
+    )
 
 
 class TidyCommandTests(TestCase):

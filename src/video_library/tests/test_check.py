@@ -1079,6 +1079,63 @@ class PlanCheckTests(TestCase):
             ret, {'_removed/b.nfo': ['_removed/B.nfo', '_removed/b.nfo']}
         )
 
+    def test__image_problems(t) -> None:
+        with t.subTest('refuses a new image beside a kept image'):
+            t.plan_check._kept_images = {'shows/x/poster': ['shows/x/P.png']}
+            t.plan_check._rows = [
+                Row('move', 'New/a.jpg', 'shows/x/Poster.JPG', ''),
+                Row('move', 'New/b.jpg', 'shows/x/fanart.jpg', ''),
+                Row('move', 'New/c.srt', 'shows/x/poster.srt', ''),
+            ]
+
+            ret = t.plan_check._image_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'new image beside a kept image of the same stem: '
+                        'shows/x/Poster.JPG and shows/x/P.png; give 1 of the '
+                        "2 a rule with action = 'remove'"
+                    )
+                ],
+            )
+
+        with t.subTest('leaves a kept image at the same path'):
+            t.plan_check._kept_images = {'shows/x/a': ['shows/x/A.jpg']}
+            t.plan_check._rows = [
+                Row('move', 'New/a.jpg', 'shows/x/a.jpg', '')
+            ]
+
+            ret = t.plan_check._image_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('leaves a row with an open ruling'):
+            t.plan_check._kept_images = {'shows/x/a': ['shows/x/a.png']}
+            t.plan_check._rows = [
+                Row('move', 'New/a.jpg', 'shows/x/a.jpg', 'case')
+            ]
+
+            ret = t.plan_check._image_problems
+
+            t.assertEqual(ret, [])
+
+    def test__kept_images(t) -> None:
+        t.plan_check._rows = [
+            Row('keep', 'shows/x/Poster.PNG', 'shows/x/Poster.PNG', ''),
+            Row('keep', 'shows/x/poster.jpg', 'shows/x/poster.jpg', ''),
+            Row('keep', 'shows/x/x.s01e01.mkv', 'shows/x/x.s01e01.mkv', ''),
+            Row('move', 'New/b.jpg', 'shows/x/fanart.jpg', ''),
+        ]
+
+        ret = t.plan_check._kept_images
+
+        t.assertEqual(
+            ret,
+            {'shows/x/poster': ['shows/x/Poster.PNG', 'shows/x/poster.jpg']},
+        )
+
     def test__folder_problems(t) -> None:
         t.listing.folders = ['New', 'shows']
         rows = [
