@@ -116,6 +116,7 @@ class FolderNameTests(TestCase):
             ('the whole name', 'tale.two.2001', ('tale two', '2001'), ''),
             ('a year word', 'tale.1895', ('tale 1895', ''), ''),
             ('another year', 'x.2001.1895', ('x', '2001'), "'x' 2001"),
+            ('no sample', 'x.samples.2001', ('x samples', '2001'), ''),
         ):
             with t.subTest(label):
                 clean_title.return_value = read
@@ -124,6 +125,11 @@ class FolderNameTests(TestCase):
 
                 t.assertEqual(ret, misreading)
                 clean_title.assert_any_call(f'{name}.mkv')
+
+        with t.subTest('a sample'):
+            ret = FolderName('x.sample.2001').misreading
+
+            t.assertEqual(ret, 'nothing')
 
     @patch(f'{SRC}.clean_title', autospec=True)
     def test_forms(t, clean_title: Mock) -> None:

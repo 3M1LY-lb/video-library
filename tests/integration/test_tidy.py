@@ -3097,6 +3097,33 @@ class TidyFilmPlanTests(TestCase):
                     f'\tpath=movies/{held}',
                 )
 
+        for held, stem in (
+            ('Tale Sample (2001)', RELEASE),
+            ('tale.sample.2001', 'tale.sample.2001'),
+        ):
+            with t.subTest('a title with the word sample', held=held):
+                run = film_run(
+                    t.base / held,
+                    f'movies/{held}',
+                    [f'movies/{held}/{stem}.mkv'],
+                    {},
+                    films=[
+                        film_document({'title': 'Tale Sample', 'year': 2001})
+                    ],
+                )
+
+                t.assertEqual(run.codes, [0], run.printed)
+                t.assertEqual(
+                    run.printed.splitlines()[-1],
+                    "question: the database title 'Tale Sample' gives the "
+                    'film the name tale.sample.2001, and Kodi reads nothing '
+                    'from it, because of the word sample: write the rule of '
+                    'the film by hand, with a movie name that holds the year '
+                    'and no 3D part, and that Kodi reads whole, then pin that '
+                    "name with 'lookup pin --kind film --id 1001 --name "
+                    f"<movie>'\tpath=movies/{held}",
+                )
+
     def test_misread_layout(t) -> None:
         for held, name in (
             ('tale.long.2001', 'tale.long.2001'),
@@ -3124,6 +3151,14 @@ class TidyFilmPlanTests(TestCase):
             ('Tab-3D Tale', 2001, RELEASE, 'tale.three-d.2001', ''),
             ('Tale 3D', 2001, RELEASE, 'tale.2001', ''),
             ('Tale 3D', 2001, RELEASE, '3d.tale.2001', ''),
+            ('Tale Sample', 2001, RELEASE, 'tale.probe.2001', ''),
+            (
+                'Sample Tale',
+                2001,
+                'Tale.2001.3D.HSBS-GRP',
+                'tale.probe.2001',
+                '3d.hsbs',
+            ),
             (
                 'Tale 3D',
                 2001,

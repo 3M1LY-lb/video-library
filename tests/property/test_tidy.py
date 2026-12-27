@@ -19,9 +19,8 @@ class FilmNameTests(TestCase):
     @given(film_titles(), st.sampled_from((1895, 2001, 2150)))
     def test_film_name(t, title: str, year: int) -> None:
         """`check` passes the film name that `tidy` writes, or Kodi cuts the
-        name of the title: `tidy` asks for a name by hand, and `check` refuses
-        that name. No title holds a word that `check` refuses for another
-        reason, such as `sample`."""
+        name of the title or skips it for the word `sample`: `tidy` asks for a
+        name by hand, and `check` refuses that name."""
         with work_folder() as work:
             base = work / 'run'
             run = film_run(

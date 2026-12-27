@@ -485,6 +485,7 @@ class FilmFolderTests(TestCase):
             ('a cut title', hand, cut, [hand], hand),
             ('a 3D copy of a cut title', hand, cut, ['f1.2001.3d.hsbs'], hand),
             ('a cut name', 'f1.pal.2001', cut, ['f1.pal.2001'], ''),
+            ('a sample', 'f1.sample.2001', cut, ['f1.sample.2001'], ''),
             ('a release name', 'F1.2001', cut, ['F1.2001'], ''),
             ('a 3D release name', 'F1.2001', cut, ['f1.2001.3d.hsbs'], ''),
             ('an old video', hand, cut, ['f1.2001.1080p-grp'], ''),

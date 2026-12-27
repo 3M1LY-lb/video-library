@@ -82,7 +82,7 @@ def film_titles() -> st.SearchStrategy[str]:
     each letter case and with a blank, a hyphen or a dot between them."""
     words = st.one_of(
         st.sampled_from(CUT_WORDS),
-        st.sampled_from(('Tale', 'Two', '2001', '1895', 'Three-D')),
+        st.sampled_from(('Tale', 'Two', '2001', '1895', 'Three-D', 'Sample')),
         st.text(st.sampled_from("abdx3 .-_'&[]"), min_size=1, max_size=5),
     )
     cased = st.builds(

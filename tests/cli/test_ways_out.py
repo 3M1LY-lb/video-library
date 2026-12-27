@@ -1115,7 +1115,11 @@ class WaysOutTests(TestCase):
             )
 
     def test_identify_film_misread_name(t) -> None:
-        for title, reading in (('Tab-3D Tale', 'tab'), ('Tale Opus', 'tale')):
+        for title, reading in (
+            ('Tab-3D Tale', "'tab' 2001 from it"),
+            ('Tale Opus', "'tale' 2001 from it"),
+            ('Tale Sample', 'nothing from it, because of the word sample'),
+        ):
             with t.subTest(title):
                 facts = {'title': title, 'year': 2001}
                 t.write_films(['movies/other.2001'], [film_document(facts)])
@@ -1131,8 +1135,8 @@ class WaysOutTests(TestCase):
                     [
                         (
                             f"question: the database title '{title}' gives the "
-                            f"film the name {name}.2001, and Kodi reads '{reading}"
-                            "' 2001 from it: write the rule of the film by hand, "
+                            f'film the name {name}.2001, and Kodi reads {reading}'
+                            ': write the rule of the film by hand, '
                             'with a movie name that holds the year and no 3D '
                             'part, and that Kodi reads whole, then pin that name '
                             "with 'lookup pin --kind film --id 1001 --name "

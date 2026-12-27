@@ -82,6 +82,22 @@ class MisreadQuestionTests(TestCase):
                 )
                 folder_name.assert_called_with('tale.3d.2001')
 
+        with t.subTest('a name with the word sample'):
+            entry.title = 'Tale Sample'
+            folder_name.return_value.misreading = 'nothing'
+
+            ret = film_title.misread_question(entry, 'tale.sample.2001', '')
+
+            t.assertEqual(
+                ret,
+                "question: the database title 'Tale Sample' gives the film "
+                'the name tale.sample.2001, and Kodi reads nothing from it, '
+                'because of the word sample: write the rule of the film by '
+                'hand, with a movie name that holds the year and no 3D part, '
+                'and that Kodi reads whole, then pin that name with '
+                "'lookup pin --kind film --id 1001 --name <movie>'",
+            )
+
         with t.subTest('a name that Kodi reads whole'):
             folder_name.return_value.misreading = ''
 
