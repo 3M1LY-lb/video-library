@@ -211,6 +211,14 @@ class Video(NamedTuple):
         )
 
     @property
+    def recorded(self) -> bool:
+        """Whether a line `episodes` records the episodes of the old name of a
+        moved video: its new name states fewer, and its rule does not give
+        both another number and a count."""
+        uncounted = self.state == 'moved' and not self.count
+        return self.drops or (uncounted and len(self.named) > 1)
+
+    @property
     def _given(self) -> frozenset[int]:
         """The episodes by the number and the count of the rule."""
         first = self.rule or min(self.named)
@@ -686,16 +694,16 @@ class Run(NamedTuple):
 
     @property
     def expected_lines(self) -> dict[str, str]:
-        """`lines` by the model: each video of `Video.drops` has a line, from
-        the episode of its new name, with as many episodes as its old name
-        states. An entry of `kept_entries` stands as it is, and a copy can
+        """`lines` by the model: each video of `Video.recorded` has a line,
+        from the episode of its new name, with as many episodes as its old
+        name states. An entry of `kept_entries` stands as it is, and a copy can
         stay under a kept range key without an entry."""
         expected = {}
         for video in self.folder.videos:
             name = self._new_name(video)
             bare = f'  {name}:' not in self._entries
             under_kept = bare and self.kept and self._copied(video)
-            if not video.drops or video.name in self.kept or under_kept:
+            if not video.recorded or video.name in self.kept or under_kept:
                 continue
             [digits] = re.findall(r'^show\.x\.s01e(\d+)', name)
             last = int(digits) + len(video.named) - 1

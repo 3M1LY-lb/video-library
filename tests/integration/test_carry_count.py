@@ -157,7 +157,15 @@ class EpisodeCountTests(TestCase):
              ('files:\n  show.x.s01e001.tale.avi:\n'
               '    episodes: s01e001-s01e002\n'
               '  show.x.s01e100.b.avi:\n')),
-            ('no line for another number of the rule',
+            ('another episode of the rule',
+             {TALE: 'episode = 5\n'}, '  s01:\n',
+             ('files:\n  show.x.s01e05.tale.avi:\n'
+              '    episodes: s01e05-s01e06\n')),
+            ('another season of the rule',
+             {TALE: 'season = 2\n'}, '  s01:\n',
+             ('files:\n  show.x.s02e01.tale.avi:\n'
+              '    episodes: s02e01-s02e02\n')),
+            ('no line for another episode and a count of the rule',
              {TALE: f'season = 1\nepisode = 5\n{ONE}'}, '  s01:\n',
              'files:\n  show.x.s01e05.tale.avi:\n'),
         ):  # fmt: skip

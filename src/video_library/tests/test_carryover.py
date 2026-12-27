@@ -2898,14 +2898,18 @@ class CarryoverTests(TestCase):
             'entry.mkv': {'group': 'GRP'},
         }
         named, other = [(1, 1), (1, 2)], [(1, 5)]
-        for name, path, ruled, expected in (
-            ('the line of the old entry', 'line.mkv', other,
+        for name, path, ruled, count, expected in (
+            ('the line of the old entry', 'line.mkv', other, 1,
              held_codes.return_value),
-            ('the old name beside an entry', 'entry.mkv', named, named),
-            ('the old name without an entry', 'a.mkv', named, named),
-            ('none for another number of the rule', 'a.mkv', other, []),
+            ('the old name beside an entry', 'entry.mkv', named, 1, named),
+            ('the old name without an entry', 'a.mkv', named, 1, named),
+            ('the old name for another number', 'a.mkv', other, None, named),
+            ('none for another number and a count', 'a.mkv', other, 1, []),
         ):  # fmt: skip
             with t.subTest(name):
+                t.carryover._rules = {
+                    path: Mock(spec=['episode_count'], episode_count=count)
+                }
                 _readings.return_value = named, ruled
 
                 ret = t.carryover._held_codes(path)
