@@ -1691,9 +1691,17 @@ changes no mode and no owner.
   with `new path used 2 times` and names 2 ways out for the old
   `README.md`, each above the rules that fit it: a rule with
   `action = 'remove'`, or a copy of the rule of the release notes, which
-  joins both texts in the new `README.md`. This rule does not
-  cover a `README.md` in another folder, such as a season folder of a
-  show. A film folder with videos only in its sub folders, such as
+  joins both texts in the new `README.md`. `plan` names the same 2 ways
+  out for an old `README.md` with a keep rule, and for each of 2 or more
+  old `README.md` files that take the path of the new one. When 2 or more
+  old `README.md` files take one path without release notes, such as those
+  of 2 collections that become one, the way out is a rule for each of them
+  but 1: with `action = 'remove'`, or with `action = 'keep'` when its old
+  path is not the new path. `plan` leaves out `keep` when one of the files
+  that move lies in a film folder of a collection, because `check` refuses
+  that folder without its video. A `README.md` in another folder, such as
+  a season folder of a show, does not follow that folder. A film folder
+  with videos only in its sub folders, such as
   `CD1/`, counts as a collection folder here, so its `README.md` goes to
   the folder of the collection. A rule with `readme` for that file, above
   the film rule, puts its text in the film folder.

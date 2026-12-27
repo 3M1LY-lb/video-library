@@ -387,12 +387,6 @@ class LibraryTests(TestCase):
         )
 
     def test__readme_ways(t) -> None:
-        t.library._placements = {
-            'a\t/README.md': placement('folder_readme'),
-            'b/README.md': placement('collection_readme'),
-            'c/INFO.yaml': placement('file'),
-            'x/README.md': placement('keep'),
-        }
         created = Row('create', '', 'x/README.md', '')
         show = Row('move', 'a\t/README.md', 'x/README.md', '')
         collection = Row('keep', 'b/README.md', 'x/README.md', '')

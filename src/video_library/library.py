@@ -67,13 +67,18 @@ _UNPLANNED_STOP = (
     'unplanned files: {}; give each an action rule above each rule that '
     'fits it'
 )
-# The kinds of a README.md that follows its folder.
-_README_FOLLOWERS = ('folder_readme', 'collection_readme')
-_README_WAYS = (
+# The ways out for the old README.md files at the path of a new one.
+_JOIN_WAYS = (
     "; give {} a rule with action = 'remove', or a copy of the rule of the "
-    'new file with readme = true, which joins both texts, above each rule '
+    'new file with readme = true, which joins {} texts, above each rule '
     'that fits it'
 )
+# The ways out for old README.md files that take one path without a new one.
+_APART_WAYS = (
+    "; give each of these files but 1 a rule with action = 'remove'{} above "
+    'each rule that fits it'
+)
+_KEEP_WAY = ", or with action = 'keep' when its old path is not the new path,"
 # A layout word in a form of a release name: an optional half word, such as
 # the `half` of `half.sbs`, then the layout, in words joined by dots.
 _LAYOUT_FORM = re.compile(rf'(?<![^.]){LAYOUT}')
@@ -412,17 +417,19 @@ class Library:
         return problems
 
     def _readme_ways(self, rows: list[Row]) -> str:
-        """Return the ways out for the `rows` of one new path, when they are
-        a README.md that follows its folder and the new README.md of release
-        notes. Other rows give an empty text."""
-        # The create row has no old path, so it comes last.
-        old, *others = sorted((row.old for row in rows), reverse=True)
-        if (
-            others != ['']
-            or self._placements[old].kind not in _README_FOLLOWERS
-        ):
+        """Return the ways out for the `rows` of one new path, or an empty
+        text when that path is not the path of a README.md."""
+        if not rows[0].new.endswith('/README.md'):
             return ''
-        return _README_WAYS.format(escaped(old))
+        # The create row has no old path.
+        olds = [row.old for row in rows if row.old]
+        if len(olds) == len(rows):
+            moved = [row.old for row in rows if row.old != row.new]
+            in_films = any(map(_in_collection_film, moved))
+            return _APART_WAYS.format('' if in_films else _KEEP_WAY)
+        if len(olds) == 1:
+            return _JOIN_WAYS.format(escaped(olds[0]), 'both')
+        return _JOIN_WAYS.format('each of these old files', 'all')
 
     @cached_property
     def _new_path_rows(self) -> dict[str, list[Row]]:
@@ -2558,6 +2565,12 @@ def rule_folder(rule: Rule) -> str:
     if rule.collection:
         return Film.of(rule).collection_folder
     return rule.other
+
+
+def _in_collection_film(path: str) -> bool:
+    """Return whether `path` lies in a film folder of a collection. `check`
+    refuses such a folder with a kept file and without its video."""
+    return read_path(path, (read_path(path).top,)).in_film
 
 
 def _readme_path(folder: str) -> str:
