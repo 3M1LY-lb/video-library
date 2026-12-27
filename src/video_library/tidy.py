@@ -230,7 +230,7 @@ _CASES = {
         ),
     ),
     'orphan': (
-        'a file of an episode without a video of that episode in its folder',
+        'a file without its video in its folder',
         (
             'remove it',
             'keep it in place, because its video comes to this folder',
