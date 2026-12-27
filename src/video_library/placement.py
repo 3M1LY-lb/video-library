@@ -10,7 +10,7 @@ from .catalog import LANGUAGES, REGIONS, ROLES, Rule
 from .controls import escaped
 from .episode_name import CODE, EpisodeName, episode_words
 from .kodi import STACK_EXPRESSIONS
-from .names import NAME, padded, slug
+from .names import NAME, is_dot_name, padded, slug
 from .paths import (
     SHOW_NFO,
     VIDEOS,
@@ -321,11 +321,11 @@ class Placement:
 
     @property
     def _extra_file_name(self) -> str:
-        """The new file name of a file of the kind `extra_file`. A dot file
-        keeps its name, and `.nomedia` takes lower case."""
+        """The new file name of a file of the kind `extra_file`. A name of
+        `is_dot_name` stays, and `.nomedia` takes lower case."""
         if self._file_name.lower() == '.nomedia':
             return '.nomedia'
-        if self._file_name.startswith('.'):
+        if is_dot_name(self._file_name):
             return self._file_name
         return f'{self._extra_stem}{self._extra_suffix}'
 

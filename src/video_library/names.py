@@ -14,6 +14,9 @@ NUMBER_WORD = re.compile(r'(?<![^.])[0-9]+(?![^.])')
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*')
 # The names of the library that do not fit `NAME`.
 _MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
+# A dot, then words of ASCII letters, digits and `_`, with 1 space or 1
+# hyphen between 2 words.
+_DOT_NAME = re.compile(r'\.[A-Za-z0-9_]+(?:[ -][A-Za-z0-9_]+)*')
 _ARTICLES = ('the', 'a', 'an')
 YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
 MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
@@ -213,8 +216,9 @@ def broken_name(path: str) -> str | None:
     str | None
         The first name that does not fit `NAME`, or None. `INFO.yaml`,
         `README.md`, `.nomedia`, `.actors`, a name directly in an
-        `.actors` folder, and a dot file below the `extras/` folder of a
-        title break no rule. The name is empty for a double slash.
+        `.actors` folder, and a file of `is_dot_name` below the `extras/`
+        folder of a title break no rule. The name is empty for a double
+        slash.
     """
     parts = path.split('/')
     return next(
@@ -231,18 +235,36 @@ def broken_name(path: str) -> str | None:
 
 
 def _is_extras_dot_file(parts: list[str], index: int) -> bool:
-    """Return whether the name `parts[index]` of a library path is a dot
-    file below the `extras/` folder of a title."""
+    """Return whether `parts[index]` is the last name of a path, fits
+    `is_dot_name`, and lies below a folder `extras` inside a folder of
+    `movies/` or `shows/`."""
     return (
         index == len(parts) - 1
-        and parts[index].startswith('.')
+        and parts[0] in ('movies', 'shows')
         and 'extras' in parts[2:index]
+        and is_dot_name(parts[index])
     )
 
 
 def is_dot_name(name: str) -> bool:
-    """Return whether a dot file below `extras/` keeps the name `name`."""
-    raise NotImplementedError
+    """Return whether a dot file below `extras/` keeps the name `name`.
+
+    Parameters
+    ----------
+    name
+        1 name of a path.
+
+    Returns
+    -------
+    bool
+        Whether `name` fits `_DOT_NAME`, such as `.DS_Store`, and is not
+        `.nomedia` or `.actors`, with case ignored. A name with a second
+        dot does not fit, because it has a stem.
+    """
+    return _DOT_NAME.fullmatch(name) is not None and name.lower() not in (
+        '.nomedia',
+        '.actors',
+    )
 
 
 def holds_sample(path: str) -> bool:

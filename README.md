@@ -280,8 +280,8 @@ collection, and each folder below it, because Kodi does not scan that
 folder (see `.nomedia` in "Plan files"). So `check` passes
 `show.x.trailer.mkv` beside `show.x.trailer.2.mkv`, and `show.x.a.mkv`
 beside `show.x.a.mp4`, in `shows/show.x/extras/`. The name rules and the
-test for a part `sample` hold there too, but a dot file passes the name
-rules.
+test for a part `sample` hold there too, but the name rules pass a dot file
+whose name `plan` keeps, such as `.notes` (see "Inputs").
 
 `check` replays the name reading of Kodi on each video under `movies/`.
 A year word is a word from `1900` to `2099`, such as `2001`. Another
@@ -1437,12 +1437,17 @@ changes no mode and no owner.
     `extras/` folder. A video takes the path of a new extra. A file that is
     no video keeps its sub folder, and each name takes the library form,
     such as `extras/more/book.one.pdf` for `extras/more/Book One.pdf`. A
-    dot file that is no video and no subtitle, such as `.notes`, keeps its
-    own name, and `check` passes that name in `extras/`.
-    `plan` stops at another such file when its name keeps no ASCII letter
-    or digit, and at each one whose sub folder keeps none,
+    dot file that is no video and no subtitle, such as `.notes` or
+    `.DS_Store`, keeps its own name, and `check` passes that name in
+    `extras/`. Such a name holds 1 dot, then ASCII letters, digits, and `_`,
+    with 1 space or 1 hyphen between 2 words, and is not `.actors`. A name
+    with a second dot takes the library form, such as `my.notes.txt` for
+    `.My Notes.txt`.
+    `plan` stops at another dot name, such as `.a$`, at a name that keeps no
+    ASCII letter or digit, and at a sub folder whose name keeps none,
     such as with `new name without a stem in the rule '<match>': <old
-    path>; give it an action rule above each rule that fits it`. It also
+    path>; give it an action rule above each rule that fits it`. Apart
+    from a dot name that stays, it also
     stops at an extension outside a-z and 0-9, such as the text after the
     last dot of `Vol. 1 notes`, with `new name with an extension outside a-z
     and 0-9 in the rule '<match>': <old path>; give it an action rule above
@@ -4604,7 +4609,8 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     - 2 videos of 1 file name in 2 sub folders;
     - in a folder that gets a new name, each of 2 files that take 1 new
       name, a file whose name or sub folder keeps no ASCII letter or
-      digit, a file with an extension outside a-z and 0-9, such as
+      digit, a dot file with another sign in its name, such as `.a$`, a
+      file with an extension outside a-z and 0-9, such as
       `a.$$$`, and a file whose new path holds the word `sample`, such as
       `a.sample.mkv`, because `check` refuses that word in a new path;
     - a subtitle, an image, or an `.nfo` file of such a video.
