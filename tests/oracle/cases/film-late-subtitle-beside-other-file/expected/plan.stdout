@@ -4,3 +4,4 @@ move: 1
 keep: 2
 rmdir: 1
 rulings: 0
+note: 1 late file joins a kept video, such as late/F.2001.en.srt with the video movies/f.2001/f.2001.mkv; plan.tsv holds the full list

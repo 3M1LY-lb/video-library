@@ -3039,6 +3039,8 @@ such as <old path>: set encoding = 'cp437' or 'cp1252' in the readme rule of
 the source
 note: the source of <count> README.md files holds text after its byte order
 mark that does not decode, such as <old path>
+note: <count> late files join kept videos, such as <old path> with the video
+<path of the video>; plan.tsv holds the full list
 ```
 
 - The first note names a film folder with an order tag that the plan
@@ -3123,9 +3125,15 @@ mark that does not decode, such as <old path>
   path of the first such copy. The `README.md` holds U+FFFD there. The key
   `encoding` gives the code page (see Inputs). A copy with a byte order mark
   does not count here.
-- The last note is 1 line in all with that count for the copies with a byte
+- The fifteenth note is 1 line in all with that count for the copies with a byte
   order mark, and with the first such copy. The mark overrules the key
   `encoding`, so the key does not end this note.
+- The last note is 1 line in all with the count of the late files (see "A
+  plain copy beside a labelled copy") that join a video that the library
+  holds already and that a rule keeps, and with the first such file. A late
+  file also joins an episode that the batch does not bring, because its own
+  name or its rule gives the episode. A file that already lies in the
+  library folder of its video does not count.
 - The text of an element ends at its first child element.
 - Each comparison ignores the white space at the ends of a value.
 - A note shows at most 80 characters of a value of the file: a longer

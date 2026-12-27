@@ -6,3 +6,4 @@ create: 1
 rmdir: 2
 rulings: 1
 shows/x/s01 takes 3 digits for episode 100: 3 files renamed
+note: 1 late file joins a kept video, such as late/X.S01E99.en.srt with the video shows/x/s01/x.s01e99.d.mkv; plan.tsv holds the full list

@@ -374,7 +374,8 @@ class Library:
         one line for the new README.md files with a source that does not
         decode, and one line for those with a source that does not decode
         after its byte order mark. Then one line for the videos that take
-        only the first code of their old name."""
+        only the first code of their old name. Then one line for the late
+        files that join a kept video."""
         return (
             [
                 f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
@@ -389,6 +390,7 @@ class Library:
             + self._valueless_notes
             + self._undecoded_notes
             + self._code_notes
+            + self._late_notes
         )
 
     @cached_property
@@ -1393,14 +1395,29 @@ class Library:
     def _late_notes(self) -> list[str]:
         """One line with the count of the late files of `_late_joins` and
         with the first of them, or no line without such a file."""
-        raise NotImplementedError
+        if not self._late_joins:
+            return []
+        path, video = self._late_joins[0]
+        return [_late_note(len(self._late_joins), path, video)]
 
     @cached_property
     def _late_joins(self) -> list[tuple[str, str]]:
         """The old path of each late file that joins a kept video, and the
         path of that video, in old path order. A file of the library folder
         of its video is not late."""
-        raise NotImplementedError
+        videos = (
+            self._subtitle_videos
+            | self._nfo_videos
+            | self._thumb_videos
+            | self._picture_videos
+        )
+        return [
+            (path, video)
+            for path, video in sorted(videos.items())
+                if self._placements[video].kind == 'keep'
+                and self._tree.place(path).folder
+                != self._tree.place(video).folder
+        ]  # fmt: skip
 
     @cached_property
     def _subtitles(self) -> dict[str, tuple[str, str]]:
@@ -2699,7 +2716,13 @@ def _marked_note(count: int, path: str) -> str:
 def _late_note(count: int, path: str, video: str) -> str:
     """Return the note of the `count` late files that join a kept video,
     such as the file at `path` with its `video`."""
-    raise NotImplementedError
+    joins = 'files join kept videos'
+    if count == 1:
+        joins = 'file joins a kept video'
+    return (
+        f'note: {count} late {joins}, such as {escaped(path)} with the video '
+        f'{escaped(video)}; plan.tsv holds the full list'
+    )
 
 
 def _starts_ass_script(text: str) -> bool:

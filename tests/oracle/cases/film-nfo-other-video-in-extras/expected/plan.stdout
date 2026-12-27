@@ -6,3 +6,4 @@ create: 1
 rmdir: 2
 rulings: 0
 note: plan writes an INFO.yaml entry without a value for 1 video
+note: 1 late file joins a kept video, such as late/movie.nfo with the video movies/f1.2001/f1.2001.mkv; plan.tsv holds the full list
