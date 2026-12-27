@@ -120,6 +120,25 @@ class SlugTests(TestCase):
         ret = slug('Accénted Wörd')
         t.assertEqual(ret, 'accented.word')
 
+    def test_letters(t) -> None:
+        for small, capital, expected in (
+            ('\u00e6', '\u00c6', 'ae'),
+            ('\u0153', '\u0152', 'oe'),
+            ('\u00f8', '\u00d8', 'o'),
+            ('\u00df', '\u1e9e', 'ss'),
+            ('\u00f0', '\u00d0', 'd'),
+            ('\u00fe', '\u00de', 'th'),
+            ('\u0142', '\u0141', 'l'),
+            ('\u0111', '\u0110', 'd'),
+        ):
+            with t.subTest(small):
+                ret = slug(f'x{small}x {capital}x')
+                t.assertEqual(ret, f'x{expected}x.{expected}x')
+
+        with t.subTest('a letter of the table with an accent'):
+            ret = slug('x\u01ffx')
+            t.assertEqual(ret, 'xox')
+
 
 class SymbolNoteTests(TestCase):
     """Unit tests for video_library.names.symbol_note."""

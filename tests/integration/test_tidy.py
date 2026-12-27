@@ -4866,6 +4866,13 @@ class SymbolNotePlanTests(TestCase):
                 '',
                 [('\u00a5\u20ac$', '\u00a5, \u20ac, $', title_key)],
             ),
+            (
+                'a letter with an ASCII spelling',
+                'Show X',
+                'W\u00f8rd One',
+                'word.one',
+                [],
+            ),
         ):
             with t.subTest(label):
                 base = t.base / label.replace(' ', '-')
