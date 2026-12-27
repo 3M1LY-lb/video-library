@@ -294,9 +294,6 @@ class TidyExtrasTests(TestCase):
             'extras/Disc 1/Intro.en.srt',
             'extras/Disc 1/Intro.mkv',
             'extras/Disc 2/Intro.mkv',
-            'extras/a.sample.en.srt',
-            'extras/a.sample.mkv',
-            'extras/c.sample/d.pdf',
             'extras/other.srt',
         ]
         for title in (SHOW, FILM):
@@ -487,6 +484,40 @@ class TidyExtrasTests(TestCase):
                             for name, moved in extras.items()
                         ],
                     )
+
+    def test_word_sample_in_a_folder_that_keeps_its_name(t) -> None:
+        for title in (SHOW, FILM):
+            with t.subTest(folder=title.folder):
+                video = title.video.rpartition('/')[2]
+                info = info_of(['a.sample.mkv', video], ['a.sample.mkv'])
+                extras = [
+                    f'{title.folder}/extras/{name}'
+                    for name in (
+                        '.sample',
+                        'a.sample.en.srt',
+                        'a.sample.mkv',
+                        'c.sample/d.pdf',
+                    )
+                ]
+
+                codes, printed, rows, new = info_run(
+                    t.base / title.name,
+                    [
+                        f'{title.folder}/INFO.yaml',
+                        f'{title.folder}/{title.video}',
+                        *extras,
+                    ],
+                    info,
+                    title.document,
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(ruled(printed), [])
+                t.assertEqual(
+                    rows_below(rows, f'{title.folder}/extras'),
+                    [['keep', path, path] for path in extras],
+                )
+                t.assertEqual(values(new), values(info))
 
     def test_files_that_keep_a_ruling(t) -> None:
         for title, cases in (

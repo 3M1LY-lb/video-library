@@ -1311,6 +1311,13 @@ class _TidyTests(TestCase):
 
                 t.assertEqual(ret, key)
 
+        with t.subTest('takes the name of a sample that keeps its path'):
+            path = 'shows/x/extras/a.sample.mkv'
+            rule_folder.return_value = 'shows/x'
+            extra_path.return_value = path
+            ret = t.tidy._extra_key(path)
+            t.assertEqual(ret, 'a.sample.mkv')
+
         with t.subTest('is empty for a book without a name'):
             extra_path.side_effect = ValueError
             ret = t.tidy._extra_key('shows/Show.X/extras/$.pdf')
