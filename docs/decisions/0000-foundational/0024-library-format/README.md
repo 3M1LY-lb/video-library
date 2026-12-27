@@ -22,7 +22,7 @@ that gives each name.
 | 0053 | [Give each film folder name the year of the film](0053-film-year-always.md) |
 | 0054 | [Give a show folder a year only when the library holds 2 shows of 1 name](0054-show-year-for-namesakes.md) |
 | 0057 | [Give each name of a film and of a show 1 builder](0057-one-name-object-per-title.md) |
-| 0058 | [Break a word at a symbol, and note a title that loses one](0058-break-a-word-at-a-symbol.md) |
+| 0058 | [Break a word at a symbol, and note a title that loses one](0058-break-a-word-at-a-symbol.md), changed in part by 0084 |
 | 0059 | [Keep a held extra in `extras/` under its own name](0059-held-extras-stay.md) |
 | 0060 | [Give a video of 2 episodes the title that they share](0060-title-of-a-whole-video.md) |
 | 0061 | [Let `tidy` place each held extra by a rule, without a ruling](0061-tidy-places-held-extras.md) |
@@ -37,3 +37,4 @@ that gives each name.
 | 0078 | [Read the words that Kodi cuts before the year](0078-read-cut-words.md) |
 | 0082 | [Record the episodes that the name of a video does not state](0082-episodes-on-record.md), superseded in part by 0083 |
 | 0083 | [Give a video of several episodes its first code by default](0083-first-code-by-default.md) |
+| 0084 | [Spell 8 letters in ASCII, and note each letter that a name loses](0084-spell-letters-in-ascii.md) |

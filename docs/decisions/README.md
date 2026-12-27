@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 73
+to this table and to the README of the group. The table lists all 74
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -64,7 +64,7 @@ decisions, grouped as the folders are.
 | [0053](0000-foundational/0024-library-format/0053-film-year-always.md) | Give each film folder name the year of the film | Accepted | 2026-12-22 |
 | [0054](0000-foundational/0024-library-format/0054-show-year-for-namesakes.md) | Give a show folder a year only when the library holds 2 shows of 1 name | Accepted | 2026-12-22 |
 | [0057](0000-foundational/0024-library-format/0057-one-name-object-per-title.md) | Give each name of a film and of a show 1 builder | Proposed | 2026-12-22 |
-| [0058](0000-foundational/0024-library-format/0058-break-a-word-at-a-symbol.md) | Break a word at a symbol, and note a title that loses one | Accepted | 2026-12-22 |
+| [0058](0000-foundational/0024-library-format/0058-break-a-word-at-a-symbol.md) | Break a word at a symbol, and note a title that loses one | Accepted, changed in part by 0084 | 2026-12-22 |
 | [0059](0000-foundational/0024-library-format/0059-held-extras-stay.md) | Keep a held extra in `extras/` under its own name | Accepted | 2026-12-22 |
 | [0060](0000-foundational/0024-library-format/0060-title-of-a-whole-video.md) | Give a video of 2 episodes the title that they share | Accepted | 2026-12-22 |
 | [0061](0000-foundational/0024-library-format/0061-tidy-places-held-extras.md) | Let `tidy` place each held extra by a rule, without a ruling | Accepted | 2026-12-23 |
@@ -79,6 +79,7 @@ decisions, grouped as the folders are.
 | [0078](0000-foundational/0024-library-format/0078-read-cut-words.md) | Read the words that Kodi cuts before the year | Accepted | 2026-12-24 |
 | [0082](0000-foundational/0024-library-format/0082-episodes-on-record.md) | Record the episodes that the name of a video does not state | Accepted, superseded in part by 0083 | 2026-12-24 |
 | [0083](0000-foundational/0024-library-format/0083-first-code-by-default.md) | Give a video of several episodes its first code by default | Accepted | 2026-12-27 |
+| [0084](0000-foundational/0024-library-format/0084-spell-letters-in-ascii.md) | Spell 8 letters in ASCII, and note each letter that a name loses | Accepted | 2026-12-27 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |
