@@ -426,6 +426,21 @@ def other_device(folder: str) -> BadFile:
     )
 
 
+def missing_copy(path: str) -> ValueError:
+    """Return the error of a listed file without a text copy.
+
+    Parameters
+    ----------
+    path
+        The old path of the file.
+    """
+    return ValueError(
+        f'no file {escaped(path)}, or no text copy of it: copy the file from '
+        'the drive to that path below the folder of --texts, or scan the '
+        'drive again when it does not hold the file'
+    )
+
+
 def read_limited(
     stream: BinaryIO,
     path: str,

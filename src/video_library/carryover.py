@@ -15,7 +15,7 @@ from .catalog import RULE_ACTIONS, Rule
 from .catalog_text import entries_line, match_line, toml_value
 from .controls import escaped, quoted_if_needed
 from .episode_name import key_codes
-from .files import LimitError
+from .files import LimitError, missing_copy
 from .health import Crc32Table, DamageRecord
 from .info import (
     ATTRIBUTES,
@@ -1665,11 +1665,7 @@ def old_info(
             'the drive again'
         ) from None
     except FileNotFoundError:
-        raise ValueError(
-            f'no file {escaped(path)}, or no text copy of it: copy the file '
-            'from the drive to that path below the folder of --texts, or scan '
-            'the drive again when it does not hold the file'
-        ) from None
+        raise missing_copy(path) from None
     if not text:
         raise ValueError(
             f'empty file {escaped(path)}, or empty text copy of it: copy the '

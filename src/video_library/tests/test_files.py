@@ -17,6 +17,7 @@ from video_library.files import (
     check_below,
     check_search,
     folder_below,
+    missing_copy,
     other_device,
     read_limited,
     read_whole,
@@ -1086,6 +1087,21 @@ class OtherDeviceTests(TestCase):
             str(ret),
             'other device: a/b; put the folder on the device of the folder '
             'above it',
+        )
+
+
+class MissingCopyTests(TestCase):
+    """Unit tests for video_library.files.missing_copy."""
+
+    def test_message(t) -> None:
+        ret = missing_copy('a\t/one.txt')
+
+        t.assertIsInstance(ret, ValueError)
+        t.assertEqual(
+            str(ret),
+            'no file a\\t/one.txt, or no text copy of it: copy the file from '
+            'the drive to that path below the folder of --texts, or scan the '
+            'drive again when it does not hold the file',
         )
 
 
