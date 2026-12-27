@@ -723,6 +723,11 @@ class PlacementTests(TestCase):
             ('Film/FRENCH-sdh.srt', 'fr'),
             ('Film/English_SDH.srt', ''),
             ('Film/English-FORCED.srt', 'en'),
+            ('Film/Subs/English.sdh.srt', 'en'),
+            ('Film/subtitles/Film.2001/2_Eng.singalong.sdh.srt', 'en'),
+            ('Film/Subs/2_English-SDH.srt', ''),
+            ('Film/Subs/WEB.sdh.srt', ''),
+            ('Film/English.sdh.srt', ''),
         ):
             with t.subTest(path):
                 t.placement._path = path
@@ -809,7 +814,17 @@ class PlacementTests(TestCase):
             ('Film/Film.en.sdh.srt', ''),
             ('Film/English-singalong.srt', ''),
             ('Film/English-\u017fdh.srt', ''),
-        ):
+            ('Film/Subs/English.SDH.srt', 'sdh'),
+            ('Film/Subs/English.forced.srt', 'forced'),
+            ('Film/Subs/English.singalong.srt', 'singalong'),
+            ('Film/subtitles/Film.2001/2_Eng.singalong.sdh.srt',
+             'singalong.sdh'),
+            ('Film/Subs/English.commentary.srt', 'commentary'),
+            ('Film/Subs/2_English-SDH.srt', ''),
+            ('Film/Subs/sdh.English.srt', ''),
+            ('Film/Subs/WEB.sdh.srt', ''),
+            ('Film/English.sdh.srt', ''),
+        ):  # fmt: skip
             with t.subTest(path):
                 t.placement._path = path
                 ret = t.placement._name_role
@@ -2516,6 +2531,11 @@ class SubtitleTagsTests(TestCase):
             ('.2', {'number': '2'}),
             ('-SDH', {'role': 'sdh'}),
             ('-Forced', {'role': 'forced'}),
+            ('.SDH', {'role': 'sdh'}),
+            ('.forced', {'role': 'forced'}),
+            ('.singalong', {'role': 'singalong'}),
+            ('.singalong.sdh', {'role': 'singalong.sdh'}),
+            ('.commentary', {'role': 'commentary'}),
             ('.English-SDH',
              {'language': 'english', 'role': 'sdh'}),
             ('.en.latam-forced',
@@ -2550,8 +2570,9 @@ class SubtitleTagsTests(TestCase):
             '',
             '.it',
             '.it.2',
-            '.forced',
             '.sdh.forced',
+            '.sdh.en',
+            '.sdh.2',
             '.en.sdh.2',
             '.en-singalong',
             '.en-commentary',

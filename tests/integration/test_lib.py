@@ -6660,6 +6660,46 @@ class WritePlanTests(TestCase):
                 path = f'movies/film.2001/film.2001.{new}.srt'
                 t.assertIn(f'move\t{old}\t{path}\t{case}', rows)
 
+    def test_role_after_a_dot(t) -> None:
+        case = 'subtitle-language'
+        for name, video, old, new, ruling in (
+            ('dot', 'Tale.2001', 'Tale.2001.SDH', 'und.sdh', case),
+            ('hyphen', 'Tale.2001', 'Tale.2001-SDH', 'und.sdh', case),
+            ('forced', 'Tale.2001', 'Tale.2001.forced', 'und.forced', case),
+            ('singalong', 'Tale.2001', 'Tale.2001.singalong',
+             'und.singalong', case),
+            ('two-words', 'Tale.2001', 'Tale.2001.singalong.sdh',
+             'und.singalong.sdh', case),
+            ('commentary', 'Tale.2001', 'Tale.2001.commentary',
+             'und.commentary', case),
+            ('language-first', 'Tale.2001', 'Tale.2001.en.sdh', 'en.sdh', ''),
+            ('role-first', 'Tale.2001', 'Tale.2001.sdh.en', 'en', ''),
+            ('subs', 'Tale.2001', 'Subs/English.sdh', 'en.sdh', ''),
+            ('subs-track', 'Tale.2001', 'Subs/2_English.singalong',
+             'en.singalong', ''),
+            ('subs-hyphen', 'Tale.2001', 'Subs/English-SDH', 'en.sdh', ''),
+            ('subs-stem', 'Tale.2001', 'Subs/Tale.2001.sdh', 'und.sdh', case),
+            ('title', 'Tale.Forced.2001', 'Tale.Forced.2001', 'und', case),
+            ('title-last', 'Tale.Forced', 'Tale.Forced', 'und', case),
+            ('title-subs', 'Tale.Forced', 'Subs/Tale.Forced', 'und', case),
+            ('title-role', 'Tale.Forced', 'Tale.Forced.forced', 'und.forced',
+             case),
+        ):  # fmt: skip
+            with t.subTest(name):
+                folder = t.root.parent / name
+                folder.mkdir()
+                files = [f'New/{video}.mkv', f'New/{old}.srt']
+                film = 'tale.forced.2001' if 'Forced' in video else 'tale.2001'
+                catalog = f"[[rule]]\nmatch = '^New/'\nmovie = '{film}'\n"
+                inputs = listed_inputs(folder, {}, files, catalog)
+                out = folder / 'plan'
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                rows = (out / 'plan.tsv').read_text().splitlines()
+                path = f'movies/{film}/{film}.{new}.srt'
+                t.assertIn(f'move\t{files[1]}\t{path}\t{ruling}', rows)
+
     def test_readme_of_a_collection(t) -> None:
         one_film = """
 [[rule]]
