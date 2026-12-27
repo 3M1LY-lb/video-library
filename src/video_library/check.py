@@ -55,6 +55,7 @@ from .paths import (
     single_film_folders,
 )
 from .placement import (
+    IMAGES,
     LABEL_NUMBER_TAGS,
     SUBTITLES,
     TOOL_TAGS,
@@ -71,6 +72,9 @@ VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 # A library folder, the first episode and the count of episodes.
 type _FolderCode = tuple[str, Code, int]
 SUBTITLE_EXTENSIONS = tuple(f'.{extension}' for extension in SUBTITLES)
+_IMAGE_EXTENSIONS = tuple(f'.{extension}' for extension in IMAGES)
+# The way out of a new file beside a kept file for the same use.
+_REMOVE_ONE = "give 1 of the 2 a rule with action = 'remove'"
 
 
 class PlanCheck:
@@ -130,6 +134,7 @@ class PlanCheck:
             *self._equal_stem_problems,
             *self._stack_problems,
             *self._subtitle_problems,
+            *self._image_problems,
             *self._folder_problems,
         ]
 
@@ -1267,13 +1272,26 @@ class PlanCheck:
     def _image_problems(self) -> list[str]:
         """Settled new images beside a kept image with another extension, in
         one folder and with one stem, case ignored."""
-        raise NotImplementedError
+        return [
+            (
+                f'new image beside a kept image of the same stem: {new} and '
+                f'{kept}; {_REMOVE_ONE}'
+            )
+            for new in self._own.settled
+                if new.lower().endswith(_IMAGE_EXTENSIONS)
+            for kept in self._kept_images.get(_image_key(new), [])
+                if kept.casefold() != new.casefold()
+        ]  # fmt: skip
 
     @cached_property
     def _kept_images(self) -> dict[str, list[str]]:
         """The kept images, by path without the extension, with case
         folded."""
-        raise NotImplementedError
+        images: dict[str, list[str]] = {}
+        for path in self._own.kept:
+            if path.lower().endswith(_IMAGE_EXTENSIONS):
+                images.setdefault(_image_key(path), []).append(path)
+        return images
 
     @property
     def _folder_problems(self) -> list[str]:
@@ -1524,6 +1542,12 @@ def _row_paths(row: Row) -> tuple[str, ...]:
     if row.action == 'keep':
         return (row.old,)
     return (row.old, row.new)
+
+
+def _image_key(path: str) -> str:
+    """Return the path of an image without its extension, with case
+    folded."""
+    return path.rpartition('.')[0].casefold()
 
 
 def _episode_problems(path: str) -> list[str]:

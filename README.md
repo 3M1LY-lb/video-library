@@ -481,6 +481,14 @@ does not test two kept videos against each other, or two kept paths
 against each other for case, because a library folder can already hold
 such files.
 
+`check` refuses a new `jpg` or `png` image beside a kept image with the
+other extension, in one folder and with one stem, such as with `new image
+beside a kept image of the same stem: shows/show.x/poster.jpg and
+shows/show.x/poster.png; give 1 of the 2 a rule with action = 'remove'`.
+Both files are the same artwork, and which of the two Kodi
+shows is not verified. The test ignores case. It skips a row with an open
+ruling.
+
 `check` refuses a plan after which one folder holds episode videos with
 two digit counts in their episode numbers, such as a kept
 `some.show.s01e01.pilot.mkv` beside a new `some.show.s01e002.second.mkv`
