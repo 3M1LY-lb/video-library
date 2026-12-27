@@ -347,8 +347,9 @@ class Placement:
 
     @property
     def _extras_place(self) -> LibraryPath:
-        """The place of the file in the library, where the folder between
-        `movies/<name>/` and `extras/` is a film folder of a collection."""
+        """The place of the file in the library, where a folder of
+        `movies/<name>/` other than `extras/` is a film folder of a
+        collection."""
         return read_path(self._path, (self._library_path.top,))
 
     @property
@@ -621,10 +622,17 @@ class Placement:
     def _folder_readme(self) -> bool:
         """Whether the file is the `README.md` directly in a folder of
         `shows/` under a rule with `show`, or of `movies/` under a rule with
-        `movie`. `kind` tests `_collection_readme` first."""
+        `movie`, or in a film folder of a collection under a rule with
+        `movie` and `collection`. A sub folder of a single film can look
+        like such a film folder, and its rule has no `collection`. `kind`
+        tests `_collection_readme` first."""
         rule = self._rule
         place = self._library_path
-        if not rule or place.inner != 'README.md':
+        if not rule:
+            return False
+        if self._film_readme:
+            return bool(rule.movie and rule.collection)
+        if place.inner != 'README.md':
             return False
         if rule.movie:
             return place.side == 'movies'
@@ -634,7 +642,16 @@ class Placement:
     def _film_readme(self) -> bool:
         """Whether the file is the `README.md` directly in a film folder of
         a collection on the drive that holds a listed video."""
-        raise NotImplementedError
+        place = self._extras_place
+        return (
+            place.in_film
+            and place.inner == 'README.md'
+            and self._in_collection
+            and any(
+                video.startswith(f'{place.folder}/')
+                for video in self._listed_videos
+            )
+        )
 
     @property
     def _in_collection(self) -> bool:
