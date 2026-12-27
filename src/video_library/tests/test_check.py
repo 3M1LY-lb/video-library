@@ -1136,6 +1136,71 @@ class PlanCheckTests(TestCase):
             {'shows/x/poster': ['shows/x/Poster.PNG', 'shows/x/poster.jpg']},
         )
 
+    def test__film_nfo_problems(t) -> None:
+        t.plan_check._kept_movie_nfos = {'movies/f': 'movies/f/movie.nfo'}
+
+        with t.subTest('refuses a new .nfo file beside a kept movie.nfo'):
+            t.plan_check._rows = [
+                Row('move', 'New/a.nfo', 'movies/F/f.nfo', ''),
+                Row('move', 'New/b.nfo', 'movies/g/g.nfo', ''),
+                Row('move', 'New/a.srt', 'movies/f/f.en.srt', ''),
+            ]
+
+            ret = t.plan_check._film_nfo_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'new .nfo file beside a kept movie.nfo: '
+                        'movies/F/f.nfo and movies/f/movie.nfo; give 1 of '
+                        "the 2 a rule with action = 'remove'"
+                    )
+                ],
+            )
+
+        with t.subTest('leaves a new file at the path of the kept file'):
+            t.plan_check._rows = [
+                Row('move', 'New/a.nfo', 'movies/f/Movie.nfo', '')
+            ]
+
+            ret = t.plan_check._film_nfo_problems
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('leaves a row with an open ruling'):
+            t.plan_check._rows = [
+                Row('move', 'New/a.nfo', 'movies/f/f.nfo', 'case')
+            ]
+
+            ret = t.plan_check._film_nfo_problems
+
+            t.assertEqual(ret, [])
+
+    def test__kept_movie_nfos(t) -> None:
+        t.plan_check._all_collection_names = {'c'}
+        t.plan_check._rows = [
+            Row('keep', path, path, '')
+            for path in (
+                'movies/F/Movie.nfo',
+                'movies/f/f.nfo',
+                'movies/f/extras/movie.nfo',
+                'movies/c/010.0.g/movie.nfo',
+                'movies/c/010.0.g/extras/movie.nfo',
+                'shows/x/movie.nfo',
+            )
+        ]
+
+        ret = t.plan_check._kept_movie_nfos
+
+        t.assertEqual(
+            ret,
+            {
+                'movies/f': 'movies/F/Movie.nfo',
+                'movies/c/010.0.g': 'movies/c/010.0.g/movie.nfo',
+            },
+        )
+
     def test__folder_problems(t) -> None:
         t.listing.folders = ['New', 'shows']
         rows = [

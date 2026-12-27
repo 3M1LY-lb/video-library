@@ -3242,6 +3242,24 @@ class PlanCommandTests(TestCase):
             ret.stdout,
         )
 
+    def test_check_nfo_beside_kept_movie_nfo(t) -> None:
+        kept = 'movies/film.c.2001/movie.nfo'
+        ret = check_table(
+            t,
+            f'f\t10\t{kept}\nf\t10\tnew/film.nfo\n',
+            f'keep\t{kept}\t{kept}\t\n'
+            'move\tnew/film.nfo\tmovies/film.c.2001/film.c.2001.nfo\t\n',
+        )
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertIn(
+            'new .nfo file beside a kept movie.nfo: '
+            'movies/film.c.2001/film.c.2001.nfo and '
+            'movies/film.c.2001/movie.nfo; give 1 of the 2 a rule with '
+            "action = 'remove'\ncheck failed: 1 problem\n",
+            ret.stdout,
+        )
+
     def test_check_collection_stack(t) -> None:
         t.inputs['listing'].write_text(
             ''.join(f'{kind}\t10\t{path}\n' for kind, path in COPIES_LISTING)

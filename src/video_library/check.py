@@ -1294,6 +1294,18 @@ class PlanCheck:
         return images
 
     @property
+    def _film_nfo_problems(self) -> list[str]:
+        """Settled new `.nfo` files in the folder of a kept `movie.nfo` file
+        of a film."""
+        raise NotImplementedError
+
+    @cached_property
+    def _kept_movie_nfos(self) -> dict[str, str]:
+        """The kept `movie.nfo` file of each folder below `movies/`, apart
+        from the `extras/` folders, by folder with case folded."""
+        raise NotImplementedError
+
+    @property
     def _folder_problems(self) -> list[str]:
         """Listed folders that the plan empties without exactly one `rmdir`
         row in place, `rmdir` rows of the listed folders that the plan
