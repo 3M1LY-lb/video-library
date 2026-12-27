@@ -396,7 +396,9 @@ class PlacementTests(TestCase):
             ('Show/Show.S01E03.mkv', {}, 1),
             ('Show/Show.S01E04E05.mkv', {'episode_count': 1}, 1),
             ('Show/Show.S01E06.mkv', {'episode_count': 2}, 2),
-            ('Show/Show.S01E07E08.mkv', {'episode_offset': 4}, 2),
+            ('Show/Show.S01E07E08.mkv', {'episode_offset': 4}, 1),
+            ('Show/Show.S01E08E09.mkv', {'action': 'keep'}, 2),
+            ('Show/Show.S01E10E11.mkv', {'action': 'remove'}, 2),
         ):
             with t.subTest(path):
                 t.placement._path = path

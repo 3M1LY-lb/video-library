@@ -31,7 +31,8 @@ def titles() -> st.SearchStrategy[str]:
 
 def built_name(show: str, codes: list[tuple[int, int]], title: str) -> str:
     """Return the file name that `plan` gives a video of the episodes
-    `codes` under a rule with the keys `show` and `title`."""
+    `codes` under a rule with the keys `show` and `title`, and with the
+    count of `codes`."""
     season = codes[0][0]
     numbers = ''.join(f'e{number:02d}' for _, number in codes)
     path = f'in/x.s{season:02d}{numbers}.mkv'
@@ -40,6 +41,7 @@ def built_name(show: str, codes: list[tuple[int, int]], title: str) -> str:
         Catalog(
             f"[[rule]]\nmatch = '^in/'\nshow = '{show}'\n"
             f"regular_seasons = 1\ntitle = '{title}'\n"
+            f'episode_count = {len(codes)}\n'
         ),
         StreamTable(['path']),
         DamageRecord([]),

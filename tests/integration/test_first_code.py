@@ -14,6 +14,8 @@ FOLDER = 'shows/show.x'
 BOTH = 'show.x.s01e01e02.tale'
 FIRST = 'show.x.s01e01.tale'
 SOURCE = 'Show.X.S01E01E02.DVDRip.Xvid-GRP'
+# The ends of the names of a video and of the files that follow it.
+TAILS = ('.avi', '.en.srt', '.nfo', '-thumb.jpg')
 # The INFO.yaml of a video that holds an episode that its name does not state.
 RECORD = f'files:\n  {FIRST}.avi:\n    episodes: s01e01-s01e02\n'
 
@@ -53,7 +55,7 @@ class FirstCodeTests(TestCase):
         t.drive = t.base / f'drive{t.runs}'
         folder = t.drive / FOLDER
         folder.mkdir(parents=True)
-        for tail in ('.avi', '.en.srt', '.nfo', '-thumb.jpg'):
+        for tail in TAILS:
             text = '<episodedetails></episodedetails>\n'
             (folder / f'{stem}{tail}').write_text(text)
         if info:
@@ -64,6 +66,24 @@ class FirstCodeTests(TestCase):
             'tidy', FOLDER, '--batch', batch, '--cache', f'{t.base}/cache',
             '--texts', str(t.drive), '--out', str(t.out), *flags,
         )  # fmt: skip
+
+    def planned(t) -> set[str]:
+        """Run `plan` on the files of `tidy`, and return the name of each
+        file that it leaves in the folder, without the INFO.yaml."""
+        t.run_main(
+            'plan', '--listing', f'{t.out}/listing.tsv',
+            '--streams', f'{t.out}/no-streams.tsv',
+            '--damage', f'{t.out}/no-damage.tsv',
+            '--crc32', f'{t.out}/no-crc32.tsv', '--texts', str(t.drive),
+            '--catalog', f'{t.out}/catalog.toml',
+            '--verified-on', '2001-02-03', '--out', f'{t.out}/plan',
+        )  # fmt: skip
+        rows = (t.out / 'plan/plan.tsv').read_text().splitlines()
+        return {
+            new.rpartition('/')[2]
+            for action, _, new, *_ in (row.split('\t') for row in rows)
+                if action in ('move', 'keep')
+        }  # fmt: skip
 
     def count_line(t) -> str:
         """Return the lines after the title in the rule of the video."""
@@ -84,6 +104,42 @@ class FirstCodeTests(TestCase):
                 ret = t.count_line()
 
                 t.assertEqual(ret, line)
+
+    def test_names(t) -> None:
+        """The video and each file that follows it take 1 stem. `tidy`
+        writes a `keep` rule only for a follower that keeps its name."""
+        for name, stem, info, new, kept in (
+            ('a library name of 2 codes', BOTH, '', BOTH, 3),
+            ('a source name', SOURCE, '', FIRST, 0),
+            ('a line episodes', FIRST, RECORD, FIRST, 3),
+        ):
+            with t.subTest(name):
+                t.tidied(stem, info)
+                catalog = (t.out / 'catalog.toml').read_text()
+
+                ret = t.planned()
+
+                t.assertEqual(ret, {f'{new}{tail}' for tail in TAILS})
+                t.assertEqual(catalog.count('"keep"'), kept)
+
+    def test_names_of_an_active_line(t) -> None:
+        t.tidied(SOURCE, '')
+        path = t.out / 'catalog.toml'
+        path.write_text(path.read_text().replace('# episode_', 'episode_'))
+
+        ret = t.planned()
+
+        t.assertEqual(ret, {f'{BOTH}{tail}' for tail in TAILS})
+
+    def test_second_tidy(t) -> None:
+        t.tidied(SOURCE, '')
+        t.planned()
+        [info] = t.out.glob('plan/preview/shows/show.x/INFO.yaml')
+
+        ret = t.tidied(FIRST, info.read_text())
+
+        t.assertIn('renamed: 0\n', ret)
+        t.assertEqual(t.count_line(), '# episode_count = 2')
 
     def test_ruling_by_a_line_episodes(t) -> None:
         """The video holds 2 episodes without a shared title, as a name of 2
