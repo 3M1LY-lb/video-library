@@ -4602,6 +4602,8 @@ folder without an `INFO.yaml`, because no line has the same meaning.
   - The rule cannot place these files:
     - a subtitle without its video, and an `INFO.yaml`;
     - 2 videos of 1 file name in 2 sub folders;
+    - a file whose path in the plan holds the word `sample`, such as
+      `a.sample.mkv`, because `check` refuses that word in a new path;
     - in a folder that gets a new name, each of 2 files that take 1 new
       name, a file whose name or sub folder keeps no ASCII letter or
       digit, and a file with an extension outside a-z and 0-9, such as
@@ -4611,7 +4613,8 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     `held-extra.<n>`, which offers to keep the file or to remove it.
     So does such a file in a folder that the catalog keeps as it stands,
     where the old `INFO.yaml` gets `keep`.
-    To place the file, act before you apply the plan: give 1 of the
+    To place the file, act before you apply the plan: take the word
+    `sample` out of its path, give 1 of the
     files a name with another start or another extension, or put the video
     beside the subtitle. Then run `inspect scan` and `tidy` again.
   - In a folder that gets a new name, `keep` would leave the file in the old
@@ -4636,8 +4639,6 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     file in `extras/` without its video. In a folder that gets a new name,
     2 subtitles or 2 `.nfo` files whose names differ only in letter case
     get no question, and `plan` stops.
-  - In a folder that gets a new name, `check` can refuse the plan without
-    a ruling of `tidy`: for a name with the word `sample`.
   - When the folder differs from its new name only in letter case, or when
     the old `INFO.yaml` gets `keep`, each extra gets a `keep` rule of its
     own in place of this rule. The clutter still goes out. In the first

@@ -47,7 +47,7 @@ from .library import (
 )
 from .library_name import LibraryName
 from .listing import Listing
-from .names import NAME_LIMIT, long_names, slug, symbol_note
+from .names import NAME_LIMIT, holds_sample, long_names, slug, symbol_note
 from .paths import SHOW_NFO, SUBTITLE_FOLDERS, SubtitlePath, is_video
 from .placement import (
     ARTWORK,
@@ -238,11 +238,13 @@ _CASES = {
         (
             'a file of extras/ that the rule of the extras cannot place. '
             'The cause is 1 of these: 2 files take 1 name; its name or the '
-            'name of its sub folder holds no Latin letter and no digit; its '
+            'name of its sub folder holds no Latin letter and no digit, or '
+            'holds the word sample; its '
             'extension holds a sign outside a-z and 0-9; it is an INFO.yaml; '
             'it is a subtitle without its video; it follows a video that has '
             'a ruling. '
-            'To place the file, act before you apply the plan: give 1 of the '
+            'To place the file, act before you apply the plan: take the word '
+            'sample out of its path, give 1 of the '
             'files a name with another start or another extension, or put '
             "the video beside the subtitle. Then run 'inspect scan' and "
             "'tidy' again. "
@@ -1354,13 +1356,17 @@ class _Tidy:
         moves out gives its old path. A path in a folder with a new name has
         its letter case folded, because a dot file keeps its capital
         letters. The text is '' for a file whose new name holds no letter
-        and no digit."""
+        and no digit, or a word `sample` that the folder does not hold:
+        `check` refuses that name."""
         placement = self._extra_placement(path)
         if placement.kind == 'remove':
             return path
+        folder = rule_folder(self._extras_rule)
         try:
-            new = extra_path(rule_folder(self._extras_rule), placement)
+            new = extra_path(folder, placement)
         except ValueError:
+            return ''
+        if holds_sample(new) and not holds_sample(folder):
             return ''
         if placement.kind != 'extra':
             return new if new == path else new.casefold()
