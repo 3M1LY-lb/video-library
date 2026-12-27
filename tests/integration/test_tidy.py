@@ -4523,6 +4523,38 @@ class HeldTitlesPlanTests(TestCase):
                 )
                 t.assertNotIn('ruling', catalog)
 
+    def test_copy_rounds(t) -> None:
+        by_hand = proof_document()
+        by_hand['facts']['seasons'][1]['episodes'][0]['title'] = '5 Tales'
+        held = ('--titles', 'held')
+        pair = ['show.x.s01e01.hand.copy1.mkv', 'show.x.s01e01.hand.copy2.mkv']
+        lone = ['show.x.s01e01.tale.copy1.mkv']
+        for label, names, document, flags, expected in (
+            ('a title by hand', pair, by_hand, (), pair),
+            ('held titles', pair, proof_document(), held, pair),
+            (
+                'a title that ends in the word', lone, proof_document(), held,
+                ['show.x.s01e01.tale.mkv'],
+            ),
+        ):  # fmt: skip
+            with t.subTest(label):
+                base = t.base / label.replace(' ', '-')
+                base.mkdir()
+
+                rounds = []
+                for count in ('first', 'second', 'third'):
+                    codes, printed, rows, _ = info_run(
+                        base / count,
+                        [f'{SHOW}/{name}' for name in names],
+                        '',
+                        document,
+                        flags=flags,
+                    )
+                    names = new_names(rows)
+                    rounds.append((codes, names))
+
+                t.assertEqual(rounds, [([0, 0, 0], expected)] * 3, printed)
+
     def test_film(t) -> None:
         stop = (
             'tidy stopped: --titles is for a show, and a film has no episode '

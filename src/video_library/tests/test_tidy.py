@@ -3356,6 +3356,13 @@ class TidyTests(TestCase):
             ('is empty for a lost digit', [(1, 1)], 'a.\u0663', (1, 1), ''),
             ('is empty for another code', [(1, 2)], 'a.tale', (1, 1), ''),
             ('is empty without a code', [(1, 1)], 'a.tale', (), ''),
+            ('without a copy label', [(1, 1)], 'a.copy2', (1, 1), 'a'),
+            ('without copy 10', [(1, 1)], 'a.b.copy10', (1, 1), 'a.b'),
+            ('without Copy1', [(1, 1)], 'A - Copy1', (1, 1), 'A'),
+            ('is empty for a copy label', [(1, 1)], 'copy1', (1, 1), ''),
+            ('with a longer word', [(1, 1)], 'a1copy1', (1, 1), 'a1copy1'),
+            ('with a copy word', [(1, 1)], 'copy1.a', (1, 1), 'copy1.a'),
+            ('with copy 0', [(1, 1)], 'a.copy0', (1, 1), 'a.copy0'),
         ):
             with t.subTest(label):
                 EpisodeName.reset_mock()
