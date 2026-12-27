@@ -5,6 +5,7 @@ from video_library.names import (
     _lost_symbols,
     broken_name,
     holds_sample,
+    is_dot_name,
     joined,
     long_names,
     name_size,
@@ -224,7 +225,11 @@ class BrokenNameTests(TestCase):
             ('shows/x/INFO.yaml', None),
             ('movies/x.2001/.actors/A B.jpg', None),
             ('movies/x.2001/extras/.notes', None),
-            ('movies/c/x.2001/extras/more/.My Notes.txt', None),
+            ('movies/c/x.2001/extras/more/.My Notes', None),
+            ('shows/extras/extras/.a', None),
+            ('movies/x.2001/extras/.My Notes.txt', '.My Notes.txt'),
+            ('movies/x.2001/extras/..', '..'),
+            ('other/x/extras/.a', '.a'),
             ('movies/x.2001/extras/.more/a.pdf', '.more'),
             ('movies/x.2001/.notes', '.notes'),
             ('shows/extras/.notes', '.notes'),
@@ -236,6 +241,37 @@ class BrokenNameTests(TestCase):
             with t.subTest(path):
                 ret = broken_name(path)
                 t.assertEqual(ret, expected)
+
+
+class IsDotNameTests(TestCase):
+    """Unit tests for video_library.names.is_dot_name."""
+
+    def test_name(t) -> None:
+        for name, expected in (
+            ('.notes', True),
+            ('.DS_Store', True),
+            ('.a1', True),
+            ('.a b', True),
+            ('.a-b', True),
+            ('.', False),
+            ('..', False),
+            ('...', False),
+            ('.a.b', False),
+            ('..x.y', False),
+            ('.a  b', False),
+            ('.a ', False),
+            ('.a$', False),
+            ('.NoMedia', False),
+            ('.ACTORS', False),
+            ('.a\x1bb', False),
+            ('.a\n', False),
+            ('.\xe9', False),
+            ('.\u0661', False),
+            ('a', False),
+        ):
+            with t.subTest(name):
+                ret = is_dot_name(name)
+                t.assertIs(ret, expected)
 
 
 class HoldsSampleTests(TestCase):

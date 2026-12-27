@@ -240,6 +240,11 @@ def _is_extras_dot_file(parts: list[str], index: int) -> bool:
     )
 
 
+def is_dot_name(name: str) -> bool:
+    """Return whether a dot file below `extras/` keeps the name `name`."""
+    raise NotImplementedError
+
+
 def holds_sample(path: str) -> bool:
     """Return whether a name of `path` holds the word `sample`.
 

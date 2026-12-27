@@ -657,7 +657,8 @@ class PlacementTests(TestCase):
             ('shows/X/extras/.nomedia', '.nomedia'),
             ('shows/X/extras/.NoMedia', '.nomedia'),
             ('shows/X/extras/.DS_Store', '.DS_Store'),
-            ('shows/X/extras/More/.My Notes.txt', 'more/.My Notes.txt'),
+            ('shows/X/extras/More/.My Notes', 'more/.My Notes'),
+            ('shows/X/extras/More/.My Notes.txt', 'more/my.notes.txt'),
             ('shows/X/extras/READ ME', 'read.me'),
         ):
             with t.subTest(path):
@@ -671,6 +672,9 @@ class PlacementTests(TestCase):
         for path, fault, shown in (
             ('X/extras/\u0416.pdf', 'name without a stem', '\u0416.pdf'),
             ('X/extras/\x1b.pdf', 'name without a stem', r'\x1b.pdf'),
+            ('X/extras/.a$', 'name without a stem', '.a$'),
+            ('X/extras/.ACTORS', 'name without a stem', '.ACTORS'),
+            ('X/extras/...', 'name without a stem', '...'),
             ('X/extras/---', 'name without a stem', '---'),
             ('X/extras/___/a.pdf', 'folder without a name', '___/a.pdf'),
             ('X/extras/Vol. 1 notes', extension, 'Vol. 1 notes'),

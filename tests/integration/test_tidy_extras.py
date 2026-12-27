@@ -38,11 +38,12 @@ FILM = Title('movies/film.x.2001', 'film.x.2001.mkv', film_document())
 # The files of `extras/`, each with its name in a folder that gets a new
 # name, where `{x}` stands for the name of the new folder.
 EXTRAS = {
+    'extras/.DS_Store': 'extras/.DS_Store',
     'extras/.notes': 'extras/.notes',
     'extras/Making Of.en.srt': 'extras/{x}.making.of.en.srt',
     'extras/Making Of.mkv': 'extras/{x}.making.of.mkv',
     'extras/Photo 1.jpg': 'extras/photo.1.jpg',
-    'extras/more/.My Notes.txt': 'extras/more/.My Notes.txt',
+    'extras/more/.My Notes.txt': 'extras/more/my.notes.txt',
     'extras/more/Book One.pdf': 'extras/more/book.one.pdf',
     'extras/more/Deep 1.mkv': 'extras/{x}.deep.1.mkv',
     'extras/notes.txt': 'extras/notes.txt',
@@ -371,6 +372,7 @@ class TidyExtrasTests(TestCase):
                     'Clip.JPG',
                 ),
                 ('2 dot files of 1 name', ['.Notes', '.notes'], '.Notes'),
+                ('a sign in a dot file', ['.a$'], '.a$'),
                 ('a sub folder without a letter', ['$/a.pdf'], '$/a.pdf'),
                 ('a space in an extension', ['Vol. 1 notes'], 'Vol. 1 notes'),
                 ('a sign in an extension', ['a.$$$'], 'a.$$$'),
