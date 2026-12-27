@@ -154,14 +154,14 @@ class SymbolNoteTests(TestCase):
             _lost_symbols.assert_called_once_with('<title>')
 
         with t.subTest('names the escaped title, each symbol and the key'):
-            _lost_symbols.return_value = ['$', '\u221e']
+            _lost_symbols.return_value = ['$', '\u221e', '\u1160']
 
             ret = symbol_note('<title>\u200b', '<key>')
 
             t.assertEqual(
                 ret,
-                "note: the title '<title>\\u200b' loses $, \u221e in its "
-                'name: to set the words by hand, change the key <key>',
+                "note: the title '<title>\\u200b' loses $, \u221e, \\u1160 in "
+                'its name: to set the words by hand, change the key <key>',
             )
 
 
@@ -182,6 +182,17 @@ class LostSymbolsTests(TestCase):
             ('leaves out punctuation', "owner's word: (a)", []),
             ('leaves out a grave accent', 'owner`s', []),
             ('leaves out an acute accent', 'owner\u00b4s', []),
+            ('gives a sign * after a letter', 'The B*** Day', ['*']),
+            ('gives a sign * before a letter', '*x', ['*']),
+            ('leaves out a sign * beside no letter', '2* * (*)', []),
+            (
+                'gives each letter without an ASCII form once',
+                'x\u0436x$\u0416',
+                ['\u0436', '$'],
+            ),
+            ('leaves out a letter with a spelling', 'x\u00f8x\u00e9', []),
+            ('leaves out a modifier letter', 'owner\u02bcs', []),
+            ('gives a sign that repeats a letter', 'x\u3005', ['\u3005']),
         ):
             with t.subTest(label):
                 ret = _lost_symbols(text)

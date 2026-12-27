@@ -4873,6 +4873,20 @@ class SymbolNotePlanTests(TestCase):
                 'word.one',
                 [],
             ),
+            (
+                'signs in place of the letters of a word',
+                'Show X',
+                'The B*** Day',
+                'the.b.day',
+                [('The B*** Day', '*', title_key)],
+            ),
+            (
+                'a letter without an ASCII form',
+                'Show X',
+                'Word\u0436 One',
+                'word.one',
+                [('Word\u0436 One', '\u0436', title_key)],
+            ),
         ):
             with t.subTest(label):
                 base = t.base / label.replace(' ', '-')
