@@ -1356,8 +1356,8 @@ class _Tidy:
         moves out gives its old path. A path in a folder with a new name has
         its letter case folded, because a dot file keeps its capital
         letters. The text is '' for a file whose new name holds no letter
-        and no digit, or a word `sample` that the folder does not hold:
-        `check` refuses that name."""
+        and no digit, or whose path changes to one with a word `sample`
+        that the folder does not hold: `check` refuses that path."""
         placement = self._extra_placement(path)
         if placement.kind == 'remove':
             return path
@@ -1366,7 +1366,7 @@ class _Tidy:
             new = extra_path(folder, placement)
         except ValueError:
             return ''
-        if holds_sample(new) and not holds_sample(folder):
+        if new != path and holds_sample(new) and not holds_sample(folder):
             return ''
         if placement.kind != 'extra':
             return new if new == path else new.casefold()

@@ -4602,12 +4602,11 @@ folder without an `INFO.yaml`, because no line has the same meaning.
   - The rule cannot place these files:
     - a subtitle without its video, and an `INFO.yaml`;
     - 2 videos of 1 file name in 2 sub folders;
-    - a file whose path in the plan holds the word `sample`, such as
-      `a.sample.mkv`, because `check` refuses that word in a new path;
     - in a folder that gets a new name, each of 2 files that take 1 new
       name, a file whose name or sub folder keeps no ASCII letter or
-      digit, and a file with an extension outside a-z and 0-9, such as
-      `a.$$$`;
+      digit, a file with an extension outside a-z and 0-9, such as
+      `a.$$$`, and a file whose new path holds the word `sample`, such as
+      `a.sample.mkv`, because `check` refuses that word in a new path;
     - a subtitle, an image, or an `.nfo` file of such a video.
   - In a folder that keeps its name, such a file gets `keep` and a ruling
     `held-extra.<n>`, which offers to keep the file or to remove it.
