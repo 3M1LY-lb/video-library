@@ -12,6 +12,7 @@ from unittest import TestCase
 
 from tests.cli.test_cli import run
 from tests.integration.test_folder_name import write_library as write_titles
+from tests.integration.test_keep_split import rule
 from tests.integration.test_lib import listed_inputs
 from tests.integration.test_show_title import scratch, show, write_library
 from tests.integration.test_tidy import (
@@ -150,6 +151,104 @@ class WaysOutTests(TestCase):
                     preview = t.base / f'{name}-{way}/plan/preview'
                     t.assertEqual(
                         (preview / new / 'README.md').read_text(), text
+                    )
+
+    def test_plan_shared_readme(t) -> None:
+        film = "movie = '{}.2001'\ncollection = 'c'\n"
+        show = "show = 'x'\nregular_seasons = 1\n"
+        remove, keep = "action = 'remove'\n", "action = 'keep'\n"
+        join = 'readme = true\n'
+        in_c = f"other = 'movies/c'\n{join}"
+        notes = {'New/notes.txt': 'New text\n'}
+        in_a = {'movies/a/f1/f1.mkv': '', 'movies/a/README.md': 'Text 1\n'}
+        in_b = {'movies/b/f2/f2.mkv': '', 'movies/b/README.md': 'Text 2\n'}
+        held = {'movies/c/f1/f1.mkv': '', 'movies/c/README.md': 'Text 1\n'}
+        kept = {'shows/x/x.s01e01.mkv': '', 'shows/x/README.md': 'Text\n'}
+        copies = {
+            'movies/c/f1.2001/f1.mkv': '',
+            'movies/c/f1.2001/README.md': 'Text 1\n',
+            'movies/c/f1.hd/f1.mkv': '',
+            'movies/c/f1.hd/README.md': 'Text 2\n',
+        }
+        rule_a = rule('^movies/a/', film.format('f1'))
+        rule_b = rule('^movies/b/', film.format('f2'))
+        rule_c = rule('^movies/c/', film.format('f1'))
+        keep_x = rule('^shows/x/README.md$', keep)
+        apart = (
+            'give each of these files but 1 a rule with action = '
+            "'remove', or with action = 'keep' when its old path is not the "
+            'new path, above each rule that fits it'
+        )
+        for name, files, catalog, line, ways in (
+            ('2-old-files-and-notes', in_a | in_b | notes,
+             rule_a + rule_b + rule('^New/', in_c),
+             ('new path used 3 times: movies/c/README.md; movies/a/README.md '
+              "by rule '^movies/a/' and movies/b/README.md by rule "
+              "'^movies/b/' and the new file that plan creates; give each of "
+              "these old files a rule with action = 'remove', or a copy of "
+              'the rule of the new file with readme = true, which joins all '
+              'texts, above each rule that fits it'),
+             {'remove': rule('^movies/[ab]/README.md$', remove),
+              'join': rule('^movies/[ab]/README.md$', in_c),
+              'remove-and-join': rule('^movies/a/README.md$', remove)
+              + rule('^movies/b/README.md$', in_c)}),
+            ('kept-file-and-notes', kept | notes,
+             keep_x + rule('^shows/', show) + rule('^New/', show + join),
+             ('new path used 2 times: shows/x/README.md; shows/x/README.md '
+              "kept by rule '^shows/x/README.md$' and the new file that plan "
+              "creates; give shows/x/README.md a rule with action = 'remove', "
+              'or a copy of the rule of the new file with readme = true, '
+              'which joins both texts, above each rule that fits it'),
+             {'remove': rule('^shows/x/README.md$', remove),
+              'join': rule('^shows/x/README.md$', show + join)}),
+            ('2-collections', in_a | in_b, rule_a + rule_b,
+             ('new path used 2 times: movies/c/README.md; movies/a/README.md '
+              "by rule '^movies/a/' and movies/b/README.md by rule "
+              f"'^movies/b/'; {apart}"),
+             {'remove': rule('^movies/b/README.md$', remove),
+              'keep': rule('^movies/b/README.md$', keep)}),
+            ('a-collection-into-another', held | in_b, rule_c + rule_b,
+             ('new path used 2 times: movies/c/README.md; movies/b/README.md '
+              "by rule '^movies/b/' and movies/c/README.md kept by rule "
+              f"'^movies/c/'; {apart}"),
+             {'remove': rule('^movies/b/README.md$', remove),
+              'keep': rule('^movies/b/README.md$', keep),
+              'remove-the-file-at-the-path':
+              rule('^movies/c/README.md$', remove)}),
+            ('2-copies-of-a-collection-film', copies,
+             rule('^movies/c/f1.2001/', film.format('f1'))
+             + rule('^movies/c/f1.hd/',
+                    f"{film.format('f1')}label = 'extended'\n"),
+             ('new path used 2 times: movies/c/f1.2001/README.md; '
+              'movies/c/f1.2001/README.md kept by rule '
+              "'^movies/c/f1.2001/' and movies/c/f1.hd/README.md by rule "
+              "'^movies/c/f1.hd/'; give each of these files but 1 a rule "
+              "with action = 'remove' above each rule that fits it"),
+             {'remove': rule('^movies/c/f1.hd/README.md$', remove),
+              'remove-the-file-at-the-path':
+              rule('^movies/c/f1.2001/README.md$', remove)}),
+        ):  # fmt: skip
+            with t.subTest(name, way='none'):
+                ret = t.plan(f'{name}-none', files, catalog)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, f'plan stopped: {line}\n')
+
+            for way, first in ways.items():
+                with t.subTest(name, way=way):
+                    base = t.base / f'{name}-{way}'
+
+                    planned = t.plan(base.name, files, first + catalog)
+                    ret = run(
+                        'check', '--listing', f'{base}/listing.tsv',
+                        '--plan', f'{base}/plan/plan.tsv',
+                        '--catalog', f'{base}/catalog.toml',
+                    )  # fmt: skip
+
+                    t.assertEqual(
+                        (planned.returncode, ret.returncode),
+                        (0, 0),
+                        planned.stdout + ret.stdout,
                     )
 
     def test_identify_pin(t) -> None:

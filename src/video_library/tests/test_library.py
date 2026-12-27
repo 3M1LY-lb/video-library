@@ -391,24 +391,49 @@ class LibraryTests(TestCase):
             'a\t/README.md': placement('folder_readme'),
             'b/README.md': placement('collection_readme'),
             'c/INFO.yaml': placement('file'),
+            'x/README.md': placement('keep'),
         }
         created = Row('create', '', 'x/README.md', '')
         show = Row('move', 'a\t/README.md', 'x/README.md', '')
         collection = Row('keep', 'b/README.md', 'x/README.md', '')
-        other = Row('move', 'c/INFO.yaml', 'x/README.md', '')
+        kept = Row('keep', 'x/README.md', 'x/README.md', '')
+        other = Row('move', 'c/INFO.yaml', 'x/INFO.yaml', '')
+        info = Row('create', '', 'x/INFO.yaml', '')
+        new = 'movies/c/g/README.md'
+        held = Row('keep', new, new, '')
+        copy = Row('move', 'movies/c/f/README.md', new, '')
+        single = Row('move', 'movies/f/README.md', new, '')
         ways = (
             "; give {} a rule with action = 'remove', or a copy of the rule "
-            'of the new file with readme = true, which joins both texts, '
+            'of the new file with readme = true, which joins {} texts, '
             'above each rule that fits it'
+        )
+        apart = (
+            '; give each of these files but 1 a rule with action = '
+            "'remove', or with action = 'keep' when its old path is not the "
+            'new path, above each rule that fits it'
+        )
+        only_remove = (
+            '; give each of these files but 1 a rule with action = '
+            "'remove' above each rule that fits it"
         )
         for label, rows, expected in (
             ('a README.md of a folder', [show, created],
-             ways.format('a\\t/README.md')),
+             ways.format('a\\t/README.md', 'both')),
             ('a README.md of a collection', [collection, created],
-             ways.format('b/README.md')),
-            ('another file', [other, created], ''),
-            ('no new file', [show, collection], ''),
-            ('two old files', [show, collection, created], ''),
+             ways.format('b/README.md', 'both')),
+            ('a kept README.md', [kept, created],
+             ways.format('x/README.md', 'both')),
+            ('two old files and a new file', [show, collection, created],
+             ways.format('each of these old files', 'all')),
+            ('two old files', [show, collection], apart),
+            ('a kept file and an old file', [kept, show], apart),
+            ('a single film beside a kept file of a collection film',
+             [held, single], apart),
+            ('a film folder of a collection', [held, copy], only_remove),
+            ('a single film and a film folder of a collection',
+             [single, copy], only_remove),
+            ('another file', [other, info], ''),
         ):  # fmt: skip
             with t.subTest(label):
                 ret = t.library._readme_ways(rows)
