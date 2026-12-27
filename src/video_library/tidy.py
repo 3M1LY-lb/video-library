@@ -492,10 +492,10 @@ class _Tidy:
             return ''
         return (
             f'question: {escaped(self._held_extra)} cannot move along into '
-            'the new folder: give the file another name (a subtitle takes the '
-            'stem of a video beside it), or another sub folder when it is no '
-            "video, or move it out of extras/, then run 'inspect scan' and "
-            "'tidy' again"
+            'the new folder: give the file another name (a subtitle or an '
+            '.nfo file takes the stem of a video beside it), or another sub '
+            'folder when it is no video, or move it out of extras/, then run '
+            "'inspect scan' and 'tidy' again"
         )
 
     @property

@@ -4629,9 +4629,9 @@ folder without an `INFO.yaml`, because no line has the same meaning.
 
     ```text
     question: <path> cannot move along into the new folder: give the file
-      another name (a subtitle takes the stem of a video beside it), or another
-      sub folder when it is no video, or move it out of extras/, then run
-      'inspect scan' and 'tidy' again
+      another name (a subtitle or an .nfo file takes the stem of a video beside
+      it), or another sub folder when it is no video, or move it out of
+      extras/, then run 'inspect scan' and 'tidy' again
     ```
 
     When the old `INFO.yaml` holds an entry of the video, give its key there
