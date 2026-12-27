@@ -411,8 +411,9 @@ class TidyExtrasTests(TestCase):
                     printed,
                     f'question: {folder}/extras/{named} cannot move along into '
                     'the new folder: give the file another name (a subtitle '
-                    'takes the stem of a video beside it), or another sub '
-                    'folder when it is no video, or move it out of extras/, '
+                    'or an .nfo file takes the stem of a video beside it), or '
+                    'another sub folder when it is no video, or move it out '
+                    'of extras/, '
                     "then run 'inspect scan' and 'tidy' again\n",
                 )
                 t.assertEqual(
