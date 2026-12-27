@@ -2068,7 +2068,9 @@ changes no mode and no owner.
   such as in `English SDH.srt`. A hyphen also gives only `forced` or
   `sdh` in the tags after a video stem (see below). A dot before a role
   word in those tags gives each role, such as `singalong` for
-  `<video stem>.en.singalong.srt`.
+  `<video stem>.en.singalong.srt`. In a `Subs/` or `Subtitles/` folder, a
+  dot after a language name also gives each role, such as `sdh` for
+  `Subs/English.sdh.srt` and `Subs/2_English.sdh.srt`.
   A rule with `tagless = true` takes no language, no region and no role,
   even when the old name carries them, and it gives the name
   `<video stem>[.<n>].<ext>`.
@@ -2083,7 +2085,10 @@ changes no mode and no owner.
   `<video stem>.WEB.SDH.srt`, gives `und` and the case
   `subtitle-language`, which a rule with `language` answers with any code.
   The third form is a number alone. The fourth form is a role
-  alone after a hyphen, such as `<video stem>-SDH.srt`. A dot leads each
+  alone, such as `<video stem>.SDH.srt` or `<video stem>-SDH.srt`: the
+  name takes `und` and opens the case `subtitle-language`. A role before a
+  language, such as in `<video stem>.sdh.en.srt`, is in no form, and the
+  new name keeps only the language. A dot leads each
   tag. An underscore can also lead a language code or name, such as
   `<video stem>_ENG.srt`, and a hyphen can also lead `forced` or `sdh`, such as
   `<video stem>.English-SDH.srt`. A name with another text after a hyphen
@@ -2094,7 +2099,8 @@ changes no mode and no owner.
   of its group, and a follower keeps its number tag. The tool reads the
   region, number and role tags only after the video stem, and not from
   the end of a whole name, because a film title can end in words that
-  look like tags.
+  look like tags. So `Tale.Forced.srt` beside `Tale.Forced.mkv` gets no
+  role, and beside `Tale.mkv` it gets the role `forced`.
 - A rule language replaces the language tag and the language words of
   the old name. A language tag replaces the last word of the old name.
   A rule region replaces the region tag. A rule role, also `''`,

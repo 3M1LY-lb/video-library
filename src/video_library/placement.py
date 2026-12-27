@@ -16,6 +16,7 @@ from .paths import (
     VIDEOS,
     Layout,
     LibraryPath,
+    SubtitlePath,
     collections_of,
     read_path,
     single_film_folders,
@@ -44,7 +45,8 @@ SHOW_ARTWORK = re.compile(
 )
 # A role word can hold a dot, such as `singalong.sdh`, so the pattern
 # escapes each word.
-ROLE_TAG = rf'(?:\.(?:{"|".join(map(re.escape, ROLES))}))'
+_ROLE_WORDS = '|'.join(map(re.escape, ROLES))
+ROLE_TAG = rf'(?:\.(?:{_ROLE_WORDS}))'
 # The role words that an old subtitle name gives after a hyphen or a
 # space.
 _OLD_ROLES = frozenset(('forced', 'sdh'))
@@ -64,6 +66,12 @@ LANGUAGE_NAME = re.compile(
     rf'({"|".join(LANGUAGES)})(?:(?:-| (?=sdh))({"|".join(_OLD_ROLES)}))?',
     re.IGNORECASE | re.ASCII,
 )
+# A language name, then a role after a dot, in a subtitle folder. The
+# number of a track can lead it, such as in `2_English.sdh`.
+_FOLDER_NAME = re.compile(
+    rf'(?:\d+_)?({"|".join(LANGUAGES)})\.({_ROLE_WORDS})',
+    re.IGNORECASE | re.ASCII,
+)
 LANGUAGE_TAG = rf'(?:[._](?:{"|".join(LANGUAGES)}))'
 TRAILING_TAGS = (
     rf'(?P<region>{REGION_TAG})?(?P<number>{NUMBER_TAG})?'
@@ -73,9 +81,9 @@ TRAILING_TAGS = (
 # the order that they apply. The first form is a language word, then an
 # optional region, number and role. The second form is a short word that
 # is not a role, then the same tags with a region or a role among them.
-# The third form is a number alone, and the fourth form is a role alone
-# after a hyphen. An underscore can also lead a language word, and a
-# hyphen can also lead `forced` or `sdh`.
+# The third form is a number alone, and the fourth form is a role alone.
+# An underscore can also lead a language word, and a hyphen can also lead
+# `forced` or `sdh`.
 SUBTITLE_TAG_FORMS = (
     re.compile(
         rf'(?P<language>{LANGUAGE_TAG}){TRAILING_TAGS}',
@@ -87,9 +95,7 @@ SUBTITLE_TAG_FORMS = (
         re.IGNORECASE | re.ASCII,
     ),
     re.compile(rf'(?P<number>{NUMBER_TAG})'),
-    re.compile(
-        rf'(?P<role>-(?:{"|".join(_OLD_ROLES)}))', re.IGNORECASE | re.ASCII
-    ),
+    re.compile(rf'(?P<role>{OLD_ROLE_TAG})', re.IGNORECASE | re.ASCII),
 )
 # The tags of a subtitle name that the tool writes: a language that is not
 # a role, then a number, or an optional region and an optional role; or a
@@ -426,7 +432,7 @@ class Placement:
             return LANGUAGES[self._tags['language']]
         if 'region' in self._tags:
             return self._tags['code']
-        found = SUBTITLE_LANGUAGE.search(self._stem) or self._language_name
+        found = self._language_name or SUBTITLE_LANGUAGE.search(self._stem)
         word = found.group(1).lower() if found else ''
         if word in LANGUAGES:
             return LANGUAGES[word]
@@ -561,13 +567,17 @@ class Placement:
 
     @property
     def _language_name(self) -> re.Match[str] | None:
-        """The match of the stem as a language name alone, or None."""
-        return LANGUAGE_NAME.fullmatch(self._stem)
+        """The match of the stem as a language name alone, in a subtitle
+        folder also as `_FOLDER_NAME`, or None."""
+        name = LANGUAGE_NAME.fullmatch(self._stem)
+        if name or not SubtitlePath.of(self._path).in_subs:
+            return name
+        return _FOLDER_NAME.fullmatch(self._stem)
 
     @property
     def _name_role(self) -> str:
-        """The role word after a language name alone, in lower case, or an
-        empty text."""
+        """The role word of `_language_name`, in lower case, or an empty
+        text."""
         if not self._language_name:
             return ''
         return (self._language_name.group(2) or '').lower()
