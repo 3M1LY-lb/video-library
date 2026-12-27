@@ -1486,7 +1486,8 @@ class Tidy(_Tidy):
     save file of the library and the TMDb cache. `read_text` reads a text
     copy, by its old path, the most bytes that the read takes, and its size.
     `titles` is the choice of the episode titles, `held` or `database`, or
-    None."""
+    None. `codes` is the choice of the videos of 2 or more episodes that keep
+    their codes: `held`, `first`, or `all` (`_kept_count`)."""
 
     def __init__(
         self,
@@ -1496,10 +1497,12 @@ class Tidy(_Tidy):
         *,
         read_text: Callable[[str, int, int], str] | None = None,
         titles: str | None = None,
+        codes: str = 'held',
     ) -> None:
         super().__init__(folder, batch, cache)
         self._read_text = read_text
         self._title_choice = titles
+        self._code_choice = codes
 
     @property
     def _folders(self) -> tuple[str, str]:

@@ -2438,15 +2438,27 @@ class TidyTests(TestCase):
                 t.assertEqual(Placement.call_args_list, calls)
         rule._replace.assert_called_once_with(episode_count=2)
 
-    def test__kept_count(t) -> None:
-        for name, codes, count in (
-            ('x.s01e01e02.a.mkv', (1, 1, 2), 2),
-            ('x.s01e01e02.mkv', (1, 1, 2), 2),
-            ('x.s01e01.a.mkv', (1, 1), 0),
-            ('X.S01E01E02.A.mkv', (1, 1, 2), 0),
-            ('x.s01e01e02.a.srt', (1, 1, 2), 0),
+    @patch.object(tidy.Tidy, '_held_codes', autospec=True)
+    def test__kept_count(t, _held_codes: Mock) -> None:
+        _held_codes.side_effect = lambda _, path, placement: [
+            *placement.old_codes, *[(1, 9)] * ('line' in path),
+        ]  # fmt: skip
+        for choice, name, codes, count in (
+            ('held', 'x.s01e01e02.a.mkv', (1, 1, 2), 2),
+            ('held', 'x.s01e01e02.mkv', (1, 1, 2), 2),
+            ('held', 'x.s01e01.a.mkv', (1, 1), 0),
+            ('held', 'x.s01e01.line.mkv', (1, 1), 0),
+            ('held', 'X.S01E01E02.A.mkv', (1, 1, 2), 0),
+            ('held', 'x.s01e01e02.a.srt', (1, 1, 2), 0),
+            ('first', 'x.s01e01e02.a.mkv', (1, 1, 2), 0),
+            ('all', 'x.s01e01e02.a.mkv', (1, 1, 2), 2),
+            ('all', 'X.S01E01E02.A.mkv', (1, 1, 2), 2),
+            ('all', 'x.s01e01.line.mkv', (1, 1), 2),
+            ('all', 'x.s01e01.a.mkv', (1, 1), 0),
+            ('all', 'x.s01e01e02.a.srt', (1, 1, 2), 0),
         ):
-            with t.subTest(name):
+            with t.subTest(name, choice=choice):
+                t.tidy._code_choice = choice
                 placement = placement_of('episode', *codes)
 
                 ret = t.tidy._kept_count(f'shows/x/{name}', placement)
@@ -3512,6 +3524,8 @@ class TidyTests(TestCase):
 
     @patch(f'{SRC}.Tidy', autospec=True)
     def test__held_tidy(t, Tidy: Mock) -> None:
+        t.tidy._code_choice = 'all'
+
         ret = t.tidy._held_tidy
 
         t.assertEqual(ret, Tidy.return_value)
@@ -3521,6 +3535,7 @@ class TidyTests(TestCase):
             t.tidy._cache,
             read_text=t.tidy._read_text,
             titles='held',
+            codes='all',
         )
 
     @patch(f'{SRC}.Tidy._record_note', new_callable=PropertyMock)

@@ -122,6 +122,26 @@ class FirstCodeTests(TestCase):
                 t.assertEqual(ret, {f'{new}{tail}' for tail in TAILS})
                 t.assertEqual(catalog.count('"keep"'), kept)
 
+    def test_codes(t) -> None:
+        """The choice of `--codes` sets the line and the names, whatever the
+        old name states."""
+        for choice, stem, info, line, new in (
+            ('held', BOTH, '', 'episode_count = 2', BOTH),
+            ('first', BOTH, '', '# episode_count = 2', FIRST),
+            ('first', SOURCE, '', '# episode_count = 2', FIRST),
+            ('first', FIRST, RECORD, '# episode_count = 2', FIRST),
+            ('all', BOTH, '', 'episode_count = 2', BOTH),
+            ('all', SOURCE, '', 'episode_count = 2', BOTH),
+            ('all', FIRST, RECORD, 'episode_count = 2', BOTH),
+        ):
+            with t.subTest(choice, stem=stem):
+                t.tidied(stem, info, '--codes', choice)
+
+                ret = t.planned()
+
+                t.assertEqual(ret, {f'{new}{tail}' for tail in TAILS})
+                t.assertEqual(t.count_line(), line)
+
     def test_names_of_an_active_line(t) -> None:
         t.tidied(SOURCE, '')
         path = t.out / 'catalog.toml'

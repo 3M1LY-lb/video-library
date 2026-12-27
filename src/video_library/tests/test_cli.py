@@ -2123,7 +2123,8 @@ class MainTidyTests(TestCase):
         with t.subTest('passes the options'):
             ret = main(
                 ['tidy', 'shows/x', '--batch', 'b.json', '--cache', 'c',
-                 '--texts', 't', '--titles', 'held', '--out', 'o']
+                 '--texts', 't', '--titles', 'held', '--codes', 'all',
+                 '--out', 'o']
             )  # fmt: skip
 
             (arguments,) = _tidy.call_args.args
@@ -2133,7 +2134,8 @@ class MainTidyTests(TestCase):
                 ('shows/x', Path('c'), Path('o')),
             )
             t.assertEqual(
-                (arguments.texts, arguments.titles), (Path('t'), 'held')
+                (arguments.texts, arguments.titles, arguments.codes),
+                (Path('t'), 'held', 'all'),
             )
 
         with t.subTest('passes no texts and no choice without the options'):
@@ -2144,6 +2146,7 @@ class MainTidyTests(TestCase):
             (arguments,) = _tidy.call_args.args
             t.assertIsNone(arguments.texts)
             t.assertIsNone(arguments.titles)
+            t.assertIsNone(arguments.codes)
 
         with t.subTest('passes no cache folder without --cache'):
             _tidy.reset_mock()
@@ -2183,6 +2186,7 @@ class TidyTests(TestCase):
             cache=Path('cache'),
             texts=None,
             titles='held',
+            codes='first',
             out=Path('out'),
         )
         tidy = Tidy.return_value
@@ -2213,6 +2217,7 @@ class TidyTests(TestCase):
                 _cache.return_value,
                 read_text=None,
                 titles='held',
+                codes='first',
             )
             tidy.write.assert_called_once_with(Path('out'))
             t.assertEqual(
@@ -2345,7 +2350,7 @@ class TidyTests(TestCase):
             _cache.side_effect = None
             Tidy.reset_mock()
             arguments.folder = 'movies/x'
-            arguments.titles = None
+            arguments.titles = arguments.codes = None
             FilmTidy.return_value.question = 'question: q'
 
             ret = cli._tidy(arguments)
@@ -2368,31 +2373,49 @@ class TidyTests(TestCase):
                 'episode title: run tidy on movies/x again without --titles'
             )
 
+        with t.subTest('stops at a film with a choice of the codes'):
+            _print.reset_mock()
+            arguments.titles, arguments.codes = None, 'all'
+
+            ret = cli._tidy(arguments)
+
+            t.assertEqual(ret, 1)
+            _print.assert_called_once_with(
+                'tidy stopped: --codes is for a show, and a film has no '
+                'episode code: run tidy on movies/x again without --codes'
+            )
+
 
 class FolderTidyTests(TestCase):
     """Unit tests for video_library.cli._folder_tidy."""
 
     def test_film_folder_name(t) -> None:
-        arguments = Namespace(
-            folder='movies/x\u2800\ny', batch=sentinel.batch, texts=None,
-            titles='held',
-        )  # fmt: skip
+        for word, titles, codes in (
+            ('title', 'held', None),
+            ('code', None, 'held'),
+        ):
+            with t.subTest(word):
+                arguments = Namespace(
+                    folder='movies/x\u2800\ny', batch=sentinel.batch,
+                    texts=None, titles=titles, codes=codes,
+                )  # fmt: skip
 
-        with t.assertRaises(ValueError) as caught:
-            cli._folder_tidy(arguments, sentinel.cache)
+                with t.assertRaises(ValueError) as caught:
+                    cli._folder_tidy(arguments, sentinel.cache)
 
-        t.assertEqual(
-            str(caught.exception),
-            '--titles is for a show, and a film has no episode title: run '
-            'tidy on movies/x\\u2800\\ny again without --titles',
-        )
+                t.assertEqual(
+                    str(caught.exception),
+                    f'--{word}s is for a show, and a film has no episode '
+                    f'{word}: run tidy on movies/x\\u2800\\ny again without '
+                    f'--{word}s',
+                )
 
     @patch(f'{SRC}.TextCopies', autospec=True)
     @patch(f'{SRC}.Tidy', autospec=True)
     def test_texts(t, Tidy: Mock, TextCopies: Mock) -> None:
         arguments = Namespace(
             folder='shows/x', batch=sentinel.batch, texts=Path('t'),
-            titles=None,
+            titles=None, codes=None,
         )  # fmt: skip
 
         ret = cli._folder_tidy(arguments, sentinel.cache)
@@ -2405,4 +2428,5 @@ class FolderTidyTests(TestCase):
             sentinel.cache,
             read_text=TextCopies.return_value.read,
             titles=None,
+            codes='held',
         )
