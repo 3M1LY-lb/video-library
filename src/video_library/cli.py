@@ -135,6 +135,12 @@ TITLES_HELP = (
     'names, and database takes the titles of the cache. The plan records '
     'the choice in the INFO.yaml of the show.'
 )
+CODES_HELP = (
+    'The episode codes in the name of a video of 2 or more episodes: held '
+    'keeps the codes of a library name and gives each other video its first '
+    'code, first gives each video its first code, and all keeps each code. '
+    'Default: held.'
+)
 TIDY_NOTE = (
     f'note: {PLAN_FILES["streams"]}, {PLAN_FILES["damage"]} and '
     f'{PLAN_FILES["crc32"]} hold no row: a video without an entry in the '
@@ -332,6 +338,9 @@ def _parser() -> ArgumentParser:
     tidy.add_argument('--texts', type=Path, help=TIDY_TEXTS_HELP)
     tidy.add_argument(
         '--titles', choices=('held', 'database'), help=TITLES_HELP
+    )
+    tidy.add_argument(
+        '--codes', choices=('held', 'first', 'all'), help=CODES_HELP
     )
     tidy.add_argument('--out', type=Path, required=True, help=TIDY_OUT_HELP)
     commands.add_parser('skill', help='print the guide for an agent')
@@ -896,18 +905,27 @@ def _folder_tidy(arguments: Namespace, cache: Cache) -> Tidy | FilmTidy:
     Raises
     ------
     ValueError
-        `--titles` names the episode titles of a film folder.
+        `--titles` or `--codes` stands beside a film folder.
     """
-    folder, batch, titles = arguments.folder, arguments.batch, arguments.titles
+    folder, batch = arguments.folder, arguments.batch
+    titles, codes = arguments.titles, arguments.codes
     if folder.partition('/')[0] != 'movies':
         texts = arguments.texts
         read_text = None if texts is None else TextCopies(texts).read
-        return Tidy(folder, batch, cache, read_text=read_text, titles=titles)
-    if titles:
-        raise ValueError(
-            '--titles is for a show, and a film has no episode title: run '
-            f'tidy on {escaped(folder)} again without --titles'
+        return Tidy(
+            folder,
+            batch,
+            cache,
+            read_text=read_text,
+            titles=titles,
+            codes=codes or 'held',
         )
+    for word, choice in (('title', titles), ('code', codes)):
+        if choice:
+            raise ValueError(
+                f'--{word}s is for a show, and a film has no episode {word}: '
+                f'run tidy on {escaped(folder)} again without --{word}s'
+            )
     return FilmTidy(folder, batch, cache)
 
 

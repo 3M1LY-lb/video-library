@@ -1776,6 +1776,7 @@ class Tidy(_Tidy):
             self._cache,
             read_text=self._read_text,
             titles='held',
+            codes=self._code_choice,
         )
 
     @cached_property
@@ -1853,13 +1854,18 @@ class Tidy(_Tidy):
 
     def _kept_count(self, path: str, placement: Placement) -> int:
         """Return the count of the episode codes that the video `path` of
-        `placement` keeps by its own rule, or 0. A library name that states 2
-        or more codes keeps them, because it states a choice of the user."""
-        name = path.rpartition('/')[2]
-        if not is_video(path) or not NAME.fullmatch(name):
+        `placement` keeps by its own rule, or 0. Under the choice `held`, a
+        library name that states 2 or more codes keeps them, because it
+        states a choice of the user. The choice `first` keeps none, and `all`
+        keeps the code of each episode that a video holds."""
+        if self._code_choice == 'first' or not is_video(path):
             return 0
-        count = len(placement.old_codes)
-        return count if count > 1 else 0
+        codes = placement.old_codes
+        if self._code_choice == 'all':
+            codes = self._held_codes(path, placement)
+        elif not NAME.fullmatch(path.rpartition('/')[2]):
+            return 0
+        return len(codes) if len(codes) > 1 else 0
 
     @cached_property
     def _show_rule(self) -> Rule | None:
