@@ -489,6 +489,14 @@ Both files are the same artwork, and which of the two Kodi
 shows is not verified. The test ignores case. It skips a row with an open
 ruling.
 
+`check` refuses a new `.nfo` file beside a kept `movie.nfo` in one folder,
+such as with `new .nfo file beside a kept movie.nfo:
+movies/film.c.2001/film.c.2001.nfo and movies/film.c.2001/movie.nfo; give
+1 of the 2 a rule with action = 'remove'`. Which of the two Kodi reads is
+not verified. The test reads a kept `movie.nfo` in `movies/` and in each
+folder below it, apart from the `extras/` folders. It skips a row with an
+open ruling.
+
 `check` refuses a plan after which one folder holds episode videos with
 two digit counts in their episode numbers, such as a kept
 `some.show.s01e01.pilot.mkv` beside a new `some.show.s01e002.second.mkv`

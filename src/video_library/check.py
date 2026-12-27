@@ -135,6 +135,7 @@ class PlanCheck:
             *self._stack_problems,
             *self._subtitle_problems,
             *self._image_problems,
+            *self._film_nfo_problems,
             *self._folder_problems,
         ]
 
@@ -1297,13 +1298,30 @@ class PlanCheck:
     def _film_nfo_problems(self) -> list[str]:
         """Settled new `.nfo` files in the folder of a kept `movie.nfo` file
         of a film."""
-        raise NotImplementedError
+        return [
+            (
+                f'new .nfo file beside a kept movie.nfo: {new} and {kept}; '
+                f'{_REMOVE_ONE}'
+            )
+            for new in self._own.settled
+                if new.lower().endswith('.nfo')
+                and (folder := new.rpartition('/')[0].casefold())
+                and (kept := self._kept_movie_nfos.get(folder))
+                and new.casefold() != kept.casefold()
+        ]  # fmt: skip
 
     @cached_property
     def _kept_movie_nfos(self) -> dict[str, str]:
         """The kept `movie.nfo` file of each folder below `movies/`, apart
         from the `extras/` folders, by folder with case folded."""
-        raise NotImplementedError
+        return {
+            folder.casefold(): path
+            for path in self._own.kept
+                if path.lower().endswith('/movie.nfo')
+                and read_path(path).side == 'movies'
+                and (folder := path.rpartition('/')[0])
+                and not self._in_extras(folder)
+        }  # fmt: skip
 
     @property
     def _folder_problems(self) -> list[str]:
