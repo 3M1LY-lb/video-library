@@ -4755,6 +4755,24 @@ A held folder whose name joins such words, such as `wordword`, matches its
 title when exactly 1 title of the cache fits, and `tidy` gives it the
 library name. When 2 titles fit, `tidy` asks a question, and a pin ends it.
 
+A letter with an accent gives the letter without it. 8 letters that do not
+split into a plain letter and an accent take the spelling of this table,
+also as a capital letter:
+
+| Letter | Code point | In a name |
+| ------ | ---------- | --------- |
+| æ      | U+00E6     | `ae`      |
+| œ      | U+0153     | `oe`      |
+| ø      | U+00F8     | `o`       |
+| ß      | U+00DF     | `ss`      |
+| ð      | U+00F0     | `d`       |
+| þ      | U+00FE     | `th`      |
+| ł      | U+0142     | `l`       |
+| đ      | U+0111     | `d`       |
+
+For another spelling, set the key `title` of the rule of an episode, or the
+key `show` or `movie` of the rules of a title folder, in `catalog.toml`.
+
 The show takes the library name of the cache title, with the year of
 the show when another folder of `shows/` in the save file has that name,
 a year aside. A title that ends in a year word always takes the year of

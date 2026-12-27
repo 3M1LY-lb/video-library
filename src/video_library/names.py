@@ -18,6 +18,20 @@ _MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 # hyphen between 2 words.
 _DOT_NAME = re.compile(r'\.[A-Za-z0-9_]+(?:[ -][A-Za-z0-9_]+)*')
 _ARTICLES = ('the', 'a', 'an')
+# The ASCII spelling of each lower case letter that NFKD does not split into
+# an ASCII letter and its marks.
+_SPELLINGS = str.maketrans(
+    {
+        '\N{LATIN SMALL LETTER AE}': 'ae',
+        '\N{LATIN SMALL LIGATURE OE}': 'oe',
+        '\N{LATIN SMALL LETTER O WITH STROKE}': 'o',
+        '\N{LATIN SMALL LETTER SHARP S}': 'ss',
+        '\N{LATIN SMALL LETTER ETH}': 'd',
+        '\N{LATIN SMALL LETTER THORN}': 'th',
+        '\N{LATIN SMALL LETTER L WITH STROKE}': 'l',
+        '\N{LATIN SMALL LETTER D WITH STROKE}': 'd',
+    }
+)
 YEAR_WORD = '19[0-9][0-9]|20[0-9][0-9]'
 MOVIE_FOLDER = re.compile(rf'(.+)\.({YEAR_WORD})')
 TMDB_IDS = range(1, 1000000000)
@@ -38,7 +52,8 @@ def slug(text: str) -> str:
     -------
     str
         The words of `text`. A hyphen inside a word stays, a symbol or
-        another dash breaks a word, and other punctuation goes.
+        another dash breaks a word, and other punctuation goes. A letter
+        of `_SPELLINGS` takes its ASCII spelling.
     """
     broken = ''.join(' ' if _breaks(char) else char for char in _bare(text))
     spaced = JOINERS.sub(' ', broken)
@@ -98,14 +113,15 @@ def _is_symbol(char: str) -> bool:
 
 
 def _bare(text: str) -> str:
-    """Return `text` in lower case and decomposed, without its combining
-    marks, U+0060 and U+00B4. The last 2 stand for an apostrophe."""
+    """Return `text` in lower case and decomposed, with the letters of
+    `_SPELLINGS` spelled out, without its combining marks, U+0060 and
+    U+00B4. The last 2 stand for an apostrophe."""
     # NFKD turns U+00B4 into a space and gives U+0060 for its variants.
     plain = text.replace('\u00b4', '')
     decomposed = normalize('NFKD', plain.lower())
     return ''.join(
         char
-        for char in decomposed
+        for char in decomposed.translate(_SPELLINGS)
             if char != '`'
             and not combining(char)
     )  # fmt: skip
