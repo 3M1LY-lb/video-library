@@ -4919,6 +4919,72 @@ class SymbolNotePlanTests(TestCase):
             )
 
 
+class ActorNotePlanTests(TestCase):
+    """Integration tests for the note on the actor images of 1 name of
+    video_library.tidy, with video_library.cli.main."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_actor_notes(t) -> None:
+        image, twin = '.actors/Some_Actor.jpg', '.actors/some_actor.jpg'
+        for label, folder, other, codes in (
+            ('2 folders', OLD, f'art/{image}', [0, 0, 0]),
+            ('2 extensions', OLD, '.actors/Some_Actor.png', [0, 0, 0]),
+            # `check` refuses 2 paths that differ only in letter case when 1
+            # of them gets a new path.
+            ('2 letter cases', OLD, twin, [0, 0, 1]),
+            ('2 letter cases in a library folder', NEW, twin, [0, 0, 0]),
+        ):
+            with t.subTest(label):
+                base = t.base / label
+                first, last = f'{folder}/{image}', f'{folder}/{other}'
+                names = [f'{folder}/{VIDEO}.mkv', first, last]
+                rule = (
+                    f"[[rule]]\nmatch = '^{re.escape(first)}\\Z'\n"
+                    'action = "remove"\n\n'
+                )
+
+                # tidy prints the note, then plan and check run again on
+                # the catalog with the rule that the note names.
+                run = film_run(base, folder, names, {})
+                catalog = run.tidy / 'catalog.toml'
+                catalog.write_text(
+                    catalog.read_text().replace(
+                        '[[rule]]\n', f'{rule}[[rule]]\n', 1
+                    )
+                )
+                with redirect_stdout(StringIO()) as output:
+                    ruled_codes = plan_check(base, base / 'replan')
+
+                t.assertEqual(run.codes, codes, run.printed)
+                t.assertEqual(run.rulings, [])
+                t.assertEqual(ruled_codes, [0, 0], output.getvalue())
+                t.assertIn(
+                    f"note: the actor images '{first}' and '{last}' have 1 "
+                    'name, letter case and extension ignored: to keep 1 of '
+                    'them (of paths that differ only in letter case, the '
+                    'last), give each other one a rule with action = '
+                    '"remove" above each rule that fits it in catalog.toml, '
+                    'then run plan',
+                    run.printed.splitlines(),
+                )
+
+        with t.subTest('2 names'):
+            names = [
+                f'{OLD}/{VIDEO}.mkv',
+                f'{OLD}/{image}',
+                f'{OLD}/.actors/Other_Actor.jpg',
+            ]
+
+            run = film_run(t.base / 'names', OLD, names, {})
+
+            t.assertEqual(run.codes, [0, 0, 0], run.printed)
+            t.assertNotIn('note: the actor images', run.printed)
+
+
 class WholeTitlePlanTests(TestCase):
     """Integration tests for the title of a video of video_library.tidy,
     with video_library.cli.main."""

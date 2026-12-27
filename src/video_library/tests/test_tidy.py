@@ -1527,6 +1527,10 @@ class _TidyTests(TestCase):
                 t.tidy, 'shows/Show.X/extras/a.mkv'
             )
 
+    def test_actor_notes(t) -> None:
+        ret = t.tidy.actor_notes
+        t.assertEqual(ret, [])
+
 
 class TidyTests(TestCase):
     """Unit tests for video_library.tidy.Tidy."""
@@ -6488,6 +6492,48 @@ class FilmTidyTests(TestCase):
     def test_code_notes(t) -> None:
         ret = t.tidy.code_notes
         t.assertEqual(ret, [])
+
+    @patch(f'{SRC}.escaped', autospec=True, side_effect=lambda v: f'<{v}>')
+    @patch(f'{SRC}.FilmTidy._actor_images', new_callable=PropertyMock)
+    def test_actor_notes(
+        t, _actor_images: PropertyMock, escaped: Mock
+    ) -> None:
+        _actor_images.return_value = {'a': ['A.jpg', 'a.png'], 'b': ['b.jpg']}
+
+        ret = t.tidy.actor_notes
+
+        t.assertEqual(
+            ret,
+            [
+                (
+                    "note: the actor images '<A.jpg>' and '<a.png>' have 1 "
+                    'name, letter case and extension ignored: to keep 1 of '
+                    'them (of paths that differ only in letter case, the '
+                    'last), give each other one a rule with action = '
+                    '"remove" above each rule that fits it in catalog.toml, '
+                    'then run plan'
+                )
+            ],
+        )
+
+    @patch.object(tidy.FilmTidy, '_placement', autospec=True)
+    def test__actor_images(t, _placement: Mock) -> None:
+        images = [
+            'movies/x/.actors/A.jpg',
+            'movies/x/.actors/a.png',
+            'movies/x/art/.actors/A.jpg',
+        ]
+        others = ['movies/x/a.mkv', 'movies/x/.actors/a.txt', 'movies/x/a.jpg']
+        t.batch.files = [listed(path, 1) for path in (*others, *images[::-1])]
+        _placement.side_effect = lambda _, path: Mock(
+            spec=['in_actors', 'extension'],
+            in_actors='/.actors/' in path,
+            extension=path.rpartition('.')[2],
+        )
+
+        ret = t.tidy._actor_images
+
+        t.assertEqual(ret, {'a': images})
 
 
 class SharedWayTests(TestCase):

@@ -1305,6 +1305,11 @@ class _Tidy:
         note."""
         return []
 
+    @property
+    def actor_notes(self) -> list[str]:
+        """The notes on the actor images of a film, or no note."""
+        return []
+
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
         or the new path of a file that follows it: the stem of `new`, then
