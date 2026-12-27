@@ -3194,6 +3194,20 @@ class TidyTests(TestCase):
 
         t.assertEqual(ret, {'shows/x/a', 'shows/x/d'})
 
+    @patch.object(tidy.Tidy, '_step', autospec=True)
+    def test__removed_stems(t, _step: Mock) -> None:
+        steps = {
+            'shows/x/a.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
+            'shows/x/b.mkv': tidy._Step('ruling', KEEP, 'label-title'),
+            'shows/x/c.mkv': tidy._Step('title', KEYS),
+        }
+        t.batch.files = [listed(path, 1) for path in (*steps, 'shows/x/a.srt')]
+        _step.side_effect = lambda _, path: steps[path]
+
+        ret = t.tidy._removed_stems
+
+        t.assertEqual(ret, {'shows/x/a'})
+
     @patch.object(tidy.Tidy, '_labelled_code', autospec=True)
     def test__label_counts(t, _labelled_code: Mock) -> None:
         code = (1, 1, 1, 'a', '3d.tab')
@@ -3959,9 +3973,14 @@ class TidyTests(TestCase):
         )
 
     @patch(
+        f'{SRC}.Tidy._removed_stems',
+        new_callable=PropertyMock,
+        return_value=frozenset({'shows/x/c', 'shows/x/season01'}),
+    )
+    @patch(
         f'{SRC}.Tidy._videos',
         new_callable=PropertyMock,
-        return_value=frozenset({'shows/x/a'}),
+        return_value=frozenset({'shows/x/a', 'shows/x/c', 'shows/x/season01'}),
     )
     @patch(
         f'{SRC}.Tidy._video_codes',
@@ -3969,7 +3988,10 @@ class TidyTests(TestCase):
         return_value=frozenset({('shows/x', 1, 1)}),
     )
     def test__orphan(
-        t, _video_codes: PropertyMock, _videos: PropertyMock
+        t,
+        _video_codes: PropertyMock,
+        _videos: PropertyMock,
+        _removed_stems: PropertyMock,
     ) -> None:
         for label, path, placement, orphan in (
             (
@@ -3994,6 +4016,18 @@ class TidyTests(TestCase):
                 'passes an .nfo file beside the video of its stem',
                 'shows/x/a.nfo',
                 placement_of('file', 1, 2),
+                False,
+            ),
+            (
+                'finds an .nfo file beside a video of its stem that goes',
+                'shows/x/c.nfo',
+                placement_of('file'),
+                True,
+            ),
+            (
+                'passes the .nfo file of a season beside such a video',
+                'shows/x/season01.nfo',
+                placement_of('file'),
                 False,
             ),
             (

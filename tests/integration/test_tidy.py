@@ -853,6 +853,19 @@ class TidyPlanTests(TestCase):
                 ],
             ),
             (
+                'an .nfo file of a video that goes',
+                proof_document(),
+                [
+                    f'{SHOW}/Show.X.S01E02.Second-GRP.mkv',
+                    f'{SHOW}/clip.mkv',
+                    f'{SHOW}/clip.nfo',
+                ],
+                [
+                    (f'{SHOW}/clip.mkv', 'no-code.1'),
+                    (f'{SHOW}/clip.nfo', 'orphan.1'),
+                ],
+            ),
+            (
                 'an .nfo file of a video stem of another case',
                 proof_document(),
                 [
