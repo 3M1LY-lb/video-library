@@ -4318,6 +4318,12 @@ class HeldTitlesPlanTests(TestCase):
             ('equal words', ['Show.X.S01E01.Pilot.One'], 'held', []),
             ('a title word', ['Show X - S01E01 - One'], 'held', []),
             ('a label', ['Show.X.S01E01.Pilot.One.3D.HSBS'], 'held', []),
+            (
+                'a copy label',
+                ['show.x.s01e01.copy1', 'show.x.s01e01.copy2'],
+                'held',
+                [],
+            ),
         ):
             with t.subTest(label):
                 codes, printed, _, _ = info_run(

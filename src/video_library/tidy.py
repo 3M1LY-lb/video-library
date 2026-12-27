@@ -279,6 +279,8 @@ _CASES = {
 }
 # The placement kinds of a file that follows the video of its episode.
 _FOLLOWERS = frozenset(('subtitle', 'thumb'))
+# The label that `plan` gives to a copy, at the end of held words.
+_COPY_LABEL = re.compile(r'(?:^|[\W_]+)copy[1-9][0-9]*$', re.IGNORECASE)
 # The stem of a library name of an episode with words after its code, which
 # group 1 holds.
 _LIBRARY_STEM = re.compile(
@@ -1971,20 +1973,22 @@ class Tidy(_Tidy):
 
     def _held_title(self, path: str, placement: Placement) -> str:
         """Return the held title of the video `path` of `placement`: the
-        words of its file name after the code, without the 3D label at their
-        end (`_unlabelled`). It is '' for a name out of the library form, and
-        for a code other than the old code of `placement`. It is '' for words
-        with a sign that the name drops (`_drops_sign`), and for words
-        without a letter or a digit. It is '' for words with another 3D
-        label, which a title cannot hold beside the key `label`. It is ''
-        for words that make Kodi read another episode or a part of one from
-        the new name, because `plan` or `check` refuses that name."""
+        words of its file name after the code, without the 3D label
+        (`_unlabelled`) and the `_COPY_LABEL` at their end. It is '' for a
+        name out of the library form, and for a code other than the old code
+        of `placement`. It is '' for words with a sign that the name drops
+        (`_drops_sign`), and for words without a letter or a digit. It is ''
+        for words with another 3D label, which a title cannot hold beside
+        the key `label`. It is '' for words that make Kodi read another
+        episode or a part of one from the new name, because `plan` or
+        `check` refuses that name."""
         name = EpisodeName(path.rpartition('/')[2])
         if placement.episode is None or name.codes != placement.old_codes:
             return ''
         words = name.words or ''
         if label_3d(words):
             words = self._unlabelled(path, placement, words.lower())
+        words = _COPY_LABEL.sub('', words)
         if _drops_sign(words) or not slug(words):
             return ''
         _, read = episodes(f'{self._show}.{name.code}.{slug(words)}.mkv')
@@ -2357,8 +2361,9 @@ class Tidy(_Tidy):
         """Return whether the video `path` has no `_held_title` and gets a
         title that lacks a word of its name after the code
         (`ReleaseName.other_words`). For a code that the cache lacks, that is
-        the title of its placement. A word of its 3D label is no lost word,
-        and a video that keeps its name loses no word."""
+        the title of its placement. A word of its 3D label and its
+        `_COPY_LABEL` are no lost words, and a video that keeps its name
+        loses no word."""
         placement = self._placement(path)
         if (
             placement.episode is None
@@ -2368,7 +2373,8 @@ class Tidy(_Tidy):
             return False
         title = self._rule_title(path, placement)
         given = _given_words(placement, title)
-        words = ReleaseName(path.rpartition('/')[2]).other_words
+        other = ReleaseName(path.rpartition('/')[2]).other_words
+        words = _COPY_LABEL.sub('', other)
         if _drops_sign(words) or symbol_note(words, 'title'):
             return True
         kept = f'{given}.{self._label(path, title)}'

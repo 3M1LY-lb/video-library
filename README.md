@@ -4545,7 +4545,8 @@ such as `remux`, stay in that title, so
 `Show.X.S01E09.Tale.REMUX.1080p-GRP.mkv` gets the title `tale.remux`. These
 are the videos without a held title:
 
-- a video without words after its code;
+- a video without words after its code, or with only a copy label there, such
+  as `show.x.s01e01.copy1.mkv`;
 - a video whose words hold no letter and no digit of a library name, or
   hold a letter or a digit that a library name drops, such as one of a
   non-Latin script;
@@ -4564,6 +4565,7 @@ do not count:
 - a release word that the tool knows, such as `1080p` or `remux`, and a
   CRC32 value in brackets;
 - a word of a 3D label that the new name keeps;
+- a copy label at the end, such as `copy1` (see below);
 - the group name after a hyphen or a dot at the end, such as `-GRP`, unless
   the name holds another group name in square brackets, such as `[GRP]` in
   `[GRP] Show.X.S01E01.1080p.x264-GRP2.mkv`;
@@ -4578,6 +4580,18 @@ version mark, such as `v2`. To give such a video another title, set the key
 
 A 3D label at the end of the held words goes into the key `label` and not
 into the title: `show.x.s01e01.tale.3d.hsbs.mkv` holds the title `tale`.
+
+A copy label at the end of the held words, `copy` and a number from 1 in any
+letter case, is not part of the title: `show.x.s01e01.tale.copy1.mkv` holds the
+title `tale`. `plan` gives the label again to each of 2 or more copies of the
+episode, in the order of their old paths (see "The copies case"). This rule has
+a limit: a real title that ends in such a word, such as `Tale Copy1`, loses the
+word. To keep it, set the key `title` in the rule of the video after each
+`tidy`. When the title of the database ends in such a word, `tidy` also prints
+the note that a held title differs (see below), and `--titles held` then
+renames the file. `plan` has a limit too: with 10 or more copies of 1 episode,
+`copy10` sorts before `copy2`, so the plan renumbers the copies, and `check`
+refuses that plan.
 
 A held title that is a placeholder, such as `episode.5`, stays. A video of
 2 or more episodes keeps its held title without a ruling. A video of a code
