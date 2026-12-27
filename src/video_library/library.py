@@ -22,7 +22,7 @@ from .catalog import (
     Ruling,
 )
 from .controls import escaped, quoted_if_needed
-from .files import BYTE_ORDER_MARKS, decoded
+from .files import BYTE_ORDER_MARKS, decoded, missing_copy
 from .film import Film
 from .health import Crc32Table, DamageRecord
 from .info import KEY_COUNT, OLD_FILES, first_of, shown_key
@@ -2183,6 +2183,8 @@ class Library:
         codec = self._note_codec(path)
         try:
             text = self._read_text(path, encoding=codec, errors='strict')
+        except FileNotFoundError:
+            raise missing_copy(path) from None
         except UnicodeDecodeError as error:
             # The error holds each byte of the file, the mark included.
             marked = error.object.startswith(BYTE_ORDER_MARKS)

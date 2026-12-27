@@ -1098,6 +1098,10 @@ changes no mode and no owner.
   subtitle that can be an ASS script (see below). `plan` reads a text copy
   as UTF-8, or as UTF-16 when the copy starts with a UTF-16 byte order
   mark, and it replaces each part that does not decode with U+FFFD.
+  `plan` stops at release notes without a text copy, with `no file <path>,
+  or no text copy of it: copy the file from the drive to that path below
+  the folder of --texts, or scan the drive again when it does not hold the
+  file`.
   A rule with `readme` and without `action` puts the `README.md` in the
   folder of its `show`, `movie` or `other`. `plan` stops at such a rule
   without the 3 keys, such as with `readme without show, movie or other in
@@ -1691,7 +1695,8 @@ changes no mode and no owner.
   with `new path used 2 times` and names 2 ways out for the old
   `README.md`, each above the rules that fit it: a rule with
   `action = 'remove'`, or a copy of the rule of the release notes, which
-  joins both texts in the new `README.md`. `plan` names the same 2 ways
+  joins both texts in the new `README.md`. The old `README.md`
+  needs a text copy for this, as release notes do. `plan` names the same 2 ways
   out for an old `README.md` with a keep rule, and for each of 2 or more
   old `README.md` files that take the path of the new one. When 2 or more
   old `README.md` files take one path without release notes, such as those
