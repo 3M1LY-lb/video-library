@@ -1131,12 +1131,12 @@ class Library:
     ) -> list[str]:
         """Return the videos of a file that follows an episode: each placed
         video whose path without extension is `owner`, or, when no listed
-        video has that path, the kept video of the episode of the file at
-        `path`, if the episode has one."""
+        video has that path, the video that `_rule_video` finds for the file
+        at `path`, if it finds one."""
         if owner in self._listed_videos:
             return self._videos_by_stem.get(owner, [])
-        kept = self._rule_video(path)
-        return [kept] if kept else []
+        video = self._rule_video(path, placed)
+        return [video] if video else []
 
     @cached_property
     def _videos_by_stem(self) -> dict[str, list[str]]:
@@ -1513,7 +1513,8 @@ class Library:
         """Return the video of a Kodi `.nfo` file.
 
         The file of an episode takes the video of its stem, as a thumb
-        does.
+        does. When no listed video lies in its folder, a video that the plan
+        places for the episode also counts.
 
         A `movie.nfo` file takes the one placed or kept video in the film
         folder of its rule. A file with another name takes the video of
@@ -1533,7 +1534,8 @@ class Library:
         name = path.rpartition('/')[2]
         stem = path.rsplit('.', 1)[0]
         if self._rules[path].show:
-            videos = self._episode_videos(stem, path)
+            placed = path.rpartition('/')[0] not in self._video_folders
+            videos = self._episode_videos(stem, path, placed)
         elif self._rules[path].extra or (
             name.lower() != 'movie.nfo' and stem not in self._ruled_out_stems
         ):
@@ -2253,7 +2255,7 @@ class Library:
 
         A file whose folder holds no video takes the kept video that fits
         its rule. When no listed video lies in the folder, a video that the
-        plan places in the film folder of its rule also counts. A subtitle
+        plan places for the film or the episode also counts. A subtitle
         takes a video of the folder above when its rule has
         `subtitle_folder` and a show or a film, and its path has no `Subs`
         or `Subtitles` part. The rule of that video names the same show and
@@ -2418,9 +2420,9 @@ class Library:
         """Return the one video, placed or kept, of the film folder or the
         show of the rule of a file, or ''.
 
-        With `placed`, a video that the plan places in the film folder of a
-        rule with `movie` also counts. Under a rule without `label`, two or
-        more videos give the plain copy that `_plain_copy` finds.
+        With `placed`, a video that the plan places also counts. Under a
+        rule without `label`, two or more videos give the plain copy that
+        `_plain_copy` finds.
         """
         rule = self._rules[path]
         candidates = self._rule_videos(path, placed)
@@ -2435,7 +2437,8 @@ class Library:
         show of the rule of a file: the candidates of `_rule_video`. An
         extra is not the film and no episode, so a rule with `extra` gives
         none, and a video whose new path lies in `extras/` does not
-        count."""
+        count. A placed video of an episode counts only without a kept
+        one, and only with the label of the rule, if the rule has one."""
         rule = self._rules[path]
         if rule and rule.extra:
             return []
@@ -2455,7 +2458,15 @@ class Library:
             if None in code:
                 return []
             media = self._media.get(rule.show)
-            return media.kept_episode(code) if media else []
+            if not media:
+                return []
+            kept = media.kept_episode(code)
+            videos = media.placed_episode(code) if placed else []
+            return kept or [
+                video
+                for video in videos
+                    if not rule.label or self._rules[video].label == rule.label
+            ]  # fmt: skip
         return []
 
     def _plain_copy(self, rule: Rule, copies: list[str]) -> str:

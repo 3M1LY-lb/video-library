@@ -1965,9 +1965,9 @@ changes no mode and no owner.
   no extra with another name. With 2 or more copies, a `label` in the
   rule of the subtitle goes before the key. When the folder above holds no
   video that can take the subtitle, the subtitle joins
-  a kept video that fits its rule, and `plan` stops with
+  a video by the next item, and `plan` stops with
   `subtitle without a video: <old path>; no video matches it` when no
-  kept video fits.
+  video fits.
 - When the old folder of a subtitle holds no video that the plan places,
   the subtitle joins a kept video. The old folder of a subtitle in a
   `Subs/` or `Subtitles/` folder is the folder above that folder. When the
@@ -1980,7 +1980,14 @@ changes no mode and no owner.
   outside `extras/` with the season and the episode of the subtitle, also
   when the rule sets `label`. The season and the episode come from the name
   of the subtitle file or from its rule, and not from the name of a
-  folder. With none, `plan` stops with
+  folder. When the show keeps no video of the episode and the old folder
+  holds no listed video, the subtitle joins the one video that the same run
+  places for the episode. A video of 2 or more episodes fits by its first
+  episode only: `Show.X.S01E01E02.en.srt` and `Show.X.S01E01.en.srt` join
+  it, and `Show.X.S01E02.en.srt` does not. Beside 2 or more placed videos
+  of the episode, no video fits. When the rule sets `label`, the placed
+  video fits only when its rule sets the same `label`. With none, `plan`
+  stops with
   `subtitle without a video: <old path>; no video matches it`, and with
   more than one, with `subtitle without a video: <old path>; videos that
   match it: <old paths>`. When the
@@ -2907,8 +2914,10 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   `shows/some.show/some.show.s01e01.pilot.nfo`. When no listed video has
   its stem, the file goes beside the kept video of its episode, as a late
   thumb does: `late/Show.X.S01E01.WEB-GRP.nfo` becomes `x.s01e01.nfo`
-  beside the kept `shows/x/x.s01e01.mkv`. A file that finds no video
-  stops `plan`.
+  beside the kept `shows/x/x.s01e01.mkv`. Without a kept one, a
+  file whose old folder holds no listed video goes beside the one video
+  that the same run places for its episode, as a late subtitle does (see
+  Inputs). A late thumb does not. A file that finds no video stops `plan`.
 - A Kodi `tvshow.nfo` file goes to the show folder of its rule, also from
   a season folder: `staging/Season 1/TVShow.NFO` becomes
   `shows/some.show/tvshow.nfo`. Two such files of one show, or one such
@@ -3180,7 +3189,8 @@ subtitle of the labelled copy, such as `film.2001.extended.en.srt` or
 starts with the plain stem.
 
 A late file is a subtitle, an artwork file or a Kodi `.nfo` file that
-arrives in a later plan part than its video. Under a rule without
+lies apart from its video: the library keeps the video, or the same run
+places it from another folder. Under a rule without
 `label`, a late file takes the names of the plain copy: beside
 `film.2001.mkv` and `film.2001.extended.mkv`, a late English subtitle
 becomes `film.2001.en.srt`. Under a rule with `label`, a late file of a
