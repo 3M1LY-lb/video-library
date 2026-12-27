@@ -17,9 +17,11 @@ _MANDATED_NAMES = frozenset(('INFO.yaml', 'README.md', '.nomedia', '.actors'))
 # A dot, then words of ASCII letters, digits and `_`, with 1 space or 1
 # hyphen between 2 words.
 _DOT_NAME = re.compile(r'\.[A-Za-z0-9_]+(?:[ -][A-Za-z0-9_]+)*')
+# A sign `*` directly beside a letter, which stands for left-out letters.
+_LEFT_OUT = re.compile(r'(?<=[^\W\d_])\*|\*(?=[^\W\d_])')
 _ARTICLES = ('the', 'a', 'an')
-# The ASCII spelling of each lower case letter that NFKD does not split into
-# an ASCII letter and its marks.
+# The ASCII spelling of 8 lower case letters that NFKD does not split into an
+# ASCII letter and its marks.
 _SPELLINGS = str.maketrans(
     {
         '\N{LATIN SMALL LETTER AE}': 'ae',
@@ -128,7 +130,8 @@ def _bare(text: str) -> str:
 
 
 def symbol_note(title: str, key: str) -> str:
-    """Return the note of a title that loses a symbol in its name.
+    """Return the note of a title that loses a symbol or a letter in its
+    name.
 
     Parameters
     ----------
@@ -140,28 +143,41 @@ def symbol_note(title: str, key: str) -> str:
     Returns
     -------
     str
-        The `note:` line with the title, each symbol of `_lost_symbols`,
-        and `key`, or an empty text for a title that loses no symbol.
+        The `note:` line with the title, each sign of `_lost_symbols`, and
+        `key`, or an empty text for a title that loses no such sign.
     """
     symbols = _lost_symbols(title)
     if not symbols:
         return ''
     return (
         f"note: the title '{escaped(title)}' loses "
-        f'{", ".join(symbols)} in its name: to set the words by '
+        f'{escaped(", ".join(symbols))} in its name: to set the words by '
         f'hand, change the key {key}'
     )
 
 
 def _lost_symbols(text: str) -> list[str]:
-    """Return each symbol that `slug` drops from `text` once, in the
-    decomposed form that `slug` reads. A joiner such as `+` is no loss."""
+    """Return each symbol and each letter that `slug` drops from `text`
+    once, in the decomposed form that `slug` reads, and `*` for a text with
+    `_LEFT_OUT`. A joiner such as `+` is no loss."""
+    bare = _bare(text)
+    left_out = _LEFT_OUT.search(bare) is not None
     symbols = [
         char
-        for char in _bare(text)
-            if _is_symbol(char) and not JOINERS.fullmatch(char)
+        for char in bare
+            if (_is_symbol(char) and not JOINERS.fullmatch(char))
+            or _is_dropped_letter(char)
+            or (left_out and char == '*')
     ]  # fmt: skip
     return list(dict.fromkeys(symbols))
+
+
+def _is_dropped_letter(char: str) -> bool:
+    """Return whether `char` of a `_bare` text is a letter without an ASCII
+    form. A modifier letter from U+02B0 to U+02FF, such as U+02BC, stands
+    for an apostrophe."""
+    is_modifier = '\u02b0' <= char <= '\u02ff'
+    return char.isalpha() and not char.isascii() and not is_modifier
 
 
 def padded(name: str, width: int) -> str:

@@ -4772,6 +4772,9 @@ also as a capital letter:
 
 For another spelling, set the key `title` of the rule of an episode, or the
 key `show` or `movie` of the rules of a title folder, in `catalog.toml`.
+A letter without an ASCII form, such as U+0436, goes without a break, and
+so does a sign `*`. The `note:` line below names such a letter, and a `*`
+directly beside a letter.
 
 The show takes the library name of the cache title, with the year of
 the show when another folder of `shows/` in the save file has that name,
@@ -4861,8 +4864,10 @@ The command also prints 1 `note:` line per title that loses a symbol in
 its name: the title of the show or the film, and the title of each
 episode that the catalog names. The line names the title, each lost
 symbol, and the key of `catalog.toml` that sets the words by hand. A
-joiner, such as `+`, gives no note. The note stops nothing, and the exit
-code stays 0:
+letter without an ASCII form counts as such a symbol, and so does a sign
+`*` directly beside a letter, which stands for left-out letters, as in
+`The B*** Day`. A joiner, such as `+`, gives no note. The note stops
+nothing, and the exit code stays 0:
 
 ```text
 note: the title 'Film$X' loses $ in its name: to set the words by hand,
