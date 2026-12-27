@@ -1719,7 +1719,7 @@ class Tidy(_Tidy):
         ValueError
             `plan` refuses the line (`episodes_stop`).
         """
-        codes = episode_codes(placement)
+        codes = placement.old_codes
         line = self._episode_lines.get(path)
         if line is None:
             return codes
@@ -1926,14 +1926,14 @@ class Tidy(_Tidy):
         """Return the held title of the video `path` of `placement`: the
         words of its file name after the code, without the 3D label at their
         end (`_unlabelled`). It is '' for a name out of the library form, and
-        for a code other than the code of `placement`. It is '' for words
+        for a code other than the old code of `placement`. It is '' for words
         with a sign that the name drops (`_drops_sign`), and for words
         without a letter or a digit. It is '' for words with another 3D
         label, which a title cannot hold beside the key `label`. It is ''
         for words that make Kodi read another episode or a part of one from
         the new name, because `plan` or `check` refuses that name."""
         name = EpisodeName(path.rpartition('/')[2])
-        if placement.episode is None or name.codes != episode_codes(placement):
+        if placement.episode is None or name.codes != placement.old_codes:
             return ''
         words = name.words or ''
         if label_3d(words):
@@ -2077,7 +2077,7 @@ class Tidy(_Tidy):
         `_whole_title`, or else the title of its first episode, or None for
         an episode that the cache lacks and for a video without an episode
         code."""
-        if placement.episode is None:
+        if None in (placement.season, placement.episode):
             return None
         whole = self._whole_title(path, placement)
         if whole is not None:

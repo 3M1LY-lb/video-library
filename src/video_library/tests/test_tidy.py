@@ -52,13 +52,17 @@ def placement_of(
 ) -> Mock:
     """Return a double of the placement of a file of `kind` with the code
     of `season` and `episode` and `count` episodes."""
+    numbers = () if episode is None else range(episode, episode + count)
     return Mock(
-        spec=['kind', 'season', 'episode', 'episode_count', 'title'],
+        spec=[
+            'kind', 'season', 'episode', 'episode_count', 'old_codes', 'title',
+        ],
         kind=kind,
         season=season,
         episode=episode,
         episode_count=count,
-    )
+        old_codes=[(season, number) for number in numbers],
+    )  # fmt: skip
 
 
 def row_of(action: str, old: str, new: str) -> Mock:
@@ -3308,17 +3312,14 @@ class TidyTests(TestCase):
 
             EpisodeName.assert_called_once_with('x.s01e01.mkv')
 
-    @patch(f'{SRC}.episode_codes', autospec=True)
     @patch(f'{SRC}.held_codes', autospec=True)
     @patch(f'{SRC}.episodes_stop', autospec=True)
-    def test__held_codes(
-        t, episodes_stop: Mock, held_codes: Mock, episode_codes: Mock
-    ) -> None:
+    def test__held_codes(t, episodes_stop: Mock, held_codes: Mock) -> None:
         path, placement = 'shows/x/a.mkv', placement_of('episode', 1, 1)
         t.tidy._episode_lines = {path: 'line'}
         for name, video, stop, expected in (
             ('the name without a line', 'shows/x/b.mkv', '',
-             episode_codes.return_value),
+             placement.old_codes),
             ('the line', path, '', held_codes.return_value),
         ):  # fmt: skip
             with t.subTest(name):
@@ -3337,7 +3338,7 @@ class TidyTests(TestCase):
             held_codes.assert_called_once_with('line')
             episodes_stop.assert_called_with(
                 'line',
-                episode_codes.return_value,
+                placement.old_codes,
                 'a.mkv',
                 t.tidy._info_path,
             )
@@ -3374,13 +3375,8 @@ class TidyTests(TestCase):
                 t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.WholeTitle', autospec=True)
-    @patch(
-        f'{SRC}.episode_codes', autospec=True, return_value=[(1, 1), (1, 2)]
-    )
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
-    def test__whole_title(
-        t, _entry: PropertyMock, episode_codes: Mock, WholeTitle: Mock
-    ) -> None:
+    def test__whole_title(t, _entry: PropertyMock, WholeTitle: Mock) -> None:
         _entry.return_value = entry_of('x', 2001)
         WholeTitle.return_value.text = 'Whole'
         placement = placement_of('episode', 1, 1, 2)
@@ -3388,7 +3384,6 @@ class TidyTests(TestCase):
         ret = t.tidy._whole_title('a.mkv', placement)
 
         t.assertEqual(ret, 'Whole')
-        episode_codes.assert_called_once_with(placement)
         WholeTitle.assert_called_once_with(['Pilot One', None])
 
     @patch.object(tidy.Tidy, '_long_name_way', autospec=True, return_value='!')
