@@ -58,16 +58,16 @@ description: Read this guide before the first video-library command of a run.
   a new save file first.
 - `tidy shows/<x>` writes `listing.tsv`, `catalog.toml`, `no-streams.tsv`,
   `no-damage.tsv`, and `no-crc32.tsv` into the new folder `--out` from the
-  `--batch` save file of `inspect scan` and the `--cache` folder,
-  then prints the `plan` command; give the `--texts` folder in place of
-  `<texts>`. A cache miss prints `question:` and exits 0. A show takes
+  `--batch` save file and the `--cache` folder, then prints the `plan`
+  command; replace `<texts>` with the `--texts` folder. A cache miss or an
+  extra that cannot move prints `question:` and exits 0. A show takes
   its year only beside a namesake or after a year word.
   `--titles held` keeps held episode titles of a show and marks its
   `INFO.yaml`; `--titles database` ends that. `--texts` reads the mark.
   `tidy movies/<x>` plans 1 film folder, named `<title>.<year>`, the same way.
   When Kodi does not read that name whole, such as `tale.3d.2001`, it asks for
-  a rule by hand with another `movie` name, and for a pin of it. Later runs
-  keep the folder name until the cache holds another film of that name: then
+  a rule by hand with another `movie` name and its pin. Later runs keep the
+  folder name until the cache holds another film of that name: then
   `tidy` asks which film has it. `identify` and `add` ask the same for an
   arrival, file it under the name by hand of a held folder, or ask for `tidy`
   on one that needs such a name. A film that fits only without a cut word,

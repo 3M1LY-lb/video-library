@@ -246,14 +246,10 @@ _CASES = {
             'files a name with another start or another extension, or put '
             "the video beside the subtitle. Then run 'inspect scan' and "
             "'tidy' again. "
-            'The option keep leaves the file at its path. In a folder that '
-            'gets a new name, that path lies in the old folder, so the '
-            'folder splits. After an apply, move the file by hand to extras/ '
-            'of the new folder. '
+            'The option keep leaves the file at its path. '
             'When the old INFO.yaml holds an entry of a video with a ruling, '
             'plan can stop. Then give the video and its key there another '
-            'name. In a folder that gets a new name, action = "keep" in the '
-            'rule of that INFO.yaml also ends the stop.'
+            'name.'
         ),
         ('keep', 'remove'),
     ),
@@ -458,12 +454,14 @@ class _Tidy:
 
     @property
     def question(self) -> str:
-        """The `_pin_question`, else the question of a target folder that
-        the plan of `_draft` splits, else the question of `_info_question`.
-        The plan splits each folder of `_split_folders`. Raises as `_entry`
-        does."""
+        """The `_pin_question`, else the `_extra_question`, else the question
+        of a target folder that the plan of `_draft` splits, else the
+        question of `_info_question`. The plan splits each folder of
+        `_split_folders`. Raises as `_entry` does."""
         if self._pin_question:
             return self._pin_question
+        if self._extra_question:
+            return self._extra_question
         if not self._split_folders:
             return self._info_question
         if self._clash:
@@ -485,14 +483,33 @@ class _Tidy:
     @property
     def _extra_question(self) -> str:
         """The question of a file of `extras/` that cannot move along into a
-        folder with a new name, or ''."""
-        raise NotImplementedError
+        folder with a new name, or ''. The plan would leave the file in the
+        old folder. The catalog that keeps each file (`_info_kept`) splits
+        no folder. Raises as `_entry` does."""
+        if not self._held_extra or self._stays or self._info_kept:
+            return ''
+        return (
+            f'question: {escaped(self._held_extra)} cannot move along into '
+            'the new folder: give the file another name (a subtitle takes the '
+            'stem of a video beside it), or another sub folder when it is no '
+            "video, or move it out of extras/, then run 'inspect scan' and "
+            "'tidy' again"
+        )
 
     @property
     def _held_extra(self) -> str:
         """The first file of `extras/` that the plan cannot place, a
-        video before each other file, or ''."""
-        raise NotImplementedError
+        video before each other file, or ''. A new name for a file that
+        follows a video does not place it."""
+        return min(
+            (
+                path
+                for path, step in self._placed_steps.items()
+                    if step.case == 'held-extra'
+            ),
+            key=lambda path: not is_video(path),
+            default='',
+        )  # fmt: skip
 
     @property
     def _pin_question(self) -> str:

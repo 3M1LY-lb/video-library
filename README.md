@@ -4599,8 +4599,7 @@ folder without an `INFO.yaml`, because no line has the same meaning.
   does not need an episode code. `plan` keeps each one at its path, or
   moves it along into a folder with a new name (see "Inputs").
   - The rule also covers the clutter of `extras/`, which `plan` moves out.
-  - A file that the rule cannot place gets `keep` and a ruling
-    `held-extra.<n>`, which offers to keep the file or to remove it:
+  - The rule cannot place these files:
     - a subtitle without its video, and an `INFO.yaml`;
     - 2 videos of 1 file name in 2 sub folders;
     - in a folder that gets a new name, each of 2 files that take 1 new
@@ -4608,22 +4607,35 @@ folder without an `INFO.yaml`, because no line has the same meaning.
       digit, and a file with an extension outside a-z and 0-9, such as
       `a.$$$`;
     - a subtitle, an image, or an `.nfo` file of such a video.
-  - To place such a file, act before you apply the plan: give 1 of the
+  - In a folder that keeps its name, such a file gets `keep` and a ruling
+    `held-extra.<n>`, which offers to keep the file or to remove it.
+    So does such a file in a folder that the catalog keeps as it stands,
+    where the old `INFO.yaml` gets `keep`.
+    To place the file, act before you apply the plan: give 1 of the
     files a name with another start or another extension, or put the video
     beside the subtitle. Then run `inspect scan` and `tidy` again.
-  - In a folder that gets a new name, `keep` leaves the file in the old
-    folder, so the folder splits. After an apply, move the file by hand to
-    `extras/` of the new folder.
+  - In a folder that gets a new name, `keep` would leave the file in the old
+    folder and split the folder. So the command prints 1 `question:` line and
+    writes no catalog. The line names 1 file, and the first such video comes
+    before each other file:
+
+    ```text
+    question: <path> cannot move along into the new folder: give the file
+      another name (a subtitle takes the stem of a video beside it), or another
+      sub folder when it is no video, or move it out of extras/, then run
+      'inspect scan' and 'tidy' again
+    ```
+
+    When the old `INFO.yaml` holds an entry of the video, give its key there
+    the same new name.
   - When the old `INFO.yaml` holds an entry of a video with this ruling,
     `plan` can stop. Then give the video and its key there another name.
-    In a folder that gets a new name, `action = "keep"` in the rule of that
-    `INFO.yaml` also ends the stop.
   - `remove` for both files of a pair whose names differ only in letter
     case fails `check`. `remove` for 1 of the 2 is enough.
   - The command reads no `.nfo` text, so `plan` can still stop at a Kodi `.nfo`
     file in `extras/` without its video. In a folder that gets a new name,
     2 subtitles or 2 `.nfo` files whose names differ only in letter case
-    get no ruling, and `plan` stops.
+    get no question, and `plan` stops.
   - In a folder that gets a new name, `check` can refuse the plan without
     a ruling of `tidy`: for a name with the word `sample`.
   - When the folder differs from its new name only in letter case, or when
@@ -5086,8 +5098,8 @@ The rules of the other files:
 - The old `INFO.yaml` gets `keep` or `remove` as in a show folder. A
   file in a sample folder gets `remove` and a ruling `sample.<n>`.
 - The held extras get 1 rule as in a show folder: the keys of the film rule
-  and `extra = true`. A file that the rule cannot place gets `keep` and a
-  ruling `held-extra.<n>`, as there. Each file of `Extras/` in another
+  and `extra = true`. A file that the rule cannot place gets a ruling
+  `held-extra.<n>` or the question, as there. Each file of `Extras/` in another
   letter case or of an `extras/` in another folder gets `remove` and a
   ruling `extra.<n>`.
 - A folder picture without the film stem, such as `poster.jpg`, gets
