@@ -1019,6 +1019,34 @@ class DriveRunTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    def test_failures_preview_size(t) -> None:
+        preview = t.paths['preview'] / 'shows/x/INFO.yaml'
+        os.truncate(preview, 33554433)
+        line = (
+            'preview file over 33554432 bytes: shows/x/INFO.yaml; run plan '
+            'again; for a README.md, first give 1 or more of its notes a rule '
+            "with action = 'remove'"
+        )
+
+        with t.subTest('preflight refuses the preview file'):
+            ret = t.drive_run.failures
+            t.assertEqual(ret, [line])
+
+        with t.subTest('a dry run reports it'):
+            ret, stop = t.dry_apply(ROWS)
+            t.assertIn(line, ret)
+            t.assertEqual(stop, 'dry run found 1 problem, nothing changed')
+
+        with t.subTest('a real run stops at it before a write'):
+            before = snapshot(t.base)
+            run = t.make([Row('create', '', 'shows/x/INFO.yaml', '')])
+
+            with t.assertRaises(RunStopped) as caught:
+                list(run.apply(real=True))
+
+            t.assertEqual(str(caught.exception), line)
+            t.assertEqual(snapshot(t.base), before)
+
     def test_failures_device(t) -> None:
         other_device = on_other_device(t.root / 'Old')
 

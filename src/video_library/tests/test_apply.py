@@ -993,24 +993,36 @@ class DriveRunTests(TestCase):
                 t.assertEqual(ret, expected)
                 t.assertEqual(refusal.mock_calls, calls)
 
+    @patch.object(apply.DriveRun, '_preview_size', autospec=True)
     @patch.object(apply, 'leaves_folder', autospec=True)
-    def test__preview_refusal(t, leaves_folder: MagicMock) -> None:
+    def test__preview_refusal(
+        t, leaves_folder: MagicMock, preview_size: MagicMock
+    ) -> None:
         t.drive_run._preview = MagicMock(spec=Path)
         t.drive_run._preview.__str__.return_value = 'preview'
         tested = [call(t.drive_run._preview, 'new/INFO.yaml')]
-        for name, row, link, leaves, expected, calls in (
-            ('passes a row without a preview file', MOVE, True, True, '', []),
-            ('passes a preview file inside the folder', CREATED, False,
-             False, '', tested),
+        for name, row, link, leaves, size, expected, calls in (
+            ('passes a row without a preview file', MOVE, True, True,
+             33554433, '', []),
+            ('passes a preview file of the most bytes inside the folder',
+             CREATED, False, False, 33554432, '', tested),
             ('refuses a preview file that leaves the folder', CREATED, False,
-             True, 'preview path leaves the preview folder: new/INFO.yaml',
+             True, 33554433,
+             'preview path leaves the preview folder: new/INFO.yaml',
              tested),
             ('refuses a link in place of the folder', CREATED, True, False,
+             33554433,
              ('preview folder of the plan is a link: preview; make it a '
               'folder with the files of the plan'), []),
+            ('refuses a preview file 1 byte over the limit', CREATED, False,
+             False, 33554433,
+             ('preview file over 33554432 bytes: new/INFO.yaml; run plan '
+              'again; for a README.md, first give 1 or more of its notes a '
+              "rule with action = 'remove'"), tested),
         ):  # fmt: skip
             with t.subTest(name):
                 leaves_folder.reset_mock()
+                preview_size.return_value = size
                 t.drive_run._preview.is_symlink.return_value = link
                 leaves_folder.return_value = leaves
 
@@ -1018,6 +1030,22 @@ class DriveRunTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 t.assertEqual(leaves_folder.mock_calls, calls)
+
+    @patch.object(apply.DriveRun, '_preview_file', autospec=True)
+    def test__preview_size(t, preview_file: MagicMock) -> None:
+        stat = preview_file.return_value.stat
+        for name, found, expected in (
+            (
+                'gives the size of the file',
+                [Mock(spec=['st_size'], st_size=7)],
+                7,
+            ),
+            ('gives 0 for a missing file', FileNotFoundError, 0),
+        ):
+            with t.subTest(name):
+                stat.side_effect = found
+                ret = t.drive_run._preview_size(CREATED)
+                t.assertEqual(ret, expected)
 
     @patch.object(apply.DriveRun, '_deleted', autospec=True)
     @patch.object(apply.DriveRun, '_delete_failure', autospec=True)
@@ -1188,6 +1216,15 @@ class DriveRunTests(TestCase):
                 entry.side_effect = {'old': found}.get
                 ret = t.drive_run._is_folder('old')
                 t.assertIs(ret, expected)
+
+    @patch.object(apply, 'preview_data', autospec=True)
+    def test__preview_data(t, preview_data: MagicMock) -> None:
+        preview_data.return_value = b'text'
+
+        ret = t.drive_run._preview_data(CREATED)
+
+        t.assertEqual(ret, b'text')
+        preview_data.assert_called_once_with(Path('preview/new/INFO.yaml'))
 
     @patch.object(apply.DriveRun, '_preview_file', autospec=True)
     def test__created(t, preview_file: MagicMock) -> None:

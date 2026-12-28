@@ -873,6 +873,11 @@ class DriveRun:
             return f'preview path leaves the preview folder: {row.new}'
         return ''
 
+    def _preview_size(self, row: Row) -> int:
+        """Return the size of the preview file of a create row, or 0 when
+        the file gives no size."""
+        raise NotImplementedError
+
     def _done(self, row: Row) -> bool:
         """Return whether the drive already shows the result of a step."""
         if row.action == 'mkdir':

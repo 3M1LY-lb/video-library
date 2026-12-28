@@ -4469,6 +4469,43 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertEqual(_contents(t.out.parent), before)
 
+    def test_drive_commands_stop_at_a_preview_file_over_the_limit(t) -> None:
+        new = 'shows/show.one/README.md'
+        preview = t.out / 'preview' / new
+        preview.write_text('Note.\n')
+        with (t.out / 'plan.tsv').open('a') as table:
+            table.write(f'create\t\t{new}\t\n')
+        line = (
+            f'preview file over 33554432 bytes: {new}; run plan again; for a '
+            'README.md, first give 1 or more of its notes a rule with '
+            "action = 'remove'\n"
+        )
+        os.truncate(preview, 33554433)
+        # Two cycles, because verify, undo and delete need an applied run.
+        for command, *flags in (('preflight',), ('apply',),
+                                ('apply', '--real')):  # fmt: skip
+            with t.subTest(command, flags=flags, run='before'):
+                ret = run(command, *t.common, *t.scope, *flags)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertIn(line, ret.stdout)
+                t.assertFalse((t.root / 'shows').exists())
+
+        os.truncate(preview, 6)
+        run('apply', *t.common, *t.scope, '--real')
+        os.truncate(preview, 33554433)
+        before = _contents(t.root)
+        for command, *flags in (
+            ('preflight',), ('apply',), ('apply', '--real'), ('delete',),
+            ('verify',), ('undo',), ('undo', '--real'),
+        ):  # fmt: skip
+            with t.subTest(command, flags=flags, run='after'):
+                ret = run(command, *t.common, *flags)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, f'run stopped: {line}')
+                t.assertEqual(_contents(t.root), before)
+
     def test_drive_commands_stop_at_an_empty_root(t) -> None:
         rmtree(t.root)
         t.root.mkdir()

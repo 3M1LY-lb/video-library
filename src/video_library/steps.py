@@ -317,6 +317,18 @@ def is_copy(path: str, preview: Path, view: DriveView) -> bool:
     return view.content(path, len(data) + 1) == data
 
 
+def preview_data(preview: Path) -> bytes:
+    """Return the content of a preview file within the byte limit.
+
+    Raises
+    ------
+    RunStopped
+        The file passes the limit or is no regular file, such as after a
+        change since the test of its row.
+    """
+    raise NotImplementedError
+
+
 def _kind_text(path: str, view: DriveView) -> str:
     """Return the line of an old path that holds another entry than a
     regular file, or ''."""

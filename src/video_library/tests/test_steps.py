@@ -363,6 +363,44 @@ class IsCopyTests(TestCase):
                 read = call('new/INFO.yaml', 5)
                 t.assertEqual(drive.content.mock_calls, [read] * reads)
 
+    @patch.object(steps, 'preview_data', autospec=True)
+    def test_limited_read(t, preview_data: MagicMock) -> None:
+        preview_data.return_value = b'text'
+        preview = create_autospec(Path, instance=True)
+        drive = view({'new/INFO.yaml': FILE})
+        drive.content.return_value = b'text'
+
+        ret = steps.is_copy('new/INFO.yaml', preview, drive)
+
+        t.assertIs(ret, True)
+        preview_data.assert_called_once_with(preview)
+
+
+class PreviewDataTests(TestCase):
+    """Unit tests for video_library.steps.preview_data."""
+
+    @patch.object(steps, 'read_whole', autospec=True)
+    def test_content(t, read_whole: MagicMock) -> None:
+        read_whole.return_value = b'text'
+        preview = Path('preview/new/INFO.yaml')
+
+        ret = steps.preview_data(preview)
+
+        t.assertEqual(ret, b'text')
+        read_whole.assert_called_once_with(preview, 33554432, 'preview file')
+
+    @patch.object(steps, 'read_whole', autospec=True)
+    def test_bad_file(t, read_whole: MagicMock) -> None:
+        read_whole.side_effect = steps.BadFile('reason')
+
+        with t.assertRaises(steps.RunStopped) as caught:
+            steps.preview_data(Path('preview/new/INFO.yaml'))
+
+        t.assertEqual(
+            str(caught.exception),
+            'bad preview file preview/new/INFO.yaml: reason',
+        )
+
 
 def view(entries: dict[str, steps.DriveEntry | None]) -> steps.DriveView:
     """Return a view of a drive that holds `entries`."""
