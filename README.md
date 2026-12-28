@@ -305,6 +305,16 @@ word of four digits, such as `1234`, is a word of the title.
   line, such as
   `Kodi reads 'film two' 2003 from movies/two.films/film.two.2003.mkv`.
 
+`check` also replays the reading of the name of each new folder of `shows/`.
+It refuses a name that Kodi does not read whole, with one line per folder,
+such as `Kodi reads 'some show' from shows/some.show.1080p`. A folder that
+holds a file of `--listing` or of `--library` is not new, so it passes: give
+`--library` with the plan of an arrival. `check` passes a name that ends in a
+year word, such as `shows/some.show.2021`, because the name does not tell
+whether that word is the year of the show or the last word of its title.
+`tidy` and `identify` ask about such a title (see "The 3D label of a held
+name").
+
 `check` refuses a planned `INFO.yaml` that holds one key under `files`
 two times or more, with one line per key, such as
 `INFO.yaml key used 2 times: x.s01e01.mkv in shows/x/INFO.yaml`. It
@@ -4497,6 +4507,14 @@ question: the database title '<title>' gives the film the name <name>, and
 question: the database title '<title>' gives the film the name <name>, and
   Kodi reads nothing from it, because of the word sample: write the rule of the
   film by hand
+question: Kodi does not read the library name of the show whole: write the rule
+  of the show by hand
+question: check refuses the word sample in the library name of the show: write
+  the rule of the show by hand
+question: the cache holds no year of the show, and Kodi takes the last word of
+  its library name for the year: look up the show and hand over an answer that
+  holds its year with 'lookup take', or write the rule of the show by hand
+question: check refuses a new path with the word sample: give another --label
 question: the walk of the folder stops: give an arrival folder
 question: the catalog refuses the rule: change the flag
 question: the name or the cache stops: fix what the stop names
@@ -4596,7 +4614,10 @@ the rule of the arrival by hand for `plan`, with a
 name that the question describes, and then pin that name. The next arrival
 joins the folder when `tidy` keeps its name. A `--label` that the catalog
 refuses, such as `Extended Cut`, first gives the question `the catalog refuses
-the rule: change the flag`. Each question on an article or on the year word of
+the rule: change the flag`. A `--label` with the word `sample` also gives a
+question first, because `check` refuses that word in a new path. The catalog
+takes such a label, because a file that keeps its path can hold the word.
+Each question on an article or on the year word of
 a folder comes before that question. Each other question comes before the
 question on a name by hand, except the question on a name of more than 255
 bytes: when no other question is open, the question on a name by hand takes its
@@ -4713,6 +4734,12 @@ no table:
   the 2 folders by hand. When 1 folder without a year holds the show, the cache
   gives none, and `tidy` keeps the name, leave the year out of the arrival
   name.
+- A show cannot take its library name, such as `tale.sample`, and the folder
+  has no name by hand: `identify` asks the question of `tidy` (see "The 3D
+  label of a held name"). Give the folder a name by hand with the steps there,
+  then run `identify` again. When no folder holds the show, the question has
+  no field `path=`: write the rule of the arrival by hand in the same form,
+  and pin that name.
 - The cache does not tell which show the folder `shows/show.x` holds, the
   cache holds 2 shows that fit the folder, or the folder name has a suffix,
   such as `shows/Show.X.2001.1080p`. Run the
@@ -5352,7 +5379,8 @@ a year aside. A title that ends in a year word always takes the year of
 the cache, such as `show.1999.2001`, so that no reader takes the last word
 of the title for the year. When the cache holds no year for the show, the
 year of the folder name counts, but a title that ends in a year word takes
-no year, such as `show.1999`. A table of `identify` gives the show the same
+no year, such as `show.1999`, and then `tidy` asks (see "The 3D label of a
+held name"). A table of `identify` gives the show the same
 name. When the name of the show is still the name of another show folder,
 the command prints 1 `question:` line that names both folders, and writes
 no catalog. The question for 2 film folders is the same, with `film` for
@@ -5731,7 +5759,11 @@ because of that word. To end the question:
    tmdb = 1001
    ```
 
-2. Run `plan`, `check`, and `apply` with that catalog.
+2. Run `plan`, `check`, and `apply` with that catalog. With a question, `tidy`
+   writes only `listing.tsv`, so write the other 3 inputs of `plan` by hand:
+   `no-streams.tsv` with the line `path` and the mode 644, an empty
+   `no-damage.tsv`, and `no-crc32.tsv` with the line `path`, `size`, `expected`,
+   `actual`, `result`, with a tab between 2 words.
 3. Pin the name with the `lookup pin` command of the line, then run
    `inspect scan` again.
 
@@ -5775,6 +5807,44 @@ note: the show keeps the name <name> by hand, because the show cannot take the
 This rule has 1 limit: when another show has the title `Tale Specimen`, and its
 folder holds its year, such as `shows/tale.specimen.2011`, `tidy` still keeps
 the name by hand `tale.specimen`.
+
+`tidy` keeps a name by hand also for a show such as `Some Show 2021`, when the
+cache holds no year of the show: Kodi takes the last word of `some.show.2021`
+for the year. When a show cannot take its library name, and the folder has no
+name by hand, `tidy` prints 1 of these lines and writes no catalog. `<steps>`
+stands for the text below them:
+
+```text
+question: Kodi does not read the library name of the show whole: <steps>
+question: check refuses the word sample in the library name of the show: <steps>
+question: the cache holds no year of the show, and Kodi takes the last word of
+  its library name for the year: look up the show and hand over an answer that
+  holds its year with 'lookup take', or <steps>
+
+write the rule of the show by hand, with another show name that Kodi reads
+  whole and without the word sample, so that the folder and its episode files
+  take that name, then pin that name with '<pin>'
+```
+
+The field `path=` names the folder, `title=` the title of the database, and
+`name=` the library name. The fields `reads=` and `year=` hold the title and
+the year that Kodi reads from that name; the line on the word `sample` has
+neither field. For a folder with another name, the line also tells why that
+name does not count as a name by hand, such as `tidy does not keep the folder
+name, because it is the library name of another show`. To end the question,
+write a `catalog.toml` as for a film, with the keys of a show, then follow
+steps 2 and 3 above:
+
+```toml
+[[rule]]
+match = '^shows/tale\.sample/'
+show = "tale.specimen"
+regular_seasons = 1
+tmdb = 1001
+```
+
+After `lookup take` with the year 2001, the show takes the name
+`some.show.2021.2001`, which Kodi reads whole.
 
 #### A film folder
 

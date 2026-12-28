@@ -66,8 +66,8 @@ description: Read this guide before the first video-library command of a run.
   `--titles database` ends that. `--texts` reads the mark. `--codes held`,
   the default, keeps codes of library names, `all` keeps each, `first` 1.
   `tidy movies/<x>` plans the film folder `<title>.<year>` likewise.
-  When Kodi does not read that name whole, such as `tale.3d.2001`, it asks for
-  a rule by hand with another `movie` name and its pin. Later runs keep the
+  When Kodi cuts a film or show name, such as `tale.3d`, it asks for a rule by
+  hand with another `movie` or `show` name and its pin. Later runs keep the
   folder name until the cache holds another film of that name: then
   `tidy` asks which film has it. `identify` and `add` ask the same for an
   arrival, file it under the name by hand of a held folder, or ask for `tidy`
