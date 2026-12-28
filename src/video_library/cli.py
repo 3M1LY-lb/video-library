@@ -1062,7 +1062,7 @@ def _run_command(run: DriveRun, arguments: Namespace, scope: str) -> int:
 def _apply(run: DriveRun, journal: Path) -> int:
     """Take the steps of a real run, and verify the done rows after it. A
     stop names `undo` with the `journal` of the run, as 1 option word quoted
-    for a shell."""
+    for a shell, unless the journal is not the file of the run any more."""
     failures = run.failures
     if failures:
         for failure in failures:
@@ -1074,10 +1074,11 @@ def _apply(run: DriveRun, journal: Path) -> int:
         count = _print_steps(run.apply(real=True))
     except STOPS as stop:
         _print(f'run stopped: {stop}')
-        _print(
-            'to reverse the steps in the journal, run undo with '
-            + join([f'--journal={journal}'])
-        )
+        if run.journal_unchanged:
+            _print(
+                'to reverse the steps in the journal, run undo with '
+                + join([f'--journal={journal}'])
+            )
         _verify(run)
         return 1
     _print(f'run done: {counted(count, "step")}')

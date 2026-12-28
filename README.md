@@ -875,7 +875,9 @@ and verifies the done rows. The option is quoted for a shell. A hidden character
 of the path shows in its escape form: give the option the path itself. A step
 whose result is already on the drive counts as done. When the drive refuses a
 path of a journal line after the stop, `apply` prints a second `run stopped`
-line and verifies no row.
+line and verifies no row. After each stop, `apply` tests the journal again. When
+the journal changed or is missing, or when its last line is not complete,
+`apply` does not name `undo`: first put the journal right (see "The journal").
 
 A `create` row comes after each move of the plan, so a show folder can hold no
 `INFO.yaml` after a stop. When the plan itself needs a correction, run

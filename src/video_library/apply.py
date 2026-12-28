@@ -14,7 +14,7 @@ from tempfile import mkstemp
 
 from .drive import Drive, DriveRefusal
 from .drive_model import DriveModel
-from .journal import Entry, Journal
+from .journal import Entry, Journal, JournalError
 from .library import Row, folders_of, leaves_folder
 from .noreplace import rename
 from .steps import (
@@ -214,7 +214,11 @@ class DriveRun:
     def journal_unchanged(self) -> bool:
         """Whether the journal is still the file that this run read and
         extended."""
-        raise NotImplementedError
+        try:
+            self._journal.check()
+        except JournalError:
+            return False
+        return True
 
     @property
     def deletions(self) -> list[str]:
