@@ -96,6 +96,10 @@ class MoveFileTests(TestCase):
              'old path missing: old/a.mkv'),
             ('an old file of another size', MOVE, longer,
              'size 5, listing says 4: old/a.mkv'),
+            ('an old path that is no regular file', MOVE,
+             FILE._replace(is_file=False),
+             ('old path is not a regular file: old/a.mkv; put the listed file '
+              'back there, then run the command again')),
             ('the moved file', MOVE_BACK, FILE, ''),
             ('no file at the new path', MOVE_BACK, None, missing),
             ('a folder at the new path', MOVE_BACK, FOLDER, missing),

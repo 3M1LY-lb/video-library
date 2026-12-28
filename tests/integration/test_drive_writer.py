@@ -3,8 +3,10 @@ from ctypes import set_errno
 from errno import EEXIST
 from os.path import samestat
 from pathlib import Path
+from stat import S_ISDIR
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 from tests.integration.test_apply import (
     before_rename,
@@ -15,7 +17,7 @@ from tests.integration.test_apply import (
 from video_library.drive import Drive, DriveRefusal
 from video_library.drive_writer import DriveWriter
 from video_library.journal import Journal, JournalError
-from video_library.steps import RunStopped
+from video_library.steps import MoveFile, RunStopped
 
 
 class DriveWriterTests(TestCase):
@@ -29,6 +31,65 @@ class DriveWriterTests(TestCase):
         t.root.mkdir()
         drive = t.enterContext(Drive(t.root))
         t.writer = DriveWriter(drive, Journal(t.base / 'journal'))
+
+    def journal_lines(t) -> list[str]:
+        """Return the lines of the journal."""
+        return (t.base / 'journal').read_text().splitlines()
+
+    def test_take_move(t) -> None:
+        old, new = t.root / 'old/a.mkv', t.root / 'new/b.mkv'
+        move = MoveFile('old/a.mkv', 'new/b.mkv', 4)
+        words = 'move\told/a.mkv\tnew/b.mkv'
+        for folder in (old.parent, new.parent):
+            folder.mkdir()
+        old.write_bytes(b'data')
+        with t.subTest('flushes the new folder, then the old one'):
+            flushed: list[tuple[os.stat_result, int]] = []
+            fsync = os.fsync
+
+            def flush(descriptor: int) -> None:
+                fsync(descriptor)
+                status = os.fstat(descriptor)
+                if S_ISDIR(status.st_mode) and new.exists():
+                    flushed.append((status, len(t.journal_lines())))
+
+            with patch.object(os, 'fsync', autospec=True, side_effect=flush):
+                ret = t.writer.take(move)
+
+            t.assertIsNone(ret)
+            t.assertEqual(new.read_bytes(), b'data')
+            t.assertFalse(old.exists())
+            t.assertEqual(
+                t.journal_lines(), [f'start\t{words}', f'done\t{words}']
+            )
+            for folder, (status, lines) in zip(
+                (new.parent, old.parent), flushed, strict=True
+            ):
+                t.assertTrue(samestat(folder.stat(), status))
+                t.assertEqual(lines, 1)
+
+        with t.subTest('moves the file back'):
+            ret = t.writer.take(move.reversal)
+
+            t.assertIsNone(ret)
+            t.assertEqual(old.read_bytes(), b'data')
+            t.assertEqual(
+                t.journal_lines()[2:], [f'undo\t{words}', f'undone\t{words}']
+            )
+
+        with t.subTest('acts in the folder that it tested'):
+            held = t.base / 'held'
+
+            def replace(_: Path, target: Path) -> None:
+                if target == new:
+                    new.parent.rename(held)
+                    new.parent.mkdir()
+
+            with before_rename(replace):
+                t.writer.take(move)
+
+            t.assertEqual(os.listdir(held), ['b.mkv'])
+            t.assertEqual(os.listdir(new.parent), [])
 
     def test_prove(t) -> None:
         with t.subTest('leaves the root as it was'):

@@ -1,4 +1,5 @@
-from errno import ENOENT
+from contextlib import nullcontext
+from errno import EBUSY, EEXIST, EINVAL, ENOENT, ENOTDIR
 from os import O_CREAT, O_EXCL, O_NOFOLLOW, O_WRONLY
 from pathlib import Path
 from unittest import TestCase
@@ -14,6 +15,8 @@ from unittest.mock import (
 from video_library import drive_writer
 
 SRC = 'video_library.drive_writer'
+# The held folder and the last name of each path of a move.
+MOVE_PLACES = {'old/a.mkv': (5, 'a.mkv'), 'new/b.mkv': (6, 'b.mkv')}
 
 
 def block_of(value: object) -> MagicMock:
@@ -33,10 +36,162 @@ class DriveWriterTests(TestCase):
         t.journal = create_autospec(drive_writer.Journal, instance=True)
         t.writer = drive_writer.DriveWriter(t.drive, t.journal)
 
+    def make_step(t, **facts: object) -> Mock:
+        """Return a double of a move that passes each test."""
+        step = create_autospec(
+            drive_writer.MoveFile,
+            instance=True,
+            old='old/a.mkv',
+            row=sentinel.row,
+            **{'new': 'new/b.mkv', 'undoes': None, **facts},
+        )
+        step.refusal.return_value = ''
+        return step
+
+    def hold(t, places: dict[str, tuple[int, str]]) -> Mock:
+        """Let the drive hold a folder for each of `places`, and return the
+        double of the held folders."""
+        held = create_autospec(
+            drive_writer.HeldFolders,
+            instance=True,
+            descriptors=[folder for folder, _ in places.values()],
+        )
+        held.place.side_effect = places.__getitem__
+        t.drive.hold.side_effect = None
+        t.drive.hold.return_value = nullcontext(held)
+        return held
+
+    @patch(f'{SRC}.rename', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    @patch.object(drive_writer.DriveWriter, 'prove', autospec=True)
+    def test_take(t, prove: MagicMock, os: Mock, rename: MagicMock) -> None:
+        held = t.hold(MOVE_PLACES)
+        doubles = {
+            'prove': prove,
+            'check_root': t.drive.check_root,
+            'hold': t.drive.hold,
+            'record': t.journal.record,
+            'check': t.journal.check,
+            'rename': rename,
+            'fsync': os.fsync,
+        }
+        for name, undoes, begun, ended in (
+            ('takes a move', None, 'start', 'done'),
+            ('takes a move back', sentinel.move, 'undo', 'undone'),
+        ):
+            with t.subTest(name):
+                t.writer._is_proved = False
+                step = t.make_step(undoes=undoes)
+                calls = Mock(spec=[])
+                for double, mock in {**doubles, 'step': step}.items():
+                    calls.attach_mock(mock, double)
+
+                ret = t.writer.take(step)
+
+                t.assertIsNone(ret)
+                t.assertEqual(
+                    calls.mock_calls,
+                    [
+                        call.step.refusal(t.drive),
+                        call.prove(t.writer),
+                        call.check_root(),
+                        call.record(begun, sentinel.row),
+                        call.check(),
+                        call.hold('old', 'new'),
+                        call.step.refusal(held),
+                        call.rename('a.mkv', 'b.mkv', 5, 6),
+                        # The folder that the file enters comes first.
+                        call.fsync(6),
+                        call.fsync(5),
+                        call.record(ended, sentinel.row),
+                    ],
+                )
+
+        with t.subTest('proves the rename only 1 time'):
+            prove.reset_mock()
+            t.writer._is_proved = True
+
+            ret = t.writer.take(t.make_step())
+
+            t.assertIsNone(ret)
+            prove.assert_not_called()
+
+        with t.subTest('takes no step of another kind'):
+            t.journal.record.reset_mock()
+            step = create_autospec(drive_writer.DriveStep, instance=True)
+
+            with t.assertRaises(NotImplementedError) as caught:
+                t.writer.take(step)
+
+            t.assertEqual(caught.exception.args, (step,))
+            t.journal.record.assert_not_called()
+
+    @patch(f'{SRC}.rename', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_take_stops(t, os: Mock, rename: MagicMock) -> None:
+        t.writer._is_proved = True
+        paths = "'/drive/old/a.mkv' -> '/drive/new/b.mkv'"
+        gone = OSError(ENOENT, 'gone', 'old')
+        no_folder = OSError(ENOTDIR, 'a file', 'old')
+        for name, refusals, undoes, hold, act, flush, expected, begun in (
+            ('at a step that the drive refuses', ['stop'], None, None, None,
+             None, 'stop', False),
+            ('at a held folder that refuses the step', ['', 'stop'], None,
+             None, None, None, 'stop', True),
+            ('with the refusal of a step whose folder is gone', ['', 'stop'],
+             None, gone, None, None, 'stop', True),
+            ('with the refusal of a step whose folder is a file',
+             ['', 'stop'], None, no_folder, None, None, 'stop', True),
+            ('at a taken new path', ['', ''], None, None,
+             OSError(EEXIST, 'taken'), None, 'new path exists: new/b.mkv',
+             True),
+            ('at a taken old path', ['', ''], sentinel.move, None,
+             OSError(EEXIST, 'taken'), None, 'old path exists: new/b.mkv',
+             True),
+            ('at a flush that fails', ['', ''], None, None, None,
+             OSError(EINVAL, 'no flush'),
+             ('the flush of a folder fails after the step of new/b.mkv: '
+              'no flush'), True),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.journal.record.reset_mock()
+                t.hold(MOVE_PLACES)
+                t.drive.hold.side_effect = hold
+                rename.side_effect = act
+                os.fsync.side_effect = flush
+                step = t.make_step(undoes=undoes)
+                step.refusal.side_effect = refusals
+
+                with t.assertRaises(drive_writer.RunStopped) as caught:
+                    t.writer.take(step)
+
+                t.assertEqual(str(caught.exception), expected)
+                t.assertEqual(t.journal.record.call_count, int(begun))
+
+        for name, hold, act, expected in (
+            ('names both paths of a failed rename', None,
+             OSError(EBUSY, 'busy', 'a.mkv'), f'[Errno 16] busy: {paths}'),
+            ('names both paths when a folder is gone', gone, None,
+             f'[Errno 2] gone: {paths}'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.hold(MOVE_PLACES)
+                t.drive.hold.side_effect = hold
+                rename.side_effect = act
+
+                with t.assertRaises(OSError) as caught:
+                    t.writer.take(t.make_step())
+
+                t.assertEqual(str(caught.exception), expected)
+
+    @patch(f'{SRC}._check_flush', autospec=True)
     @patch(f'{SRC}._probe_failure', autospec=True)
     @patch.object(drive_writer.DriveWriter, '_scratch_file', autospec=True)
     def test_prove(
-        t, new_scratch_file: MagicMock, probe_failure: MagicMock
+        t,
+        new_scratch_file: MagicMock,
+        probe_failure: MagicMock,
+        check_flush: MagicMock,
     ) -> None:
         t.drive.hold.return_value = block_of(
             Mock(spec=['descriptors'], descriptors=[sentinel.root])
@@ -49,6 +204,8 @@ class DriveWriterTests(TestCase):
             ret = t.writer.prove()
 
             t.assertIsNone(ret)
+            t.assertIs(t.writer._is_proved, True)
+            check_flush.assert_called_once_with(sentinel.root)
             t.drive.check_root.assert_called_once_with()
             t.drive.hold.assert_called_once_with('.')
             t.assertEqual(
@@ -68,6 +225,7 @@ class DriveWriterTests(TestCase):
             blocks = [block_of('first'), block_of('second')]
             new_scratch_file.side_effect = blocks
             probe_failure.return_value = 'cause'
+            t.writer._is_proved = False
 
             with t.assertRaises(drive_writer.RunStopped) as caught:
                 t.writer.prove()
@@ -75,8 +233,19 @@ class DriveWriterTests(TestCase):
             t.assertEqual(
                 str(caught.exception), 'probe failed, nothing changed: cause'
             )
+            t.assertIs(t.writer._is_proved, False)
             for block in blocks:
                 block.__exit__.assert_called_once()
+
+        with t.subTest('makes no scratch file when the root has no flush'):
+            new_scratch_file.reset_mock()
+            check_flush.side_effect = stop = Exception('no flush')
+
+            with t.assertRaises(Exception) as caught:
+                t.writer.prove()
+
+            t.assertIs(caught.exception, stop)
+            new_scratch_file.assert_not_called()
 
         with t.subTest('makes no scratch file at another root'):
             new_scratch_file.reset_mock()
@@ -169,6 +338,30 @@ class DriveWriterTests(TestCase):
 
             t.assertIs(caught.exception, stop)
             os.open.assert_not_called()
+
+
+class CheckFlushTests(TestCase):
+    """Unit tests for video_library.drive_writer._check_flush."""
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test__check_flush(t, os: Mock) -> None:
+        with t.subTest('passes a root that flushes'):
+            ret = drive_writer._check_flush(sentinel.root)
+
+            t.assertIsNone(ret)
+            os.fsync.assert_called_once_with(sentinel.root)
+
+        with t.subTest('stops at a flush that fails'):
+            os.fsync.side_effect = OSError(EINVAL, 'no flush')
+
+            with t.assertRaises(drive_writer.RunStopped) as caught:
+                drive_writer._check_flush(sentinel.root)
+
+            t.assertEqual(
+                str(caught.exception),
+                'probe failed, nothing changed: the flush of the root folder '
+                'fails: no flush',
+            )
 
 
 class ProbeFailureTests(TestCase):

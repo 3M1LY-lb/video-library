@@ -199,6 +199,18 @@ def busy(name: str) -> Callable[..., int]:
     return stand_in
 
 
+def failed_flush(folder: Path) -> AbstractContextManager[object]:
+    """Return a patch of os.fsync that fails at one open `folder`."""
+    fsync = os.fsync
+
+    def stand_in(descriptor: int) -> None:
+        if Path(f'/proc/self/fd/{descriptor}').resolve() == folder:
+            raise OSError(errno.EINVAL, os.strerror(errno.EINVAL))
+        fsync(descriptor)
+
+    return patch.object(os, 'fsync', autospec=True, side_effect=stand_in)
+
+
 def before_rename(
     act: Callable[[Path, Path], None],
 ) -> AbstractContextManager[object]:
@@ -1418,7 +1430,7 @@ class DriveRunTests(TestCase):
         missing = '[Errno 2] No such file or directory'
         for name, command, state, row, change, expected in (
             ('the old file is gone', 'apply', 'start', ROWS[0], old.unlink,
-             f"{missing}: '{old}' -> '{new}'"),
+             'old path missing: Old/a.mkv'),
             ('a folder is at the new folder', 'apply', 'start', made,
              folder.mkdir, f"[Errno 17] File exists: '{folder}'"),
             ('a file is at the new folder', 'apply', 'start', made,
@@ -1461,17 +1473,62 @@ class DriveRunTests(TestCase):
             t.assertEqual(stop, f"{text}: '{new}' -> '{old}'")
 
     def test_apply_moved_file_another_size(t) -> None:
-        # The step does not test the size again: a later change refuses it.
         run = t.make(ROWS[:1])
         failures = run.failures
         (t.root / 'Old/a.mkv').write_bytes(b'grown')
 
-        ret = list(run.apply(real=True))
+        ret = t.lines_and_stop(run.apply(real=True))
 
         t.assertEqual(failures, [])
-        t.assertEqual(ret[-1], 'move: Old/a.mkv -> shows/x/x.s01e01.mkv')
-        moved = t.root / 'shows/x/x.s01e01.mkv'
-        t.assertEqual(moved.read_bytes(), b'grown')
+        t.assertEqual(ret, ([], 'size 5, listing says 4: Old/a.mkv'))
+        t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'grown')
+
+    def test_apply_moves_a_regular_file_only(t) -> None:
+        os.mkfifo(t.root / 'Old/pipe')
+        t.sizes['Old/pipe'] = 0
+        line = (
+            'old path is not a regular file: Old/pipe; put the listed file '
+            'back there, then run the command again'
+        )
+        for action in ('move', 'remove'):
+            with t.subTest(action):
+                t.assert_refused(Row(action, 'Old/pipe', 'New/pipe', ''), line)
+
+    def test_failed_flush(t) -> None:
+        root_line = (
+            'probe failed, nothing changed: the flush of the root folder '
+            'fails: Invalid argument'
+        )
+        line = (
+            'the flush of a folder fails after the step of '
+            'shows/x/x.s01e01.mkv: Invalid argument'
+        )
+        with t.subTest('the root stops a run before its first change'):
+            before = snapshot(t.base)
+
+            with failed_flush(t.root):
+                ret = t.lines_and_stop(t.make(ROWS).apply(real=True))
+
+            t.assertEqual(ret, ([], root_line))
+            t.assertEqual(snapshot(t.base), before)
+
+        for name in ('Old', 'shows/x'):
+            with t.subTest(
+                'a folder of a move leaves its line open', folder=name
+            ):
+                t.reset()
+                (t.root / 'shows/x').mkdir(parents=True)
+
+                with failed_flush(t.root / name):
+                    ret = t.lines_and_stop(t.make(ROWS[:1]).apply(real=True))
+
+                t.assertEqual(ret, ([], line))
+                t.assertEqual(
+                    t.paths['journal'].read_text(),
+                    entry_line('start', ROWS[0]),
+                )
+                again = list(t.make(ROWS[:1]).apply(real=True))
+                t.assertEqual(again, ['done before: Old/a.mkv'])
 
     def test_apply_link_inside_root(t) -> None:
         for name, link, target, row, line in (
@@ -1871,25 +1928,28 @@ class DriveRunTests(TestCase):
                 t.assert_refused(row, line)
 
     def test_apply_folder_swap(t) -> None:
-        # The step does not test its folder again: a later change refuses it.
-        move, create = ROWS[0], ROWS[4]
-        for name, row, folder, line, held in (
-            ('a move takes the file out of the folder outside', move, 'Old',
-             'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
-             ['a.srt', 'junk.nfo']),
-            ('a move puts the file into the folder outside', move, 'shows/x',
-             'move: Old/a.mkv -> shows/x/x.s01e01.mkv',
-             ['x.s01e01.mkv']),
-            ('a new file goes into the folder outside', create, 'shows/x',
-             'create: shows/x/INFO.yaml', ['INFO.yaml']),
-        ):  # fmt: skip
-            with t.subTest(name):
+        for folder in ('Old', 'shows/x'):
+            with t.subTest('a move refuses a link', folder=folder):
                 t.reset()
                 (t.root / 'shows/x').mkdir(parents=True)
+                before = tree(t.root / folder)
 
-                ret = t.swap_folder('apply', 'start', row, folder)
+                with t.assertRaises(DriveRefusal) as caught:
+                    t.swap_folder('apply', 'start', ROWS[0], folder)
 
-                t.assertEqual(ret, ([line], held))
+                t.assertEqual(str(caught.exception), folder_link(folder))
+                t.assertEqual(tree(t.base / 'outside'), before)
+                t.assertTrue((t.root / 'Old/a.mkv').is_file())
+
+        with t.subTest('a new file goes into the folder outside'):
+            # The step does not test its folder again: a later change
+            # refuses it.
+            t.reset()
+            (t.root / 'shows/x').mkdir(parents=True)
+
+            ret = t.swap_folder('apply', 'start', ROWS[4], 'shows/x')
+
+            t.assertEqual(ret, (['create: shows/x/INFO.yaml'], ['INFO.yaml']))
 
     def test_undo_old_path_exists(t) -> None:
         # A hand move puts the file back. The new path is then empty, and

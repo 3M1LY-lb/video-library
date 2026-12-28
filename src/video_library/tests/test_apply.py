@@ -165,7 +165,7 @@ class DriveRunTests(TestCase):
                     call.root_refusal(t.drive_run, MOVE),
                     call.done(t.drive_run, MOVE),
                     call.refuse(t.drive_run, MOVE),
-                    call.take(t.drive_run, MOVE),
+                    call.take(t.drive_run, MOVE, writer.return_value),
                 ],
             )
 
