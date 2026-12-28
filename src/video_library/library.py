@@ -22,7 +22,7 @@ from .catalog import (
     Rule,
     Ruling,
 )
-from .controls import escaped, quoted_if_needed
+from .controls import escaped, quoted_if_needed, visible
 from .files import BYTE_ORDER_MARKS, decoded, missing_copy
 from .film import Film
 from .health import Crc32Table, DamageRecord
@@ -3024,7 +3024,7 @@ def _lossy_note(titles: dict[str, str]) -> str:
     the rule, lose a sign in their names: the first 3, and the count of the
     others."""
     names = [
-        f"'{escaped(title)}' of the rule '{escaped(match)}'"
+        f"'{visible(title)}' of the rule '{escaped(match)}'"
         for match, title in titles.items()
     ]
     return (
