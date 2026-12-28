@@ -19,6 +19,7 @@ from .catalog import (
 )
 from .controls import escaped, quoted_if_needed
 from .film import PART_NAME, PartSet
+from .folder_name import FolderName
 from .info import (
     Code,
     InfoItem,
@@ -132,6 +133,7 @@ class PlanCheck:
             *self._two_3d_problems,
             *self._sample_problems,
             *self._kodi_problems,
+            *self._show_name_problems,
             *self._cover_problems,
             *self._repeated_key_problems,
             *self._film_line_problems,
@@ -529,13 +531,20 @@ class PlanCheck:
         """The folders of `_new_shows` from whose names Kodi reads another
         title, without a name past `NAME_LIMIT`, which `_long_name_problems`
         refuses."""
-        raise NotImplementedError
+        return [
+            _reading_line(f'shows/{name}', clean_title(name))
+            for name in sorted(self._new_shows)
+                if name_size(name) <= NAME_LIMIT
+                and FolderName(name).misread_title
+        ]  # fmt: skip
 
     @property
     def _new_shows(self) -> set[str]:
         """The name of each folder of `shows/` that gets a new path and that
         holds no file of the listing or of the library."""
-        raise NotImplementedError
+        listed = [listed.path for listed in self._listing.files]
+        held = _show_names([*listed, *self._standing_paths])
+        return _show_names(self._own.library_paths) - held
 
     @cached_property
     def _collection_extras(self) -> set[str]:
@@ -1741,7 +1750,11 @@ def _image_key(path: str) -> str:
 def _show_names(paths: Iterable[str]) -> set[str]:
     """Return the name of each folder of `shows/` that holds a file of
     `paths`."""
-    raise NotImplementedError
+    return {
+        place.top
+        for place in map(read_path, paths)
+            if place.side == 'shows' and place.inner
+    }  # fmt: skip
 
 
 def _episode_problems(path: str) -> list[str]:
