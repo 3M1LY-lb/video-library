@@ -1,7 +1,7 @@
 # Take each step of a real run in the folders that the run holds open
 
 Date: 2026-12-28
-Status: Proposed
+Status: Accepted
 
 ## Context
 
@@ -49,10 +49,11 @@ real run.
   system calls for each journal line.
 - A run flushes each held folder before the second line of each step that it
   takes. A filesystem that refuses the flush of a folder cannot take a real
-  `apply` or `undo`.
+  run.
 - A change of the drive between that test and the step stays untested. The
   rename still refuses a taken name (0016).
-- The rule covers moves and folder steps. New files and deletes follow in
-  the next change.
-- Evidence: 30eba422, d136e520, 0eb1dbe1; issue 355;
-  README "Stops and refusals".
+- The rule covers each step: moves, folders, new files, and deletes. Only 1
+  module changes the drive, and a test guards it.
+- Evidence: 30eba422, d136e520, 0eb1dbe1, 748e68c5, bda22d1f,
+  01e3d9e2, ea8f05da, 61be740c, d9de6034, 7817e79f, d1449c6d, d27ffc32;
+  issue 355; README "Stops and refusals".

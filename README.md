@@ -699,8 +699,9 @@ python3 -I bin/video-library <command> \
   step of the run: the old paths and their sizes, the new paths and the
   new folders, the preview files and the device. It also checks each
   kept file of the run like the old path of a move: the path stays inside
-  the root, and the file exists with the listed size. A run moves a regular
-  file only. Another entry fails the test of the size. When it has the listed
+  the root, and the file exists with the listed size. A run moves, keeps, and
+  deletes a regular file only.
+  Another entry fails the test of the size. When it has the listed
   size, such as a pipe of size 0, it gives `old path is not a regular file:
   <old path>; put the listed file back there, then run the command again`.
   It reports every
@@ -801,7 +802,13 @@ python3 -I bin/video-library <command> \
   reason that the row fails the check. With `--real` it deletes the files
   only when every row passes the check. A delete has no undo. A row that
   the journal shows done stays done, also when another file takes its
-  path later. The folders that the deletes empty stay until `apply --real`
+  path later. A delete whose last journal line is `start` counts as done only
+  when its folder opens and does not hold the file. When that folder is
+  missing, the row fails with
+  `old path missing with its folder: <old path>; put the folder back, or make
+  it again, then run the command again`.
+  `delete --real` flushes the root folder first (see "The probe").
+  The folders that the deletes empty stay until `apply --real`
   runs again, and that run takes only the folder steps that remain.
   `delete` does not list or count a `keep` row.
   When the plan has a `move`, `remove` or `create` row, `delete` needs a
@@ -844,15 +851,15 @@ and changes nothing. The probe decides whether a run can start on a
 filesystem, not the filesystem type. A dry run does not probe.
 
 The probe first flushes the root folder to the disk, because a real run
-flushes the folders of each move and of each folder step before the second
-journal line of the step. On a filesystem that refuses the flush, the run
-stops before a change:
+flushes the folders of each step before the second journal line of the step.
+A delete renames nothing, so `delete --real` makes this flush and no scratch
+file. On a filesystem that refuses the flush, the run stops before a change:
 `run stopped: probe failed, nothing changed: the flush of the root folder
 fails: <cause>`. When a flush fails later, the run stops with
 `run stopped: the flush of a folder fails after the step of <path>: <cause>`.
-The next run counts a step that is on the drive as done, and takes each other
-step. A move flushes first the folder that the file enters, then the folder
-that it leaves.
+The next run flushes the folders of a step that is on the drive, counts the
+step as done, and takes each other step. A move flushes first the folder that
+the file enters, then the folder that it leaves.
 
 ### The journal
 
@@ -868,7 +875,9 @@ run or is missing, first put back its lines (see below). A new run writes each
 complete. Then it takes the steps that remain. A create writes its file
 under a scratch name and renames it into place, and a rerun removes the
 scratch file of a create that stopped during its write. It removes only a
-regular file.
+regular file. When the write fails, such as on a full drive, the run removes
+the scratch file itself, and the reason ends with both paths:
+`'<scratch path>' -> '<new path>'`.
 
 A command stops before it changes anything when a journal line is torn or
 malformed, when a line matches no row of the plan, when the drive refuses a
@@ -1002,9 +1011,9 @@ without `--real`:
 - `folder <folder> is not searchable; give the folder search permission, then
   run the command again`, where the folder `.` is the root
 - `path holds a NUL character: <path>; give the plan and the journal of the
-  run, then run the command again`, at a move, a removed folder, or a deleted
-  file in the journal. `preflight`, `apply` and `delete` stop at the plan
-  check before this test.
+  run, then run the command again`, at a move, a new file, a removed folder, or
+  a deleted file in the journal. `preflight`, `apply` and `delete` stop at the
+  plan check before this test.
 - `path is too long: <path>; at most <n> bytes with --root: give --root as a
   shorter path of the same folder, or, while the journal holds no line, a
   plan with a shorter name, then run the command again`. The scratch path of
@@ -1035,17 +1044,25 @@ So a real run stops at each of these:
 - A path that holds a NUL character.
 - A path or a name that is too long.
 - An entry at the scratch path of a new file that is not a regular file.
-- A file to move or to move back that has another size than the listing, or
-  that is not a regular file.
+- A file to move, to move back, to keep, or to delete that has another size
+  than the listing, or that is not a regular file.
+- A `delete --real` with a row whose last journal line is `start`, while the
+  folder of its file is missing.
 - An `undo` whose listing does not hold the old path of a moved file whose
   last journal line is `done`.
 - An `undo` of an older run that went through a link. Put the folder itself
   in place of the link, then run `undo` again.
 
-A real run takes each move and each folder step in the folder that it
-tested. After its journal line, a step walks from the open root again and
-repeats its test. A step refuses a folder that is a link. Let no other
-program write to the drive during a real run.
+A real run takes each step in the folder that it tested: moves, folders, new
+files, and deletes. After its journal line, a step walks from the open root
+again and repeats its test. A step refuses a folder that is a link. A removal
+also stops when another file has the name of the file that it tested:
+`run stopped: file changed during its step: <path>; stop each other program
+that writes to the drive, then run the command again`. A rerun that ends a
+stopped step gives the same line when another program takes the file or the
+folder away from the path that the step fills. Only 1 module of the tool
+changes the drive, and a test guards it. Let no other program write to the
+drive during a real run.
 
 A real run stops before a change when the root is no longer the folder that
 the run opened:
