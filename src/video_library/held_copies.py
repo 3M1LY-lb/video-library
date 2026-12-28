@@ -12,7 +12,7 @@ from .copy_label import CopyLabel
 from .episode_name import EpisodeName
 from .kodi import PART_WORDS
 from .library import label_3d
-from .names import holds_sample, slug
+from .names import NAME_LIMIT, holds_sample, name_size, slug
 from .placement import PART_LABEL
 from .release_name import ReleaseName
 
@@ -54,9 +54,9 @@ class HeldCopies:
     @cached_property
     def names(self) -> dict[str, HeldName]:
         """The title and the label of each copy of `_splits` whose new name
-        no other copy takes, by its path: none for an episode without a
-        second copy, and none for a path that another copy has in another
-        letter case."""
+        no other copy takes and that `_fits` passes, by its path: none for
+        an episode without a second copy, and none for a path that another
+        copy has in another letter case."""
         if len(self._words) < 2:
             return {}
         counts = Counter(self._new_names.values())
@@ -66,12 +66,15 @@ class HeldCopies:
             for path, name in self._splits.items()
                 if counts[self._new_names[path]] == 1
                 and spellings[path.casefold()] == 1
+                and self._fits(path)
         }  # fmt: skip
 
     def _fits(self, path: str) -> bool:
         """Return whether the name of a copy of `_splits` has at most
         `NAME_LIMIT` bytes with the words of its new name."""
-        raise NotImplementedError
+        words = '.'.join(filter(None, self._new_names[path]))
+        size = name_size(path.rpartition('/')[2]) - len(self._words[path])
+        return size + len(words) <= NAME_LIMIT
 
     @cached_property
     def _new_names(self) -> dict[str, HeldName]:
