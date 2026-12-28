@@ -55,6 +55,7 @@ class Crc32ScanTests(TestCase):
     def test_run(t, check_rows: Mock, test_videos: Mock, write: Mock) -> None:
         t.crc32_scan._videos = [listed(A), listed(B), listed('c')]
         t.crc32_scan._rows = {A: row(A), B: row(B, '00000000'), 'x': row('x')}
+        t.crc32_scan._unchecked = {'x'}
 
         ret = t.crc32_scan.run()
 
@@ -70,6 +71,10 @@ class Crc32ScanTests(TestCase):
                 (
                     'note: rows of an earlier run: 2; --verified-on gives '
                     'them the date of this run; a new --out tests each video'
+                ),
+                (
+                    'note: rows without a check: 1; the drive does not open '
+                    'these videos; a run without --path tests them'
                 ),
             ],
         )

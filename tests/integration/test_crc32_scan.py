@@ -309,6 +309,28 @@ class Crc32ScanTests(TestCase):
         )
         t.assertEqual(t.rows(), list(ROWS.values()))
 
+    def test_names_the_rows_without_a_check(t) -> None:
+        t.scan()
+        (t.root / A).unlink()
+
+        ret = t.scan('shows')
+
+        t.assertEqual(ret, 0)
+        t.assertEqual(
+            t.lines[-2:],
+            [
+                (
+                    'note: rows of an earlier run: 3; --verified-on gives '
+                    'them the date of this run; a new --out tests each video'
+                ),
+                (
+                    'note: rows without a check: 1; the drive does not open '
+                    'these videos; a run without --path tests them'
+                ),
+            ],
+        )
+        t.assertEqual(t.rows(), list(ROWS.values()))
+
     def test_stops_at_a_table_that_it_does_not_write(t) -> None:
         for label, text, stop in (
             (
