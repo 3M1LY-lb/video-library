@@ -2557,6 +2557,11 @@ changes no mode and no owner.
   3. the old entry of the video in the old `INFO.yaml`;
   4. a tag of the file name.
 
+  So the new entry of a video keeps each other value of its old entry, such as
+  the group or the edition, also under a new key, and also when the video takes
+  only its first code. Only a rule key or an input of the run changes such a
+  value.
+
   A file name can hold the source `WEB-DL` also as `WEB DL` or `WEB_DL`,
   and the source `WEBRip` also as `WEB Rip` or `WEB_Rip`, with exactly 1
   space or underscore between the 2 parts.
@@ -2643,7 +2648,10 @@ changes no mode and no owner.
   the old value.
   In a folder whose rule sets `kept_entries`, each kept entry stands as
   it is, apart from the line `episodes` that the entry of a renamed or moved
-  video can get (see above). Each other placed video of the folder carries its
+  video can get (see above). `plan` does not test a line `episodes` that a
+  kept entry already holds. Under the file name of an episode video, the next
+  `tidy --texts` stops at a line that does not fit that name. Each other placed
+  video of the folder carries its
   old entry and
   its old CRC32 value as in a folder without `kept_entries`, also under a
   new name or in a new folder.
