@@ -6,7 +6,7 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 75
+to this table and to the README of the group. The table lists all 76
 decisions, grouped as the folders are.
 
 | Number | Title | Status | Date |
@@ -41,13 +41,14 @@ decisions, grouped as the folders are.
 | [0075](0000-foundational/0013-drive-safety/0075-dry-apply-runs-the-tests.md) | Run the read tests of a real `apply` in its dry run | Accepted | 2026-12-24 |
 | [0019](0000-foundational/0019-untrusted-input/) | **Untrusted input** | | |
 | [0020](0000-foundational/0019-untrusted-input/0020-refuse-bad-input.md) | Refuse control characters and path escapes in each input | Accepted | 2026-11-27 |
-| [0021](0000-foundational/0019-untrusted-input/0021-escape-in-review-files.md) | Show each hidden character in its escape form | Accepted | 2026-11-27 |
+| [0021](0000-foundational/0019-untrusted-input/0021-escape-in-review-files.md) | Show each hidden character in its escape form | Accepted, superseded in part by 0086 | 2026-11-27 |
 | [0022](0000-foundational/0019-untrusted-input/0022-bounded-reads.md) | Cap the size, depth, and count of each read | Accepted | 2026-12-08 |
 | [0023](0000-foundational/0019-untrusted-input/0023-stay-in-the-tree.md) | Open by folder descriptor, follow no link, and stay on 1 device | Accepted | 2026-12-08 |
 | [0064](0000-foundational/0019-untrusted-input/0064-stream-reader-in-a-sandbox.md) | Start the stream reader in a sandbox, by a fixed path | Accepted, changed in part by 0074 | 2026-12-23 |
 | [0068](0000-foundational/0019-untrusted-input/0068-change-only-the-made-folder.md) | Change only the plan folder that the run made | Accepted | 2026-12-23 |
 | [0069](0000-foundational/0019-untrusted-input/0069-value-out-of-the-words.md) | Keep an outside value out of the words of the tool | Accepted | 2026-12-24 |
 | [0074](0000-foundational/0019-untrusted-input/0074-no-key-calls-in-the-reader.md) | Refuse the 3 key calls of the kernel in the stream reader | Accepted | 2026-12-24 |
+| [0086](0000-foundational/0019-untrusted-input/0086-escape-each-input-text.md) | Escape each output line that holds a text of an input | Accepted | 2026-12-27 |
 | [0024](0000-foundational/0024-library-format/) | **Library format** | | |
 | [0025](0000-foundational/0024-library-format/0025-episode-width-by-folder.md) | Give episode numbers one width per folder | Accepted | 2026-11-30 |
 | [0026](0000-foundational/0024-library-format/0026-numbers-follow-the-database.md) | Number a file by the episodes that the database lists | Accepted, superseded in part by 0083 | 2026-11-28 |
