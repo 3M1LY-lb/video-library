@@ -4690,6 +4690,91 @@ class ApplyCommandTests(TestCase):
             'check failed: 3 problems\n',
         )
 
+    def test_check_refuses_a_link_loop_of_the_own_preview(t) -> None:
+        info = t.out / 'preview/shows/show.one/INFO.yaml'
+        info.unlink()
+        info.symlink_to(info)
+
+        ret = run('check', *t.common[:4])
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            'preview path leaves the preview folder: '
+            'shows/show.one/INFO.yaml\n'
+            'check failed: 1 problem\n',
+        )
+
+    def test_verify_refuses_a_link_loop_of_the_own_preview(t) -> None:
+        run('apply', *t.common, *t.scope, '--real')
+        info = t.out / 'preview/shows/show.one/INFO.yaml'
+        info.unlink()
+        info.symlink_to(info)
+
+        ret = run('verify', *t.common)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            'run stopped: preview path leaves the preview folder: '
+            'shows/show.one/INFO.yaml\n',
+        )
+
+    def test_verify_refuses_a_preview_folder_that_is_a_link(t) -> None:
+        run('apply', *t.common, *t.scope, '--real')
+        preview = t.out / 'preview'
+        beside = t.out.parent / 'beside'
+        preview.rename(beside)
+        preview.symlink_to(beside)
+
+        ret = run('verify', *t.common)
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            f'run stopped: preview folder of the plan is a link: {preview}; '
+            'make it a folder with the files of the plan\n',
+        )
+
+    def test_check_refuses_a_path_too_long_for_the_file_system(t) -> None:
+        plan = t.out / 'plan.tsv'
+        table = plan.read_text()
+        long_name = f'shows/{"n" * 300}/INFO.yaml'
+        long_path = f'movies/{("n" * 200 + "/") * 21}README.md'
+
+        for label, path, problem in (
+            (
+                'name',
+                long_name,
+                (
+                    f'new path holds a name of 300 bytes: {long_name}; '
+                    'a name of at most 255 bytes\n'
+                ),
+            ),
+            (
+                'path',
+                long_path,
+                (
+                    'create row without its file in the preview folder of the '
+                    f'plan: {long_path}; put the file there, or run plan again '
+                    'with the listing and the catalog of this plan\n'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                plan.write_text(f'{table}create\t\t{path}\t\n')
+
+                ret = run('check', *t.common[:4])
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(
+                    ret.stdout, f'{problem}check failed: 1 problem\n'
+                )
+
     def test_check_refuses_a_link_out_of_a_second_preview(t) -> None:
         second = t.out.parent / 'second'
         (t.out / 'preview').rename(second)

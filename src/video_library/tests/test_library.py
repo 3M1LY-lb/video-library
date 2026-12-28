@@ -1,5 +1,6 @@
 import re
 from collections import defaultdict
+from errno import EIO, ELOOP, ENOENT
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, PropertyMock, call, patch, sentinel
@@ -6935,6 +6936,38 @@ class FoldersOfTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class LeavesFolderTests(TestCase):
+    """Unit tests for video_library.library.leaves_folder."""
+
+    @patch.object(library, 'resolves_inside', autospec=True)
+    def test_leaves_folder(t, resolves_inside: Mock) -> None:
+        folder = MagicMock(spec=Path)
+        entry = folder.__truediv__.return_value
+        for name, inside, expected in (
+            ('returns False for an entry that resolves inside', True, False),
+            ('returns True for each other entry', False, True),
+        ):
+            with t.subTest(name):
+                resolves_inside.return_value = inside
+
+                ret = library.leaves_folder(folder, 'a/f')
+
+                t.assertIs(ret, expected)
+                folder.__truediv__.assert_called_with('a/f')
+                resolves_inside.assert_called_with(folder, 'a/f')
+
+        for name, number, expected in (
+            ('returns False for a path without an entry', ENOENT, False),
+            ('returns True for a link loop', ELOOP, True),
+        ):
+            with t.subTest(name):
+                entry.lstat.side_effect = OSError(number, name)
+
+                ret = library.leaves_folder(folder, 'a/f')
+
+                t.assertIs(ret, expected)
+
+
 class ResolvesInsideTests(TestCase):
     """Unit tests for video_library.library.resolves_inside."""
 
@@ -6957,6 +6990,7 @@ class ResolvesInsideTests(TestCase):
 
                 t.assertIs(ret, expected)
                 folder.__truediv__.assert_called_with('a/f')
+                resolved.assert_called_with(strict=True)
 
         with t.subTest('refuses a path when the folder is a link'):
             folder.resolve.return_value = Path('/beside')
@@ -6965,6 +6999,14 @@ class ResolvesInsideTests(TestCase):
             ret = library.resolves_inside(folder, 'a/f')
 
             t.assertIs(ret, False)
+
+        for error in (RuntimeError('error'), OSError(EIO, 'error')):
+            with t.subTest('refuses an unresolved path', error=error):
+                resolved.side_effect = error
+
+                ret = library.resolves_inside(folder, 'a/f')
+
+                t.assertIs(ret, False)
 
 
 class RemovedFilesTests(TestCase):

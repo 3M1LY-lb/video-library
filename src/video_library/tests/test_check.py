@@ -1,3 +1,4 @@
+from errno import EIO, ENAMETOOLONG
 from os import X_OK
 from pathlib import Path, PurePosixPath
 from unittest import TestCase
@@ -4132,19 +4133,19 @@ class PreviewFolderTests(TestCase):
             t.folder, ['shows/held/INFO.yaml', 'shows/missing/INFO.yaml']
         )
 
-    @patch(f'{SRC}.resolves_inside', autospec=True)
-    def test_leaving_paths(t, resolves_inside: Mock) -> None:
+    @patch(f'{SRC}.leaves_folder', autospec=True)
+    def test_leaving_paths(t, leaves_folder: Mock) -> None:
         t.preview_folder._paths = [
             'shows/inside/INFO.yaml',
             'shows/outside/INFO.yaml',
         ]
-        resolves_inside.side_effect = [True, False]
+        leaves_folder.side_effect = [False, True]
 
         ret = t.preview_folder.leaving_paths
 
         t.assertEqual(ret, ['shows/outside/INFO.yaml'])
         t.assertEqual(
-            resolves_inside.call_args_list,
+            leaves_folder.call_args_list,
             [
                 call(t.folder, 'shows/inside/INFO.yaml'),
                 call(t.folder, 'shows/outside/INFO.yaml'),
@@ -4281,6 +4282,21 @@ class PreviewFolderTests(TestCase):
                 'let the tool enter each folder of the path',
             )
             escaped.assert_called_once_with('shows/held/INFO.yaml')
+
+        with t.subTest('returns False for a path that is too long'):
+            file.is_file.side_effect = OSError(ENAMETOOLONG, 'too long')
+
+            ret = t.preview_folder._holds_file('shows/held/INFO.yaml')
+
+            t.assertIs(ret, False)
+
+        with t.subTest('raises each other error of the system'):
+            file.is_file.side_effect = OSError(EIO, 'input error')
+
+            with t.assertRaises(OSError) as raised:
+                t.preview_folder._holds_file('shows/held/INFO.yaml')
+
+            t.assertEqual(raised.exception.errno, EIO)
 
 
 class NamesByFolderTests(TestCase):
