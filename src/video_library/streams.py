@@ -77,12 +77,26 @@ def trusted_lines(
         Another account owns the table or can write it, or `table_lines`
         refuses the file.
     """
-    return table_lines(path, limit, partial(_check_writers, path, stop))
+    return table_lines(path, limit, partial(check_writers, path, stop))
 
 
-def _check_writers(path: Path, stop: str, status: os.stat_result) -> None:
-    """Raise ValueError with `stop` when `status`, of the open table at
-    `path`, is of a file that another account owns or can write."""
+def check_writers(path: Path, stop: str, status: os.stat_result) -> None:
+    """Refuse a table that another account owns or can write.
+
+    Parameters
+    ----------
+    path
+        The table.
+    stop
+        The text of the stop, without the path.
+    status
+        The status of the open table.
+
+    Raises
+    ------
+    ValueError
+        Another account owns the table, or the group or others can write it.
+    """
     writers = status.st_mode & (S_IWGRP | S_IWOTH)
     if writers or status.st_uid != os.geteuid():
         shown_path = quoted_if_needed(str(path), SHOWN_PATH)

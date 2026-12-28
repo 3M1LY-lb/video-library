@@ -7,8 +7,8 @@ from video_library.streams import (
     StreamTable,
     Track,
     _channel_count,
-    _check_writers,
     _track_cell,
+    check_writers,
     stream_line,
     trusted_lines,
 )
@@ -417,7 +417,7 @@ class ChannelCountTests(TestCase):
 class TrustedLinesTests(TestCase):
     """Unit tests for video_library.streams.trusted_lines."""
 
-    @patch(f'{SRC}._check_writers', autospec=True)
+    @patch(f'{SRC}.check_writers', autospec=True)
     @patch(f'{SRC}.table_lines', autospec=True)
     def test_tests_the_open_file(
         t, table_lines: Mock, check_writers: Mock
@@ -457,7 +457,7 @@ class TrustedLinesTests(TestCase):
 
 
 class CheckWritersTests(TestCase):
-    """Unit tests for video_library.streams._check_writers."""
+    """Unit tests for video_library.streams.check_writers."""
 
     @patch(f'{SRC}.os.geteuid', autospec=True, return_value=7)
     def test_takes_a_table_of_the_account_alone(t, geteuid: Mock) -> None:
@@ -473,7 +473,7 @@ class CheckWritersTests(TestCase):
                 )
 
                 with t.assertRaises(ValueError) as caught:
-                    _check_writers(path, 'a stop', status)
+                    check_writers(path, 'a stop', status)
 
                 t.assertEqual(
                     str(caught.exception), f"a stop: 'o\\x1b{'x' * 198}'..."
@@ -483,7 +483,7 @@ class CheckWritersTests(TestCase):
                 spec=['st_uid', 'st_mode'], st_uid=7, st_mode=0o100644
             )
 
-            _check_writers(path, 'a stop', status)
+            check_writers(path, 'a stop', status)
 
             geteuid.assert_called_with()
 

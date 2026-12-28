@@ -66,7 +66,7 @@ def table_lines(
         The file is a link, is not a regular file, holds more than
         `limit` bytes, or is not UTF-8.
     """
-    text = _input(path, limit, 'table', check)
+    text = _input(path, limit, 'table', check, folder)
     # Path.read_text turns each CR and each CR LF into a LF.
     *lines, last = text.split('\n')
     return [*lines, last] if last else lines
@@ -77,11 +77,14 @@ def _input(
     most: int,
     noun: str,
     check: Callable[[os.stat_result], None] | None = None,
+    folder: int | None = None,
 ) -> str:
     """Return the UTF-8 text of the input file at `path`: a regular file
-    and not a link. The stop of a refusal names the file."""
+    and not a link. With `folder`, the read opens the last name of `path` in
+    this open folder. The stop of a refusal names the file."""
+    name = path if folder is None else Path(path.name)
     try:
-        data = read_whole(path, most, noun, os.O_NOFOLLOW, check)
+        data = read_whole(name, most, noun, os.O_NOFOLLOW, check, folder)
         return _decoded(data)
     except BadFile as error:
         raise BadFile(f'bad {noun} {escaped(str(path))}: {error}') from error
@@ -135,7 +138,7 @@ def read_whole(
         `path` is not a regular file, is a link and `flags` hold
         `O_NOFOLLOW`, or the file holds more than `most` bytes.
     """
-    with regular_file(path, flags) as file:
+    with regular_file(path, flags, folder) as file:
         if check is not None:
             check(os.fstat(file.fileno()))
         data = file.read(most + 1)

@@ -10,9 +10,15 @@ from pathlib import Path
 from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
 
 from .controls import quoted_if_needed
-from .files import TABLE_LIMIT, is_folder_at, named, open_folder
+from .files import (
+    TABLE_LIMIT,
+    is_folder_at,
+    named,
+    open_folder,
+    table_lines,
+)
 from .reading import RootFolder
-from .streams import trusted_lines
+from .streams import check_writers
 from .wholefile import SHOWN_PATH, write_whole
 
 _FILE_MODE = 0o600
@@ -111,8 +117,8 @@ class ScanTable:
             raise self._second_name
 
     def load(self) -> list[str]:
-        """Return the lines below the header of the present table, none
-        without a file.
+        """Return the lines below the header of the present table in the
+        open folder, none without a file.
 
         Raises
         ------
@@ -122,10 +128,14 @@ class ScanTable:
             The file is not a table of the action, or another account can
             write it.
         """
-        self._last_state = self._state
-        if self._last_state is None:
+        self._last_state = None
+        try:
+            with named(self._path):
+                lines = table_lines(
+                    self._path, check=self._check_file, folder=self._folder
+                )
+        except FileNotFoundError:
             return []
-        lines = trusted_lines(self._path, stop=self._other_writers)
         if lines[:1] != [self._header]:
             raise ValueError(
                 f'the file at --out is not a table of inspect {self._word}: '
@@ -136,7 +146,8 @@ class ScanTable:
     def _check_file(self, status: os.stat_result) -> None:
         """Raise ValueError when another account owns the open table or can
         write it, else keep its state for the next save."""
-        raise NotImplementedError
+        check_writers(self._path, self._other_writers, status)
+        self._last_state = _state_of(status)
 
     @property
     def time_ns(self) -> int:
@@ -155,7 +166,7 @@ class ScanTable:
                 status = os.lstat(name, dir_fd=self._folder)
         except FileNotFoundError:
             return None
-        return status.st_ino, status.st_size, status.st_mtime_ns
+        return _state_of(status)
 
     @property
     def _other_writers(self) -> str:
@@ -218,6 +229,11 @@ class ScanTable:
                 f'{self._shown_path}; run the same command again; a table '
                 'that a save wrote stays in that folder'
             )
+
+
+def _state_of(status: os.stat_result) -> tuple[int, int, int]:
+    """Return the inode, the size and the time of the last change."""
+    return status.st_ino, status.st_size, status.st_mtime_ns
 
 
 @contextmanager
