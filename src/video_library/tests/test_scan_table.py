@@ -201,7 +201,12 @@ class ScanTableTests(TestCase):
             t.scan_table.save(['a', 'b'])
 
             t.write_whole.assert_called_once_with(
-                Path('out.tsv'), data, 'word file', new=True, mode=0o600
+                Path('out.tsv'),
+                data,
+                'word file',
+                new=True,
+                mode=0o600,
+                time_ns=None,
             )
         with (
             t.subTest('raises ValueError above the limit of plan'),
@@ -219,6 +224,21 @@ class ScanTableTests(TestCase):
                 'of the library',
             )
             t.write_whole.assert_not_called()
+
+    def test_save_gives_the_file_a_time(t) -> None:
+        t.scan_table.save([], 7)
+
+        t.assertEqual(t.write_whole.call_args.kwargs['time_ns'], 7)
+
+    def test_time_ns(t) -> None:
+        for label, state, expected in (
+            ('no file', None, 0),
+            ('the time of the state', (1, 2, 3), 3),
+        ):
+            with t.subTest(label):
+                t.scan_table._last_state = state
+                ret = t.scan_table.time_ns
+                t.assertEqual(ret, expected)
 
 
 class InterruptHeldTests(TestCase):

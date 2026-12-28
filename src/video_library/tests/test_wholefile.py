@@ -123,6 +123,23 @@ class WriteWholeTests(TestCase):
         )
         os.fchmod.assert_called_once_with(sentinel.descriptor, 0o600)
 
+    @patch(f'{SRC}.os', autospec=True)
+    def test_gives_the_new_file_the_time_of_the_caller(t, os: Mock) -> None:
+        os.open.side_effect = [sentinel.folder, sentinel.descriptor]
+        file = call.fdopen().__enter__()
+
+        write_whole(t.path, b'data', 'save file', time_ns=7)
+
+        steps = os.mock_calls
+        first = steps.index(file.flush())
+        t.assertEqual(
+            steps[first + 1 : first + 3],
+            [
+                call.utime(sentinel.descriptor, ns=(7, 7)),
+                call.fsync(sentinel.descriptor),
+            ],
+        )
+
     @patch(f'{SRC}.token_hex', autospec=True, return_value='feed')
     @patch(f'{SRC}.os', autospec=True)
     def test_writes_into_the_open_folder_of_the_caller(

@@ -110,6 +110,12 @@ class ScanTable:
         return lines[1:]
 
     @property
+    def time_ns(self) -> int:
+        """The time of the last change of the file at the load or at the last
+        save, in nanoseconds, or 0 without a file."""
+        raise NotImplementedError
+
+    @property
     def _state(self) -> tuple[int, int, int] | None:
         """The inode, the size and the time of the last change of the file,
         or None without a file."""
@@ -131,8 +137,10 @@ class ScanTable:
             'and others away with chmod go-w'
         )
 
-    def save(self, lines: Iterable[str]) -> None:
-        """Write the whole table: the header, then `lines`.
+    def save(self, lines: Iterable[str], time_ns: int | None = None) -> None:
+        """Write the whole table: the header, then `lines`. The file
+        gets `time_ns` as the time of its last change, by default the
+        time of the write.
 
         Raises
         ------

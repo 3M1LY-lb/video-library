@@ -40,6 +40,7 @@ def write_whole(
     mode: int | None = None,
     flags: int = 0,
     folder: int | None = None,
+    time_ns: int | None = None,
 ) -> None:
     """Write `data` to the file at `path` by a temporary file in its folder
     and a rename, so that a stop leaves the old or the new file whole.
@@ -69,6 +70,9 @@ def write_whole(
         open, and `path` then gives only the name of the file and the
         path in a stop line. By default the write opens the folder of
         `path`.
+    time_ns
+        The time of the last change that the new file gets, in
+        nanoseconds. By default this is the time of the write.
 
     Raises
     ------
