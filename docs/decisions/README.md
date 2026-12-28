@@ -97,6 +97,7 @@ decision, grouped as the folders are.
 | [0046](0043-tree-model/0046-refactor-route.md) | Refactor in steps of 1 PR with no output change, re-cut by measured cost | Accepted | 2026-12-12 |
 | [0047](0047-add-workflow.md) | Add new films by scan, identify, and add | Proposed | 2026-12-13 |
 | [0056](0056-one-adapter-per-write-layer.md) | Write through 1 adapter per layer: the drive, the files, the formats | Proposed | 2026-12-22 |
+| [0090](0090-inputs-of-the-add.md) | Give `add` the inputs of `plan`, and bound its catalog | Accepted | 2026-12-28 |
 
 ## Terms
 
