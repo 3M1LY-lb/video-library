@@ -39,11 +39,12 @@ class EpisodeCountTests(TestCase):
         videos: dict[str, str],
         info: str,
         streams: str = '',
-        kept: str = '',
+        kept: tuple[str, ...] = (),
     ) -> tuple[str, list[str]]:
         """Return the new INFO.yaml and the notes of the plan of a show
         folder: `videos` holds the rule lines of each video, `streams` the
-        rows of the stream table, and `kept` a key of `kept_entries`."""
+        rows of the stream table, and `kept` the keys of
+        `kept_entries`."""
         base = t.base / str(len([*t.base.iterdir()]))
         rules = [
             f"[[rule]]\nmatch = '^{FOLDER}/{re.escape(name)}$'\n"
@@ -56,7 +57,7 @@ class EpisodeCountTests(TestCase):
             '\n'.join(
                 [
                     "[[rule]]\nmatch = 'INFO\\.yaml$'\naction = 'remove'\n"
-                    + (f"kept_entries = ['{kept}']\n" if kept else '')
+                    + (f'kept_entries = {[*kept]}\n' if kept else '')
                 ]
                 + rules
             ),
@@ -244,9 +245,27 @@ class EpisodeCountTests(TestCase):
             with t.subTest(name):
                 info = f'  {ONE_CODE}:\n{entry}'
 
-                ret, _ = t.plan(videos, info, kept=ONE_CODE)
+                ret, _ = t.plan(videos, info, kept=(ONE_CODE,))
 
                 t.assertEqual(ret, expected)
+
+    def test_kept_entries_that_move_on(t) -> None:
+        """A renamed video can take the old name of another video when the
+        kept entry of that video follows it to a new name."""
+        ret, _ = t.plan(
+            {
+                ONE_CODE: "season = 1\nepisode = 2\ntitle = 'b'\n",
+                SECOND: "season = 1\nepisode = 3\ntitle = 'c'\n",
+            },
+            f'  {ONE_CODE}:\n    source: DVD\n  {SECOND}:\n    source: TV\n',
+            kept=(ONE_CODE, SECOND),
+        )
+
+        t.assertEqual(
+            ret,
+            f'files:\n  {SECOND}:\n    source: DVD\n'
+            '  show.x.s01e03.c.avi:\n    source: TV\n',
+        )
 
     def test_ordinary_entry(t) -> None:
         """`plan` carries no kept entry of an `INFO.yaml` in a season folder
