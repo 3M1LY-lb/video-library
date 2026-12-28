@@ -55,6 +55,8 @@ class PartMarkTests(TestCase):
             ('tale.cd1st', 0),
             ('apart1', 0),
             ('tale.disc1', 0),
+            ('tal\u00e9cd1', 0),
+            ('tale.cd1\uff11', 0),
             ('', 0),
         ):
             with t.subTest(words):
@@ -68,6 +70,8 @@ class PartMarkTests(TestCase):
             ('tale.part1.cd2', 'tale.part1'),
             ('cd9', ''),
             ('tale', 'tale'),
+            ('Tal\u00e9.CD1', 'Tal\u00e9'),
+            ('tale.\uff11.cd1', 'tale.\uff11'),
         ):
             with t.subTest(words):
                 mark = PartMark(words)
@@ -120,6 +124,10 @@ class HeldPartsTests(TestCase):
              False),
             ('a symbol that a name drops', ['a\u2605.cd1', 'a.cd2'], None,
              False),
+            ('2 letters before the part word', ['\u00c5.cd1', '\u00d6.cd2'],
+             None, False),
+            ('2 digits before the part word', ['\uff11.cd1', '\uff12.cd2'],
+             None, False),
         ):  # fmt: skip
             with t.subTest(name):
                 files = {

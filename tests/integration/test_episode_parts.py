@@ -150,6 +150,8 @@ class EpisodePartsTests(TestCase):
              'yarn'),
             ('a part in the title', ['tale.part.1.pt1', 'tale.part.1.pt2'],
              (), 'Tale Part 1', 'tale.part.1'),
+            ('a letter before the part word',
+             ['tal\u00e9.cd1', 'tal\u00e9.cd2'], held, 'Yarn', 'tale'),
         ):  # fmt: skip
             with t.subTest(name):
                 names = [f'{FOLDER}/{lower}.{stem}.mkv' for stem in stems]
@@ -225,6 +227,9 @@ class EpisodePartsTests(TestCase):
              (), 'Yarn', 'no full set of parts:\t'),
             ('a title with a number word',
              [f'{old}.Tale.Part1', f'{old}.Tale.Part2'], (), 'Tale, Part One',
+             'no full set of parts:\t'),
+            ('2 letters before the part word',
+             [f'{old}.Tal\u00e9.CD1', f'{old}.Tal\u00fc.CD2'], (), 'Yarn',
              'no full set of parts:\t'),
         ):  # fmt: skip
             with t.subTest('no full set', name=name):
