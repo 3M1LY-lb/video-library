@@ -5127,11 +5127,18 @@ keys to write by hand:
 
 - `label-title.<n>`: the cache holds no title of the episode, or a title with
   no Latin letter and no digit. Give the rule of the video the keys of
-  the show rule, a `title`, and the `label`.
+  the show rule, a `title`, and the `label`. The `title` must not start with
+  1 digit from 1 to 9 (and no second digit), because `plan` stops at the name
+  of a sub-episode. Each of 2 or more 3D copies of the episode in 1 layout
+  needs a `label` of its own, such as `copy1.3d.hsbs`. When the title of the
+  show holds a 3D part, also give the rule a `show` without a 3D part, as for
+  `label-part`, because `check` refuses 2 3D parts in a name.
 - `label-part.<n>`: the title of the show or of the episode holds a 3D part,
   such as `3d.tab`. Give the rule a `show` and a `title` without a 3D part.
   The `title` must not start with 1 digit from 1 to 9 (and no second digit),
-  because `plan` stops at the name of a sub-episode.
+  because `plan` stops at the name of a sub-episode. Each of 2 or more 3D
+  copies of the episode in 1 layout needs a `label` of its own, such as
+  `copy1.3d.hsbs`.
   Another `show` splits the show over 2 folders: pin the name of the new
   folder to the show with `lookup pin`, and `tidy` leaves the 3D copies there.
   A title that starts with `3D` and holds no 3D part, such as `3D-Tab`, gives
@@ -5141,7 +5148,9 @@ keys to write by hand:
   rule of each copy the title of the cache and a label of its own, such as
   `copy1.3d.hsbs`.
 - `label-form.<n>`: `tidy` reads no layout from the name. Give the rule the
-  title of the cache and the `label` of the layout, such as `3d.hsbs`.
+  title of the cache and the `label` of the layout, such as `3d.hsbs`. Each
+  of 2 or more 3D copies of the episode in 1 layout needs a `label` of its
+  own, such as `copy1.3d.hsbs`.
 
 Remove the `keep` rule of each file that follows the video in the same edit.
 When the rule of the old `INFO.yaml` holds `action = "keep"`, write

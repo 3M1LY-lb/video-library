@@ -123,6 +123,12 @@ _REMOVED_ROWS = (
     '. Until a rule settles the case, the plan rows move this file under '
     '_removed/.'
 )
+# The end of the option of 4 cases: with 1 title and 1 label by hand, 2
+# copies take 1 name, and `plan` stops.
+_OWN_LABEL = (
+    '. Each of 2 or more 3D copies of an episode in 1 layout needs a label '
+    'of its own, such as copy1.3d.hsbs'
+)
 # The text of each case of a ruling, and its options, the default
 # recommendation first.
 _CASES = {
@@ -166,7 +172,7 @@ _CASES = {
         (
             (
                 'keep the name until its rule holds the keys of the show '
-                'rule, a title and the label by hand'
+                f'rule, a title and the label by hand{_OWN_LABEL}'
             ),
             'remove',
         ),
@@ -181,7 +187,7 @@ _CASES = {
                 'keep the name until its rule holds the keys of the show '
                 'rule, a show without a 3D part, a title without the word '
                 '3D that does not start with 1 digit from 1 to 9 (and no '
-                'second digit), and the label by hand'
+                f'second digit), and the label by hand{_OWN_LABEL}'
             ),
             'remove',
         ),
@@ -208,7 +214,7 @@ _CASES = {
             (
                 'keep the name until its rule holds the keys of the show '
                 'rule, the title of the cache and the label by hand, such as '
-                '3d.hsbs'
+                f'3d.hsbs{_OWN_LABEL}'
             ),
             'remove',
         ),
@@ -223,9 +229,7 @@ _CASES = {
             (
                 'keep the name until its rule holds the keys of the show '
                 'rule, a title by hand that does not start with such a '
-                'digit, and for a 3D copy the label by hand; each of 2 or '
-                'more 3D copies of an episode in 1 layout needs a label of '
-                'its own, such as copy1.3d.hsbs'
+                f'digit, and for a 3D copy the label by hand{_OWN_LABEL}'
             ),
             'remove',
         ),
