@@ -3355,8 +3355,9 @@ class IdentityTests(TestCase):
             [call(t.identity, 'a.mkv'), call(t.identity, 'b.mkv')],
         )
 
+    @patch.object(identity.Identity, '_label', autospec=True)
     @patch.object(identity.Identity, '_video_title', autospec=True)
-    def test__episode_keys(t, _video_title: Mock) -> None:
+    def test__episode_keys(t, _video_title: Mock, _label: Mock) -> None:
         rules = Mock(spec=identity.EpisodeRules)
         t.identity._episode_rules = rules
         title = _video_title.return_value
@@ -3365,10 +3366,56 @@ class IdentityTests(TestCase):
 
         t.assertEqual(ret, rules.keys.return_value)
         _video_title.assert_called_once_with(t.identity, 'a.mkv')
-        rules.label.assert_called_once_with('a.mkv', title)
-        rules.keys.assert_called_once_with(
-            'a.mkv', title, rules.label.return_value
-        )
+        _label.assert_called_once_with(t.identity, 'a.mkv', title)
+        rules.keys.assert_called_once_with('a.mkv', title, _label.return_value)
+
+    def test__label(t) -> None:
+        rules = Mock(spec=identity.EpisodeRules)
+        t.identity._episode_rules = rules
+        for name, flag, is_3d, label, expected in (
+            ('no label', '', False, '', ''),
+            ('the label of the name', '', False, '3d.tab', '3d.tab'),
+            ('the flag', 'x', False, '', 'x'),
+            ('both labels', 'x', False, '3d.tab', 'x.3d.tab'),
+            ('a name that holds both', 'x', False, 'x.3d.tab', 'x.3d.tab'),
+            ('a 3D flag', '3d.sbs', True, '3d.tab', '3d.sbs'),
+        ):
+            with t.subTest(name):
+                t.identity._label_flag = flag
+                t.identity._has_3d_flag = is_3d
+                rules.label.return_value = label
+
+                ret = t.identity._label('a.mkv', 'A')
+
+                t.assertEqual(ret, expected)
+                rules.label.assert_called_with('a.mkv', 'A')
+
+    def test__has_3d_flag(t) -> None:
+        for flag, expected in (
+            ('', False),
+            ('x3d', False),
+            ('x.3d.tab', True),
+        ):
+            with t.subTest(flag):
+                vars(t.identity).pop('_has_3d_flag', None)
+                t.identity._label_flag = flag
+
+                ret = t.identity._has_3d_flag
+
+                t.assertIs(ret, expected)
+
+    def test__label_flag(t) -> None:
+        for name, keys, expected in (
+            ('no flag', {}, ''),
+            ('a flag', {'label': 'x'}, 'x'),
+        ):
+            with t.subTest(name):
+                vars(t.identity).pop('_label_flag', None)
+                t.identity._keys = keys
+
+                ret = t.identity._label_flag
+
+                t.assertEqual(ret, expected)
 
     @patch.object(identity.Identity, '_placement', autospec=True)
     @patch.object(identity.Identity, '_is_refused', autospec=True)
@@ -3401,14 +3448,18 @@ class IdentityTests(TestCase):
     def test__is_refused(t, holds_sample: Mock, slug: Mock) -> None:
         rules = Mock(spec=identity.EpisodeRules)
         t.identity._episode_rules = rules
-        for label, case, is_part, is_sample, expected in (
-            ('a title that fits', '', False, False, False),
-            ('a refused 3D label', 'label-part', False, False, True),
-            ('a sub-episode', '', True, False, True),
-            ('a title with the word sample', '', False, True, True),
+        for label, flag, case, title_case, is_part, is_sample, expected in (
+            ('a title that fits', False, '', 'c', False, False, False),
+            ('a refused 3D label', False, 'c', '', False, False, True),
+            ('a sub-episode', False, '', '', True, False, True),
+            ('a title with the word sample', False, '', '', False, True, True),
+            ('a 3D flag', True, 'c', '', False, False, False),
+            ('a 3D flag and its title', True, '', 'c', False, False, True),
         ):
             with t.subTest(label):
+                t.identity._has_3d_flag = flag
                 rules.label_case.return_value = case
+                rules.title_case.return_value = title_case
                 rules.is_sub_episode.return_value = is_part
                 holds_sample.return_value = is_sample
 
@@ -3419,6 +3470,7 @@ class IdentityTests(TestCase):
         rules.is_sub_episode.assert_called_with('a.mkv', 'A')
         slug.assert_called_with('A')
         holds_sample.assert_called_with('a')
+        rules.title_case.assert_called_with('A')
 
     @patch(f'{SRC}.key_lines', autospec=True)
     @patch(f'{SRC}.EpisodeRules', autospec=True)
@@ -3550,6 +3602,113 @@ class IdentityTests(TestCase):
         ret = t.identity._untitled_videos
 
         t.assertEqual(ret, ['b.mkv'])
+
+    def test_long_note(t) -> None:
+        note = [
+            (
+                'note: the new name of a video passes 255 bytes, which check '
+                'refuses: write a shorter key title in its rule by hand'
+            ),
+            'videos=2',
+            'path=a.mkv',
+        ]
+        for label, table, videos, expected in (
+            ('2 videos', '[[rule]]', ['a.mkv', 'b.mkv'], note),
+            ('no video', '[[rule]]', [], []),
+            ('an open question', '', ['a.mkv'], []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('long_note', None)
+                t.identity.table = table
+                t.identity._long_videos = videos
+
+                ret = t.identity.long_note
+
+                t.assertEqual(ret, expected)
+
+    @patch.object(identity.Identity, '_video_path', autospec=True)
+    def test__long_videos(t, _video_path: Mock) -> None:
+        t.identity._episode_videos = ['a.mkv', 'b.mkv']
+        _video_path.side_effect = ['a' * 255, 'b' * 256]
+
+        ret = t.identity._long_videos
+
+        t.assertEqual(ret, ['b.mkv'])
+
+    @patch(f'{SRC}.Placement', autospec=True)
+    @patch.object(identity.Identity, '_label', autospec=True)
+    @patch.object(identity.Identity, '_video_title', autospec=True)
+    def test__video_path(
+        t, _video_title: Mock, _label: Mock, Placement: Mock
+    ) -> None:
+        t.identity._rule = Mock(spec=['_replace'])
+        t.identity._show = Mock(spec=identity.Show)
+        title, label = _video_title.return_value, _label.return_value
+        rule = Mock(spec=['label'])
+        t.identity._rule._replace.return_value = rule
+
+        ret = t.identity._video_path('a.mkv')
+
+        t.assertEqual(ret, t.identity._show.path.return_value)
+        _video_title.assert_called_once_with(t.identity, 'a.mkv')
+        _label.assert_called_once_with(t.identity, 'a.mkv', title)
+        t.identity._rule._replace.assert_called_once_with(
+            title=title, label=label
+        )
+        Placement.assert_called_once_with('a.mkv', rule)
+        t.identity._show.path.assert_called_once_with(
+            Placement.return_value, rule.label, ''
+        )
+
+    @patch(f'{SRC}.Media', autospec=True)
+    @patch(f'{SRC}.Show', autospec=True)
+    def test__show(t, Show: Mock, Media: Mock) -> None:
+        t.identity._rule = Mock(spec=['show'], show='show.x')
+        copies = [
+            Mock(spec=['placement'], placement=sentinel.a),
+            Mock(spec=['placement'], placement=sentinel.b),
+        ]
+        t.identity._staged_copies = copies
+
+        ret = t.identity._show
+
+        t.assertEqual(ret, Show.return_value)
+        Show.assert_called_once_with(
+            'show.x', [sentinel.a, sentinel.b], Media.return_value
+        )
+        Media.assert_called_once_with(copies)
+
+    @patch.object(identity.Identity, '_staged_copy', autospec=True)
+    def test__staged_copies(t, _staged_copy: Mock) -> None:
+        t.identity._episode_videos = ['a.mkv', 'b.mkv']
+        _staged_copy.side_effect = lambda _, path: f'copy of {path}'
+
+        ret = t.identity._staged_copies
+
+        t.assertEqual(ret, ['copy of a.mkv', 'copy of b.mkv'])
+
+    @patch(f'{SRC}.episode_folder', autospec=True)
+    @patch.object(identity.Identity, '_placement', autospec=True)
+    def test__staged_copy(t, _placement: Mock, episode_folder: Mock) -> None:
+        t.identity._rule = Mock(spec=['show'], show='show.x')
+        placement = Mock(spec=['regular_seasons'], regular_seasons=2)
+        _placement.return_value = placement
+
+        ret = t.identity._staged_copy('a.mkv')
+
+        t.assertEqual(
+            ret,
+            identity.StagedCopy(
+                source='a.mkv',
+                show='show.x',
+                folder=episode_folder.return_value,
+                label='',
+                labelled=False,
+                placement=placement,
+            ),
+        )
+        _placement.assert_called_once_with(t.identity, 'a.mkv')
+        episode_folder.assert_called_once_with('show.x', placement, 2)
 
     @patch(f'{SRC}.Identity._drops_undated_words', new_callable=PropertyMock)
     def test_cut_note(t, _drops_undated_words: PropertyMock) -> None:

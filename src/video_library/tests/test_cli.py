@@ -1569,6 +1569,7 @@ class IdentifyTests(TestCase):
                 'hand_note',
                 'symbol_note',
                 'title_note',
+                'long_note',
                 'table',
             ],
             records=[['folder', 'path=a'], ['question: q']],
@@ -1577,6 +1578,7 @@ class IdentifyTests(TestCase):
             hand_note='',
             symbol_note='',
             title_note=[],
+            long_note=[],
             table='',
         )
         free = Mock(
@@ -1587,6 +1589,7 @@ class IdentifyTests(TestCase):
                 'hand_note',
                 'symbol_note',
                 'title_note',
+                'long_note',
                 'table',
             ],
             records=[['folder', 'path=b']],
@@ -1595,6 +1598,7 @@ class IdentifyTests(TestCase):
             hand_note='',
             symbol_note='',
             title_note=[],
+            long_note=[],
             table='[[rule]]\nmovie = "f1"\n',
         )
         with t.subTest('prints the records, then the table of each rule'):
@@ -1659,6 +1663,7 @@ class IdentifyTests(TestCase):
             free.hand_note = 'note: h'
             free.symbol_note = 'note: s'
             free.title_note = ['note: t', 'videos=1']
+            free.long_note = ['note: l', 'videos=1']
             t.print_fields.reset_mock()
 
             ret = cli._identify(
@@ -1671,7 +1676,8 @@ class IdentifyTests(TestCase):
                 'note: c\nnote: h\nnote: s\n\n[[rule]]\nmovie = "f1"\n',
             )
             t.assertEqual(
-                t.print_fields.mock_calls[-1], call(['note: t', 'videos=1'])
+                t.print_fields.mock_calls[-2:],
+                [call(['note: t', 'videos=1']), call(['note: l', 'videos=1'])],
             )
 
         with t.subTest('passes the flags of 1 folder'):
@@ -1679,6 +1685,7 @@ class IdentifyTests(TestCase):
             t.identities.return_value = [free]
             free.symbol_note = ''
             free.title_note = []
+            free.long_note = []
 
             ret = cli._identify(
                 identify_arguments(

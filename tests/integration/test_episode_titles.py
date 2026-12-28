@@ -26,6 +26,8 @@ TITLES = {
         7: '3D Tab',
         8: ' '.join(['Alpha'] * 50),
         10: 'The Sample',
+        # A name of 255 bytes with an episode number of 2 digits.
+        11: 'a' * 237,
     },
 }
 
@@ -271,3 +273,52 @@ class EpisodeTitleTests(TestCase):
                     f'videos={count}\tpath={ARRIVAL}/{videos[0]}\n',
                     ret.printed,
                 )
+
+    def test_label(t) -> None:
+        for label, flag, videos, names in (
+            (
+                'the flag before the 3D label of the name',
+                'extended',
+                ('Show.X.S01E01-GRP.mkv', 'Show.X.S01E02.3D.HSBS.mkv'),
+                ['s01e01.alpha.extended', 's01e02.beta.extended.3d.hsbs'],
+            ),
+            (
+                'a 3D flag alone',
+                '3d.hsbs',
+                ('Show.X.S01E01.3D.mkv', 'Show.X.S01E02.3D.HTAB.mkv'),
+                ['s01e01.alpha.3d.hsbs', 's01e02.beta.3d.hsbs'],
+            ),
+            (
+                'a 3D flag beside a title that plan refuses',
+                '3d.hsbs',
+                ('Show.X.S01E05.Old.Words.mkv',),
+                ['s01e05.old.words.3d.hsbs'],
+            ),
+        ):
+            with t.subTest(label):
+                ret = arrived(scratch(t), videos, '--label', flag)
+
+                t.assertEqual(
+                    ret.names, [f'show.x.{name}.mkv' for name in names]
+                )
+                t.assertEqual(ret.code, 0)
+
+    def test_long_note(t) -> None:
+        for label, episode, videos in (
+            ('a long title', 8, ('Show.X.S01E08.mkv', 'Show.X.S01E01.mkv')),
+            (
+                'a title at the limit beside an episode 100',
+                11,
+                ('Show.X.S01E11.mkv', 'Show.X.S01E100.mkv'),
+            ),
+        ):
+            with t.subTest(label):
+                ret = arrived(scratch(t), videos)
+
+                t.assertIn(
+                    'write a shorter key title in its rule by hand\tvideos=1\t'
+                    f'path={ARRIVAL}/{videos[0]}\n',
+                    ret.printed,
+                )
+                t.assertEqual(ret.rules[1]['title'], TITLES[1][episode])
+                t.assertEqual(ret.code, 1)

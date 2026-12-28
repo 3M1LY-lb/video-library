@@ -34,7 +34,7 @@ from .names import (
     symbol_note,
 )
 from .paths import Layout, is_video
-from .placement import IMAGES, SUBTITLES, Placement
+from .placement import IMAGES, SUBTITLES, Placement, Show, StagedCopy
 from .reading import DriveScan
 from .records import record_fields
 from .release_name import ReleaseName
@@ -1804,6 +1804,22 @@ class Identity:
         label = self._episode_rules.label(path, title)
         return self._episode_rules.keys(path, title, label)
 
+    def _label(self, path: str, title: str | None) -> str:
+        """Return the label of the rule of the video `path` with `title`: the
+        `--label`, then the `EpisodeRules.label` of its name. A `--label` with
+        a 3D part stands alone, because a name takes 1 such part."""
+        raise NotImplementedError
+
+    @cached_property
+    def _label_flag(self) -> str:
+        """The label that `--label` gives, or an empty text."""
+        raise NotImplementedError
+
+    @cached_property
+    def _has_3d_flag(self) -> bool:
+        """Whether `--label` holds the word `3d`."""
+        raise NotImplementedError
+
     def _video_title(self, path: str) -> str | None:
         """Return the title of the rule of the video `path`: its
         `EpisodeRules.title`, or None when `_is_refused` or when the name of
@@ -1914,6 +1930,38 @@ class Identity:
             for path in self._episode_videos
                 if self._video_title(path) is None
         ]  # fmt: skip
+
+    @cached_property
+    def long_note(self) -> list[str]:
+        """The fields of the note of `_long_videos`, or an empty list without
+        such a video and while a question is open."""
+        raise NotImplementedError
+
+    @cached_property
+    def _long_videos(self) -> list[str]:
+        """Each of `_episode_videos` whose `_video_path` holds a name of more
+        than `NAME_LIMIT` bytes."""
+        raise NotImplementedError
+
+    def _video_path(self, path: str) -> str:
+        """Return the library path of the video `path` under its own rule."""
+        raise NotImplementedError
+
+    @cached_property
+    def _show(self) -> Show:
+        """The layout of the show with the `_staged_copies`, so that an
+        episode number has 3 digits beside an episode 100."""
+        raise NotImplementedError
+
+    @cached_property
+    def _staged_copies(self) -> list[StagedCopy]:
+        """The `_staged_copy` of each of `_episode_videos`."""
+        raise NotImplementedError
+
+    def _staged_copy(self, path: str) -> StagedCopy:
+        """Return the staged copy of the video `path` under the rule of the
+        show."""
+        raise NotImplementedError
 
     @cached_property
     def cut_note(self) -> str:
