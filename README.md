@@ -2296,9 +2296,11 @@ changes no mode and no owner.
   apply to a library video that the plan moves to another path in its
   folder, such as into a season folder, with or without a new file name. A
   library copy that the plan renames, with no key in the old file, stays
-  under the range key. A library video that is not a copy and that the
-  plan moves to another path in its folder under a kept range key stops
-  the plan with `kept entries cover new files: <name>;
+  under the range key, and the new file holds no value of its rule. The
+  exception is a copy of 2 or more episodes that takes only its first code:
+  it gets a key of its own with the line `episodes`. A library video that is
+  not a copy and that the plan moves to another path in its folder under a
+  kept range key stops the plan with `kept entries cover new files: <name>;
   folder <folder>: key <key>`. To move such a
   video, leave the range key out of `kept_entries`. When the range key also
   covers a kept video, give that video a rule that places it too. `plan`

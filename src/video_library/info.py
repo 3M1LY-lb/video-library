@@ -301,9 +301,10 @@ class InfoFile:
 
         A range entry covers the 1 file of an episode that has no entry of
         its own. With 2 or more such files (`_unkeyed_counts`), it covers no
-        copy.
+        copy. It holds no line `EPISODES`, so a copy with that line takes a
+        key of its own.
         """
-        if not (item.copy and item.unkeyed):
+        if not (item.copy and item.unkeyed) or EPISODES in item.attributes:
             return False
         if self._unkeyed_counts[item.code, item.count] > 1:
             return False
