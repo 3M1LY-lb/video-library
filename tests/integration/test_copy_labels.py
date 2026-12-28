@@ -132,3 +132,37 @@ class CopyLabelTests(TestCase):
                         for path, word in zip(old, words, strict=True)
                     ],
                 )  # fmt: skip
+
+    def test_settled_note(t) -> None:
+        with t.subTest('names the case and the ways back'):
+            _, printed, _, _ = t.result('note', PAIR)
+
+            t.assertIn(
+                'note: plan opens no copies case for 1 episode, because each '
+                f'of its copies keeps its name, such as {CASE}: to get such a '
+                'case, give 1 of the copies a rule with another label, or '
+                'write a [[ruling]] table with that id and without an outcome '
+                'into the catalog\n',
+                printed,
+            )
+
+        label = (
+            f"[[rule]]\nmatch = '^{PAIR[0]}$'\nshow = 'show.x'\n"
+            "title = 'tale'\nregular_seasons = 1\nlabel = 'one'\n"
+        )
+        for name, edit in (
+            ('another label', lambda text: text.replace(
+                '[[rule]]', f'{label}[[rule]]', 1)),
+            ('a ruling table', lambda text: f'{text}\n{RULING}'),
+        ):  # fmt: skip
+            with t.subTest(f'{name} opens the case'):
+                codes, printed, rows, _ = info_run(
+                    t.base / name, PAIR, '', proof_document(), edit=edit,
+                    flags=('--titles', 'held'),
+                )  # fmt: skip
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(
+                    {row[3] for row in rows if row[1] in PAIR}, {CASE}
+                )
+                t.assertNotIn('note: plan opens no copies case', printed)

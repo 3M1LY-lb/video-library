@@ -1606,6 +1606,12 @@ class Library:
         return [_late_note(len(self._late_joins), path, video)]
 
     @cached_property
+    def _settled_notes(self) -> list[str]:
+        """One line with the count of the cases of `_settled_cases` and
+        with the first of them, or no line without such a case."""
+        raise NotImplementedError
+
+    @cached_property
     def _title_notes(self) -> list[str]:
         """The note of each rule of `_lossy_titles`: 1 line for each rule
         (`symbol_note`), or 1 line in all for 3 rules or more."""
@@ -3139,6 +3145,12 @@ def _late_note(count: int, path: str, video: str) -> str:
         f'note: {count} late {joins}, such as {escaped(path)} with the video '
         f'{escaped(video)}; plan.tsv holds the full list'
     )
+
+
+def _settled_note(count: int, case: str) -> str:
+    """Return the note of the `count` copies cases that the plan does not
+    open, such as the case with the id `case`."""
+    raise NotImplementedError
 
 
 def _web_text_note(count: int, path: str) -> str:

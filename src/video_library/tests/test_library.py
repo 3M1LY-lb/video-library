@@ -1604,6 +1604,7 @@ class LibraryTests(TestCase):
         t.library._undecoded_notes = ['undecoded note']
         t.library._code_notes = ['code note']
         t.library._late_notes = ['late note']
+        t.library._settled_notes = ['settled note']
         t.library._title_notes = ['title note']
 
         ret = t.library.notes
@@ -1629,6 +1630,7 @@ class LibraryTests(TestCase):
                 'undecoded note',
                 'code note',
                 'late note',
+                'settled note',
                 'title note',
             ],
         )
@@ -1750,6 +1752,24 @@ class LibraryTests(TestCase):
         t.assertEqual(
             list(ret.items()), [('^a', 'lossy a'), ('^b', 'lossy b')]
         )
+
+    @patch(f'{SRC}._settled_note', autospec=True)
+    def test__settled_notes(t, settled_note: Mock) -> None:
+        with t.subTest('no line without a settled case'):
+            t.library._settled_cases = frozenset()
+
+            ret = t.library._settled_notes
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('1 line for the settled cases'):
+            t.library.__dict__.pop('_settled_notes', None)
+            t.library._settled_cases = frozenset({'copies-b', 'copies-a'})
+
+            ret = t.library._settled_notes
+
+            t.assertEqual(ret, [settled_note.return_value])
+            settled_note.assert_called_once_with(2, 'copies-a')
 
     def test__late_joins(t) -> None:
         episode, film = 'shows/x/x.s01e01.mkv', 'movies/m/m.mkv'
@@ -7893,6 +7913,27 @@ class LateNoteTests(TestCase):
                     ret,
                     f'note: {files}, such as a\\u2800.srt with the video '
                     'v\\u2800.mkv; plan.tsv holds the full list',
+                )
+
+
+class SettledNoteTests(TestCase):
+    """Unit tests for video_library.library._settled_note."""
+
+    def test_count(t) -> None:
+        for count, episodes in (
+            (1, '1 episode, because each of its copies keeps its name'),
+            (2, '2 episodes, because each of their copies keeps its name'),
+        ):
+            with t.subTest(count=count):
+                ret = library._settled_note(count, 'copies-x.s01e01')
+
+                t.assertEqual(
+                    ret,
+                    f'note: plan opens no copies case for {episodes}, such as '
+                    'copies-x.s01e01: to get such a case, give 1 of the '
+                    'copies a rule with another label, or write a [[ruling]] '
+                    'table with that id and without an outcome into the '
+                    'catalog',
                 )
 
 
