@@ -18,7 +18,7 @@ _PART_NAME = re.compile(r'(.+)\.cd([1-9])\.[^.]+')
 # follows the number. The lookbehind starts a match only at the first sign of a
 # run, so the search stays linear in the words.
 _PART_MARK = re.compile(
-    r'(?:^|(?<![\W_])[\W_]+)(?:cd|pt|part)[\W_]?([1-9])(?![^\W_])',
+    r'(?:^|(?<![\W_])[\W_]+)(cd|pt|part)[\W_]?([1-9])(?![^\W_])',
     re.IGNORECASE,
 )
 # The signs between the words of an old name.
@@ -81,7 +81,7 @@ class PartMark:
     @property
     def number(self) -> int:
         """The number of the part, or 0 without a part word."""
-        return int(self._found[1]) if self._found else 0
+        return int(self._found[2]) if self._found else 0
 
     @property
     def before(self) -> str:
@@ -94,7 +94,9 @@ class PartMark:
     def lead(self) -> str:
         """The text before the part word with each sign, or the whole text
         without one."""
-        raise NotImplementedError
+        return (
+            self._words[: self._found.start(1)] if self._found else self._words
+        )
 
     @property
     def after(self) -> str:
@@ -189,11 +191,11 @@ class HeldParts:
 
     @property
     def _fits_title(self) -> bool:
-        """Whether the names have the same words before the part word, and
-        no word `3d`. Beside a database title with a part number of its own,
-        these words are that title, because 2 episodes under 1 wrong code
-        look like 2 parts."""
-        if len(self._befores) > 1:
+        """Whether the names have the same words before the part word, also
+        with their signs (`_leads`), and no word `3d`. Beside a database title
+        with a part number of its own, these words are that title, because 2
+        episodes under 1 wrong code look like 2 parts."""
+        if len(self._befores) > 1 or len(self._leads) > 1:
             return False
         if '3d' in '.'.join(self._befores).split('.'):
             return False
@@ -217,6 +219,12 @@ class HeldParts:
         """The words before the part word of each name, as a new name writes
         them."""
         return {slug(mark.before) for mark in self._marks.values()}
+
+    @property
+    def _leads(self) -> set[tuple[str, ...]]:
+        """The words before the part word of each name, each with its signs
+        apart from `_SEPARATORS`."""
+        return {_folded_words(mark.lead) for mark in self._marks.values()}
 
     @property
     def _numbers_title(self) -> bool:
