@@ -118,11 +118,24 @@ class Crc32Scan:
     def _check_rows(self, root: RootFolder) -> None:
         """Remove each row that does not hold for the file on the drive: the
         file has another size, or a change after the time of the table.
-
         The row of a video that does not open stays until the test of the
         video, so that a run without its drive does not empty the table.
+
+        A time of the table after the start of the run can hide a later
+        change. Then remove each row, also without the drive, and print the
+        count.
         """
-        for path, row in list(self._rows.items()):
+        # The read of the rows loads the table, which sets its time.
+        rows = list(self._rows.items())
+        if self._table.time_ns > self._start:
+            if rows:
+                self._say(
+                    f'note: rows dropped: {len(rows)}; the file at --out has '
+                    'a later time than this run'
+                )
+            self._rows.clear()
+            return
+        for path, row in rows:
             try:
                 with root.opened(path) as file:
                     status = os.fstat(file)
