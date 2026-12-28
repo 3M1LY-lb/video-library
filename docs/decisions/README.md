@@ -6,8 +6,8 @@ notes of the project.
 Each ADR is 1 file: Context, Decision, Options considered with `[pro]` and
 `[con]` bullets, Rationale, and Consequences. To add one, take the next free
 4-digit number, write the file in the folder of its group, and add its row
-to this table and to the README of the group. The table lists all 76
-decisions, grouped as the folders are.
+to this table and to the README of the group. The table lists each
+decision, grouped as the folders are.
 
 | Number | Title | Status | Date |
 | ------ | ----- | ------ | ---- |
