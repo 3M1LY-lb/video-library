@@ -144,6 +144,7 @@ class LibraryTests(TestCase):
         with t.subTest('returns the rows'):
             t.library._rows = [Row('move', 'a/one.mkv', 'b/one.mkv', '')]
             t.library._shared_problems = []
+            t.library._part_problems = []
             t.library._split_files = {}
             t.library._prefix_copies = []
             t.library._tag_labels = []
@@ -170,9 +171,19 @@ class LibraryTests(TestCase):
                 'new path used 3 times: b/two.mkv; second',
             )
 
-        with t.subTest('stops at a file that a keep rule parts from a video'):
+        with t.subTest('stops at the parts of a film that check refuses'):
             t.library.__dict__.pop('rows', None)
             t.library._shared_problems = []
+            t.library._part_problems = ['first fault', 'second fault']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library.rows
+
+            t.assertEqual(str(caught.exception), 'first fault; second fault')
+
+        with t.subTest('stops at a file that a keep rule parts from a video'):
+            t.library.__dict__.pop('rows', None)
+            t.library._part_problems = []
             t.library._split_names = ['one.srt of one.mkv', 'b of two.mkv']
 
             with t.assertRaises(ValueError) as caught:
@@ -282,6 +293,46 @@ class LibraryTests(TestCase):
                 lead = f'{stop}: {", ".join(pairs[:20])} and 2 more; '
                 t.assertEqual(str(caught.exception)[: len(lead)], lead)
                 setattr(t.library, member, [])
+
+    @patch(f'{SRC}.PartSet', autospec=True)
+    def test__part_problems(t, part_set: Mock) -> None:
+        films = {
+            'movies/f': {
+                'in/1.avi': 'movies/f/f.cd1.avi',
+                'movies/f/f.cd2.avi': 'movies/f/f.cd2.avi',
+                'in/clip.avi': 'movies/f/extras/clip.avi',
+            },
+            'movies/kept': {
+                'movies/kept/kept.cd1.avi': 'movies/kept/kept.cd1.avi',
+            },
+            'movies/open': {'in/open.avi': 'movies/open/open.cd1.avi'},
+        }
+        t.library._film_media = film_media(films)
+        t.library._targets = {
+            old: new
+            for targets in films.values()
+            for old, new in targets.items()
+        }  # fmt: skip
+        t.library._rulings_of = {'in/open.avi': 'case'}
+
+        with t.subTest('names the fault of a folder with a new name'):
+            part_set.return_value.problem = 'fault'
+
+            ret = t.library._part_problems
+
+            t.assertEqual(ret, ['fault'])
+            part_set.assert_called_once_with(
+                'movies/f', ['f.cd1.avi', 'f.cd2.avi']
+            )
+
+        with t.subTest('accepts a folder without a fault'):
+            t.library.__dict__.pop('_part_problems')
+            part_set.reset_mock()
+            part_set.return_value.problem = ''
+
+            ret = t.library._part_problems
+
+            t.assertEqual(ret, [])
 
     @patch.object(Library, '_starts_name', autospec=True)
     def test__prefix_copies(t, starts_name: Mock) -> None:

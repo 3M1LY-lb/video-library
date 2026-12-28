@@ -1,8 +1,16 @@
 """The names of a film in the library: its folder and its files."""
 
+import re
+from collections.abc import Callable, Collection
+
 from .catalog import Rule
+from .controls import quoted_if_needed
 from .paths import Layout
 from .placement import ARTWORK
+
+# The file name of a part of a film (`Film.stem`): the name of the film and
+# the number of the part.
+PART_NAME = re.compile(r'(.+)\.cd([1-9])\.[^.]+')
 
 
 class Film:
@@ -155,3 +163,36 @@ class Film:
             The end of `stem` after the name and the dot after it.
         """
         return stem.removeprefix(self._name).removeprefix('.')
+
+
+class PartSet:
+    """The video names of 1 film folder, read as the parts of 1 film. `plan`
+    and `check` both apply the test `problem`.
+
+    Parameters
+    ----------
+    folder
+        The film folder.
+    names
+        The file names of the videos of the folder.
+    form
+        Returns a name in the form of the line. `check` marks the names of
+        the library this way.
+    """
+
+    def __init__(
+        self,
+        folder: str,
+        names: Collection[str],
+        form: Callable[[str], str] = quoted_if_needed,
+    ) -> None:
+        self._folder = folder
+        self._names = names
+        self._form = form
+
+    @property
+    def problem(self) -> str:
+        """The fault of the names and the way out. It is '' when no name is
+        the name of a part (`PART_NAME`). It is also '' for the parts 1 to n
+        of 1 film with n of 2 or more and 1 extension, 1 file each."""
+        raise NotImplementedError

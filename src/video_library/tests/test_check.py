@@ -574,9 +574,19 @@ class PlanCheckTests(TestCase):
                 {4: Row('move', 'F/Film.mkv',
                         'movies/film.title.2001/film.title.2001.cd1.mkv', ''),
                  6: Row('move', 'F/Release Notes.nfo',
-                        'movies/film.title.2001/film.title.2001.cd2.mkv', '')},
-                [('Kodi stacks film.title.2001.cd1.mkv and '
-                  'film.title.2001.cd2.mkv in movies/film.title.2001')],
+                        'movies/film.title.2001/film.title.2001.cd3.mkv', '')},
+                [('parts of a film without part 2 in movies/film.title.2001: '
+                  'film.title.2001.cd1.mkv, film.title.2001.cd3.mkv; number '
+                  'the parts from 1 without a gap by the key part of their '
+                  'rules')],
+            ),
+            (
+                {4: Row('move', 'F/Film.mkv',
+                        'movies/film.title.2001/film.title.2001.cd1.mkv', '')},
+                [('only 1 part of a film in movies/film.title.2001: '
+                  'film.title.2001.cd1.mkv; add its other parts, take the key '
+                  'part out of its rule, or give the film another '
+                  'name')],
             ),
             (
                 {4: Row('move', 'F/Film.mkv',
@@ -1802,6 +1812,65 @@ class PlanCheckTests(TestCase):
             stacks.assert_called_once_with(
                 {'film.one.2001.a.mkv', 'film.one.2001.b.mkv'}
             )
+
+        with t.subTest('leaves a stack of parts to the test of the parts'):
+            t.plan_check.__dict__.pop('_new_names', None)
+            stacks.reset_mock()
+            stacks.return_value = [['film.2001.cd1.mkv', 'film.2001.cd2.mkv']]
+            collection_movies.return_value = {}
+            t.plan_check._rows = [
+                Row('move', 'F/1.mkv', 'movies/film.2001/film.2001.cd1.mkv',
+                    ''),
+                Row('move', 'F/2.mkv', 'movies/film.2001/film.2001.cd2.mkv',
+                    ''),
+            ]  # fmt: skip
+
+            ret = t.plan_check._stack_problems
+
+            t.assertEqual(ret, [])
+
+    @patch.object(PlanCheck, '_shown_name', autospec=True)
+    @patch.object(PlanCheck, '_film_names', new_callable=PropertyMock)
+    @patch(f'{SRC}.PartSet', autospec=True)
+    def test__part_problems(
+        t, part_set: Mock, film_names: PropertyMock, shown_name: Mock
+    ) -> None:
+        film_names.return_value = {
+            'movies/f': {'f.cd1.avi'},
+            'movies/kept': {'kept.cd1.avi'},
+        }
+        t.plan_check._rows = [
+            Row('move', 'in/1.avi', 'movies/f/f.cd1.avi', ''),
+            Row('keep', 'movies/kept/kept.cd1.avi', 'movies/kept/kept.cd1.avi',
+                ''),
+        ]  # fmt: skip
+
+        with t.subTest('names the fault of a folder with a new name'):
+            part_set.return_value.problem = 'fault'
+
+            ret = t.plan_check._part_problems
+
+            t.assertEqual(ret, ['fault'])
+            t.assertEqual(part_set.call_count, 1)
+
+        with t.subTest('passes the names and the form of a library name'):
+            folder, names, shown = part_set.call_args.args
+
+            ret = shown('name')
+
+            t.assertEqual((folder, names), ('movies/f', {'f.cd1.avi'}))
+            t.assertIs(ret, shown_name.return_value)
+            shown_name.assert_called_once_with(
+                t.plan_check, 'movies/f', 'name'
+            )
+
+        with t.subTest('accepts a folder without a fault'):
+            part_set.reset_mock()
+            part_set.return_value.problem = ''
+
+            ret = t.plan_check._part_problems
+
+            t.assertEqual(ret, [])
 
     @patch(f'{SRC}._names_by_folder', autospec=True)
     def test__new_names(t, names_by_folder: Mock) -> None:
