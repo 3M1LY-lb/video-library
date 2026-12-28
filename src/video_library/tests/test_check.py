@@ -187,6 +187,7 @@ class PlanCheckTests(TestCase):
                 subtitle = path.replace('.mkv', '.en.srt')
                 rows[1] = Row('move', 'S/Show.S01E01.srt', subtitle, '')
                 t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_new_names', None)
                 t.plan_check.__dict__.pop('_video_stems', None)
                 t.plan_check.__dict__.pop('_present_stems', None)
 
@@ -207,6 +208,7 @@ class PlanCheckTests(TestCase):
                 rows = list(VALID)
                 rows[6] = Row('move', 'F/Release Notes.nfo', path, '')
                 t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_new_names', None)
                 t.plan_check.__dict__.pop('_video_stems', None)
                 t.plan_check.__dict__.pop('_present_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
@@ -220,6 +222,7 @@ class PlanCheckTests(TestCase):
             subtitle = 'movies/kept.2000/kept.2000.extended.en.srt'
             rows[1] = Row('move', 'S/Show.S01E01.srt', subtitle, '')
             t.plan_check._rows = rows
+            t.plan_check.__dict__.pop('_new_names', None)
             t.plan_check.__dict__.pop('_video_stems', None)
             t.plan_check.__dict__.pop('_present_stems', None)
             t.plan_check.__dict__.pop('_emptied_folders', None)
@@ -234,6 +237,7 @@ class PlanCheckTests(TestCase):
             rows[4] = Row('move', 'F/Film.mkv', f'{stem}.en.mkv', '')
             rows[6] = Row('move', 'F/Release Notes.nfo', f'{stem}.ja.mp4', '')
             t.plan_check._rows = rows
+            t.plan_check.__dict__.pop('_new_names', None)
             t.plan_check.__dict__.pop('_video_stems', None)
             t.plan_check.__dict__.pop('_present_stems', None)
             t.plan_check.__dict__.pop('_emptied_folders', None)
@@ -253,6 +257,7 @@ class PlanCheckTests(TestCase):
             )
             rows[3] = Row('move', 'S/Clip 1.mkv', f'{stem}.ja.pilot.mkv', '')
             t.plan_check._rows = rows
+            t.plan_check.__dict__.pop('_new_names', None)
             t.plan_check.__dict__.pop('_video_stems', None)
             t.plan_check.__dict__.pop('_present_stems', None)
             t.plan_check.__dict__.pop('_emptied_folders', None)
@@ -276,6 +281,7 @@ class PlanCheckTests(TestCase):
                     'move', 'F/Release Notes.nfo', f'{stem}.{second}', 'case'
                 )
                 t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_new_names', None)
                 t.plan_check.__dict__.pop('_video_stems', None)
                 t.plan_check.__dict__.pop('_present_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
@@ -607,6 +613,7 @@ class PlanCheckTests(TestCase):
                 for index, row in change.items():
                     rows[index] = row
                 t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_new_names', None)
                 t.plan_check.__dict__.pop('_video_stems', None)
                 t.plan_check.__dict__.pop('_present_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
@@ -659,6 +666,7 @@ class PlanCheckTests(TestCase):
                     new = f'{folder}/{stem}.mkv'
                     rows[index] = Row('move', rows[index].old, new, '')
                 t.plan_check._rows = rows
+                t.plan_check.__dict__.pop('_new_names', None)
                 t.plan_check.__dict__.pop('_video_stems', None)
                 t.plan_check.__dict__.pop('_present_stems', None)
                 t.plan_check.__dict__.pop('_emptied_folders', None)
@@ -1705,6 +1713,7 @@ class PlanCheckTests(TestCase):
             )
 
         with t.subTest('accepts a stack of kept names beside a new name'):
+            t.plan_check.__dict__.pop('_new_names', None)
             stacks.reset_mock()
             stacks.return_value = [['film.2001.ca.mkv', 'film.2001.da.mkv']]
             collection_movies.return_value = {}
@@ -1722,6 +1731,7 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('accepts a stack in a folder without a new name'):
+            t.plan_check.__dict__.pop('_new_names', None)
             stacks.reset_mock()
             stacks.return_value = [['kept.2000.ca.mkv', 'kept.2000.da.mkv']]
             collection_movies.return_value = {}
@@ -1763,6 +1773,7 @@ class PlanCheckTests(TestCase):
             )
 
         with t.subTest('refuses a stack in a collection film folder'):
+            t.plan_check.__dict__.pop('_new_names', None)
             stacks.reset_mock()
             stacks.return_value = [
                 ['film.one.2001.a.mkv', 'film.one.2001.b.mkv']

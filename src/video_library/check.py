@@ -1293,7 +1293,7 @@ class PlanCheck:
                 or folder in self._collection_movies
         }  # fmt: skip
 
-    @property
+    @cached_property
     def _new_names(self) -> dict[str, set[str]]:
         """The file names of the settled video paths, by folder."""
         return _names_by_folder(self._own.settled)
