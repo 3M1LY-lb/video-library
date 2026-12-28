@@ -316,6 +316,21 @@ class Catalog:
         """
         self._rules, self.collection_tables, self.rulings  # noqa: B018
 
+    def check_tables(self) -> None:
+        """Check that the top level holds only arrays of tables, for a text
+        that joins other catalog text: a key above the tables would join
+        another table. An array on 1 line, such as `rule = [{}]`, passes.
+
+        Raises
+        ------
+        ValueError
+            The text is not TOML, or it holds a number of over 4300 digits
+            or too many nested levels.
+            A top-level key is not `rule`, `ruling` or `collection`, or its
+            value is not an array of tables.
+        """
+        raise NotImplementedError
+
     @cached_property
     def rulings(self) -> dict[str, Ruling]:
         """The rulings by id.

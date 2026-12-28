@@ -36,6 +36,7 @@ class AdditionInputs(NamedTuple):
     streams: Path | None = None
     damage: Path | None = None
     crc32: Path | None = None
+    catalog: Path | None = None
     verified_on: str | None = None
 
 
@@ -281,6 +282,18 @@ class Addition:
     def _keep_tables(self) -> list[str]:
         """The keep rule of each touched folder."""
         return [_rule_table(folder, 'keep') for folder in self._touched]
+
+    @cached_property
+    def _file_tables(self) -> list[str]:
+        """The text of the catalog file, or no text without one. The test
+        reads the file alone, because a key above its first table would
+        join the last `keep` rule."""
+        raise NotImplementedError
+
+    @cached_property
+    def _file_text(self) -> str:
+        """The text of the catalog file."""
+        raise NotImplementedError
 
     @cached_property
     def _arrival_tables(self) -> list[str]:

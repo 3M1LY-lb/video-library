@@ -166,6 +166,23 @@ class AdditionTests(TestCase):
         t.assertEqual(kept.action, 'keep')
         t.assertEqual((filed.movie, filed.label), ('x.2001', 'extended'))
 
+    def test_catalog_file(t) -> None:
+        file = t.root / 'own.toml'
+        file.write_text('[[rule]]\nmatch = "."\naction = "remove"')
+        added = Addition(
+            t.addition._save_file,
+            t.identities,
+            t.root,
+            AdditionInputs(catalog=file),
+        )
+
+        ret = Catalog(added.catalog)
+
+        kept = ret.rule('movies/x.2001/x.2001.mkv')
+        filed = ret.rule(f'{X}/X.2001-GRP.mkv')
+        t.assertEqual(kept.action, 'keep')
+        t.assertEqual((filed.match.pattern, filed.action), ('.', 'remove'))
+
     def test_side_variant(t) -> None:
         side = 'movie\N{LATIN SMALL LETTER LONG S}'
         (t.root / side / 'x.2001').mkdir(parents=True)

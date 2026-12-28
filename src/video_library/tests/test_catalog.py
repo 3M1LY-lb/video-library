@@ -1686,6 +1686,60 @@ class CatalogTests(TestCase):
         collection_tables.assert_called_once_with()
         rulings.assert_called_once_with()
 
+    def test_check_tables(t) -> None:
+        with t.subTest('passes the 3 arrays of tables'):
+            text = '[[rule]]\n[[ruling]]\n[[collection]]\n'
+            Catalog(text).check_tables()
+
+        with t.subTest('passes an empty text'):
+            Catalog('').check_tables()
+
+        for label, text, expected in (
+            (
+                'stops at a key above the tables',
+                'rest = "remove"\n[[rule]]\n',
+                (
+                    "unknown top-level key in the catalog: 'rest'; the top "
+                    'level takes only [[rule]], [[ruling]] and [[collection]] '
+                    'tables'
+                ),
+            ),
+            (
+                'cuts a long key',
+                f'{"k" * 41} = 1\n',
+                (
+                    f"unknown top-level key in the catalog: '{'k' * 40}'...; "
+                    'the top level takes only [[rule]], [[ruling]] and '
+                    '[[collection]] tables'
+                ),
+            ),
+            (
+                'stops at a single table',
+                '[rule]\n',
+                'bad rule: {}; use [[rule]] tables',
+            ),
+            (
+                'stops at a text, and cuts a long one',
+                f'ruling = "{"v" * 41}"\n',
+                f"bad ruling: '{'v' * 40}'...; use [[ruling]] tables",
+            ),
+            (
+                'stops at an empty array',
+                'ruling = []\n',
+                'bad ruling: []; use [[ruling]] tables',
+            ),
+            (
+                'stops at an array of numbers',
+                'collection = [1]\n',
+                'bad collection: [1]; use [[collection]] tables',
+            ),
+        ):
+            with t.subTest(label):
+                with t.assertRaises(ValueError) as caught:
+                    Catalog(text).check_tables()
+
+                t.assertEqual(str(caught.exception), expected)
+
     def test_rulings(t) -> None:
         with t.subTest('reads each ruling by its id'):
             ret = t.catalog.rulings

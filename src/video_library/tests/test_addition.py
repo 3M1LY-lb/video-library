@@ -327,14 +327,15 @@ class AdditionTests(TestCase):
     def test_catalog(t) -> None:
         t.addition._remove_tables = ['[[rule]]\nr = 1\n']
         t.addition._keep_tables = ['[[rule]]\nk = 1\n']
+        t.addition._file_tables = ['[[rule]]\nf = 1']
         t.addition._arrival_tables = ['[[rule]]\na = 1\n', '[[rule]]\nb = 1\n']
 
         ret = t.addition.catalog
 
         t.assertEqual(
             ret,
-            '[[rule]]\nr = 1\n\n[[rule]]\nk = 1\n\n[[rule]]\na = 1\n\n'
-            '[[rule]]\nb = 1\n',
+            '[[rule]]\nr = 1\n\n[[rule]]\nk = 1\n\n[[rule]]\nf = 1\n'
+            '[[rule]]\na = 1\n\n[[rule]]\nb = 1\n',
         )
 
     @patch(f'{SRC}._rule_table', autospec=True, return_value='r')
@@ -360,6 +361,33 @@ class AdditionTests(TestCase):
         t.assertEqual(
             rule_table.mock_calls, [call('m/x', 'keep'), call('m/y', 'keep')]
         )
+
+    @patch(f'{SRC}.Catalog', autospec=True)
+    def test__file_tables(t, catalog: Mock) -> None:
+        with t.subTest('gives no text without a catalog file'):
+            ret = t.addition._file_tables
+            t.assertEqual(ret, [])
+
+        with t.subTest('gives the text of the file after its test'):
+            t.addition._inputs = addition.AdditionInputs(catalog=Path('c'))
+            t.addition._file_text = 'f'
+            vars(t.addition).pop('_file_tables', None)
+
+            ret = t.addition._file_tables
+
+            t.assertEqual(ret, ['f'])
+            t.assertEqual(
+                catalog.mock_calls, [call('f'), call('f').check_tables()]
+            )
+
+    @patch(f'{SRC}.catalog_text', autospec=True)
+    def test__file_text(t, catalog_text: Mock) -> None:
+        t.addition._inputs = addition.AdditionInputs(catalog=Path('c.toml'))
+
+        ret = t.addition._file_text
+
+        t.assertIs(ret, catalog_text.return_value)
+        catalog_text.assert_called_once_with(Path('c.toml'))
 
     def test__arrival_tables(t) -> None:
         t.addition._identities = [
