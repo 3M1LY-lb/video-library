@@ -417,6 +417,52 @@ class DriveRunTests(TestCase):
 
             t.assertIs(caught.exception, stop)
 
+    @patch.object(apply.DriveRun, '_delete_failure', autospec=True)
+    @patch.object(apply.DriveRun, '_deleted', autospec=True)
+    @patch.object(apply.DriveRun, '_resume', autospec=True)
+    @patch.object(apply, 'DriveWriter', autospec=True)
+    @patch.object(apply.DriveRun, '_check_applied', autospec=True)
+    @patch.object(apply.DriveRun, '_check_journal', autospec=True)
+    def test_delete(
+        t,
+        check_journal: MagicMock,
+        check_applied: MagicMock,
+        writer: MagicMock,
+        resume: MagicMock,
+        deleted: MagicMock,
+        delete_failure: MagicMock,
+    ) -> None:
+        done = Row('delete', 'old/done.mkv', '', '')
+        row = Row('delete', 'old/moved.mkv', '', '')
+        t.drive_run._rows = [done, row]
+        t.drive_run._sizes = {'old/moved.mkv': 4}
+        t.drive_run._journal = create_autospec(apply.Journal, instance=True)
+        deleted.side_effect = lambda run, asked: asked is done
+        delete_failure.return_value = ''
+        steps = _steps(
+            {
+                'check_journal': check_journal,
+                'check_applied': check_applied,
+                'writer': writer,
+                'resume': resume,
+            }
+        )
+
+        ret = list(t.drive_run.delete())
+
+        t.assertEqual(ret, ['deleted: old/moved.mkv'])
+        t.assertEqual(
+            steps.mock_calls,
+            [
+                call.check_journal(t.drive_run),
+                call.check_applied(t.drive_run),
+                call.writer(t.drive_run._drive, t.drive_run._journal),
+                call.writer().check_flush(),
+                call.resume(t.drive_run),
+                call.writer().take(apply.RemoveFile('old/moved.mkv', 4)),
+            ],
+        )
+
     @patch.object(apply.DriveRun, '_kept_text', autospec=True)
     @patch.object(apply, 'DriveModel', autospec=True)
     @patch.object(apply.DriveRun, '_check_undo', autospec=True)

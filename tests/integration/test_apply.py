@@ -229,6 +229,22 @@ def act_at_stat(
     return patch.object(os, 'stat', autospec=True, side_effect=stand_in)
 
 
+def act_at_open(
+    name: str, act: Callable[[], object]
+) -> AbstractContextManager[object]:
+    """Return a patch of os.open that calls `act` after an open that only
+    holds the entry with one last `name`."""
+    os_open = os.open
+
+    def stand_in(path: object, *facts: int, **options: int) -> int:
+        file = os_open(path, *facts, **options)
+        if path == name and facts[0] & os.O_PATH:
+            act()
+        return file
+
+    return patch.object(os, 'open', autospec=True, side_effect=stand_in)
+
+
 def before_rename(
     act: Callable[[Path, Path], None],
 ) -> AbstractContextManager[object]:
@@ -299,6 +315,22 @@ def path_link(path: str) -> str:
     return (
         f'path {path} is a symbolic link; put the file or the folder itself '
         'in place of the link, then run the command again'
+    )
+
+
+def changed_file(path: str) -> str:
+    """Return the stop of a step that meets another file at a `path`."""
+    return (
+        f'file changed during its step: {path}; stop each other program that '
+        'writes to the drive, then run the command again'
+    )
+
+
+def failed_step(path: str) -> str:
+    """Return the stop of a step at a `path` whose folder does not flush."""
+    return (
+        f'the flush of a folder fails after the step of {path}: Invalid '
+        'argument'
     )
 
 
@@ -3897,6 +3929,82 @@ class DriveRunTests(TestCase):
         # The step does not test its folder again: a later change refuses it.
         ret = t.swap_folder('delete', 'start', ROWS[3], 'Bad')
         t.assertEqual(ret, (['deleted: Bad/bad.mkv'], []))
+
+    def test_delete_step(t) -> None:
+        row, path, held = ROWS[3], t.root / 'Bad/bad.mkv', t.base / 'held'
+        journal = t.paths['journal']
+        started, done = entry_line('start', row), entry_line('done', row)
+        with t.subTest('the root stops a run before its first change'):
+            before = snapshot(t.base)
+
+            with failed_flush(t.root):
+                ret = t.lines_and_stop(t.make([row]).delete())
+
+            line = (
+                'probe failed, nothing changed: the flush of the root folder '
+                'fails: Invalid argument'
+            )
+            t.assertEqual(ret, ([], line))
+            t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('the folder of the file leaves its line open'):
+            t.reset()
+
+            with failed_flush(path.parent):
+                ret = t.lines_and_stop(t.make([row]).delete())
+
+            t.assertEqual(ret, ([], failed_step('Bad/bad.mkv')))
+            t.assertEqual(journal.read_text(), started)
+
+            # A second cycle, because a rerun must end the open line.
+            again = t.lines_and_stop(t.make([row]).delete())
+            t.assertEqual(again, ([], ''))
+            t.assertEqual(journal.read_text(), started + done)
+
+        with t.subTest('flushes the folder of a file without permissions'):
+            t.reset()
+            path.chmod(0)
+            flushed: list[tuple[bool, str]] = []
+            fsync = os.fsync
+
+            def flush(descriptor: int) -> None:
+                fsync(descriptor)
+                folder = Path(f'/proc/self/fd/{descriptor}').resolve()
+                if folder == path.parent:
+                    flushed.append((path.exists(), journal.read_text()))
+
+            with patch.object(os, 'fsync', autospec=True, side_effect=flush):
+                ret = t.lines_and_stop(t.make([row]).delete())
+
+            t.assertEqual(ret, (['deleted: Bad/bad.mkv'], ''))
+            t.assertEqual(flushed, [(False, started)])
+
+        with t.subTest('acts in the folder that it tested'):
+            t.reset()
+
+            def replace_folder() -> None:
+                path.parent.rename(held)
+                path.parent.mkdir()
+
+            with act_at_open(path.name, replace_folder):
+                ret = t.lines_and_stop(t.make([row]).delete())
+
+            t.assertEqual(ret, (['deleted: Bad/bad.mkv'], ''))
+            t.assertEqual((held.is_dir(), tree(held)), (True, []))
+
+        with t.subTest('keeps another file that takes the name'):
+            t.reset()
+
+            def replace_file() -> None:
+                path.rename(t.base / 'first')
+                path.write_bytes(b'new')
+
+            with act_at_open(path.name, replace_file):
+                ret = t.lines_and_stop(t.make([row]).delete())
+
+            t.assertEqual(ret, ([], changed_file('Bad/bad.mkv')))
+            t.assertEqual(path.read_bytes(), b'new')
+            t.assertEqual(journal.read_text(), started)
 
     def test_delete_counts(t) -> None:
         rows = [

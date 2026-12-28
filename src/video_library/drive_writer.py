@@ -122,6 +122,19 @@ class DriveWriter:
             raise RunStopped(f'probe failed, nothing changed: {failure}')
         self._is_proved = True
 
+    def check_flush(self) -> None:
+        """Test that the root folder flushes. A delete renames no file, so it
+        does not need the proof of `prove`.
+
+        Raises
+        ------
+        RunStopped
+            The root folder does not flush.
+        DriveRefusal
+            The root is no longer the folder that the run opened.
+        """
+        raise NotImplementedError
+
     @contextmanager
     def _scratch_file(
         self, root: int, *, missing_ok: bool = False

@@ -308,13 +308,12 @@ class DriveWriterTests(TestCase):
                 t.journal.record.assert_called_once()
 
     def make_file_step(t, kind: type, **facts: object) -> Mock:
-        """Return a double of a step of a new file that passes each test."""
+        """Return a double of a step of 1 file that passes each test."""
         step = create_autospec(
             kind,
             instance=True,
-            path='a/x.yaml',
             row=sentinel.row,
-            **{'undoes': None, **facts},
+            **{'path': 'a/x.yaml', 'undoes': None, **facts},
         )
         step.refusal.return_value = ''
         return step
@@ -474,6 +473,82 @@ class DriveWriterTests(TestCase):
                 t.assertEqual(str(caught.exception), expected)
                 t.assertEqual(os.unlink.call_count, removals)
                 os.close.assert_called_once_with(7)
+
+    @patch(f'{SRC}._check_flush', autospec=True)
+    def test_check_flush(t, check_flush: MagicMock) -> None:
+        t.hold({'.': (5, '')})
+        calls = Mock(spec=[])
+        calls.attach_mock(t.drive.check_root, 'check_root')
+        calls.attach_mock(t.drive.hold, 'hold')
+        calls.attach_mock(check_flush, 'check_flush')
+
+        ret = t.writer.check_flush()
+
+        t.assertIsNone(ret)
+        t.assertEqual(
+            calls.mock_calls,
+            [call.check_root(), call.hold('.'), call.check_flush(5)],
+        )
+
+    @patch.object(drive_writer.DriveWriter, 'check_flush', autospec=True)
+    @patch.object(drive_writer.DriveWriter, 'prove', autospec=True)
+    @patch(f'{SRC}.samestat', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_take_delete(
+        t,
+        os: Mock,
+        samestat: MagicMock,
+        prove: MagicMock,
+        check_flush: MagicMock,
+    ) -> None:
+        os.open.return_value = 7
+        step = t.make_file_step(drive_writer.RemoveFile, path='a/3', known=3)
+        with t.subTest('flushes the root in place of the proof'):
+            held = t.hold({'a/3': (5, '3')})
+            calls = Mock(spec=[])
+            for name, double in (
+                ('prove', prove), ('check_flush', check_flush),
+                ('refusal', step.refusal), ('record', t.journal.record),
+                ('unlink', os.unlink), ('fsync', os.fsync),
+            ):  # fmt: skip
+                calls.attach_mock(double, name)
+
+            ret = t.writer.take(step)
+
+            t.assertIsNone(ret)
+            t.assertEqual(
+                calls.mock_calls,
+                [
+                    call.refusal(t.drive),
+                    call.check_flush(t.writer),
+                    call.record('start', sentinel.row),
+                    call.refusal(held),
+                    call.refusal(held),
+                    call.unlink('3', dir_fd=5),
+                    call.fsync(5),
+                    call.record('done', sentinel.row),
+                ],
+            )
+
+        with t.subTest('flushes the root only 1 time'):
+            prove.reset_mock()
+            check_flush.reset_mock()
+            t.writer._is_flushed = True
+
+            ret = t.writer.take(step)
+
+            t.assertIsNone(ret)
+            t.assertEqual((prove.call_count, check_flush.call_count), (0, 0))
+
+        with t.subTest('names the path of a file whose name is its size'):
+            os.unlink.side_effect = OSError(EBUSY, 'busy', '3')
+
+            with t.assertRaises(OSError) as caught:
+                t.writer.take(step)
+
+            t.assertEqual(
+                str(caught.exception), "[Errno 16] busy: '/drive/a/3'"
+            )
 
     @patch(f'{SRC}.preview_data', autospec=True)
     def test_take_new_file_without_preview(t, preview_data: MagicMock) -> None:
