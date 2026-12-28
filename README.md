@@ -2312,19 +2312,22 @@ changes no mode and no owner.
   `<video stem>[.<n>].<ext>`.
 - An old subtitle name that starts with the old stem of its video, in the
   same case, can hold tags of the convention after that stem. The tags
-  take one of four forms. The first form is a language code or name that
+  take one of five forms. The first form is a language code or name that
   the tool knows, such as `en`, `eng` or `English`, then an optional
-  region, number and role. The second form is a word of 2 or 3 letters
-  that is not a role word, then the same tags with a region or a role
+  region, number and role. The second form is a role, then such a language
+  code or name, then an optional region and number. So
+  `<video stem>.sdh.en.srt` gives the language `en` and the role `sdh`. The
+  third form is a word of 2 or 3 letters that is not a role word, then the
+  tags of the first form with a region or a role
   among them. A word before a role is a code only when the tool knows it
   or a region follows it. Another word, such as in
   `<video stem>.WEB.SDH.srt`, gives `und` and the case
   `subtitle-language`, which a rule with `language` answers with any code.
-  The third form is a number alone. The fourth form is a role
+  The fourth form is a number alone. The fifth form is a role
   alone, such as `<video stem>.SDH.srt` or `<video stem>-SDH.srt`: the
-  name takes `und` and opens the case `subtitle-language`. A role before a
-  language, such as in `<video stem>.sdh.en.srt`, is in no form, and the
-  new name keeps only the language. A dot leads each
+  name takes `und` and opens the case `subtitle-language`. Two roles before
+  a language, such as in `<video stem>.forced.sdh.en.srt`, are in no form,
+  and the new name keeps only the language. A dot leads each
   tag. An underscore can also lead a language code or name, such as
   `<video stem>_ENG.srt`, and a hyphen can also lead `forced` or `sdh`, such as
   `<video stem>.English-SDH.srt`. A name with another text after a hyphen
@@ -2332,11 +2335,40 @@ changes no mode and no owner.
   video. A number tag is 2 to 99.
   The new name keeps the language, the region and the role of the tags.
   The number tag sets the place of the subtitle among the new subtitles
-  of its group, and a follower keeps its number tag. The tool reads the
-  region, number and role tags only after the video stem, and not from
+  of its group, and a follower keeps its number tag. The tool reads a
+  number alone or a role alone only after the video stem, and not from
   the end of a whole name, because a film title can end in words that
   look like tags. So `Tale.Forced.srt` beside `Tale.Forced.mkv` gets no
   role, and beside `Tale.mkv` it gets the role `forced`.
+- An old subtitle name that does not start with the old stem of its video
+  can end in tags of the first or the second form, when a region or a role
+  is among them. So `Show.X.S01E01.en.forced.srt` gives the language `en`
+  and the role `forced` to the subtitle of `Show.X.S01E01.WEB-GRP.mkv`. The
+  tool reads no region, number or role from the end of such a name in three
+  cases:
+  - The name ends in one tag, or in a language and a number.
+    `Show.X.S01E01.forced.srt` and `Show.X.S01E01.en.2.srt` take `und` and
+    open the case `subtitle-language`.
+  - The name holds two roles. With both roles before the language and no
+    tag after it, such as in `Show.X.S01E01.forced.sdh.en.srt`, the new name
+    keeps only the language `en`. With another tag after the language, such
+    as in `Show.X.S01E01.sdh.en.forced.srt` and
+    `Show.X.S01E01.en.forced.sdh.srt`, it takes `und` and opens the case
+    `subtitle-language`. The first of two roles before a language counts
+    only after a `.` or a `-`. There, the tool does not read a role after
+    `_`, after a space, or at the start of the name, so
+    `Show.X.S01E01_forced.sdh.en.srt` gets the role `sdh`.
+  - The old stem or the new stem of the video also holds a word of the
+    tags, in any letter case, because that word can belong to the title. So
+    `No.Forced.en.srt` gets no role beside the video `no.forced.2001.mkv`. A
+    number counts as a word of the tags. Such a name can also lose its
+    language: `Tale.german.forced.srt` beside `Tale.GERMAN.mkv` takes `und`
+    and opens the case `subtitle-language`. A capital `I` with a dot and a
+    small `i` without a dot do not count as the letter `i`.
+
+  A title that ends in such words gives wrong tags when neither stem of the
+  video holds them. A rule with `language`, `region` or `role` replaces that
+  tag. A rule cannot take away only a wrong region.
 - A rule language replaces the language tag and the language words of
   the old name. A language tag replaces the last word of the old name.
   A rule region replaces the region tag. A rule role, also `''`,
