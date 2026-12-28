@@ -460,7 +460,7 @@ class Catalog:
             return value
         if value in ('', {}):
             return []
-        raise ValueError(f'bad {key}: {typed(value)}; use [[{key}]] tables')
+        raise ValueError(_tables_problem(key, value))
 
     def _rule(self, number: int, table: object) -> Rule:
         """Return the rule of one `[[rule]]` table, the table `number` of
@@ -709,6 +709,12 @@ class Catalog:
                 'and without an empty, . or .. part'
             )
         return Rule(**(table | compiled))
+
+
+def _tables_problem(key: str, value: object, cut: int | None = None) -> str:
+    """Return the stop line of the top-level key `key` whose `value` is not
+    an array of tables, with at most `cut` characters of the value."""
+    return f'bad {key}: {typed(value, cut)}; use [[{key}]] tables'
 
 
 def _long_number_key(value: object, key: str | None = None) -> str | None:
