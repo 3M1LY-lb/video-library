@@ -390,13 +390,19 @@ class DriveRunTests(TestCase):
         return rows
 
     def swap_folder(
-        t, command: str, state: str, row: Row, folder: str
+        t,
+        command: str,
+        state: str,
+        row: Row,
+        folder: str,
+        plan: Row | None = None,
     ) -> tuple[list[str], list[str]]:
-        """Run a real command on `row`, and put a link to a folder outside
-        the root in place of `folder` after one journal entry. Return the
-        lines of the command and the tree of the folder outside."""
+        """Run a real command on the row of the `plan`, or on `row`, and put
+        a link to a folder outside the root in place of `folder` after one
+        journal entry of `row`. Return the lines of the command and the tree
+        of the folder outside."""
         outside = t.base / 'outside'
-        run = t.make([row])
+        run = t.make([plan or row])
         options = {} if command == 'delete' else {'real': True}
         swap = swap_after(state, row, t.root / folder, outside)
         with patch.object(Journal, 'record', autospec=True, side_effect=swap):
@@ -2867,6 +2873,24 @@ class DriveRunTests(TestCase):
             ret = t.swap_folder('undo', 'undo', ROWS[4], 'shows/x')
 
             t.assertEqual(ret, (['remove new file: shows/x/INFO.yaml'], []))
+
+    def test_undo_folder_step_swap(t) -> None:
+        for name, step, plan, folder, held in (
+            ('an old folder', Row('rmdir', 'Full/Empty', '', ''), None,
+             'Full', ['k']),
+            ('a new folder', Row('mkdir', '', 'shows/x', ''), ROWS[0],
+             'shows', ['x/']),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                (t.root / 'Full/Empty').mkdir()
+                list(t.make([plan or step]).apply(real=True))
+
+                with t.assertRaises(DriveRefusal) as caught:
+                    t.swap_folder('undo', 'undo', step, folder, plan)
+
+                t.assertEqual(str(caught.exception), folder_link(folder))
+                t.assertEqual(tree(t.base / 'outside'), held)
 
     def test_undo_old_folder_swap(t) -> None:
         move = ROWS[0]
