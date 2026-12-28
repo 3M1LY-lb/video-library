@@ -1833,7 +1833,8 @@ class MainAddTests(TestCase):
                 ret = cli.main([
                     'add', flag, 'in/a', 'in/b', '--batch', 'lib.json',
                     '--out', 'p', '--root', 'r', '--streams', 's.tsv',
-                    '--damage', 'd.tsv',
+                    '--damage', 'd.tsv', '--crc32', 'c.tsv',
+                    '--verified-on', '2001-02-03',
                 ])  # fmt: skip
 
                 arguments = add.call_args.args[0]
@@ -1847,6 +1848,8 @@ class MainAddTests(TestCase):
                         arguments.kind,
                         arguments.streams,
                         arguments.damage,
+                        arguments.crc32,
+                        arguments.verified_on,
                     ],
                     [
                         True,
@@ -1856,6 +1859,8 @@ class MainAddTests(TestCase):
                         None,
                         cli.Path('s.tsv'),
                         cli.Path('d.tsv'),
+                        cli.Path('c.tsv'),
+                        '2001-02-03',
                     ],
                 )
 
@@ -1993,6 +1998,8 @@ class AddPlanTests(TestCase):
             out=sentinel.out,
             streams=sentinel.streams,
             damage=sentinel.damage,
+            crc32=sentinel.crc32,
+            verified_on=sentinel.verified_on,
         )
         t.found = [
             Mock(
@@ -2024,6 +2031,8 @@ class AddPlanTests(TestCase):
                 cli.AdditionInputs(
                     streams=sentinel.streams,
                     damage=sentinel.damage,
+                    crc32=sentinel.crc32,
+                    verified_on=sentinel.verified_on,
                 ),
             )
             t.plan_addition.assert_called_once_with(

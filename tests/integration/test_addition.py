@@ -33,6 +33,7 @@ STREAMS_HEADER = (
     'hdr_format\taudio\n'
 )
 CRC32_HEADER = 'path\tsize\texpected\tactual\tresult\n'
+CRC32_ROW = f'{VIDEO}\t1\t1234ABCD\t1234ABCD\tok\n'
 
 
 def identity_of(
@@ -413,9 +414,17 @@ class AddInputsTests(TestCase):
         damage = {
             '--damage': t.file('damage.tsv', f'{VIDEO}\t1\tpath\tTRUNCATED\n')
         }
+        crc32 = {
+            '--crc32': t.file('crc32.tsv', f'{CRC32_HEADER}{CRC32_ROW}'),
+            '--verified-on': '2001-02-03',
+        }
         info = 'preview/movies/film.x.2001/INFO.yaml'
         damaged = (info, 'damaged: truncated')
-        for name, options, facts in (('damage', damage, [damaged]),):
+        verified = (info, 'crc32_verified: 2001-02-03')
+        for name, options, facts in (
+            ('damage', damage, [damaged]),
+            ('crc32', crc32, [verified]),
+        ):
             with t.subTest(name):
                 added = t.base / f'{name}-add'
                 planned = t.base / f'{name}-plan'
@@ -441,6 +450,7 @@ class AddInputsTests(TestCase):
                     t.assertIn(text, files[file])
 
     def test_stops(t) -> None:
+        crc32 = f'{CRC32_HEADER}{CRC32_ROW}'
         for label, options, expected in (
             (
                 'a damage row of a library file',
@@ -452,6 +462,14 @@ class AddInputsTests(TestCase):
                 (
                     'the damage file names a path that is not a file of an '
                     f'arrival: {HELD}'
+                ),
+            ),
+            (
+                'a crc32 file without a date',
+                {'--crc32': t.file('crc32.tsv', crc32)},
+                (
+                    '--crc32 stands without --verified-on; add --verified-on '
+                    '<date of the CRC32 test>'
                 ),
             ),
         ):

@@ -15,7 +15,7 @@ from typing import NamedTuple
 from .catalog_text import toml_value
 from .controls import escaped
 from .files import table_lines
-from .health import DamageRecord
+from .health import Crc32Table, DamageRecord
 from .identity import SIDES, Identity
 from .listing import DriveListing, Listing
 from .nfo import NFO_LIMIT
@@ -34,6 +34,8 @@ class AdditionInputs(NamedTuple):
 
     streams: Path | None = None
     damage: Path | None = None
+    crc32: Path | None = None
+    verified_on: str | None = None
 
 
 class Addition:
@@ -358,6 +360,38 @@ class Addition:
         if self._inputs.damage is None:
             return DamageRecord([])
         return DamageRecord(table_lines(self._inputs.damage))
+
+    @cached_property
+    def crc32(self) -> Crc32Table:
+        """The CRC32 table of the plan: the table of the CRC32 file, or a
+        header line alone.
+
+        Raises
+        ------
+        OSError
+            The read of the CRC32 file fails.
+        ValueError
+            The CRC32 file is not UTF-8, is out of form, or names a path
+            that is not a file of an arrival.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _crc32_table(self) -> Crc32Table:
+        """The table of the CRC32 file, or a header line alone."""
+        raise NotImplementedError
+
+    @cached_property
+    def verified_on(self) -> str:
+        """The date of the CRC32 test: the date that the call gives, or,
+        without a CRC32 file, the date of the run in the local time zone.
+
+        Raises
+        ------
+        ValueError
+            The call gives a CRC32 file without the date of its test.
+        """
+        raise NotImplementedError
 
     def read_text(
         self,

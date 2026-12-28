@@ -493,6 +493,90 @@ class AdditionTests(TestCase):
             damage_record.assert_called_once_with(table_lines.return_value)
             table_lines.assert_called_once_with(Path('d.tsv'))
 
+    def test_crc32(t) -> None:
+        table = Mock(spec=['results'])
+        t.addition._crc32_table = table
+        t.addition._arrival_files = {'in/a/a.mkv'}
+        with t.subTest('stops at a path outside the arrivals'):
+            table.results = {'in/a/a.mkv': 'ok', 'in/b/b\x1b.mkv': 'ok'}
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.addition.crc32
+
+            t.assertEqual(
+                str(caught.exception),
+                'the crc32 file names a path that is not a file of an '
+                'arrival: in/b/b\\x1b.mkv',
+            )
+
+        with t.subTest('returns the table of arrival files'):
+            table.results = {'in/a/a.mkv': 'ok'}
+            ret = t.addition.crc32
+            t.assertIs(ret, table)
+
+    @patch(f'{SRC}.table_lines', autospec=True)
+    @patch(f'{SRC}.Crc32Table', autospec=True)
+    def test__crc32_table(t, crc32_table: Mock, table_lines: Mock) -> None:
+        with t.subTest('gives the header line alone without a CRC32 file'):
+            ret = t.addition._crc32_table
+
+            t.assertIs(ret, crc32_table.return_value)
+            crc32_table.assert_called_once_with(
+                ['path\tsize\texpected\tactual\tresult'], Path('crc32.tsv')
+            )
+
+        with t.subTest('reads the CRC32 file'):
+            crc32_table.reset_mock()
+            t.addition._inputs = addition.AdditionInputs(crc32=Path('c.tsv'))
+            vars(t.addition).pop('_crc32_table', None)
+
+            ret = t.addition._crc32_table
+
+            t.assertIs(ret, crc32_table.return_value)
+            crc32_table.assert_called_once_with(
+                table_lines.return_value, Path('c.tsv')
+            )
+            table_lines.assert_called_once_with(Path('c.tsv'))
+
+    @patch(f'{SRC}.date', autospec=True)
+    def test_verified_on(t, date: Mock) -> None:
+        date.today.return_value = Mock(
+            spec=['isoformat'], **{'isoformat.return_value': 'today'}
+        )
+        for label, inputs, expected in (
+            ('gives the date of the run', {}, 'today'),
+            (
+                'gives the date of the call',
+                {'crc32': Path('c.tsv'), 'verified_on': '2001-02-03'},
+                '2001-02-03',
+            ),
+            (
+                'gives the date of the call without a CRC32 file',
+                {'verified_on': '2001-02-03'},
+                '2001-02-03',
+            ),
+        ):
+            with t.subTest(label):
+                t.addition._inputs = addition.AdditionInputs(**inputs)
+                vars(t.addition).pop('verified_on', None)
+
+                ret = t.addition.verified_on
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('stops at a CRC32 file without a date'):
+            t.addition._inputs = addition.AdditionInputs(crc32=Path('c.tsv'))
+            vars(t.addition).pop('verified_on', None)
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.addition.verified_on
+
+            t.assertEqual(
+                str(caught.exception),
+                '--crc32 stands without --verified-on; add --verified-on '
+                '<date of the CRC32 test>',
+            )
+
     @patch(f'{SRC}.RootFolder', autospec=True)
     def test_read_text(t, root_folder: MagicMock) -> None:
         t.addition._readable = ('in/a/', 'm/x/')

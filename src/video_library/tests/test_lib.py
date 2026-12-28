@@ -27,8 +27,8 @@ class PlanAdditionTests(TestCase):
 
     def setUp(t) -> None:
         targets = (
-            'Library', 'Catalog', 'Crc32Table', '_write_plan', 'realpath',
-            'lexists', 'Listing', 'escaped', 'RootFolder', 'shown',
+            'Library', 'Catalog', '_write_plan', 'realpath', 'lexists',
+            'Listing', 'escaped', 'RootFolder', 'shown',
         )  # fmt: skip
         for target in targets:
             patcher = patch(f'{SRC}.{target}', autospec=True)
@@ -37,7 +37,7 @@ class PlanAdditionTests(TestCase):
         t.addition = Mock(
             spec=[
                 'listing', 'catalog', 'read_text', 'root', 'streams',
-                'damage',
+                'damage', 'crc32', 'verified_on',
             ]
         )  # fmt: skip
         t.addition.listing = ['d\t0\tin/f1', 'f\t10\tin/f1/f1.mkv']
@@ -60,15 +60,11 @@ class PlanAdditionTests(TestCase):
                 t.Catalog.return_value,
                 t.addition.streams,
                 t.addition.damage,
-                t.Crc32Table.return_value,
+                t.addition.crc32,
                 t.addition.read_text,
-                '',
+                t.addition.verified_on,
             )
             t.Catalog.assert_called_once_with('k')
-            t.Crc32Table.assert_called_once_with(
-                ['path\tsize\texpected\tactual\tresult'],
-                Path('out/crc32.tsv'),
-            )
             t._write_plan.assert_called_once_with(
                 t.Library.return_value,
                 Path('out'),
