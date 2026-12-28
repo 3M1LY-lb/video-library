@@ -1,0 +1,179 @@
+"""The table of a run of `inspect` that `plan` reads and that a later run goes
+on with.
+"""
+
+import os
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from os.path import realpath
+from pathlib import Path
+from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
+
+from .controls import quoted_if_needed
+from .files import TABLE_LIMIT
+from .reading import RootFolder
+from .streams import trusted_lines
+from .wholefile import SHOWN_PATH, write_whole
+
+_FILE_MODE = 0o600
+
+
+class ScanTable:
+    """1 table file of a run of `inspect`.
+
+    Parameters
+    ----------
+    path
+        The file.
+    word
+        The action of `inspect` that writes the table, such as `streams`.
+    header
+        The first line of the table.
+    """
+
+    def __init__(self, path: Path, word: str, header: str) -> None:
+        self._path = path
+        self._word = word
+        self._header = header
+        self._last_state: tuple[int, int, int] | None = None
+
+    def check_outside(self, root: str) -> None:
+        """Refuse a table in the root folder.
+
+        Parameters
+        ----------
+        root
+            The path of the root folder.
+
+        Raises
+        ------
+        ValueError
+            The table lies in the root.
+        """
+        if Path(realpath(self._path)).is_relative_to(realpath(root)):
+            raise ValueError(
+                f'--out lies in the root: {self._shown_path}; give a file '
+                'outside the root'
+            )
+
+    @property
+    def _shown_path(self) -> str:
+        """The path of the file for a stop line."""
+        return quoted_if_needed(str(self._path), SHOWN_PATH)
+
+    def check_second_name(self, root: RootFolder) -> None:
+        """Refuse a table below another name of the root folder.
+
+        Parameters
+        ----------
+        root
+            The open root folder.
+
+        Raises
+        ------
+        ValueError
+            A folder above the table is the root.
+        """
+        if root.holds(Path(realpath(self._path))):
+            raise ValueError(
+                '--out lies in the root by another name: '
+                f'{self._shown_path}; give a file in a folder outside the '
+                'library'
+            )
+
+    def load(self) -> list[str]:
+        """Return the lines below the header of the present table, none
+        without a file.
+
+        Raises
+        ------
+        OSError
+            The file cannot be read.
+        ValueError
+            The file is not a table of the action, another account can write
+            it, or its folder does not exist.
+        """
+        self._last_state = self._state
+        if self._last_state is None:
+            if not self._path.parent.is_dir():
+                raise ValueError(
+                    f'no folder for the {self._word} file {self._shown_path}; '
+                    'make the folder, or give another --out'
+                )
+            return []
+        lines = trusted_lines(self._path, stop=self._other_writers)
+        if lines[:1] != [self._header]:
+            raise ValueError(
+                f'the file at --out is not a table of inspect {self._word}: '
+                f'{self._shown_path}; give another --out, or remove the file'
+            )
+        return lines[1:]
+
+    @property
+    def _state(self) -> tuple[int, int, int] | None:
+        """The inode, the size and the time of the last change of the file,
+        or None without a file."""
+        try:
+            status = os.lstat(self._path)
+        except FileNotFoundError:
+            return None
+        return status.st_ino, status.st_size, status.st_mtime_ns
+
+    @property
+    def _other_writers(self) -> str:
+        """The stop at a table that another account owns or can write,
+        without the path."""
+        return (
+            f'another account can write the {self._word} file, so its rows '
+            'can be false; give a new --out in a folder that only your '
+            'account can write, on a drive that holds modes, or, when no '
+            'other account wrote the file, take the write access of group '
+            'and others away with chmod go-w'
+        )
+
+    def save(self, lines: Iterable[str]) -> None:
+        """Write the whole table: the header, then `lines`.
+
+        Raises
+        ------
+        OSError
+            The write fails.
+        ValueError
+            The table holds more bytes than `plan` reads, or the file is
+            not the file of the load or of the last save.
+        """
+        data = ''.join(f'{line}\n' for line in (self._header, *lines)).encode()
+        if len(data) > TABLE_LIMIT:
+            raise ValueError(
+                f'the {self._word} table passes {TABLE_LIMIT} bytes, the most '
+                'that plan reads; give --path and another --out for each part '
+                'of the library'
+            )
+        if self._state != self._last_state:
+            raise ValueError(
+                f'another program changed the {self._word} file: '
+                f'{self._shown_path}; run the same command again, or '
+                'give another --out'
+            )
+        with _interrupt_held():
+            write_whole(
+                self._path,
+                data,
+                f'{self._word} file',
+                new=self._last_state is None,
+                mode=_FILE_MODE,
+            )
+            self._last_state = self._state
+
+
+@contextmanager
+def _interrupt_held() -> Iterator[None]:
+    """Hold an interrupt from the keyboard back until the end of the
+    block."""
+    mask = pthread_sigmask(SIG_BLOCK, [])
+    try:
+        # This call can block the signal and then raise an earlier interrupt.
+        pthread_sigmask(SIG_BLOCK, [SIGINT])
+        yield
+    finally:
+        pthread_sigmask(SIG_SETMASK, mask)

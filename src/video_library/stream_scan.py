@@ -4,42 +4,32 @@ each one, and the table that takes their rows.
 
 import os
 import re
-from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from functools import cached_property
-from os.path import realpath
 from pathlib import Path
-from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
 from threading import Event, Thread
 from typing import NamedTuple
 
 from .apply import counted
 from .batch import SaveFile
 from .controls import CONTROLS, quoted_if_needed
-from .files import TABLE_LIMIT
 from .listing import ListedFile
 from .paths import in_removed, is_video
 from .reading import ReadRefusal, RootFolder
+from .scan_table import ScanTable
 from .stream_reader import (
     Cause,
     ReaderStop,
     StreamCells,
     StreamReader,
 )
-from .streams import COLUMNS, trusted_lines
-from .wholefile import SHOWN_PATH, write_whole
+from .streams import COLUMNS
+from .wholefile import SHOWN_PATH
 
 _HEADER = '\t'.join((*COLUMNS, 'size', 'mtime_ns'))
 _TIME = re.compile('-?[0-9]{1,20}')
-_FILE_MODE = 0o600
 _NEW_SCAN = (
     'run inspect scan to a new save file, then this command with that file'
-)
-_OTHER_WRITERS = (
-    'another account can write the streams file, so its rows can be false; '
-    'give a new --out in a folder that only your account can write, on a '
-    'drive that holds modes, or, when no other account wrote the file, take '
-    'the write access of group and others away with chmod go-w'
 )
 _DAMAGED = 'if a read fails again, play that video; plan runs without its row'
 _READS_PER_SAVE = 50
@@ -111,13 +101,14 @@ class StreamScan:
             The user stops the run, which first saves the table.
         """
         self._check_root()
+        self._table.check_outside(self._root)
         # An unlisted folder stops the run also without a listed video.
         _ = self._starts
         with (
             StreamReader(self._program) as reader,
             RootFolder(self._root) as root,
         ):
-            self._check_out(root)
+            self._table.check_second_name(root)
             reader.test()
             self._say(
                 f'reader: {self._shown_program}, MediaInfoLib {reader.version}'
@@ -131,7 +122,7 @@ class StreamScan:
             )
             try:
                 self._read_videos(unread, reader, root)
-                self._table.save(self._rows.values())
+                self._write()
             except (ReaderStop, _FailuresInARow, KeyboardInterrupt):
                 self._save()
                 raise
@@ -142,28 +133,12 @@ class StreamScan:
         self._say(f'unreadable: {self._unreadable} of {len(unread)}')
 
     def _check_root(self) -> None:
-        """Raise ValueError for a root with a control character, or for an
-        `--out` in the root."""
+        """Raise ValueError for a root with a control character."""
         if CONTROLS.search(self._root):
             raise ValueError(
                 'the root holds a control character: '
                 f'{self._shown_root}; rename the folder, then run inspect '
                 'scan with a new save file'
-            )
-        if Path(realpath(self._out)).is_relative_to(realpath(self._root)):
-            raise ValueError(
-                f'--out lies in the root: {self._shown_out}; give a file '
-                'outside the root'
-            )
-
-    def _check_out(self, root: RootFolder) -> None:
-        """Raise ValueError for an `--out` below another name of the
-        root."""
-        if root.holds(Path(realpath(self._out))):
-            raise ValueError(
-                '--out lies in the root by another name: '
-                f'{self._shown_out}; give a file in a folder outside the '
-                'library'
             )
 
     @property
@@ -175,11 +150,6 @@ class StreamScan:
     def _shown_root(self) -> str:
         """The path of the root for a line of the run."""
         return quoted_if_needed(self._root, SHOWN_PATH)
-
-    @property
-    def _shown_out(self) -> str:
-        """The path of the table for a stop line."""
-        return quoted_if_needed(str(self._out), SHOWN_PATH)
 
     @property
     def _whole_out(self) -> str:
@@ -273,7 +243,7 @@ class StreamScan:
     def _save(self) -> None:
         """Save the table, and print the count of the videos in scope with
         a row."""
-        self._table.save(self._rows.values())
+        self._write()
         total = len(self._videos)
         self._say(f'saved: {total - self._missing} of {total}')
 
@@ -304,14 +274,20 @@ class StreamScan:
         listed = {(video.path, str(video.size)) for video in self._listed}
         return {
             row.path: row
-            for row in self._table.load()
-                if (row.path, row.size) in listed and row.cells.container
+            for row in map(_VideoRow.of, self._table.load())
+                if row
+                and (row.path, row.size) in listed
+                and row.cells.container
         }  # fmt: skip
 
     @cached_property
-    def _table(self) -> '_StreamsFile':
+    def _table(self) -> ScanTable:
         """The file that takes the rows."""
-        return _StreamsFile(self._out)
+        return ScanTable(self._out, 'streams', _HEADER)
+
+    def _write(self) -> None:
+        """Write the rows to the table, in path order."""
+        self._table.save(row.line for row in sorted(self._rows.values()))
 
     @property
     def _missing(self) -> int:
@@ -480,103 +456,3 @@ class _VideoRow(NamedTuple):
     def line(self) -> str:
         """The line of the row in the table."""
         return '\t'.join((self.path, *self.cells, self.size, self.mtime_ns))
-
-
-class _StreamsFile:
-    """The streams table at `path`, which `plan` reads."""
-
-    def __init__(self, path: Path) -> None:
-        self._path = path
-        self._last_state: tuple[int, int, int] | None = None
-
-    def load(self) -> list[_VideoRow]:
-        """Return the rows in form of the present table, none without a
-        file.
-
-        Raises
-        ------
-        OSError
-            The file cannot be read.
-        ValueError
-            The file is not a table of `inspect streams`, another account
-            can write it, or its folder does not exist.
-        """
-        self._last_state = self._state
-        if self._last_state is None:
-            if not self._path.parent.is_dir():
-                raise ValueError(
-                    f'no folder for the streams file {self._shown_path}; make '
-                    'the folder, or give another --out'
-                )
-            return []
-        lines = trusted_lines(self._path, stop=_OTHER_WRITERS)
-        if lines[:1] != [_HEADER]:
-            raise ValueError(
-                'the file at --out is not a table of inspect streams: '
-                f'{self._shown_path}; give another --out, or remove the file'
-            )
-        rows = map(_VideoRow.of, lines[1:])
-        return [row for row in rows if row is not None]
-
-    @property
-    def _shown_path(self) -> str:
-        """The path of the file for a stop line."""
-        return quoted_if_needed(str(self._path), SHOWN_PATH)
-
-    @property
-    def _state(self) -> tuple[int, int, int] | None:
-        """The inode, the size and the time of the last change of the file,
-        or None without a file."""
-        try:
-            status = os.lstat(self._path)
-        except FileNotFoundError:
-            return None
-        return status.st_ino, status.st_size, status.st_mtime_ns
-
-    def save(self, rows: Iterable[_VideoRow]) -> None:
-        """Write the whole table.
-
-        Raises
-        ------
-        OSError
-            The write fails.
-        ValueError
-            The table holds more bytes than `plan` reads, or the file is
-            not the file of the load or of the last save.
-        """
-        lines = [_HEADER, *(row.line for row in sorted(rows))]
-        data = ''.join(f'{line}\n' for line in lines).encode('utf-8')
-        if len(data) > TABLE_LIMIT:
-            raise ValueError(
-                f'the streams table passes {TABLE_LIMIT} bytes, the most that '
-                'plan reads; give --path and another --out for each part of '
-                'the library'
-            )
-        if self._state != self._last_state:
-            raise ValueError(
-                'another program changed the streams file: '
-                f'{self._shown_path}; run the same command again, or '
-                'give another --out'
-            )
-        with _interrupt_held():
-            write_whole(
-                self._path,
-                data,
-                'streams file',
-                new=self._last_state is None,
-                mode=_FILE_MODE,
-            )
-            self._last_state = self._state
-
-
-@contextmanager
-def _interrupt_held() -> Iterator[None]:
-    """Hold an interrupt from the keyboard back until the end of the
-    block."""
-    mask = pthread_sigmask(SIG_BLOCK, [])
-    try:
-        # This call can block the signal and then raise an earlier interrupt.
-        pthread_sigmask(SIG_BLOCK, [SIGINT])
-        yield
-    finally:
-        pthread_sigmask(SIG_SETMASK, mask)

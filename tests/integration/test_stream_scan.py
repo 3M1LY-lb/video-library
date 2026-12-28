@@ -228,7 +228,7 @@ class StreamScanTests(TestCase):
             with (
                 t.subTest(out=name),
                 # As for a second mount, no path test finds the root.
-                patch('video_library.stream_scan.realpath', str),
+                patch('video_library.scan_table.realpath', str),
             ):
                 ret = t.drive.scan(out=second / name)
 
