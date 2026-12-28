@@ -913,6 +913,26 @@ class Carryover:
         ]  # fmt: skip
 
     @cached_property
+    def _covering_codes(self) -> list[tuple[str, str, str]]:
+        """The library folder, the new file name, and the key of each
+        `_later_code` of a placed video that no staying video of that folder
+        answers (`_staying_codes`): the value belongs to another file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _staying_codes(self) -> frozenset[tuple[str, str]]:
+        """Each `_later_code` of a video that stays in its library folder
+        and whose old name alone gives the same episodes."""
+        raise NotImplementedError
+
+    def _later_code(self, path: str) -> tuple[str, str] | None:
+        """Return the new library folder of a placed or kept video and the
+        episode code in that folder whose kept CRC32 value a later plan can
+        give it, or None. A video with a CRC32 value under its new file name
+        takes no other."""
+        raise NotImplementedError
+
+    @cached_property
     def _orphans(self) -> list[str]:
         """The folders of `_entry_folders` outside `_alone_folders`, in the
         order of `_kept_entries`."""

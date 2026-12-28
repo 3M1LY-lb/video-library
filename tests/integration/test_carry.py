@@ -1219,6 +1219,50 @@ class CarriedValuesTests(TestCase):
                 t.assertEqual(new.crc32, expected)
                 t.assertEqual(problems, [])
 
+    def test_kept_code_value_stops(t) -> None:
+        new = 'in/f1/x.s01e02.mkv'
+        old_rule = "\n[[rule]]\nmatch = 'old'\naction = 'remove'\n"
+        fifth_rule = SECOND_RULE.replace('e05', 'e02').replace('= 2', '= 5')
+        for name, files, more, kept, values, covered in (
+            ('a video from outside', (new,), '', (), '', 'x.s01e02.mkv'),
+            ('kept_entries holds the code', (new,), '', ('s01e02',), '',
+             'x.s01e02.mkv'),
+            ('a video in the place of a removed video',
+             ('shows/x/x.s01e02.old.mkv', new), old_rule, (), '',
+             'x.s01e02.mkv'),
+            ('a library video of another episode',
+             ('shows/x/x.s01e05.mkv',), SECOND_RULE, (), '', 'x.s01e02.mkv'),
+            ('the video of the code gets another episode',
+             ('shows/x/x.s01e02.mkv', 'in/f1/Show.X.S01E02.mkv'), fifth_rule,
+             (), '', 'x.s01e02.mkv'),
+            ('a renamed video of the code has its own value',
+             ('shows/x/Show.X.S01E02-GRP.mkv', new),
+             LIBRARY_RULE + UNCUT_RULE, (),
+             "  Show.X.S01E02-GRP.mkv: 'AAAAAAA3'\n", 'x.s01e02.uncut.mkv'),
+            ('a kept video of the code has its own value',
+             ('shows/x/x.s01e02.mkv', new), UNCUT_RULE, ('x.s01e02.mkv',),
+             "  x.s01e02.mkv: 'AAAAAAA3'\n", 'x.s01e02.uncut.mkv'),
+            ('a kept video with its own value gets a wider number',
+             ('shows/x/x.s01e02.mkv', new, 'in/f1/x.s01e100.mkv'),
+             UNCUT_RULE, ('x.s01e02.mkv',),
+             "  x.s01e02.mkv: 'AAAAAAA3'\n", 'x.s01e002.uncut.mkv'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                inputs = code_value_inputs(
+                    t.base / name, files, kept=kept, more=more, values=values
+                )
+                out = t.base / name / 'plan'
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                t.assertIn(
+                    f'kept entries cover new files: {covered}; '
+                    'folder shows/x: crc32 s01e02',
+                    str(caught.exception),
+                )
+                t.assertFalse(out.exists())
+
     def test_code_key_answers(t) -> None:
         def block(key: str, group: str = 'A') -> str:
             return f'  {key}:\n    source: x\n    group: {group}\n'

@@ -1520,6 +1520,7 @@ class CarryoverTests(TestCase):
         t.carryover._renamed = {}
         t.carryover._reflowed = {}
         t.carryover._outside_without_crc32 = []
+        t.carryover._covering_codes = []
 
         ret = t.carryover.kept_crc32
 
@@ -1635,6 +1636,123 @@ class CarryoverTests(TestCase):
                 'kept entries cover new files: m.mkv; '
                 'folder movies/m: crc32 m.mkv',
             )
+
+        with t.subTest('raises ValueError for the codes of new videos'):
+            t.carryover.__dict__.pop('kept_crc32', None)
+            t.carryover._outside_without_crc32 = []
+            t.carryover._covering_codes = [
+                ('shows/x', 'x.s01e02.mkv', 's01e02'),
+                ('shows/x', 'x.s01e02.uncut.mkv', 's01e02'),
+            ]
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.kept_crc32
+
+            t.assertIn(
+                'kept entries cover new files: x.s01e02.mkv, '
+                'x.s01e02.uncut.mkv; folder shows/x: crc32 s01e02',
+                str(caught.exception),
+            )
+
+    @patch.object(Carryover, '_later_code', autospec=True)
+    def test__covering_codes(t, later_code: Mock) -> None:
+        codes = {
+            'in/new.mkv': ('shows/x', 's01e02'),
+            'in/beside.mkv': ('shows/x', 's01e03'),
+            'in/other.mkv': ('shows/y', 's01e03'),
+            'in/free.mkv': None,
+        }
+        later_code.side_effect = lambda _, path: codes[path]
+        t.carryover._videos = [*codes]
+        t.carryover._targets = {
+            'in/new.mkv': 'shows/x/s01/x.s01e02.mkv',
+            'in/other.mkv': 'shows/y/y.s01e03.mkv',
+        }
+        t.carryover._staying_codes = frozenset({('shows/x', 's01e03')})
+
+        ret = t.carryover._covering_codes
+
+        t.assertEqual(
+            ret,
+            [
+                ('shows/x', 'x.s01e02.mkv', 's01e02'),
+                ('shows/y', 'y.s01e03.mkv', 's01e03'),
+            ],
+        )
+
+    @patch(
+        f'{SRC}.code_key',
+        autospec=True,
+        side_effect=lambda keys, codes: keys[0] if codes == [(1, 2)] else None,
+    )
+    @patch.object(Carryover, '_readings', autospec=True)
+    @patch.object(Carryover, '_later_code', autospec=True)
+    def test__staying_codes(
+        t, later_code: Mock, readings: Mock, code_key: Mock
+    ) -> None:
+        same, other = [(1, 2)], [(1, 5)]
+        code = ('shows/x', 's01e02')
+        for name, path, found, named, expected in (
+            ('a video of the code', 'shows/x/s01/a.mkv', code, same, {code}),
+            ('a video without the code', 'shows/x/a.mkv', None, same, set()),
+            ('a video of another folder', 'shows/y/a.mkv', code, same, set()),
+            ('a video from outside', 'in/a.mkv', code, same, set()),
+            ('a video of another old number', 'shows/x/a.mkv', code, other,
+             set()),
+        ):  # fmt: skip
+            for videos, kept in (([path], {}), ([], {'<folder>': [path]})):
+                with t.subTest(name, kept=bool(kept)):
+                    t.carryover.__dict__.pop('_staying_codes', None)
+                    later_code.return_value = found
+                    # The rule number does not count.
+                    readings.return_value = named, same
+                    t.carryover._videos = videos
+                    t.carryover._kept_videos = kept
+
+                    ret = t.carryover._staying_codes
+
+                    t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.code_key', autospec=True)
+    @patch.object(Carryover, '_readings', autospec=True)
+    @patch(f'{SRC}.episode_codes', autospec=True, return_value=sentinel.new)
+    def test__later_code(
+        t, episode_codes: Mock, readings: Mock, code_key: Mock
+    ) -> None:
+        old = {'s01e02': '0000000A'}
+        name = 'x.s01e02.mkv'
+        moved = {'shows/x': {name: ('0000000B', '')}}
+        readings.return_value = sentinel.named, sentinel.ruled
+        code = ('shows/x', 's01e02')
+        t.carryover._targets = {'in/a.mkv': f'shows/x/s01/{name}'}
+        for case, kind, key, values, moves, value, expected in (
+            ('a new episode', 'episode', 's01e02', old, {}, '', code),
+            ('a kept video', 'keep', 's01e02', old, {}, '', code),
+            ('no key', 'episode', None, old, {}, '', None),
+            ('a value of its name', 'episode', 's01e02', old, {}, '0000000C',
+             None),
+            ('a moved value', 'episode', 's01e02', old, moved, '', None),
+            ('an old value of its new name', 'keep', 's01e02',
+             old | {name: '0000000D'}, {}, '', None),
+        ):  # fmt: skip
+            with t.subTest(case):
+                code_key.reset_mock()
+                code_key.return_value = key
+                t.carryover._placements = {'in/a.mkv': placement(kind)}
+                t.carryover._old_crc32 = {'shows/x': values}
+                t.carryover._moved_crc32 = moves
+                facts = Mock(spec=['value'], value=value)
+                t.carryover.video_crc32 = (
+                    {'in/a.mkv': facts} if kind == 'episode' else {}
+                )
+
+                ret = t.carryover._later_code('in/a.mkv')
+
+                t.assertEqual(ret, expected)
+                code_key.assert_called_once_with(
+                    values,
+                    sentinel.new if kind == 'episode' else sentinel.named,
+                )
 
     @patch.object(Carryover, '_owns', autospec=True, return_value=False)
     def test__old_crc32(t, owns: Mock) -> None:

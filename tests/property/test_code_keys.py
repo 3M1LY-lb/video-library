@@ -7,7 +7,8 @@ follow the video when the old file and the rule leave no doubt. Each value has
 1 end: a new file, a key of `kept_entries`, the note that names its key, or the
 removal of each video that its key names. The bound: 1 show folder and 1
 season, no rule `pattern`, no part letter, no file-name key without a file, no
-key without a value, and no video of another kind than an episode.
+key without a value, no video of another kind than an episode, no video from
+outside the library folders, and no CRC32 value in a file name.
 """
 
 import re
@@ -37,6 +38,8 @@ RANGES = {
     's01-s02': SEASON,
 }
 SECTIONS = (('entry',), ('crc32',), ('entry', 'crc32'))
+# `Run.strays` of a plan that does not stop at a kept CRC32 value.
+NO_STRAYS: tuple[int, set[str]] = (0, set())
 
 
 class CodeKeyTests(TestCase):
@@ -53,12 +56,17 @@ class CodeKeyTests(TestCase):
         exactly where the model puts it (`Run.expected_lines`).
         When `plan` stops and prints a `kept_entries` line, the test adds that
         line, as the README asks. A stop without that line must name only
-        keys that also cover a placed video (`Folder.covering`)."""
+        keys that also cover a placed video (`Folder.covering`). With that
+        line, `plan` stops at a kept CRC32 value exactly where the model
+        says so (`Run.strays`)."""
         ret = run(folder)
 
         if ret.planned.code and not ret.kept:
             t.assertTrue(ret.left_out, ret)
             t.assertLessEqual(ret.left_out, ret.folder.covering, ret)
+            return
+        t.assertEqual(ret.covered, ret.strays, ret)
+        if ret.strays != NO_STRAYS:
             return
         t.assertEqual((ret.planned.code, ret.problems), (0, []), ret)
         t.assertEqual(ret.held, ret.expected, ret)
@@ -90,6 +98,35 @@ class CodeKeyTests(TestCase):
 
         t.assertEqual(ret.left_out, {'show.x.s01e02.kk.mkv'})
         t.assertEqual(ret.folder.covering, {'show.x.s01e02.kk.mkv'})
+
+    def test_strays(t) -> None:
+        """A video whose name does not give exactly the episode 1 gets the
+        number 1. The kept video of episode 1 has a CRC32 value under its file
+        name, so the value under `s01e01` belongs to neither, and `plan`
+        stops."""
+        form = Form('show.x.s01e0{0}.{2}', 1)
+        for moved, number in (
+            (form, 2),
+            (Form('Show.X.Pilot-{2}', 0), 2),
+            (Form('Show.X.S01E0{0}E0{1}-{2}', 2), 1),
+        ):
+            with t.subTest(moved.text):
+                folder = Folder(
+                    (
+                        Video(moved, number, 'jj', 'moved', rule=1),
+                        Video(form, 1, 'kk', 'kept'),
+                    ),
+                    (
+                        Key('s01e01', 'code', frozenset({1}), ('crc32',)),
+                        Key('show.x.s01e01.kk.mkv', 'name', frozenset(),
+                            ('crc32',)),
+                    ),
+                )  # fmt: skip
+
+                ret = run(folder)
+
+                t.assertEqual(ret.covered, (1, {'s01e01'}))
+                t.assertEqual(ret.strays, (1, {'s01e01'}))
 
 
 class RunTests(TestCase):
@@ -602,6 +639,75 @@ class Run(NamedTuple):
         """The keys that a stop asks to leave out of `kept_entries`."""
         found = re.search('leave out (.*?), which also covers', self.said)
         return {*re.findall('"([^"]+)"', found[1])} if found else set()
+
+    @property
+    def covered(self) -> tuple[int, set[str]]:
+        """The count of the new videos and the CRC32 keys that a stop at kept
+        CRC32 values names. The new name of a video can leave out its
+        word."""
+        found = re.search(
+            r'cover new files: ([^;]*); folder [^;]*: crc32 ([^;\n]*)',
+            self.said,
+        )
+        if found is None:
+            return NO_STRAYS
+        names, keys = found.groups()
+        return len(names.split(', ')), {*keys.split(', ')}
+
+    @property
+    def strays(self) -> tuple[int, set[str]]:
+        """`covered` by the model: the moved videos without a CRC32 value that
+        get exactly the episodes of a code key, and those keys. The CRC32
+        value of the key stays beside `kept_entries`, and no video answers
+        the key (`_answers`). A later plan could give such a video the value
+        of another file."""
+        keys = [
+            key.text
+            for key in self.folder.keys
+                if self.kept
+                and key.kind == 'code'
+                and 'crc32' in key.sections
+                and not any(
+                    self._answers(other, key) or self._crc32_key(other) == key
+                    for other in self._staying
+                )
+            for video in self._staying
+                if video.state == 'moved'
+                and video.placed == key.episodes
+                and self._crc32_key(video) is None
+        ]  # fmt: skip
+        return len(keys), {*keys}
+
+    @property
+    def _staying(self) -> list[Video]:
+        """The videos that the plan does not remove."""
+        return [
+            video
+            for video in self.folder.videos
+                if video.state != 'removed'
+        ]  # fmt: skip
+
+    def _answers(self, video: Video, key: Key) -> bool:
+        """Whether a video has exactly the episodes of a code key before and
+        after the plan, and no CRC32 value of its own."""
+        placed = video.placed if video.state == 'moved' else video.named
+        return (
+            video.named == placed == key.episodes
+            and self._crc32_key(video) is None
+        )
+
+    def _crc32_key(self, video: Video) -> Key | None:
+        """The old key whose CRC32 value stands under the file name of a video
+        that stays: the key of a kept file name, or the key of a value that
+        follows a moved video. The value of a code key of `kept_entries`
+        follows no video."""
+        key = self.folder.holder(video, 'crc32')
+        if key is None:
+            return None
+        if video.state == 'kept':
+            return key if key.kind == 'name' else None
+        follows = self.folder.follows(video, 'crc32', False)
+        return key if follows and key.text not in self.kept else None
 
     @property
     def held(self) -> dict[tuple[str, str], set[str]]:
