@@ -1003,10 +1003,9 @@ class PlanCheck:
         and without an order tag.
         In a collection without an order tag of the right form, a folder
         name with words before the movie of a stem fits no stem."""
-        numbered = {collection for collection, _ in self._tagged_films}
         problems: list[str] = []
         for folder, tag in self._order_tags.items():
-            plain = folder.rpartition('/')[0] not in numbered
+            plain = folder.rpartition('/')[0] not in self._numbered_collections
             if tag is None and folder not in self._video_stems:
                 problems.append(
                     f'no video in the film folder: {folder}; move a video of '
@@ -1046,6 +1045,12 @@ class PlanCheck:
             for collection in self._mixed_collections
         )
         return problems
+
+    @cached_property
+    def _numbered_collections(self) -> set[str]:
+        """The collection folders that hold a film folder with an order tag
+        of the right form."""
+        return {collection for collection, _ in self._tagged_films}
 
     @property
     def _tagged_films(self) -> dict[tuple[str, str], list[str]]:
@@ -1110,17 +1115,17 @@ class PlanCheck:
     def _mixed_collections(self) -> list[str]:
         """The collection folders that hold a film folder with an order tag
         of the right form and a film folder without an order tag."""
-        tagged = {
-            folder.rpartition('/')[0]
-            for folder, tag in self._order_tags.items()
-                if tag and ORDER.fullmatch(tag)
-        }  # fmt: skip
-        tagless = {
+        return sorted(self._numbered_collections & self._tagless_collections)
+
+    @property
+    def _tagless_collections(self) -> set[str]:
+        """The collection folders that hold a film folder without an order
+        tag."""
+        return {
             folder.rpartition('/')[0]
             for folder, tag in self._order_tags.items()
                 if tag == ''
         }  # fmt: skip
-        return sorted(tagged & tagless)
 
     @property
     def _prefix_problems(self) -> list[str]:

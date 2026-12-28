@@ -3210,6 +3210,7 @@ class PlanCheckTests(TestCase):
             )
 
         with t.subTest('refuses a film folder that no video fits'):
+            t.plan_check.__dict__.pop('_numbered_collections', None)
             order_tags.return_value = {
                 'movies/saga/020.0.film.2002': None,
                 'movies/saga/030.5.film.2003': '030.5',
@@ -3241,6 +3242,7 @@ class PlanCheckTests(TestCase):
             )
 
         with t.subTest('refuses a film folder without a video'):
+            t.plan_check.__dict__.pop('_numbered_collections', None)
             order_tags.return_value = {
                 'movies/saga/020.0.film.2002': None,
                 'movies/saga/030.5.film.2003': '030.5',
@@ -3299,6 +3301,7 @@ class PlanCheckTests(TestCase):
                 'refuses a video name of a collection without orders',
                 folder=folder,
             ):
+                t.plan_check.__dict__.pop('_numbered_collections', None)
                 order_tags.return_value = {
                     folder: tag,
                     'movies/x/film.2002': '',
@@ -3309,6 +3312,7 @@ class PlanCheckTests(TestCase):
                 t.assertEqual(ret, [expected])
 
         with t.subTest('refuses an order tag of two films of a collection'):
+            t.plan_check.__dict__.pop('_numbered_collections', None)
             order_tags.return_value = {
                 'movies/saga/020.0.one.2001': '020.0',
                 'movies/saga/020.0.two.2002': '020.0',
@@ -3330,6 +3334,7 @@ class PlanCheckTests(TestCase):
             )
 
         with t.subTest('passes films without an order tag'):
+            t.plan_check.__dict__.pop('_numbered_collections', None)
             order_tags.return_value = {'saga/a.2001': '', 'saga/b.2002': ''}
 
             ret = t.plan_check._order_problems
@@ -3337,6 +3342,7 @@ class PlanCheckTests(TestCase):
             t.assertEqual(ret, [])
 
         with t.subTest('refuses a collection with and without order tags'):
+            t.plan_check.__dict__.pop('_numbered_collections', None)
             order_tags.return_value = {}
             mixed_collections.return_value = ['movies/saga']
 
@@ -3351,6 +3357,18 @@ class PlanCheckTests(TestCase):
                     )
                 ],
             )
+
+    @patch.object(PlanCheck, '_tagged_films', new_callable=PropertyMock)
+    def test__numbered_collections(t, tagged_films: PropertyMock) -> None:
+        tagged_films.return_value = {
+            ('movies/a', '010.0'): ['movies/a/010.0.film.one'],
+            ('movies/a', '020.0'): ['movies/a/020.0.film.two'],
+            ('movies/b', '010.0'): ['movies/b/010.0.film.one'],
+        }
+
+        ret = t.plan_check._numbered_collections
+
+        t.assertEqual(ret, {'movies/a', 'movies/b'})
 
     @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
     def test__tagged_films(t, order_tags: PropertyMock) -> None:
@@ -3394,6 +3412,18 @@ class PlanCheckTests(TestCase):
         ret = t.plan_check._mixed_collections
 
         t.assertEqual(ret, ['movies/a'])
+
+    @patch.object(PlanCheck, '_order_tags', new_callable=PropertyMock)
+    def test__tagless_collections(t, order_tags: PropertyMock) -> None:
+        order_tags.return_value = {
+            'movies/a/film.one': '',
+            'movies/b/010.0.film.one': '010.0',
+            'movies/c/film.one': None,
+        }
+
+        ret = t.plan_check._tagless_collections
+
+        t.assertEqual(ret, {'movies/a'})
 
     @patch.object(PlanCheck, '_video_stems', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_kept_film_folders', new_callable=PropertyMock)
