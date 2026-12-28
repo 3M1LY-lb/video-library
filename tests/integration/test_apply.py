@@ -2641,6 +2641,24 @@ class DriveRunTests(TestCase):
                 t.assertEqual(str(caught.exception), line)
                 t.assertEqual(snapshot(t.base), before)
 
+    def test_undo_linked_preview_folder(t) -> None:
+        list(t.make(ROWS).apply(real=True))
+        preview = t.paths['preview']
+        beside = t.base / 'beside'
+        preview.rename(beside)
+        preview.symlink_to(beside)
+        before = snapshot(t.base)
+
+        with t.assertRaises(RunStopped) as caught:
+            list(t.make(ROWS).undo(real=True))
+
+        t.assertEqual(
+            str(caught.exception),
+            f'preview folder of the plan is a link: {preview}; '
+            'make it a folder with the files of the plan',
+        )
+        t.assertEqual(snapshot(t.base), before)
+
     def test_undo_link_swap(t) -> None:
         for name, target in (
             ('a link to a folder outside the root', 'outside'),

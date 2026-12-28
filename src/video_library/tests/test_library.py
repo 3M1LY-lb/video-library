@@ -6940,6 +6940,8 @@ class ResolvesInsideTests(TestCase):
 
     def test_resolves_inside(t) -> None:
         folder = MagicMock(spec=Path)
+        folder.name = 'preview'
+        folder.parent.resolve.return_value = Path('/plan')
         folder.resolve.return_value = Path('/plan/preview')
         resolved = folder.__truediv__.return_value.resolve
         for name, target, expected in (
@@ -6955,6 +6957,14 @@ class ResolvesInsideTests(TestCase):
 
                 t.assertIs(ret, expected)
                 folder.__truediv__.assert_called_with('a/f')
+
+        with t.subTest('refuses a path when the folder is a link'):
+            folder.resolve.return_value = Path('/beside')
+            resolved.return_value = Path('/beside/a/f')
+
+            ret = library.resolves_inside(folder, 'a/f')
+
+            t.assertIs(ret, False)
 
 
 class RemovedFilesTests(TestCase):

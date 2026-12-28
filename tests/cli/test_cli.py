@@ -4669,6 +4669,27 @@ class ApplyCommandTests(TestCase):
                     'check failed: 1 problem\n',
                 )
 
+    def test_check_refuses_a_preview_folder_that_is_a_link(t) -> None:
+        preview = t.out / 'preview'
+        beside = t.out.parent / 'beside'
+        preview.rename(beside)
+        preview.symlink_to(beside)
+
+        ret = run('check', *t.common[:4])
+
+        t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'preview path leaves the preview folder: '
+            'movies/film.title.2001/INFO.yaml\n'
+            'preview path leaves the preview folder: '
+            'shows/show.one/INFO.yaml\n'
+            'create row without its file in the preview folder of the plan: '
+            'movies/film.title.2001/README.md; put the file there, or '
+            'run plan again with the listing and the catalog of this plan\n'
+            'check failed: 3 problems\n',
+        )
+
     def test_check_refuses_a_link_out_of_a_second_preview(t) -> None:
         second = t.out.parent / 'second'
         (t.out / 'preview').rename(second)
