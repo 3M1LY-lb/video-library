@@ -10,6 +10,7 @@ from unittest import TestCase
 from tests.integration.test_tidy import (
     SHOW,
     info_run,
+    old_info,
     plan_check,
     proof_document,
     proof_run,
@@ -166,3 +167,127 @@ class CopyLabelTests(TestCase):
                     {row[3] for row in rows if row[1] in PAIR}, {CASE}
                 )
                 t.assertNotIn('note: plan opens no copies case', printed)
+
+    def test_open_pairs(t) -> None:
+        for name, words in (
+            ('release names', ('tale.1080p.web-grp.mkv',
+                               'tale.720p.web-grp.mkv')),
+            ('1 name of 2 formats', ('tale.mkv', 'tale.avi')),
+            ('1 label of 2 formats', ('tale.copy1.mkv', 'tale.copy1.avi')),
+            ('a language label', ('tale.mkv', 'tale.ja.mkv')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                files = [f'{SHOW}/{CODE}.{word}' for word in words]
+
+                codes, printed, rows, _ = t.result(name, files)
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(
+                    {row[3] for row in rows if row[1] in files}, {CASE}
+                )
+                new = [row[2] for row in rows if row[1] in files]
+
+                with t.subTest('the new names settle the case'):
+                    codes, printed, rows, _ = t.result(f'{name} again', new)
+
+                    t.assertEqual(codes, [0, 0, 0], printed)
+                    t.assertEqual(
+                        {tuple(row[1:]) for row in rows if row[1]},
+                        {(path, path, '') for path in new},
+                    )
+
+    def test_arrival_beside_a_pair(t) -> None:
+        pair = [f'{CODE}.tale.extended.mkv', f'{CODE}.tale.mkv']
+        for code in ('S01E01', 'S01E09'):
+            with t.subTest(code):
+                held = [name.replace('s01e01', code.lower()) for name in pair]
+                names = [*held, f'Show.X.{code}.Tale.720p-GRP.mkv']
+
+                _, printed, rows, _ = t.result(
+                    code, [f'{SHOW}/{name}' for name in names]
+                )
+
+                found = {row[1]: row[2] for row in rows}
+                t.assertEqual(
+                    found[f'{SHOW}/{held[0]}'], f'{SHOW}/{held[0]}', printed
+                )
+
+    def test_copy_beside_a_moved_range(t) -> None:
+        files = [
+            f'{SHOW}/{CODE}.tale.one.mkv',
+            f'{SHOW}/show.x.s01e01e02.big.tale.two.mkv',
+            f'{SHOW}/show.x.s01e02.next.three.mkv',
+        ]
+
+        _, printed, rows, _ = info_run(
+            t.base / 'range', files, '', proof_document(),
+            flags=('--titles', 'database'),
+        )  # fmt: skip
+
+        t.assertTrue(any(row[1] != row[2] for row in rows if row[1] in files))
+        t.assertNotIn('note: plan opens no copies case', printed)
+
+    def test_result_of_a_ruling(t) -> None:
+        info = f'{SHOW}/INFO.yaml'
+        stem = PAIR[1].removesuffix('.mkv')
+        for name, files, text in (
+            ('the old values', [info, *PAIR], old_info(*PAIR)),
+            (
+                'a new video',
+                [info, *PAIR, f'{SHOW}/{CODE}.tale.extended.mkv'],
+                old_info(*PAIR),
+            ),
+            (
+                'late files',
+                [info, *PAIR, f'{stem}.en.srt', f'{stem}.nfo'],
+                old_info(*PAIR),
+            ),
+        ):
+            with t.subTest(name):
+                ruled = t.result(f'{name} ruled', files, RULED, text)
+
+                ret = t.result(name, files, info=text)
+
+                t.assertEqual((ret[0], ret[2:]), (ruled[0], ruled[2:]), ret[1])
+                t.assertEqual(ret[0], [0, 0, 0], ret[1])
+                t.assertIn("copy2.mkv: '00000002'\n", ret[3])
+
+    def test_key_folder(t) -> None:
+        subtitle = f'{SHOW}/Subs/{CODE}/2_English.srt'
+        stop = (
+            f'cannot choose a copy for the subtitle: {subtitle}; '
+            f'{", ".join(PAIR)}; give the subtitle alone a rule with the '
+            "label or the part of its copy, or with action = 'keep' or "
+            "'remove', above each rule that fits it\n"
+        )
+        base = t.base / 'key'
+        base.mkdir()
+        document = proof_document()
+        document['facts']['seasons'][1]['episodes'][0]['title'] = 'Tale'
+        proof_run(base, SHOW, False, [*PAIR, subtitle], document)
+        catalog = base / 'tidy/catalog.toml'
+        text = catalog.read_text()
+        for name, end in (('settled', ''), ('ruled', RULED)):
+            catalog.write_text(f'{text}\n{end}')
+            with t.subTest(f'stops beside a {name} pair'):
+                with redirect_stdout(StringIO()) as printed:
+                    codes = plan_check(base, base / name)
+
+                t.assertEqual(codes[0], 1)
+                t.assertIn(f'plan stopped: {stop}', printed.getvalue())
+
+            with t.subTest(f'takes a rule with a label beside a {name} pair'):
+                head, rule, rest = catalog.read_text().partition('[[rule]]')
+                catalog.write_text(
+                    f"{head}[[rule]]\nmatch = '^{subtitle}$'\n"
+                    "show = 'show.x'\nregular_seasons = 1\n"
+                    f"label = 'copy2'\n{rule}{rest}"
+                )
+
+                with redirect_stdout(StringIO()) as printed:
+                    codes = plan_check(base, base / f'{name} label')
+
+                table = (base / f'{name} label/plan.tsv').read_text()
+                new = PAIR[1].replace('.mkv', '.en.srt')
+                t.assertEqual(codes, [0, 0], printed.getvalue())
+                t.assertIn(f'move\t{subtitle}\t{new}\t\n', table)

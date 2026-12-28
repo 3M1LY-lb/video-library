@@ -100,6 +100,27 @@ def film_titles() -> st.SearchStrategy[str]:
     ).filter(slug)
 
 
+def copy_names() -> st.SearchStrategy[list[str]]:
+    """Return the library names of 2 to 4 copies of 1 episode, which the
+    cache of `proof_document` holds or lacks. A 3D label stands after a
+    title, because `tidy` keeps a 3D copy without one under a ruling."""
+    title = st.sampled_from(('', 'tale', 'tale.two', 'story'))
+    label = st.sampled_from(
+        ('', 'copy1', 'copy2', 'copy3', 'copy10', 'extended', 'extended.copy2')
+        + ('extended-cut', 'ja', '1080p', '1080p.web-grp', '3d.hsbs')
+    )
+    pairs = st.tuples(title, label).filter(('', '3d.hsbs').__ne__)
+    copies = st.lists(pairs, min_size=2, max_size=4, unique=True)
+    return st.builds(
+        lambda code, pairs: [
+            '.'.join(filter(None, ('show.x', code, *pair, 'mkv')))
+            for pair in pairs
+        ],
+        st.sampled_from(('s01e01', 's01e09')),
+        copies,
+    )
+
+
 def held_show_inputs() -> st.SearchStrategy['Show']:
     """A show folder that the library holds, with 1 to 3 kept videos and
     its old INFO.yaml, 0 to 2 videos that a rule moves into its season
