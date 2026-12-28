@@ -1134,17 +1134,14 @@ class CatalogTests(TestCase):
                 )
 
         with t.subTest('passes a false value of the type of its key'):
-            t.catalog._tables = {
-                'rule': [{'match': 'x', 'show': '', 'title': '', 'season': 0}]
-            }
+            false = {'show': '', 'other': '', 'title': '', 'season': 0}
+            t.catalog._tables = {'rule': [{'match': 'x', **false}]}
             t.catalog.__dict__.pop('collection_tables', None)
             t.catalog.__dict__.pop('_rules', None)
 
             ret = t.catalog._rules
 
-            t.assertEqual(
-                (ret[0].show, ret[0].title, ret[0].season), ('', '', 0)
-            )
+            t.assertEqual(plain(ret[0]), Rule(match='x', **false))
 
         for number, count, offset in ((0, 1, 9999), (9999, 9999, -9999)):
             with t.subTest('reads a number at its bound', number=number):
@@ -1164,6 +1161,16 @@ class CatalogTests(TestCase):
                     list(map(plain, ret)), [Rule(match='x', **numbers)]
                 )
 
+        for other in ('kit', 'other/kit.x', '_removed/kit'):
+            with t.subTest('reads a relative path', other=other):
+                rule = {'match': 'x', 'other': other}
+                t.catalog._tables = {'rule': [rule]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                ret = t.catalog._rules
+
+                t.assertEqual(ret[0].other, other)
+
         with t.subTest('reads a negative offset without an episode'):
             t.catalog._tables = {
                 'rule': [{'match': 'x', 'episode_offset': -1}]
@@ -1180,6 +1187,10 @@ class CatalogTests(TestCase):
         show_form = (
             '; give the library name, such as show.x: a text of words of a-z '
             'and 0-9, with one dot or hyphen between words'
+        )
+        other_form = (
+            '; write a relative path, such as other/kit, without a / at '
+            'its end and without an empty, . or .. part'
         )
         for tables, message in (
             ([{'movie': 'film'}], 'rule table 1 without match'),
@@ -1207,6 +1218,16 @@ class CatalogTests(TestCase):
              "bad pad in the rule 'x': 'one'; an integer"),
             ([{'match': 'x', 'other': ['x']}],
              "bad other in the rule 'x': ['x']; a text"),
+            ([{'match': 'x', 'other': 'other/kit/'}],
+             "bad other in the rule 'x': 'other/kit/'" + other_form),
+            ([{'match': 'x', 'other': '/other/kit'}],
+             "bad other in the rule 'x': '/other/kit'" + other_form),
+            ([{'match': 'x', 'other': 'other//kit'}],
+             "bad other in the rule 'x': 'other//kit'" + other_form),
+            ([{'match': 'x', 'other': './kit'}],
+             "bad other in the rule 'x': './kit'" + other_form),
+            ([{'match': 'x', 'other': 'other/../kit'}],
+             "bad other in the rule 'x': 'other/../kit'" + other_form),
             ([{'match': 'x', 'title': 5}],
              "bad title in the rule 'x': 5; a text"),
             ([{'match': 'x', 'regular_seasons': 'one'}],
@@ -1371,6 +1392,9 @@ class CatalogTests(TestCase):
               f'{SHOWN}: 0 and -1' + sum_form)),
             ({'show': TYPED},
              f'bad show in the rule {SHOWN}: {SHOWN}' + show_form),
+            ({'other': f'/{TYPED}'},
+             (f"bad other in the rule {SHOWN}: '/{SHOWN[1:]}"
+              + other_form)),
         ):  # fmt: skip
             with t.subTest('quotes a typed text', table=table):
                 t.catalog._tables = {'rule': [{'match': TYPED, **table}]}
