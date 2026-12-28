@@ -2866,6 +2866,16 @@ class WordsTests(TestCase):
         ret = _words('.No_FORCED-Tale 2.')
         t.assertEqual(ret, {'no', 'forced', 'tale', '2'})
 
+    def test_folds_the_forms_of_a_letter(t) -> None:
+        for label, text, expected in (
+            ('long s', 'Engli\u017fh', 'english'),
+            ('full-width letter', '\uff25nglish', 'english'),
+            ('sharp s', 'Ru\u00dfian', 'russian'),
+        ):
+            with t.subTest(label):
+                ret = _words(text)
+                t.assertEqual(ret, {expected})
+
 
 class IsTextSubtitleTests(TestCase):
     """Unit tests for video_library.placement.is_text_subtitle."""
