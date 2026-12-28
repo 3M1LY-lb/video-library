@@ -1165,7 +1165,8 @@ class Library:
         """The video of each episode thumb and of each image that follows
         its video. The image has the path of its placed video without the
         extension (`Placement.image_owner`), then a tail such as `-thumb`,
-        or it is a late thumb and takes the kept video of its episode.
+        or it is a late thumb and takes the kept video of its episode, or
+        else the one video that the plan places for that episode.
 
         Raises
         ------
@@ -1178,7 +1179,8 @@ class Library:
             if placement.kind not in IMAGE_FOLLOWERS:
                 continue
             owner = placement.image_owner
-            found = self._episode_videos(owner, path)
+            placed = path.rpartition('/')[0] not in self._video_folders
+            found = self._episode_videos(owner, path, placed)
             if len(found) > 1:
                 copies = escaped(', '.join(found))
                 raise ValueError(

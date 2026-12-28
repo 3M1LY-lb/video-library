@@ -1425,15 +1425,19 @@ changes no mode and no owner.
   with `cannot choose a copy for the image: <old path>; <old path>, <old
   path>` when two placed videos have that stem.
 - Under a rule with `show`, a late thumb joins the kept video of its
-  episode, as a late subtitle does. A late thumb is an image
+  episode, or else the 1 video that the same run places for that episode,
+  as a late subtitle does. A late thumb is an image
   `<release stem>-thumb.<ext>` beside no listed video of that stem. It
   takes the name `<kept video stem>-thumb.<ext>` beside the kept video:
   with the kept video `shows/x/x.s01e01.mkv`,
   `late/Show.X.S01E01.WEB-GRP-thumb.jpg` becomes
   `shows/x/x.s01e01-thumb.jpg`. `plan` stops with
   `thumb without a video: <old path>; give it an action rule above each
-  rule that fits it` when the show keeps no video or two videos of that
-  episode. When the kept video already has a thumb at that path, `plan`
+  rule that fits it` when the thumb finds no such video or 2 of them. A
+  placed video of 2 or more episodes counts for its first code only. A
+  thumb under a rule with `label` joins only a placed video whose rule sets
+  the same `label`. A thumb in a folder with a video joins a kept video
+  only. When the kept video already has a thumb at that path, `plan`
   stops with `new path used 2 times: <new path>; <old path> by its video
   <old path> and <old path> kept by rule '<match>'`.
 - Under a rule with `show`, a show image `<word>.<ext>`, such as
@@ -2965,8 +2969,8 @@ unreadable copy stops `plan`. Each other `.nfo` file moves to
   thumb does: `late/Show.X.S01E01.WEB-GRP.nfo` becomes `x.s01e01.nfo`
   beside the kept `shows/x/x.s01e01.mkv`. Without a kept one, a
   file whose old folder holds no listed video goes beside the one video
-  that the same run places for its episode, as a late subtitle does (see
-  Inputs). A late thumb does not. A file that finds no video stops `plan`.
+  that the same run places for its episode, as a late subtitle and a late
+  thumb do (see Inputs). A file that finds no video stops `plan`.
 - A Kodi `tvshow.nfo` file goes to the show folder of its rule, also from
   a season folder: `staging/Season 1/TVShow.NFO` becomes
   `shows/some.show/tvshow.nfo`. Two such files of one show, or one such
