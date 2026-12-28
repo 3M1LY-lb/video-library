@@ -1728,7 +1728,9 @@ changes no mode and no owner.
   holds no episode code.
 - A rule can set `edition`, a text that `plan` writes as the field
   `edition` of the `INFO.yaml` entry of each video of the rule. The key
-  does not change a planned name. The key `label` does not set the field.
+  does not change a planned name. The keys `label` and `edition` are 2 keys
+  with 2 jobs: `label` names the copy in its new path, `edition` gives the
+  field of its entry, and neither key sets the other.
   So a rule for a second copy of `film.2001` with `label = 'extended'`
   and `edition = 'extended cut'` places `film.2001.extended.mkv`, and the
   entry of that video holds `edition: extended cut`. Without the key, the
