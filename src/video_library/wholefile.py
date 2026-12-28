@@ -155,7 +155,14 @@ def write_new(name: str, data: bytes, mode: int, folder: int) -> None:
     OSError
         The open or a write fails. A failed write removes the file.
     """
-    raise NotImplementedError
+    descriptor = os.open(name, _NEW_FLAGS, mode, dir_fd=folder)
+    try:
+        with os.fdopen(descriptor, 'wb') as file:
+            file.write(data)
+    except BaseException:
+        with suppress(FileNotFoundError):
+            os.unlink(name, dir_fd=folder)
+        raise
 
 
 class FlushError(OSError):
