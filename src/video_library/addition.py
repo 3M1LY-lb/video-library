@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 from .catalog_text import toml_value
 from .controls import escaped
+from .health import DamageRecord
 from .identity import SIDES, Identity
 from .listing import DriveListing, Listing
 from .nfo import NFO_LIMIT
@@ -31,6 +32,7 @@ class AdditionInputs(NamedTuple):
     not given."""
 
     streams: Path | None = None
+    damage: Path | None = None
 
 
 class Addition:
@@ -332,6 +334,26 @@ class Addition:
             for scan in self._arrival_scans
             for file in Listing(scan.lines).files
         }
+
+    @cached_property
+    def damage(self) -> DamageRecord:
+        """The damage record of the plan: the record of the damage file, or
+        an empty one.
+
+        Raises
+        ------
+        OSError
+            The read of the damage file fails.
+        ValueError
+            The damage file is not UTF-8, is out of form, or names a path
+            that is not a file of an arrival.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _damage_record(self) -> DamageRecord:
+        """The record of the damage file, or an empty one."""
+        raise NotImplementedError
 
     def read_text(
         self,

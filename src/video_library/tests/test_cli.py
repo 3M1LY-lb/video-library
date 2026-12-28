@@ -1833,6 +1833,7 @@ class MainAddTests(TestCase):
                 ret = cli.main([
                     'add', flag, 'in/a', 'in/b', '--batch', 'lib.json',
                     '--out', 'p', '--root', 'r', '--streams', 's.tsv',
+                    '--damage', 'd.tsv',
                 ])  # fmt: skip
 
                 arguments = add.call_args.args[0]
@@ -1845,6 +1846,7 @@ class MainAddTests(TestCase):
                         arguments.root,
                         arguments.kind,
                         arguments.streams,
+                        arguments.damage,
                     ],
                     [
                         True,
@@ -1853,6 +1855,7 @@ class MainAddTests(TestCase):
                         cli.Path('r'),
                         None,
                         cli.Path('s.tsv'),
+                        cli.Path('d.tsv'),
                     ],
                 )
 
@@ -1989,6 +1992,7 @@ class AddPlanTests(TestCase):
             batch=sentinel.batch,
             out=sentinel.out,
             streams=sentinel.streams,
+            damage=sentinel.damage,
         )
         t.found = [
             Mock(
@@ -2019,6 +2023,7 @@ class AddPlanTests(TestCase):
                 sentinel.root,
                 cli.AdditionInputs(
                     streams=sentinel.streams,
+                    damage=sentinel.damage,
                 ),
             )
             t.plan_addition.assert_called_once_with(

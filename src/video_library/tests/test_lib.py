@@ -27,17 +27,19 @@ class PlanAdditionTests(TestCase):
 
     def setUp(t) -> None:
         targets = (
-            'Library', 'Catalog', 'StreamTable', 'DamageRecord', 'Crc32Table',
-            '_write_plan', 'realpath', 'lexists', 'Listing', 'escaped',
-            'RootFolder', 'shown',
+            'Library', 'Catalog', 'Crc32Table', '_write_plan', 'realpath',
+            'lexists', 'Listing', 'escaped', 'RootFolder', 'shown',
         )  # fmt: skip
         for target in targets:
             patcher = patch(f'{SRC}.{target}', autospec=True)
             setattr(t, target, patcher.start())
             t.addCleanup(patcher.stop)
         t.addition = Mock(
-            spec=['listing', 'catalog', 'read_text', 'root', 'streams']
-        )
+            spec=[
+                'listing', 'catalog', 'read_text', 'root', 'streams',
+                'damage',
+            ]
+        )  # fmt: skip
         t.addition.listing = ['d\t0\tin/f1', 'f\t10\tin/f1/f1.mkv']
         t.addition.catalog = 'k'
         t.addition.root = Path('/r')
@@ -57,13 +59,12 @@ class PlanAdditionTests(TestCase):
                 t.Listing.return_value,
                 t.Catalog.return_value,
                 t.addition.streams,
-                t.DamageRecord.return_value,
+                t.addition.damage,
                 t.Crc32Table.return_value,
                 t.addition.read_text,
                 '',
             )
             t.Catalog.assert_called_once_with('k')
-            t.DamageRecord.assert_called_once_with([])
             t.Crc32Table.assert_called_once_with(
                 ['path\tsize\texpected\tactual\tresult'],
                 Path('out/crc32.tsv'),

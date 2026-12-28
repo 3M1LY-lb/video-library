@@ -453,6 +453,46 @@ class AdditionTests(TestCase):
 
         t.assertEqual(ret, {'in/a/a.mkv', 'in/b/b.mkv'})
 
+    def test_damage(t) -> None:
+        record = Mock(spec=['reasons'])
+        t.addition._damage_record = record
+        t.addition._arrival_files = {'in/a/a.mkv'}
+        with t.subTest('stops at a path outside the arrivals'):
+            record.reasons = {'in/a/a.mkv': 'r', 'in/b/b\x1b.mkv': 'r'}
+
+            with t.assertRaises(ValueError) as caught:
+                _ = t.addition.damage
+
+            t.assertEqual(
+                str(caught.exception),
+                'the damage file names a path that is not a file of an '
+                'arrival: in/b/b\\x1b.mkv',
+            )
+
+        with t.subTest('returns the record of arrival files'):
+            record.reasons = {'in/a/a.mkv': 'r'}
+            ret = t.addition.damage
+            t.assertIs(ret, record)
+
+    @patch(f'{SRC}.table_lines', autospec=True)
+    @patch(f'{SRC}.DamageRecord', autospec=True)
+    def test__damage_record(t, damage_record: Mock, table_lines: Mock) -> None:
+        with t.subTest('gives an empty record without a damage file'):
+            ret = t.addition._damage_record
+            t.assertIs(ret, damage_record.return_value)
+            damage_record.assert_called_once_with([])
+
+        with t.subTest('reads the damage file'):
+            damage_record.reset_mock()
+            t.addition._inputs = addition.AdditionInputs(damage=Path('d.tsv'))
+            vars(t.addition).pop('_damage_record', None)
+
+            ret = t.addition._damage_record
+
+            t.assertIs(ret, damage_record.return_value)
+            damage_record.assert_called_once_with(table_lines.return_value)
+            table_lines.assert_called_once_with(Path('d.tsv'))
+
     @patch(f'{SRC}.RootFolder', autospec=True)
     def test_read_text(t, root_folder: MagicMock) -> None:
         t.addition._readable = ('in/a/', 'm/x/')

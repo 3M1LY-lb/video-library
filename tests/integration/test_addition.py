@@ -26,6 +26,13 @@ X_TABLE = (
     '[[rule]]\nmatch = "^incoming/X\\\\.2001\\\\-GRP/"\n'
     'movie = "x.2001"\ntmdb = 1002\nlabel = "extended"\n'
 )
+VIDEO = 'in/f1/x.[1234ABCD].mkv'
+HELD = 'movies/film.one.2001/film.one.2001.mkv'
+STREAMS_HEADER = (
+    'path\tcontainer\tvideo_format\twidth\theight\tbit_depth\t'
+    'hdr_format\taudio\n'
+)
+CRC32_HEADER = 'path\tsize\texpected\tactual\tresult\n'
 
 
 def identity_of(
@@ -358,6 +365,124 @@ class AddPlanTests(TestCase):
             'the mark, or make it again with inspect streams',
         )
         t.assertFalse((base / 'out').exists())
+
+
+class AddInputsTests(TestCase):
+    """Integration tests for the plan inputs of video_library.cli._add_plan,
+    through main."""
+
+    def setUp(t) -> None:
+        t.base = scratch(t)
+        for path in (VIDEO, 'in/f1/notes.txt', HELD):
+            (t.base / 'root' / path).parent.mkdir(parents=True, exist_ok=True)
+            (t.base / 'root' / path).write_text(path)
+        store(t.base / 'cache', film_document())
+        with redirect_stdout(StringIO()):
+            main(['inspect', 'scan', '--root', f'{t.base}/root',
+                  '--batch', f'{t.base}/batch.json'])  # fmt: skip
+
+    def file(t, name: str, text: str) -> str:
+        """Write `text` to the file `name` of the base, which only its
+        account can write, and return its path."""
+        file = t.base / name
+        file.write_text(text)
+        file.chmod(0o600)
+        return str(file)
+
+    def add(t, out: Path, options: dict[str, str]) -> tuple[int, str]:
+        """Run add with `options` into the folder `out`, and return its exit
+        code and its output."""
+        return run(
+            ['add', '--plan', f'{t.base}/root/in/f1', '--id', '1001'],
+            {
+                '--batch': f'{t.base}/batch.json',
+                '--cache': f'{t.base}/cache',
+                '--out': str(out),
+                **options,
+            },
+        )
+
+    def test_equal_to_plan(t) -> None:
+        no_rows = {
+            '--streams': t.file('no-streams.tsv', STREAMS_HEADER),
+            '--damage': t.file('no-damage.tsv', ''),
+            '--crc32': t.file('no-crc32.tsv', CRC32_HEADER),
+            '--verified-on': '2001-02-03',
+            '--texts': f'{t.base}/root',
+        }
+        damage = {
+            '--damage': t.file('damage.tsv', f'{VIDEO}\t1\tpath\tTRUNCATED\n')
+        }
+        info = 'preview/movies/film.x.2001/INFO.yaml'
+        damaged = (info, 'damaged: truncated')
+        for name, options, facts in (('damage', damage, [damaged]),):
+            with t.subTest(name):
+                added = t.base / f'{name}-add'
+                planned = t.base / f'{name}-plan'
+
+                # 2 execute steps: plan reads the files that add writes.
+                code, printed = t.add(added, options)
+                plan_code, plan_printed = run(
+                    ['plan'],
+                    {
+                        **no_rows,
+                        **options,
+                        '--listing': f'{added}/listing.tsv',
+                        '--catalog': f'{added}/catalog.toml',
+                        '--out': str(planned),
+                    },
+                )
+
+                t.assertEqual(code, 0, printed)
+                t.assertEqual(plan_code, 0, plan_printed)
+                files = plan_files(added)
+                t.assertEqual(files, plan_files(planned))
+                for file, text in facts:
+                    t.assertIn(text, files[file])
+
+    def test_stops(t) -> None:
+        for label, options, expected in (
+            (
+                'a damage row of a library file',
+                {
+                    '--damage': t.file(
+                        'damage.tsv', f'{HELD}\t1\tpath\tsuspect\n'
+                    )
+                },
+                (
+                    'the damage file names a path that is not a file of an '
+                    f'arrival: {HELD}'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                code, printed = t.add(t.base / 'out', options)
+
+                t.assertEqual(code, 1, printed)
+                t.assertEqual(
+                    printed.splitlines()[-1], f'plan stopped: {expected}'
+                )
+                t.assertFalse((t.base / 'out').exists())
+
+
+def run(words: list[str], options: dict[str, str]) -> tuple[int, str]:
+    """Run the command `words` with `options`, and return its exit code and
+    its output."""
+    pairs = [word for option in options.items() for word in option]
+    with redirect_stdout(StringIO()) as printed:
+        code = main([*words, *pairs])
+    return code, printed.getvalue()
+
+
+def plan_files(folder: Path) -> dict[str, str]:
+    """Return the text of each file of the plan folder `folder` by its path,
+    without the 2 inputs that only add writes."""
+    return {
+        str(path.relative_to(folder)): path.read_text()
+        for path in folder.rglob('*')
+            if path.is_file()
+            and path.name not in ('listing.tsv', 'catalog.toml')
+    }  # fmt: skip
 
 
 class NextCommandsTests(TestCase):
