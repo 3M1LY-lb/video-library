@@ -789,6 +789,8 @@ def _identify(arguments: Namespace) -> int:
             print_fields(fields)
         if identity.cut_note:
             _print(identity.cut_note)
+        if identity.hand_note:
+            _print(identity.hand_note)
         if identity.symbol_note:
             _print(identity.symbol_note)
     tables = [identity.table for identity in found if identity.table]

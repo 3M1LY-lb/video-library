@@ -37,7 +37,7 @@ from .placement import IMAGES, SUBTITLES
 from .reading import DriveScan
 from .records import record_fields
 from .release_name import ReleaseName
-from .show_folder import ShowFolder, show_id
+from .show_folder import ShowFolder, hand_note, show_id
 from .show_title import ShowTitle, show_keys
 from .tmdb import Cache, Entry, Miss, pin_command
 from .tree import Folder, Holdings, LibraryTree
@@ -1743,7 +1743,13 @@ class Identity:
     def hand_note(self) -> str:
         """The `hand_note` of a show that takes the `_show_hand_name`, or an
         empty text while a question is open."""
-        raise NotImplementedError
+        if (
+            not self.table
+            or self._kind.key == 'movie'
+            or not self._show_hand_name
+        ):
+            return ''
+        return hand_note(self._show_hand_name, self._answer.entry.title)
 
     @cached_property
     def symbol_note(self) -> str:

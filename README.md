@@ -4690,7 +4690,8 @@ library name of the cache title. The year of the show follows only when
 another folder of `shows/` in the save file holds another show of that
 name, or when the title ends in a year word, such as `show.1999.2001`
 for the show `Show 1999` of 2001. A show that the library holds at that
-name gets its table: its `new` record says `free=no`.
+name gets its table: its `new` record says `free=no`. For a name by hand,
+`identify` prints the `note:` line of `tidy`.
 
 `identify` tells the folder of this show from the folder of another show
 by the cache, as `tidy` finds the show of a folder. The year of a season in
