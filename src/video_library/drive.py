@@ -5,7 +5,7 @@ device of the root.
 
 import os
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from os.path import realpath, samestat
 from pathlib import Path, PurePosixPath
 from stat import S_ISDIR, S_ISLNK, S_ISREG
@@ -32,7 +32,8 @@ class Drive:
     """The library root of one run, open for the length of a `with` block.
 
     Each read walks from the open root to its path, one folder at a time,
-    and changes nothing.
+    unless the caller gives the open folder of the path. No read changes
+    the drive.
 
     Parameters
     ----------
@@ -155,9 +156,7 @@ class Drive:
             A call of the system fails.
         """
         with self._refusals(path):
-            if folder is not None:
-                raise NotImplementedError
-            status = self._status(path)
+            status = self._status(path, folder)
             if status is None:
                 return None
             if S_ISLNK(status.st_mode):
@@ -176,17 +175,24 @@ class Drive:
             other_device=foreign,
         )
 
-    def _status(self, path: str) -> os.stat_result | None:
+    def _status(
+        self, path: str, folder: int | None = None
+    ) -> os.stat_result | None:
         """Return the facts that the system gives for the entry at a path,
-        or None when the path or a folder of it is missing."""
+        or None when the path or a folder of it is missing. The read walks
+        from the root when the caller gives no open folder of the path."""
         place = PurePosixPath(path)
+        if folder is None:
+            parent = folder_below(self._descriptor, place.parent)
+        else:
+            parent = nullcontext(folder)
         try:
-            with folder_below(self._descriptor, place.parent) as folder:
-                check_search(folder, place.parent)
+            with parent as opened:
+                check_search(opened, place.parent)
                 return os.stat(
                     # The path of the root itself has no last name.
                     place.name or '.',
-                    dir_fd=folder,
+                    dir_fd=opened,
                     follow_symlinks=False,
                 )
         except (FileNotFoundError, NotADirectoryError):
@@ -305,7 +311,13 @@ class Drive:
         OSError
             A folder does not open.
         """
-        raise NotImplementedError
+        held: dict[PurePosixPath, int] = {}
+        with ExitStack() as walks:
+            for folder in dict.fromkeys(map(PurePosixPath, folders)):
+                walk = folder_below(self._descriptor, folder)
+                with self._refusals(str(folder)):
+                    held[folder] = walks.enter_context(walk)
+            yield HeldFolders(self, held)
 
     @contextmanager
     def _refusals(self, path: str) -> Iterator[None]:
@@ -440,7 +452,7 @@ class HeldFolders:
     def descriptors(self) -> list[int]:
         """The descriptor of each held folder, in the order that `hold`
         takes the folders."""
-        raise NotImplementedError
+        return list(self._held.values())
 
     def place(self, path: str) -> tuple[int, str]:
         """Return the descriptor of the held folder that a path is directly
@@ -453,23 +465,32 @@ class HeldFolders:
 
         Raises
         ------
+        DriveRefusal
+            The path ends with no name of an entry, such as `..`.
         KeyError
             The run does not hold the folder of the path.
         """
-        raise NotImplementedError
+        place = PurePosixPath(path)
+        if place.name in ('', '..'):
+            raise DriveRefusal(
+                f'path ends with no name of an entry: {escaped(path)}; give '
+                'the path of a file or a folder, then run the command again'
+            )
+        return self._held[place.parent], place.name
 
     def entry(self, path: str) -> DriveEntry | None:
         """As `Drive.entry`."""
-        raise NotImplementedError
+        folder = self._held.get(PurePosixPath(path).parent)
+        return self._drive.entry(path, folder)
 
     def names(self, folder: str) -> list[str]:
         """As `Drive.names`."""
-        raise NotImplementedError
+        return self._drive.names(folder)
 
     def content(self, path: str, most: int) -> bytes:
         """As `Drive.content`."""
-        raise NotImplementedError
+        return self._drive.content(path, most)
 
     def scratch_refusal(self, path: str) -> str:
         """As `Drive.scratch_refusal`."""
-        raise NotImplementedError
+        return self._drive.scratch_refusal(path)
