@@ -3469,6 +3469,31 @@ class PlanCommandTests(TestCase):
             ret.stdout, 'bad line 2: 1 field\ncheck failed: 1 problem\n'
         )
 
+    def test_check_long_number_in_a_folder_name(t) -> None:
+        folder = t.root / 'long-number'
+        (folder / 'preview').mkdir(parents=True)
+        listing = folder / 'listing.tsv'
+        plan = folder / 'plan.tsv'
+        listing.write_text('f\t1\tNew/a.mkv\n')
+        for count in (256, 5000):
+            with t.subTest(count=count):
+                name = f'{"9" * count}.2001'
+                plan.write_text(
+                    f'move\tNew/a.mkv\tmovies/{name}/{name}.mkv\t\n'
+                )
+
+                ret = run(
+                    'check', '--listing', str(listing), '--plan', str(plan)
+                )
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    'number of over 255 digits in a path of the row: move '
+                    '"New/a.mkv"; correct the path in plan.tsv, or write the '
+                    'plan again\ncheck failed: 1 problem\n',
+                )
+
     def test_check_sami_subtitle_name(t) -> None:
         old = 'staging/Some.Show.S01E01.Pilot'
         listing = t.root / 'sami.tsv'

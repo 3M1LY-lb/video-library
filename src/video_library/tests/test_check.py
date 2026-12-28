@@ -264,6 +264,20 @@ class PlanCheckTests(TestCase):
                 ["row has a bad ruling 'Case': S/Show.S01E10.mkv"],
             ),
             (
+                {0: Row('move', 'S/Show.S01E01.mkv',
+                        f'shows/show.one/show.one.s01e{"9" * 5000}.mkv', '')},
+                [('number of over 255 digits in a path of the row: move '
+                  '"S/Show.S01E01.mkv"; correct the path in plan.tsv, or '
+                  'write the plan again')],
+            ),
+            (
+                {8: Row('create', '',
+                        f'shows/show.one/show.one.s{"9" * 5000}e01.mkv', '')},
+                [('number of over 255 digits in a path of the row: create '
+                  f'"shows/show.one/show.one.s{"9" * 175}"...; correct the '
+                  'path in plan.tsv, or write the plan again')],
+            ),
+            (
                 {1: Row('move', 'S/Show.S01E01.mkv', 'x/y.mkv', '')},
                 [
                     'file appears 2 times: S/Show.S01E01.mkv',
@@ -759,6 +773,27 @@ class PlanCheckTests(TestCase):
                 call('d/./e'),
             ],
         )
+
+    def test__long_number_problems(t) -> None:
+        way_out = 'correct the path in plan.tsv, or write the plan again'
+        for name, row, expected in (
+            ('passes 255 digits', Row('move', 'a', '9' * 255, ''), []),
+            ('finds it in a new path', Row('move', 'a', '9' * 256, ''),
+             [f'move "a"; {way_out}']),
+            ('finds it in an old path', Row('delete', '9' * 256, '', ''),
+             [f'delete "{"9" * 200}"...; {way_out}']),
+            ('finds digits outside ASCII',
+             Row('move', 'a', '\u0663' * 256, ''), [f'move "a"; {way_out}']),
+            ('names a row 1 time', Row('keep', *['9' * 256] * 2, ''),
+             [f'keep "{"9" * 200}"...; {way_out}']),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.plan_check._rows = [row]
+
+                ret = t.plan_check._long_number_problems
+
+                line = 'number of over 255 digits in a path of the row: '
+                t.assertEqual(ret, [f'{line}{end}' for end in expected])
 
     def test__long_name_problems(t) -> None:
         t.plan_check._long_name_sizes = {'a/b.mkv': 256, 'c.nfo': 300}
@@ -3595,6 +3630,17 @@ class PlanCheckTests(TestCase):
         ret = t.plan_check._collections
 
         t.assertEqual(ret, {'movies/x', 'movies/y'})
+
+    def test_holds_no_note_beside_a_long_number(t) -> None:
+        name = '9' * 256
+        t.plan_check._rows = [
+            Row('move', 'a', f'movies/{name}/{name}.mkv', '')
+        ]
+        t.preview.is_dir.return_value = False
+
+        ret = t.plan_check.notes
+
+        t.assertEqual(ret, [])
 
     @patch.object(PlanCheck, '_second_info_folders', new_callable=PropertyMock)
     @patch.object(

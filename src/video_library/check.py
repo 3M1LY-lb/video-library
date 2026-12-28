@@ -200,6 +200,13 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _long_number_problems(self) -> list[str]:
+        """Rows with a number of more than `NAME_LIMIT` digits in a path. No
+        file name can hold such a number, and Python can refuse to read
+        it."""
+        raise NotImplementedError
+
+    @property
     def _long_name_problems(self) -> list[str]:
         """New paths of the rows with a name past `NAME_LIMIT` bytes, with
         the size of the longest name. A common filesystem refuses such a
