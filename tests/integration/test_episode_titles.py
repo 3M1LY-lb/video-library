@@ -283,6 +283,12 @@ class EpisodeTitleTests(TestCase):
                 ['s01e01.alpha.extended', 's01e02.beta.extended.3d.hsbs'],
             ),
             (
+                'a library name that holds the flag',
+                'extended',
+                ('show.x.s01e01.alpha.extended.3d.hsbs.mkv',),
+                ['s01e01.alpha.extended.3d.hsbs'],
+            ),
+            (
                 'a 3D flag alone',
                 '3d.hsbs',
                 ('Show.X.S01E01.3D.mkv', 'Show.X.S01E02.3D.HTAB.mkv'),
