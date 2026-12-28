@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 from functools import cached_property
-from itertools import count
+from itertools import count, permutations
 from operator import attrgetter
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple, Protocol
@@ -277,8 +277,9 @@ class Library:
         ------
         ValueError
             More than one row takes one new path, a `keep` rule holds a
-            file whose video takes a new name, or the new name of an
-            episode copy starts the new name of another copy.
+            file whose video takes a new name, the new name of an episode
+            copy starts the new name of another copy, or the label of a
+            film copy beside the plain copy reads as a subtitle tag.
         """
         if self._shared_problems:
             raise ValueError('; '.join(self._shared_problems))
@@ -295,6 +296,13 @@ class Library:
                 f'its episode: {first_of(self._prefix_copies, KEY_COUNT)}; '
                 'give the first file of each pair a rule that sets the keys '
                 'show and label'
+            )
+        if self._tag_labels:
+            raise ValueError(
+                'film copy whose label reads as a subtitle tag: '
+                f'{first_of(self._tag_labels, KEY_COUNT)}; give the first '
+                'file of each pair a rule that sets the key movie and a key '
+                'label that starts with a word of 4 letters or more'
             )
         return self._rows
 
@@ -535,7 +543,16 @@ class Library:
         """Each film copy whose label starts with a word that a subtitle tag
         can start with, beside the plain copy of its film folder, as a stop
         line shows them."""
-        raise NotImplementedError
+        return [
+            f"{quoted_if_needed(labelled.source)} with the label {label!r} "
+            f'beside {quoted_if_needed(plain.source)}'
+            for folder, media in self._film_media.items()
+            for plain, labelled in permutations(media.videos, 2)
+                if plain.folder == labelled.folder == folder
+                and _holds_film_name(plain.new, folder)
+                and (label := _label_after(plain.new, labelled.new))
+                and self._starts_name(plain.source, labelled.source)
+        ]  # fmt: skip
 
     def _starts_name(self, first: str, second: str) -> bool:
         """Return whether `check` refuses the new names of two videos as a
@@ -2899,13 +2916,17 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
 def _holds_film_name(path: str, folder: str) -> bool:
     """Return whether the stem of the video `path` is the name of its film
     folder, without the order tag of a film of a collection."""
-    raise NotImplementedError
+    return f'.{PurePosixPath(folder).name}'.endswith(
+        f'.{PurePosixPath(path).stem}'
+    )
 
 
 def _label_after(plain: str, labelled: str) -> str:
     """Return the words that the stem of the path `labelled` holds after
     the stem of the path `plain` and a dot, or ''."""
-    raise NotImplementedError
+    lead = f'{PurePosixPath(plain).stem}.'
+    stem = PurePosixPath(labelled).stem
+    return stem.removeprefix(lead) if stem.startswith(lead) else ''
 
 
 def _holds_label(path: str, label: str) -> bool:

@@ -2874,7 +2874,8 @@ label, because `check` refuses a video stem that starts another video
 stem of its folder (see Commands):
 `stem film.one.2001 is a prefix of film.one.2001.ja in movies/x/010.0.film.one.2001`.
 A plain copy beside labelled copies is the one exception (see "A plain
-copy beside a labelled copy").
+copy beside a labelled copy"). `plan` stops when the label of the other
+copy reads as a subtitle tag, such as `ja`.
 `check` also refuses two copies whose labels make Kodi stack their videos
 into one entry, such as `a` and `b` (see "Names and order tags"). The
 labels `hd` and `sd` pass.
@@ -3166,9 +3167,15 @@ So `film.2001.mkv` beside `film.2001.extended.mkv` passes `plan` and
 (`3d.hsbs` for a side-by-side file, and `3d.htab` for an over-under
 file). `film.2001.mkv` beside `film.2001.ja.mkv` stays refused, because
 `film.2001.ja.srt` names the Japanese subtitle of the plain copy and
-also a subtitle without a tag of the `ja` copy. Each other pair stays
-refused: two copies without a label, and a copy without a label
-beside a copy whose label fails the test. `check` reads stems, not
+also a subtitle without a tag of the `ja` copy. `plan` stops at such a
+pair with `film copy whose label reads as a subtitle tag: <old path> with
+the label 'ja' beside <old path>; give the first file of each pair a rule
+that sets the key movie and a key label that starts with a word of 4
+letters or more`. With the label `japanese`, the pair passes. A `keep`
+rule does not change a name, so a kept `ja` copy also needs a rule with
+`movie`. Each other pair stays refused: two copies without a label,
+and a copy without a label beside a copy whose label fails the test.
+`check` reads stems, not
 labels, so it also passes a stem with a label, such as `film.2001.ja`,
 beside that stem with a label that passes the test, such as
 `film.2001.ja.3d.hsbs`.
