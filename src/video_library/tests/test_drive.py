@@ -451,11 +451,16 @@ class DriveTests(TestCase):
 
             t.assertEqual(ret, 'refusal')
 
+    @patch(f'{SRC}.escaped', autospec=True, side_effect='<{!r}>'.format)
     @patch(f'{SRC}.named', autospec=True)
     @patch.object(drive.Drive, '_check_length', autospec=True)
     @patch(f'{SRC}.check_below', autospec=True)
     def test__refusals(
-        t, check_below: MagicMock, check_length: MagicMock, named: MagicMock
+        t,
+        check_below: MagicMock,
+        check_length: MagicMock,
+        named: MagicMock,
+        escaped: MagicMock,
     ) -> None:
         with t.subTest('names the full path of the block'):
             with t.drive._refusals('a/b') as ret:
@@ -476,6 +481,19 @@ class DriveTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'refused; a way, then run the command again',
+            )
+
+        with t.subTest('refuses a path that holds a NUL'):
+            with (
+                t.assertRaises(drive.DriveRefusal) as caught,
+                t.drive._refusals('a\0b'),
+            ):
+                t.fail('the block ran')
+
+            t.assertEqual(
+                str(caught.exception),
+                "path holds a NUL character: <'a\\x00b'>; give the plan and "
+                'the journal of the run, then run the command again',
             )
 
         with t.subTest('refuses a path that leaves the root'):

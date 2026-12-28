@@ -1570,6 +1570,36 @@ class DriveRunTests(TestCase):
                 again = list(t.make(ROWS[:1]).apply(real=True))
                 t.assertEqual(again, ['done before: Old/a.mkv'])
 
+    def test_nul_path(t) -> None:
+        row = Row('move', 'Old/a.mkv', 'mov\0ies/a.mkv', '')
+        line = (
+            'path holds a NUL character: mov\\x00ies/a.mkv; give the plan '
+            'and the journal of the run, then run the command again'
+        )
+        with t.subTest('apply'):
+            t.assert_refused(row, line)
+
+        journal = t.paths['journal']
+        journal.write_text(entry_line('start', row) + entry_line('done', row))
+        before = snapshot(t.base)
+        for real in (False, True):
+            with t.subTest('undo', real=real):
+                ret = t.lines_and_stop(t.make([row]).undo(real=real))
+
+                t.assertEqual(
+                    ret, ([], f'journal line 1: {line}; journal {journal}')
+                )
+                t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('verify'):
+            with t.assertRaises(RunStopped) as caught:
+                _ = t.make([row]).verify_problems
+
+            t.assertEqual(
+                str(caught.exception),
+                f'journal line 1: {line}; journal {journal}',
+            )
+
     def test_apply_link_inside_root(t) -> None:
         for name, link, target, row, line in (
             ('a move from a linked folder', 'Linked', 'Old',
