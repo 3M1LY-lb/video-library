@@ -259,7 +259,7 @@ class MainTests(TestCase):
                 t.assertEqual(stdout.getvalue(), expected)
 
         drive = ['--listing', 'l.tsv', '--plan', 'p.tsv', '--root', 'r',
-                 '--journal', 'j.tsv']  # fmt: skip
+                 '--journal', 'j 1.tsv']  # fmt: skip
         run = drive_run.return_value.__enter__.return_value
         for arguments, setup, expected_code, expected_text in (
             (['preflight', *drive, '--scope', 's'],
@@ -281,12 +281,16 @@ class MainTests(TestCase):
               'apply': stopping(['move: a -> b'], RunStopped('exists: c')),
               'verify_problems': [], 'done_count': 1}, 1,
              ('<move: a -> b>\n<run stopped: exists: c>\n'
+              '<to reverse the steps in the journal, run undo with '
+              "'--journal=j 1.tsv'>\n"
               '<verify passed: [1 row]>\n')),
             (['apply', *drive, '--real'],
              {'failures': [],
               'apply': stopping(['move: a -> b'], OSError(13, 'no', 'c')),
               'verify_problems': ['gone'], 'done_count': 1}, 1,
              ("<move: a -> b>\n<run stopped: [Errno 13] no: 'c'>\n"
+              '<to reverse the steps in the journal, run undo with '
+              "'--journal=j 1.tsv'>\n"
               '<gone>\n<verify failed: [1 problem]>\n')),
             (['undo', *drive, '--real'],
              {'undo': stopping(['move back: b -> a'], RunStopped('x'))},
@@ -338,7 +342,7 @@ class MainTests(TestCase):
                 t.assertEqual(ret, expected_code)
                 t.assertEqual(stdout.getvalue(), expected_text)
                 t.assertEqual(drive_run.call_args.args[:4], (
-                    Path('l.tsv'), Path('p.tsv'), Path('r'), Path('j.tsv'),
+                    Path('l.tsv'), Path('p.tsv'), Path('r'), Path('j 1.tsv'),
                 ))  # fmt: skip
 
         with t.subTest('apply prints each note before the run'):

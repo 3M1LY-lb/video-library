@@ -4145,6 +4145,15 @@ class PlanCommandTests(TestCase):
         )
 
 
+def _contents(root: Path) -> dict[Path, bytes | None]:
+    """Return each path below `root` with its bytes, or None for a
+    folder."""
+    return {
+        path: None if path.is_dir() else path.read_bytes()
+        for path in root.rglob('*')
+    }
+
+
 class ApplyCommandTests(TestCase):
     """CLI tests for the video-library preflight, apply, verify and undo
     commands."""
@@ -4934,8 +4943,58 @@ class ApplyCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             f"run stopped: [Errno 13] Permission denied: '{source}' -> "
-            f"'{target}'\nverify passed: 0 rows\n",
+            f"'{target}'\nto reverse the steps in the journal, run undo with "
+            f'--journal={t.common[-1]}\nverify passed: 0 rows\n',
         )
+
+    @skipIf(os.geteuid() == 0, 'the root user writes in each folder')
+    def test_apply_names_undo_after_a_stop(t) -> None:
+        t.inputs['listing'].write_text(
+            'd\t0\tOld\nf\t4\tOld/a.txt\nd\t0\tShut\nf\t4\tShut/b.txt\n'
+        )
+        (t.out / 'plan.tsv').write_text(
+            'remove\tOld/a.txt\t_removed/Old/a.txt\t\n'
+            'remove\tShut/b.txt\t_removed/Shut/b.txt\t\n'
+            'rmdir\tOld\t\t\nrmdir\tShut\t\t\n'
+        )
+        for name in ('Old/a.txt', 'Shut/b.txt'):
+            (t.root / name).parent.mkdir()
+            (t.root / name).write_bytes(b'0123')
+        shut = t.root / '_removed/Shut'
+        shut.mkdir(parents=True)
+        shut.chmod(0o555)
+        t.addCleanup(shut.chmod, 0o755)
+        journal = t.out.parent / 'the journal.tsv'
+        arguments = (*t.common[:-1], str(journal))
+        before = _contents(t.root)
+
+        with t.subTest('the line follows the stop'):
+            ret = run('apply', *arguments, '--real')
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            *done, stop, way_back, verified = ret.stdout.splitlines()
+            t.assertEqual(
+                done,
+                [
+                    'make folder: _removed/Old',
+                    'remove: Old/a.txt -> _removed/Old/a.txt',
+                ],
+            )
+            t.assertTrue(stop.startswith('run stopped: [Errno 13] '), stop)
+            t.assertEqual(
+                way_back,
+                'to reverse the steps in the journal, run undo with '
+                f"'--journal={journal}'",
+            )
+            t.assertEqual(verified, 'verify passed: 1 row')
+
+        with t.subTest('undo with the option of that line reverses each step'):
+            option = shlex.split(way_back)[-1]
+
+            ret = run('undo', *t.common[:-2], option, '--real')
+
+            t.assertEqual(ret.returncode, 0, ret.stdout)
+            t.assertEqual(_contents(t.root), before)
 
     def test_apply_preflight_failed(t) -> None:
         before = sorted(t.root.rglob('*'))
