@@ -1,4 +1,4 @@
-"""The names of the parts of a film in the library."""
+"""The names of the parts of a film or an episode in the library."""
 
 import re
 from collections.abc import Callable, Collection
@@ -7,8 +7,16 @@ from functools import cached_property
 from .controls import quoted_if_needed
 from .kodi import stacks
 
-# The file name of a part: the name of the film and the number of the part.
+# The file name of a part: the name of the film or the episode and the number
+# of the part.
 _PART_NAME = re.compile(r'(.+)\.cd([1-9])\.[^.]+')
+
+# The end of each fault of the parts of an episode. A title, a label or a rule
+# can give the part word to a file that is no part.
+_NO_PART = (
+    '; a file that is no part needs a rule with show, without the key part, '
+    'and with a title and a label that do not end in cd1 to cd9'
+)
 
 
 class PartName:
@@ -49,15 +57,15 @@ class PartName:
 
 
 class PartSet:
-    """The video names of 1 film folder, read as the parts of 1 film. `plan`
-    and `check` both apply the test `problem`.
+    """The video names of 1 film folder or of 1 episode, read as parts.
+    `plan` and `check` both apply the test `problem`.
 
     Parameters
     ----------
     folder
-        The film folder.
+        The folder of the videos.
     names
-        The file names of the videos of the folder.
+        The file names of the videos of the film or the episode.
     form
         Returns a name in the form of the line. `check` marks the names of
         the library this way.
@@ -81,38 +89,51 @@ class PartSet:
     def problem(self) -> str:
         """The fault of the names and the way out. It is '' when no name is
         the name of a part (`_PART_NAME`). It is also '' for the parts 1 to n
-        of 1 film with n of 2 or more and 1 extension, 1 file each."""
+        with 1 name before the number and n of 2 or more, 1 file each. The
+        parts of a film also have 1 extension."""
+        if self._joined or not self._fault:
+            return self._fault
+        return f'{self._fault}{_NO_PART}'
+
+    @property
+    def _joined(self) -> bool:
+        """Whether Kodi joins the files: the parts of a film, and not the
+        parts of an episode."""
+        return self._noun == 'a film'
+
+    @cached_property
+    def _fault(self) -> str:
+        """The text of `problem`, without the end that each fault of an
+        episode takes."""
         if not self._files:
             return ''
         if self._others:
             return (
-                'part of a film beside a file without a part in '
+                f'part of {self._noun} beside a file without a part in '
                 f'{self._shown_folder}: {self._form(self._placed[0])} beside '
-                f'{self._form(self._others[0])}; give the other file the key '
-                "part, or a rule with action = 'remove'"
+                f'{self._form(self._others[0])}; {self._other_words}'
             )
         if self._repeated:
             return (
                 f'{len(self._repeated_files)} files of part '
-                f'{self._repeated} of a film in {self._shown_folder}: '
-                f'{self._shown(self._repeated_files)}; give each file a '
-                'number of its own by the key part of its rule, or a rule '
-                "with action = 'remove'; Kodi joins only parts with 1 "
-                'extension'
+                f'{self._repeated} of {self._noun} in {self._shown_folder}: '
+                f'{self._shown(self._repeated_files)}; '
+                f'{self._repeated_words}'
             )
         if len(self._placed) == 1:
             return (
-                f'only 1 part of a film in {self._shown_folder}: '
-                f'{self._shown(self._placed)}; add its other parts, take the '
-                'key part out of its rule, or give the film another name'
+                f'only 1 part of {self._noun} in {self._shown_folder}: '
+                f'{self._shown(self._placed)}; add its other parts'
+                f'{self._lone_words}'
             )
         if self._missing:
             return (
-                f'parts of a film without part {", ".join(self._missing)} in '
-                f'{self._shown_folder}: {self._shown(self._placed)}; number '
-                'the parts from 1 without a gap by the key part of their rules'
+                f'parts of {self._noun} without part '
+                f'{", ".join(self._missing)} in {self._shown_folder}: '
+                f'{self._shown(self._placed)}; '
+                f'{self._gap_words}'
             )
-        if stacks(self._placed) != [self._placed]:
+        if self._joined and stacks(self._placed) != [self._placed]:
             return (
                 'parts of a film with more than 1 extension in '
                 f'{self._shown_folder}: {self._shown(self._placed)}; Kodi '
@@ -125,7 +146,7 @@ class PartSet:
     @cached_property
     def _files(self) -> dict[int, list[str]]:
         """The names of the parts by number, in rising order. Only the parts
-        with the film name of the first part count."""
+        with the name of the first part before the number count."""
         files: dict[int, list[str]] = {}
         for part in self._found:
             if part[1] == self._found[0][1]:
@@ -148,6 +169,20 @@ class PartSet:
         return [name for names in self._files.values() for name in names]
 
     @property
+    def _other_words(self) -> str:
+        """The way out of a file without a part."""
+        if self._joined:
+            return (
+                'give the other file the key part, or a rule with action = '
+                "'remove'"
+            )
+        return (
+            'give the other file or each of the parts a rule with action = '
+            "'remove', or, only when the other file is a part, give it the "
+            'key part and the same title'
+        )
+
+    @property
     def _repeated(self) -> int:
         """The first number that 2 or more files take, or 0."""
         return next(
@@ -164,6 +199,31 @@ class PartSet:
         return ', '.join(map(self._form, names))
 
     @property
+    def _repeated_words(self) -> str:
+        """The way out of 2 files of 1 part."""
+        if self._joined:
+            return (
+                'give each file a number of its own by the key part of its '
+                "rule, or a rule with action = 'remove'; Kodi joins only "
+                'parts with 1 extension'
+            )
+        return (
+            "give each file but 1 a rule with action = 'remove', or, only "
+            'when the file is another part, the number of that part by the '
+            'key part of its rule'
+        )
+
+    @property
+    def _lone_words(self) -> str:
+        """The last words of the way out of a lone part."""
+        if self._joined:
+            return (
+                ', take the key part out of its rule, or give the film '
+                'another name'
+            )
+        return ''
+
+    @property
     def _missing(self) -> list[str]:
         """The numbers below the last part that no file takes."""
         return [
@@ -171,6 +231,19 @@ class PartSet:
             for number in range(1, max(self._files))
                 if number not in self._files
         ]  # fmt: skip
+
+    @property
+    def _gap_words(self) -> str:
+        """The way out of a gap in the numbers."""
+        if self._joined:
+            return (
+                'number the parts from 1 without a gap by the key part of '
+                'their rules'
+            )
+        return (
+            'add the missing part, or, only when a file is that part, give '
+            'it the number of that part by the key part of its rule'
+        )
 
     @cached_property
     def _found(self) -> list[re.Match[str]]:

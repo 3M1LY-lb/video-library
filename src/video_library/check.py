@@ -18,6 +18,7 @@ from .catalog import (
     Catalog,
 )
 from .controls import escaped, quoted_if_needed
+from .episode_name import EpisodeName
 from .folder_name import FolderName
 from .info import (
     Code,
@@ -1305,34 +1306,47 @@ class PlanCheck:
 
     @property
     def _part_problems(self) -> list[str]:
-        """The faults of the parts of a film (`PartSet`), of each
-        film folder where a new path holds at least one of the names."""
-        return [
-            problem
-            for folder, names in self._film_names.items()
-                if names & self._new_names.get(folder, set())
-                and (problem := PartSet(
-                    folder, names, partial(self._shown_name, folder)
-                ).problem)
-        ]  # fmt: skip
+        """The faults of the parts of a film or an episode, 1 time each. A
+        video of 2 episodes is in 2 sets."""
+        return list(
+            dict.fromkeys(
+                part_set.problem
+                for part_set in self._part_sets
+                    if part_set.problem
+            )
+        )  # fmt: skip
 
     @property
     def _part_sets(self) -> list[PartSet]:
         """Each set of `_part_names` where a new path holds at least one of
         the names."""
-        raise NotImplementedError
+        return [
+            PartSet(folder, names, partial(self._shown_name, folder), noun)
+            for noun, folder, names in self._part_names
+                if names & self._new_names.get(folder, set())
+        ]  # fmt: skip
 
     @property
     def _part_names(self) -> list[tuple[str, str, set[str]]]:
         """The noun, the folder, and the video names of each film folder and
         of each episode, for `PartSet`."""
-        raise NotImplementedError
+        return [
+            *(('a film', *film) for film in self._film_names.items()),
+            *(('an episode', *episode) for episode in self._episode_names),
+        ]
 
     @property
     def _episode_names(self) -> list[tuple[str, set[str]]]:
         """The folder and the video names of each episode code in each
         folder of a show, outside `extras/`."""
-        raise NotImplementedError
+        episodes: dict[tuple[str, tuple[int, int]], set[str]] = {}
+        for folder, names in self._video_names.items():
+            if read_path(folder).side != 'shows' or self._in_extras(folder):
+                continue
+            for name in names:
+                for code in EpisodeName(name).codes:
+                    episodes.setdefault((folder, code), set()).add(name)
+        return [(folder, names) for (folder, _), names in episodes.items()]
 
     @property
     def _film_names(self) -> dict[str, set[str]]:

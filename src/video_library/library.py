@@ -299,10 +299,10 @@ class Library:
         ------
         ValueError
             More than one row takes one new path, `check` refuses the
-            parts of a film, a `keep` rule holds a file whose video takes a
-            new name, the new name of an episode copy starts the new name of
-            another copy, or `check` refuses the new names of two copies of
-            one film.
+            parts of a film or an episode, a `keep` rule holds a file whose
+            video takes a new name, the new name of an episode copy starts
+            the new name of another copy, or `check` refuses the new names
+            of two copies of one film.
         """
         if self._shared_problems:
             raise ValueError('; '.join(self._shared_problems))
@@ -542,57 +542,68 @@ class Library:
 
     @cached_property
     def _part_problems(self) -> list[str]:
-        """The faults of the parts of a film (`PartSet`), of each film
-        folder that takes a new video name."""
-        return [
-            problem
-            for folder in self._film_media
-                if (names := self._film_names(folder))
-                and (problem := PartSet(folder, names).problem)
-        ]  # fmt: skip
+        """The faults of the parts of a film or an episode, 1 time each. A
+        video of 2 episodes is in 2 sets."""
+        return list(
+            dict.fromkeys(
+                part_set.problem
+                for part_set in self._film_part_sets + self._episode_part_sets
+                    if part_set.problem
+            )
+        )  # fmt: skip
 
     @cached_property
     def _film_part_sets(self) -> list[PartSet]:
         """The new video names of each film folder, read as parts."""
-        raise NotImplementedError
+        return [
+            PartSet(folder, self._new_names(self._film_copies(folder)))
+            for folder in self._film_media
+        ]
 
     def _film_copies(self, folder: str) -> list[StagedCopy]:
         """Return the videos of a film folder, without the videos of the
         folders below it."""
-        raise NotImplementedError
+        return [
+            copy
+            for copy in self._film_media[folder].videos
+                if copy.folder == folder
+        ]  # fmt: skip
 
     @cached_property
     def _episode_part_sets(self) -> list[PartSet]:
         """The new video names of each group of `_episode_groups`, read as
         parts."""
-        raise NotImplementedError
+        return [
+            PartSet(folder, self._new_names(copies), noun='an episode')
+            for folder, copies in self._episode_groups
+        ]
 
     @property
     def _episode_groups(self) -> list[tuple[str, list[StagedCopy]]]:
         """The copies of each episode in 1 folder, with that folder. The
         copies of an episode in 2 or more folders are also 1 group, with
         the show folder."""
-        raise NotImplementedError
+        groups: list[tuple[str, list[StagedCopy]]] = []
+        for show, media in self._media.items():
+            for copies in media.by_code.values():
+                folders: dict[str, list[StagedCopy]] = {}
+                for copy in copies:
+                    folders.setdefault(copy.folder, []).append(copy)
+                groups.extend(folders.items())
+                if len(folders) > 1:
+                    groups.append((Layout('shows', show).folder, copies))
+        return groups
 
     def _new_names(self, copies: list[StagedCopy]) -> list[str]:
         """Return the new name of each copy, or [] when no copy takes a new
         name that no open case holds back."""
-        raise NotImplementedError
-
-    def _film_names(self, folder: str) -> list[str]:
-        """Return the new name of each video of a film folder, or [] when no
-        video takes a new name that no open case holds back."""
-        copies = [
-            copy
-            for copy in self._film_media[folder].videos
-                if copy.folder == folder
-        ]  # fmt: skip
+        targets = {copy.source: self._targets[copy.source] for copy in copies}
         new = any(
-            self._targets[copy.source] != copy.source
-            and copy.source not in self._rulings_of
-            for copy in copies
+            target != source and source not in self._rulings_of
+            for source, target in targets.items()
         )
-        return [PurePosixPath(copy.new).name for copy in copies] if new else []
+        names = [PurePosixPath(path).name for path in targets.values()]
+        return names if new else []
 
     @cached_property
     def _split_names(self) -> list[str]:
