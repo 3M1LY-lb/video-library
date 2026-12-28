@@ -256,6 +256,10 @@ class RemoveFile(DriveStep):
         return ''
 
 
+class RunStopped(Exception):
+    """A real run stopped before a step that it must not take."""
+
+
 class DriveView(Protocol):
     """The reads of a drive, or of a model of it, that a step needs."""
 

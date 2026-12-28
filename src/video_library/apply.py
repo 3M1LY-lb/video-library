@@ -25,6 +25,7 @@ from .steps import (
     MoveFile,
     RemoveFile,
     RemoveFolder,
+    RunStopped,
     is_copy,
     listed_refusal,
 )
@@ -33,10 +34,6 @@ MOVES = frozenset(('move', 'remove'))
 RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
 ACTIONS = RUN_ACTIONS | frozenset(('rmdir', 'delete', 'keep'))
 PROBE_PREFIX = '.video-library-probe-'
-
-
-class RunStopped(Exception):
-    """A real run stopped before a step that it must not take."""
 
 
 class DriveRun:
