@@ -39,6 +39,7 @@ decision, grouped as the folders are.
 | [0050](0000-foundational/0013-drive-safety/0050-linux-only.md) | Run on Linux only, for the rename that refuses to replace a file | Accepted | 2026-11-24 |
 | [0051](0000-foundational/0013-drive-safety/0051-verify-done-rows.md) | Confirm each done row on the drive with `verify` | Accepted | 2026-11-24 |
 | [0075](0000-foundational/0013-drive-safety/0075-dry-apply-runs-the-tests.md) | Run the read tests of a real `apply` in its dry run | Accepted | 2026-12-24 |
+| [0094](0000-foundational/0013-drive-safety/0094-steps-in-held-folders.md) | Take each step of a real run in the folders that the run holds open | Proposed | 2026-12-28 |
 | [0019](0000-foundational/0019-untrusted-input/) | **Untrusted input** | | |
 | [0020](0000-foundational/0019-untrusted-input/0020-refuse-bad-input.md) | Refuse control characters and path escapes in each input | Accepted | 2026-11-27 |
 | [0021](0000-foundational/0019-untrusted-input/0021-escape-in-review-files.md) | Show each hidden character in its escape form | Accepted, superseded in part by 0086 | 2026-11-27 |
