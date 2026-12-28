@@ -260,13 +260,13 @@ _CASES = {
             'name of its sub folder holds no Latin letter and no digit, or '
             'holds the word sample; its '
             'extension holds a sign outside a-z and 0-9; it is an INFO.yaml; '
-            'it is a subtitle without its video; it follows a video that has '
-            'a ruling. '
+            'it is a subtitle or an .nfo file without its video; it follows '
+            'a video that has a ruling. '
             'To place the file, act before you apply the plan: take the word '
             'sample out of its path, give 1 of the '
             'files a name with another start or another extension, or put '
-            "the video beside the subtitle. Then run 'inspect scan' and "
-            "'tidy' again. "
+            'the video beside the subtitle or the .nfo file. Then run '
+            "'inspect scan' and 'tidy' again. "
             'The option keep leaves the file at its path. '
             'When the old INFO.yaml holds an entry of a video with a ruling, '
             'plan can stop. Then give the video and its key there another '
@@ -1392,10 +1392,10 @@ class _Tidy:
     def _is_extra(self, path: str) -> bool:
         """Return whether the rule of the extras places the saved file
         `path` of `extras/`. It places no file of a sample folder, no
-        `INFO.yaml`, no subtitle without its video, and no file without a
-        name of its own (`_named_extras`). A file that follows a video goes
-        with that video. A file of `_keeps_extra` keeps its path, so it does
-        not need its video or a name of its own."""
+        `INFO.yaml`, no file of `_is_lone`, and no file without a name of its
+        own (`_named_extras`). A file that follows a video goes with that
+        video. A file of `_keeps_extra` keeps its path, so it does not need
+        its video or a name of its own."""
         if not self._in_extras(path) or _in_folder(path, ('sample',)):
             return False
         kind = self._extra_placement(path).kind
@@ -1403,10 +1403,10 @@ class _Tidy:
             return False
         if self._keeps_extra(path):
             return True
+        if self._is_lone(path) or path not in self._named_extras:
+            return False
         if kind == 'subtitle':
             return self._is_extra(self._subtitle_video(path))
-        if path not in self._named_extras:
-            return False
         video = self._stem_video(path)
         return not video or self._is_extra(video)
 
@@ -1441,12 +1441,20 @@ class _Tidy:
         """Return the text of the file `path` of `extras/` that no other
         file there may share: the new file name of a video, which is its key
         in the INFO.yaml, or the new path of another file. A file that `plan`
-        moves out gives its old path. A path in a folder with a new name has
-        its letter case folded, because a dot file keeps its capital
-        letters. The text is '' for a file whose new name holds no letter
-        and no digit, or whose path changes to one with a word `sample`
-        that the folder does not hold: `check` refuses that path."""
+        moves out gives its old path. In a folder that keeps its name, a
+        subtitle and an `.nfo` file give their old path too. In a folder with
+        a new name, `plan` writes their extension in lower case and gives the
+        `.nfo` file the stem of its video, so the text does so. The new path of
+        another file in such a folder has its letter case folded, because a
+        dot file keeps its capital letters. The text is '' for a file whose
+        new name holds no letter and no digit, or whose path changes to one
+        with a word `sample` that the folder does not hold: `check` refuses
+        that path."""
         placement = self._extra_placement(path)
+        extension = path.rpartition('.')[2].lower()
+        if placement.kind == 'subtitle' or extension == 'nfo':
+            stem = (self._stem_video(path) or path).rpartition('.')[0]
+            return path if self._stays else f'{stem}.{extension}'
         if placement.kind == 'remove':
             return path
         folder = rule_folder(self._extras_rule)
@@ -3248,6 +3256,14 @@ class FilmTidy(_Tidy):
         if self._orphan(path, placement):
             return _Step('ruling', _REMOVE, 'film-orphan')
         return _Step('movie')
+
+    def _stem_video(self, path: str) -> str:
+        """Return the video of `_Tidy._stem_video` for an image, and the
+        `_subtitle_video` for an `.nfo` file: under a film rule, `plan` finds
+        the video of an `.nfo` file by its name as for a subtitle."""
+        if path.lower().endswith('.nfo'):
+            return self._subtitle_video(path)
+        return super()._stem_video(path)
 
     def _placement(self, path: str) -> Placement:
         """Return the placement of the saved file `path` under the film

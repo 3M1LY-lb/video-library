@@ -4894,7 +4894,10 @@ folder without an `INFO.yaml`, because no line has the same meaning.
   moves it along into a folder with a new name (see "Inputs").
   - The rule also covers the clutter of `extras/`, which `plan` moves out.
   - The rule cannot place these files:
-    - a subtitle without its video, and an `INFO.yaml`;
+    - a subtitle without its video, an `INFO.yaml`, and an `.nfo` file without
+      its video, except the `tvshow.nfo` of a show: the video of its stem
+      beside it, or in a film folder the video that a subtitle of that name
+      follows;
     - 2 videos of 1 file name in 2 sub folders;
     - in a folder that gets a new name, each of 2 files that take 1 new
       name, a file whose name or sub folder keeps no ASCII letter or
@@ -4902,6 +4905,10 @@ folder without an `INFO.yaml`, because no line has the same meaning.
       file with an extension outside a-z and 0-9, such as
       `a.$$$`, and a file whose new path holds the word `sample`, such as
       `a.sample.mkv`, because `check` refuses that word in a new path;
+    - in a folder that gets a new name, each of 2 subtitles or 2 `.nfo` files
+      whose names differ only in the letter case of the extension, such as
+      `a.en.srt` and `a.en.SRT`, and each of 2 `.nfo` files of 1 video in a
+      film folder;
     - a subtitle, an image, or an `.nfo` file of such a video.
   - In a folder that keeps its name, such a file gets `keep` and a ruling
     `held-extra.<n>`, which offers to keep the file or to remove it.
@@ -4910,7 +4917,8 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     To place the file, act before you apply the plan: take the word
     `sample` out of its path, give 1 of the
     files a name with another start or another extension, or put the video
-    beside the subtitle. Then run `inspect scan` and `tidy` again.
+    beside the subtitle or the `.nfo` file. Then run `inspect scan` and `tidy`
+    again.
   - In a folder that gets a new name, `keep` would leave the file in the old
     folder and split the folder. So the command prints 1 `question:` line and
     writes no catalog. The line names each such file, the videos before the
@@ -4934,14 +4942,18 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     `plan` can stop. Then give the video and its key there another name.
   - `remove` for both files of a pair whose names differ only in letter
     case fails `check`. `remove` for 1 of the 2 is enough.
-  - The command reads no `.nfo` text, so `plan` can still stop at a Kodi `.nfo`
-    file in `extras/` without its video. In a folder that gets a new name,
-    2 subtitles or 2 `.nfo` files whose names differ only in letter case
-    get no question, and `plan` stops.
+  - The command reads no text of an `.nfo` file in `extras/`. So an `.nfo` file
+    beside its video gets no ruling, also when `plan` moves it to `_removed/`
+    because Kodi does not read its root element there, such as `tvshow`. The
+    same holds for a `tvshow.nfo` of `extras/` in a show folder when its root
+    element is not `tvshow`. In a folder that keeps its name, `check` stops at
+    2 `.nfo` files of 1 name, such as `a.nfo` and `a.NFO`, when Kodi reads the
+    text of neither.
   - When the folder differs from its new name only in letter case, or when
     the old `INFO.yaml` gets `keep`, each extra gets a `keep` rule of its
     own in place of this rule. The clutter still goes out. In the first
-    case, only an `INFO.yaml` of `extras/` gets the ruling above. A show
+    case, only an `INFO.yaml` of `extras/` and an `.nfo` file there without
+    its video get the ruling above. A show
     folder of extras alone keeps its name when 1 of its videos has that
     ruling.
   - A file of `Extras/` in another letter case, or of `extras/` in a season
