@@ -93,6 +93,38 @@ def removed(text: str) -> str:
     )
 
 
+def question_of(folder: str, held: list[str], lone: list[str]) -> str:
+    """Return the question of the files `held` and `lone` of `extras/` of
+    `folder`: a new name can place a file of `held`, and a file of `lone`
+    gets only the move out of the folder."""
+    ways = (
+        (
+            held,
+            (
+                'cannot move along into the new folder: give the file, or its '
+                'sub folder when that name is at fault, another name (a '
+                'subtitle or an .nfo file takes the stem of a video beside '
+                'it), or move the file out of the show or film folder; '
+            ),
+        ),
+        (
+            lone,
+            (
+                'has no video of its own: move it out of the show or film '
+                'folder; '
+            ),
+        ),
+    )
+    parts = [
+        f'{", ".join(f"{folder}/extras/{name}" for name in names)} {way}'
+        for names, way in ways
+            if names
+    ]  # fmt: skip
+    return (
+        f"question: {''.join(parts)}then run 'inspect scan' and 'tidy' again\n"
+    )
+
+
 class TidyExtrasTests(TestCase):
     """Integration tests for the rule of the extras that
     video_library.tidy.Tidy and video_library.tidy.FilmTidy write."""
@@ -336,58 +368,84 @@ class TidyExtrasTests(TestCase):
                     )  # fmt: skip
 
     def test_question_of_a_folder_that_gets_a_new_name(t) -> None:
-        for (title, folder), (label, extras, named) in product(
+        for (title, folder), (label, (extras, held, lone)) in product(
             (
                 (SHOW, 'shows/Show X (2001)'),
                 (FILM, 'movies/Film X (2001)'),
             ),
-            (
-                (
-                    '2 videos of 1 file name',
+            # The files of `extras/`, then those that the question names: the
+            # files that a new name can place, and the lone files.
+            {
+                '2 videos of 1 file name': (
                     [
                         'Disc 1/Intro.en.srt',
                         'Disc 1/Intro.mkv',
                         'Disc 2/Intro.mkv',
                     ],
-                    'Disc 1/Intro.mkv',
+                    [
+                        'Disc 1/Intro.mkv',
+                        'Disc 2/Intro.mkv',
+                        'Disc 1/Intro.en.srt',
+                    ],
+                    [],
                 ),
-                (
-                    '2 videos of 1 new name',
+                '2 videos of 1 new name': (
                     ['Trip.mkv', 'more/{x} Trip.mkv'],
-                    'Trip.mkv',
+                    ['Trip.mkv', 'more/{x} Trip.mkv'],
+                    [],
                 ),
-                (
-                    'a video without a letter and its followers',
+                'a video without a letter and its followers': (
                     ['$-thumb.jpg', '$.en.srt', '$.jpg', '$.mkv', '$.nfo'],
-                    '$.mkv',
+                    ['$.mkv', '$-thumb.jpg', '$.en.srt', '$.jpg', '$.nfo'],
+                    [],
                 ),
-                (
-                    '2 books of 1 new name',
+                '2 books of 1 new name and a subtitle without its video': (
+                    ['Book One.pdf', 'Book.One.pdf', 'a.srt', 'b.srt'],
                     ['Book One.pdf', 'Book.One.pdf'],
-                    'Book One.pdf',
+                    ['a.srt', 'b.srt'],
                 ),
-                (
-                    '2 images of 1 new name',
+                '2 images of 1 new name': (
                     ['Clip.JPG', 'Clip.jpg', 'Clip.mkv'],
-                    'Clip.JPG',
+                    ['Clip.JPG', 'Clip.jpg'],
+                    [],
                 ),
-                ('2 dot files of 1 name', ['.Notes', '.notes'], '.Notes'),
-                ('a sign in a dot file', ['.a$'], '.a$'),
-                ('a sub folder without a letter', ['$/a.pdf'], '$/a.pdf'),
-                ('a space in an extension', ['Vol. 1 notes'], 'Vol. 1 notes'),
-                ('a sign in an extension', ['a.$$$'], 'a.$$$'),
-                (
-                    'the word sample',
+                '2 dot files of 1 name': (
+                    ['.Notes', '.notes'],
+                    ['.Notes', '.notes'],
+                    [],
+                ),
+                'a sign in a dot file': (['.a$'], ['.a$'], []),
+                'a sub folder without a letter': (
+                    ['$/a.pdf'],
+                    ['$/a.pdf'],
+                    [],
+                ),
+                'a space in an extension': (
+                    ['Vol. 1 notes'],
+                    ['Vol. 1 notes'],
+                    [],
+                ),
+                'a sign in an extension': (['a.$$$'], ['a.$$$'], []),
+                'the word sample': (
                     ['a.sample.en.srt', 'a.sample.mkv'],
-                    'a.sample.mkv',
+                    ['a.sample.mkv', 'a.sample.en.srt'],
+                    [],
                 ),
-                ('a new word sample', ['A Sample.mkv'], 'A Sample.mkv'),
-                ('a dot file sample', ['.sample'], '.sample'),
-                ('a sample book', ['c.sample/d.pdf'], 'c.sample/d.pdf'),
-                ('an INFO.yaml', ['INFO.yaml'], 'INFO.yaml'),
-                ('a subtitle without its video', ['other.srt'], 'other.srt'),
-                ('a hidden character', ['\u200b.mkv'], r'\u200b.mkv'),
-            ),
+                'a new word sample': (['A Sample.mkv'], ['A Sample.mkv'], []),
+                'a dot file sample': (['.sample'], ['.sample'], []),
+                'a sample book': (['c.sample/d.pdf'], ['c.sample/d.pdf'], []),
+                'an INFO.yaml': (['INFO.yaml'], ['INFO.yaml'], []),
+                'a subtitle without its video': (
+                    ['other.srt'],
+                    [],
+                    ['other.srt'],
+                ),
+                'a hidden character': (
+                    ['\u200b.mkv'],
+                    [r'\u200b.mkv'],
+                    [],
+                ),
+            }.items(),
         ):
             with t.subTest(label, folder=folder):
                 base = t.base / f'{title.name} {label}'
@@ -409,12 +467,7 @@ class TidyExtrasTests(TestCase):
                 t.assertEqual(codes, [0], printed)
                 t.assertEqual(
                     printed,
-                    f'question: {folder}/extras/{named} cannot move along into '
-                    'the new folder: give the file another name (a subtitle '
-                    'or an .nfo file takes the stem of a video beside it), or '
-                    'another sub folder when it is no video, or move it out '
-                    'of extras/, '
-                    "then run 'inspect scan' and 'tidy' again\n",
+                    question_of(folder, held, lone).format(x=title.name),
                 )
                 t.assertEqual(
                     [path.name for path in (base / 'tidy').iterdir()],

@@ -535,6 +535,19 @@ class _Tidy:
         )  # fmt: skip
 
     @property
+    def _held_clauses(self) -> list[str]:
+        """The part of `_extra_question` for each way out that 1 or more
+        files of `_held_extras` have: these files, then the way."""
+        raise NotImplementedError
+
+    @property
+    def _held_extras(self) -> list[str]:
+        """Each file of `extras/` that the plan cannot place, the videos
+        before the other files. A new name for a file that follows a video
+        does not place it."""
+        raise NotImplementedError
+
+    @property
     def _pin_question(self) -> str:
         """The question of a new name of the target folder that a pin gives to
         another title, or '': the next run reads the renamed folder as that
@@ -1388,6 +1401,11 @@ class _Tidy:
             return False
         video = self._stem_video(path)
         return not video or self._is_extra(video)
+
+    def _is_lone(self, path: str) -> bool:
+        """Return whether the file `path` of `extras/` is a subtitle or an
+        `.nfo` file without its video."""
+        raise NotImplementedError
 
     @cached_property
     def _named_extras(self) -> frozenset[str]:

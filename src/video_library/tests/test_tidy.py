@@ -92,77 +92,108 @@ class _TidyTests(TestCase):
         t.assertEqual(ret, 'question: e')
 
     @patch(f'{SRC}._Tidy._info_kept', new_callable=PropertyMock)
-    @patch(f'{SRC}._Tidy._held_extra', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy._held_clauses', new_callable=PropertyMock)
     def test__extra_question(
-        t, _held_extra: PropertyMock, _info_kept: PropertyMock
+        t, _held_clauses: PropertyMock, _info_kept: PropertyMock
     ) -> None:
-        for label, held, stays, kept, named in (
-            ('asks for another name', 'x/a.mkv', False, False, 'x/a.mkv'),
+        for label, clauses, stays, kept, question in (
             (
-                'escapes a hidden character',
-                'x/\u200b.mkv',
+                'asks for each way out',
+                ['a: b', 'c: d'],
                 False,
                 False,
-                r'x/\u200b.mkv',
+                (
+                    "question: a: b; c: d; then run 'inspect scan' and "
+                    "'tidy' again"
+                ),
             ),
             (
                 'asks nothing in a folder that keeps its name',
-                'x/a.mkv',
+                ['a: b'],
                 True,
                 False,
                 '',
             ),
             (
                 'asks nothing when the catalog keeps the folder',
-                'x/a.mkv',
+                ['a: b'],
                 False,
                 True,
                 '',
             ),
-            ('asks nothing when each extra moves along', '', False, False, ''),
+            ('asks nothing when each extra moves along', [], False, False, ''),
         ):
             with t.subTest(label):
-                _held_extra.return_value = held
+                _held_clauses.return_value = clauses
                 _info_kept.return_value = kept
                 t.tidy._stays = stays
 
                 ret = t.tidy._extra_question
 
-                t.assertEqual(
-                    ret,
-                    f'question: {named} cannot move along into the new '
-                    'folder: give the file another name (a subtitle or an '
-                    '.nfo file takes the stem of a video beside it), or '
-                    'another sub folder when it is no video, or move it out '
-                    'of extras/, then run '
-                    "'inspect scan' and 'tidy' again"
-                    if named
-                    else '',
-                )
+                t.assertEqual(ret, question)
 
-    def test__held_extra(t) -> None:
+    @patch.object(
+        tidy._Tidy,
+        '_is_lone',
+        autospec=True,
+        side_effect=lambda _, path: path.endswith(('.srt', '.nfo')),
+    )
+    @patch(f'{SRC}._Tidy._held_extras', new_callable=PropertyMock)
+    def test__held_clauses(
+        t, _held_extras: PropertyMock, _is_lone: Mock
+    ) -> None:
+        held = (
+            'cannot move along into the new folder: give the file, or its sub '
+            'folder when that name is at fault, another name (a subtitle or '
+            'an .nfo file takes the stem of a video beside it), or move the '
+            'file out of the show or film folder'
+        )
+        lone = (
+            'has no video of its own: move it out of the show or film folder'
+        )
+        for label, paths, clauses in (
+            (
+                'names each file with its way out',
+                ['x/a.mkv', 'x/b.srt', 'x/c.pdf', 'x/d.nfo'],
+                [f'x/a.mkv, x/c.pdf {held}', f'x/b.srt, x/d.nfo {lone}'],
+            ),
+            (
+                'escapes a hidden character',
+                ['x/\u200b.mkv'],
+                [rf'x/\u200b.mkv {held}'],
+            ),
+            (
+                'leaves out a way without a file',
+                ['x/b.srt'],
+                [f'x/b.srt {lone}'],
+            ),
+            ('is empty without a held file', [], []),
+        ):
+            with t.subTest(label):
+                _held_extras.return_value = paths
+
+                ret = t.tidy._held_clauses
+
+                t.assertEqual(ret, clauses)
+
+    def test__held_extras(t) -> None:
         held = tidy._Step('ruling', KEEP, 'held-extra')
         for label, steps, expected in (
             (
-                'names the first video',
-                {'a.srt': held, 'b.mkv': held, 'c.mkv': held},
-                'b.mkv',
+                'names the videos before the other files',
+                {'a.srt': held, 'b.mkv': held, 'c.pdf': held, 'd.mkv': held},
+                ['b.mkv', 'd.mkv', 'a.srt', 'c.pdf'],
             ),
             (
-                'names the first file without a video',
-                {'a.srt': held, 'b.pdf': held},
-                'a.srt',
-            ),
-            (
-                'is empty when each extra moves along',
-                {'a.mkv': tidy._Step('extra')},
-                '',
+                'passes a file that moves along',
+                {'a.mkv': tidy._Step('extra'), 'b.pdf': held},
+                ['b.pdf'],
             ),
         ):
             with t.subTest(label):
                 t.tidy._placed_steps = steps
 
-                ret = t.tidy._held_extra
+                ret = t.tidy._held_extras
 
                 t.assertEqual(ret, expected)
 
@@ -1244,6 +1275,46 @@ class _TidyTests(TestCase):
             with t.subTest(label):
                 ret = t.tidy._is_extra(f'{extras}/{name}')
                 t.assertEqual(ret, placed)
+
+    @patch.object(tidy._Tidy, '_stem_video', autospec=True)
+    @patch.object(tidy._Tidy, '_subtitle_video', autospec=True)
+    @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
+    @patch(f'{SRC}.Placement', autospec=True)
+    def test__is_lone(
+        t,
+        Placement: Mock,
+        _extra_placement: Mock,
+        _subtitle_video: Mock,
+        _stem_video: Mock,
+    ) -> None:
+        t.tidy._extras_rule = sentinel.rule
+        for label, name, kind, subtitle_video, stem_video, lone in (
+            ('finds a subtitle', 'a.srt', 'subtitle', '', 'a.mkv', True),
+            ('finds an .nfo file', 'a.NFO', 'nfo', 'a.mkv', '', True),
+            ('passes a subtitle of a video', 'a.srt', 'subtitle', 'a.mkv', '',
+             False),
+            ('passes an .nfo file of a video', 'a.nfo', 'nfo', '', 'a.mkv',
+             False),
+            ('passes the tvshow.nfo of a show', 'tvshow.nfo', 'tvshow', '',
+             '', False),
+            ('passes a book', 'a.pdf', 'extra_file', '', '', False),
+        ):  # fmt: skip
+            with t.subTest(label):
+                Placement.return_value = placement_of(kind)
+                _extra_placement.return_value = placement_of(kind)
+                _subtitle_video.return_value = subtitle_video
+                _stem_video.return_value = stem_video
+
+                ret = t.tidy._is_lone(f'shows/Show.X/extras/{name}')
+
+                t.assertEqual(ret, lone)
+
+        with t.subTest('reads the .nfo file under the rule of the extras'):
+            Placement.assert_called_with(
+                'shows/Show.X/extras/tvshow.nfo',
+                sentinel.rule,
+                movie_nfo=True,
+            )
 
     @patch.object(
         tidy._Tidy,
