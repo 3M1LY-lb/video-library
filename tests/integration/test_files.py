@@ -13,9 +13,9 @@ from video_library.files import (
     LimitError,
     PlanFolder,
     TextCopies,
-    _open_folder,
     catalog_text,
     check_search,
+    open_folder,
     table_lines,
 )
 from video_library.nfo import NFO_LIMIT
@@ -83,10 +83,10 @@ def before_open(step: Callable[[], None]) -> Any:
 
     def stand_in(*arguments: Any, **options: Any) -> Any:
         step()
-        return _open_folder(*arguments, **options)
+        return open_folder(*arguments, **options)
 
     return patch(
-        'video_library.files._open_folder', autospec=True, side_effect=stand_in
+        'video_library.files.open_folder', autospec=True, side_effect=stand_in
     )
 
 
@@ -717,7 +717,7 @@ class PlanFolderTests(TestCase):
 
         with (
             patch(
-                'video_library.files._open_folder',
+                'video_library.files.open_folder',
                 autospec=True,
                 side_effect=full,
             ),

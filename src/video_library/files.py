@@ -262,7 +262,7 @@ class TextCopies:
         try:
             with (
                 named(self._root / path),
-                _open_folder(self._root) as root,
+                open_folder(self._root) as root,
                 folder_below(root, copy.parent) as folder,
             ):
                 check_search(folder, copy.parent)
@@ -297,10 +297,22 @@ def named(path: Path) -> Iterator[None]:
 
 
 @contextmanager
-def _open_folder(path: Path, flags: int = 0) -> Iterator[int]:
-    """Open the folder at `path`, which can be a link unless `flags` hold
-    `O_NOFOLLOW`, and yield its descriptor for the length of a `with`
-    block."""
+def open_folder(path: Path, flags: int = 0) -> Iterator[int]:
+    """Open the folder at `path`, and yield its descriptor for the length of
+    a `with` block.
+
+    Parameters
+    ----------
+    path
+        The folder. It can be a link unless `flags` hold `O_NOFOLLOW`.
+    flags
+        More flags of the open.
+
+    Raises
+    ------
+    OSError
+        The folder does not open.
+    """
     descriptor = os.open(path, _FOLDER_FLAGS | flags)
     try:
         yield descriptor
@@ -607,9 +619,7 @@ class PlanFolder:
         failed write removes what it added when `new` is true. The stop of
         a refusal names the folder."""
         try:
-            with _open_folder(
-                self._path, os.O_NOFOLLOW if made else 0
-            ) as root:
+            with open_folder(self._path, os.O_NOFOLLOW if made else 0) as root:
                 try:
                     if made:
                         self._share(root)

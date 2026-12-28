@@ -670,7 +670,7 @@ class PlanFolderTests(TestCase):
                     t.plan_folder._make(new)
 
     @patch(f'{SRC}.escaped', autospec=True, return_value='<plan>')
-    @patch(f'{SRC}._open_folder', autospec=True)
+    @patch(f'{SRC}.open_folder', autospec=True)
     @patch.object(PlanFolder, '_remove', autospec=True)
     @patch.object(PlanFolder, '_write', autospec=True)
     @patch.object(PlanFolder, '_check_preview', autospec=True)
@@ -685,10 +685,10 @@ class PlanFolderTests(TestCase):
         _check_preview: MagicMock,
         _write: MagicMock,
         _remove: MagicMock,
-        _open_folder: MagicMock,
+        open_folder: MagicMock,
         escaped: MagicMock,
     ) -> None:
-        _open_folder.return_value.__enter__.return_value = 3
+        open_folder.return_value.__enter__.return_value = 3
         steps = Mock(
             spec=[
                 '_share',
@@ -709,7 +709,7 @@ class PlanFolderTests(TestCase):
         with t.subTest('shares a folder that this run made'):
             t.plan_folder._fill(files, preview, True, True)
 
-            _open_folder.assert_called_once_with(t.path, O_NOFOLLOW)
+            open_folder.assert_called_once_with(t.path, O_NOFOLLOW)
             t.assertEqual(
                 steps.mock_calls,
                 [
@@ -721,12 +721,12 @@ class PlanFolderTests(TestCase):
             )
 
         with t.subTest('keeps the mode of a folder that exists'):
-            _open_folder.reset_mock()
+            open_folder.reset_mock()
             steps.mock_calls.clear()
 
             t.plan_folder._fill(files, preview, False, False)
 
-            _open_folder.assert_called_once_with(t.path, 0)
+            open_folder.assert_called_once_with(t.path, 0)
             t.assertEqual(
                 steps.mock_calls,
                 [
