@@ -431,8 +431,11 @@ class ScanTableStateTests(TestCase):
 class ScanTableCheckFolderTests(TestCase):
     """Unit tests for video_library.scan_table.ScanTable._check_folder."""
 
+    @patch.object(ScanTable, '_check_open_folder', autospec=True)
     @patch(f'{SRC}.is_folder_at', autospec=True)
-    def test__check_folder(t, is_folder_at: Mock) -> None:
+    def test__check_folder(
+        t, is_folder_at: Mock, check_open_folder: Mock
+    ) -> None:
         table = ScanTable(Path('above') / ('x' * 200), 'word', HEADER)
         table._folder = 3
         with t.subTest('passes the open folder'):
@@ -441,6 +444,13 @@ class ScanTableCheckFolderTests(TestCase):
             table._check_folder()
 
             is_folder_at.assert_called_once_with(Path('above'), 3)
+            check_open_folder.assert_called_once_with(table)
+        with t.subTest('raises ValueError at a folder in the root'):
+            check_open_folder.reset_mock()
+            check_open_folder.side_effect = ValueError('the cause')
+
+            with t.assertRaisesRegex(ValueError, '^the cause$'):
+                table._check_folder()
         with t.subTest('raises ValueError at another folder'):
             is_folder_at.return_value = False
 
