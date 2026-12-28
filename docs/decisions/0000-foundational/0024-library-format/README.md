@@ -20,7 +20,7 @@ that gives each name.
 | 0035 | [Let a library file stay in place, and let a late file join it](0035-keep-in-place.md) |
 | 0036 | [Count 2 actor images of 1 name and 1 size as 1 picture](0036-actor-images.md) |
 | 0053 | [Give each film folder name the year of the film](0053-film-year-always.md) |
-| 0054 | [Give a show folder a year only when the library holds 2 shows of 1 name](0054-show-year-for-namesakes.md) |
+| 0054 | [Give a show folder a year only when the library holds 2 shows of 1 name](0054-show-year-for-namesakes.md), superseded in part by 0089 |
 | 0057 | [Give each name of a film and of a show 1 builder](0057-one-name-object-per-title.md) |
 | 0058 | [Break a word at a symbol, and note a title that loses one](0058-break-a-word-at-a-symbol.md), changed in part by 0084 |
 | 0059 | [Keep a held extra in `extras/` under its own name](0059-held-extras-stay.md) |
@@ -38,6 +38,7 @@ that gives each name.
 | 0082 | [Record the episodes that the name of a video does not state](0082-episodes-on-record.md), superseded in part by 0083 |
 | 0083 | [Give a video of several episodes its first code by default](0083-first-code-by-default.md) |
 | 0084 | [Spell 8 letters in ASCII, and note each letter that a name loses](0084-spell-letters-in-ascii.md), superseded in part by 0087 |
-| 0085 | [Ask for a name by hand for a film with the word `sample`](0085-ask-for-a-name-at-sample.md) |
+| 0085 | [Ask for a name by hand for a film with the word `sample`](0085-ask-for-a-name-at-sample.md), superseded in part by 0089 |
 | 0087 | [Let 1 rule decide whether a name loses a letter](0087-one-rule-for-a-lost-letter.md) |
 | 0088 | [Name the parts of a film by a rule key](0088-name-the-parts-of-a-film.md) |
+| 0089 | [Ask for a name by hand for a show that Kodi does not read whole](0089-show-name-by-hand.md) |

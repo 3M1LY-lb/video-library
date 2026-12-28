@@ -63,7 +63,7 @@ decision, grouped as the folders are.
 | [0035](0000-foundational/0024-library-format/0035-keep-in-place.md) | Let a library file stay in place, and let a late file join it | Accepted | 2026-11-25 |
 | [0036](0000-foundational/0024-library-format/0036-actor-images.md) | Count 2 actor images of 1 name and 1 size as 1 picture | Accepted | 2026-12-01 |
 | [0053](0000-foundational/0024-library-format/0053-film-year-always.md) | Give each film folder name the year of the film | Accepted | 2026-12-22 |
-| [0054](0000-foundational/0024-library-format/0054-show-year-for-namesakes.md) | Give a show folder a year only when the library holds 2 shows of 1 name | Accepted | 2026-12-22 |
+| [0054](0000-foundational/0024-library-format/0054-show-year-for-namesakes.md) | Give a show folder a year only when the library holds 2 shows of 1 name | Accepted, superseded in part by 0089 | 2026-12-22 |
 | [0057](0000-foundational/0024-library-format/0057-one-name-object-per-title.md) | Give each name of a film and of a show 1 builder | Accepted | 2026-12-22 |
 | [0058](0000-foundational/0024-library-format/0058-break-a-word-at-a-symbol.md) | Break a word at a symbol, and note a title that loses one | Accepted, changed in part by 0084 | 2026-12-22 |
 | [0059](0000-foundational/0024-library-format/0059-held-extras-stay.md) | Keep a held extra in `extras/` under its own name | Accepted | 2026-12-22 |
@@ -81,9 +81,10 @@ decision, grouped as the folders are.
 | [0082](0000-foundational/0024-library-format/0082-episodes-on-record.md) | Record the episodes that the name of a video does not state | Accepted, superseded in part by 0083 | 2026-12-24 |
 | [0083](0000-foundational/0024-library-format/0083-first-code-by-default.md) | Give a video of several episodes its first code by default | Accepted | 2026-12-27 |
 | [0084](0000-foundational/0024-library-format/0084-spell-letters-in-ascii.md) | Spell 8 letters in ASCII, and note each letter that a name loses | Accepted, superseded in part by 0087 | 2026-12-27 |
-| [0085](0000-foundational/0024-library-format/0085-ask-for-a-name-at-sample.md) | Ask for a name by hand for a film with the word `sample` | Accepted | 2026-12-27 |
+| [0085](0000-foundational/0024-library-format/0085-ask-for-a-name-at-sample.md) | Ask for a name by hand for a film with the word `sample` | Accepted, superseded in part by 0089 | 2026-12-27 |
 | [0087](0000-foundational/0024-library-format/0087-one-rule-for-a-lost-letter.md) | Let 1 rule decide whether a name loses a letter | Accepted | 2026-12-27 |
 | [0088](0000-foundational/0024-library-format/0088-name-the-parts-of-a-film.md) | Name the parts of a film by a rule key | Accepted | 2026-12-27 |
+| [0089](0000-foundational/0024-library-format/0089-show-name-by-hand.md) | Ask for a name by hand for a show that Kodi does not read whole | Accepted | 2026-12-28 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |
