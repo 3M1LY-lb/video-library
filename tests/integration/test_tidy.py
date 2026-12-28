@@ -4296,7 +4296,6 @@ class HeldTitlesPlanTests(TestCase):
                 )
 
     def test_lacking_code(t) -> None:
-        files = [f'{SHOW}/INFO.yaml', f'{SHOW}/show.x.s01e09.a.web.tale.mkv']
         start = (
             'note: 1 held title differs from the database or has a code that '
             'the cache lacks, and '
@@ -4308,20 +4307,30 @@ class HeldTitlesPlanTests(TestCase):
         )
         option = (
             'place it by its code, with the title of its old name; the new '
-            'name can lose the words from the first release word on, such as '
-            'web'
+            'name can lose words of the old name, such as those from the '
+            'first release word on'
         )
-        for label, line, note, name in (
+        keeps = f'{start}{SHOW} keeps its held titles'
+        unread = (
+            'note: 1 video holds words that tidy cannot keep, and the new '
+            'name lacks them: to give another title, set the key title of the '
+            'rule of the video in catalog.toml, then run plan'
+        )
+        tale = 'show.x.s01e09.a.web.tale.mkv'
+        for label, line, note, old, name in (
+            ('the line', HELD_LINE, keeps, tale, tale),
+            ('no line', '', gives, tale, 'show.x.s01e09.a.mkv'),
             (
-                'the line',
+                'no release word',
                 HELD_LINE,
-                f'{start}{SHOW} keeps its held titles',
-                'show.x.s01e09.a.web.tale.mkv',
+                unread,
+                'show.x.s01e09.(2).mkv',
+                'show.x.s01e09.mkv',
             ),
-            ('no line', '', gives, 'show.x.s01e09.a.mkv'),
         ):
             with t.subTest(label):
                 base = t.base / label.replace(' ', '-')
+                files = [f'{SHOW}/INFO.yaml', f'{SHOW}/{old}']
 
                 codes, printed, rows, _ = info_run(
                     base,
