@@ -20,6 +20,7 @@ from .carryover import old_info
 from .catalog import Catalog, Rule
 from .catalog_text import entries_line, key_lines, match_line, toml_value
 from .controls import escaped, visible
+from .copy_label import CopyLabel
 from .episode_name import EpisodeName, episode_words, key_codes
 from .film import Film
 from .film_folder import FilmFolder, film_videos
@@ -293,8 +294,6 @@ _CASES = {
 }
 # The placement kinds of a file that follows the video of its episode.
 _FOLLOWERS = frozenset(('subtitle', 'thumb'))
-# The label that `plan` gives to a copy, at the end of held words.
-_COPY_LABEL = re.compile(r'(?:^|[\W_]+)copy[1-9][0-9]*$', re.IGNORECASE)
 # The stem of a library name of an episode with words after its code, which
 # group 1 holds.
 _LIBRARY_STEM = re.compile(
@@ -2158,7 +2157,7 @@ class Tidy(_Tidy):
     def _held_title(self, path: str, placement: Placement) -> str:
         """Return the held title of the video `path` of `placement`: the
         words of its file name after the code, without the 3D label
-        (`_unlabelled`) and the `_COPY_LABEL` at their end. It is '' for a
+        (`_unlabelled`) and the `CopyLabel` at their end. It is '' for a
         name out of the library form, and for a code other than the old code
         of `placement`. It is '' for words with a sign that the name drops
         (`drops_letter`), and for words without a letter or a digit. It is ''
@@ -2172,7 +2171,7 @@ class Tidy(_Tidy):
         words = name.words or ''
         if label_3d(words):
             words = self._unlabelled(path, placement, words.lower())
-        words = _COPY_LABEL.sub('', words)
+        words = CopyLabel(words).before
         if drops_letter(words) or not slug(words):
             return ''
         _, read = episodes(f'{self._show}.{name.code}.{slug(words)}.mkv')
@@ -2572,7 +2571,7 @@ class Tidy(_Tidy):
         title that lacks a word of its name after the code
         (`ReleaseName.other_words`). For a code that the cache lacks, that is
         the title of its placement. A word of its 3D label and its
-        `_COPY_LABEL` are no lost words, and a video that keeps its name
+        `CopyLabel` are no lost words, and a video that keeps its name
         loses no word."""
         placement = self._placement(path)
         if (
@@ -2584,7 +2583,7 @@ class Tidy(_Tidy):
         title = self._rule_title(path, placement)
         given = _given_words(placement, title)
         other = ReleaseName(path.rpartition('/')[2]).other_words
-        words = _COPY_LABEL.sub('', other)
+        words = CopyLabel(other).before
         if symbol_note(words, 'title'):
             return True
         kept = f'{given}.{self._label(path, title)}'
