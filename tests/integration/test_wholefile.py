@@ -1,5 +1,6 @@
-"""Tests of the writer module, and the guard that no other module of the
-package writes a file.
+"""Tests of the file writer, and the guard on each write and each change of a
+folder: 1 module changes the drive, 1 module writes the files of the tool, and
+each other place has a reason in `EXCEPTIONS`.
 """
 
 import ast
@@ -24,27 +25,66 @@ from video_library.wholefile import (
 )
 
 PACKAGE = Path(video_library.__file__).parent
-WRITER = 'wholefile.py'
-# Each write outside the writer, with its reason.
+WRITERS = frozenset(('wholefile.py', 'drive_writer.py'))
+# Each change outside the 2 writers, with its reason. None takes a step of
+# a plan.
 EXCEPTIONS = {
-    ('drive_writer.py', 'DriveWriter._scratch_file'): (
-        'It makes an empty file of the rename probe on the drive, and the '
-        'probe removes it.'
+    ('batch.py', 'SaveFile.make'): 'It writes a new save file of a listing.',
+    ('files.py', 'PlanFolder._file'): 'It writes a file of the plan folder.',
+    ('files.py', 'PlanFolder._make'): 'It makes the plan folder.',
+    ('files.py', 'PlanFolder._remove_folder'): (
+        'It removes the empty plan folder of a stopped write.'
     ),
+    ('files.py', 'PlanFolder._write'): (
+        'It removes the old `preview` folder of the plan folder.'
+    ),
+    ('files.py', 'PlanFolder._folder'): (
+        'It makes the folders of a preview file.'
+    ),
+    ('journal.py', 'Journal.record'): 'It appends a line to the journal.',
+    ('scan_table.py', 'ScanTable.save'): 'It writes the table of a scan.',
+    ('tidy.py', '_Tidy.write'): (
+        'It makes the folder of the tidy output, and writes its files.'
+    ),
+    ('text_copy.py', 'TextCopy._make_folder'): (
+        'It makes the folder of the text copies.'
+    ),
+    ('text_copy.py', 'TextCopy._write'): (
+        'It writes a text copy, and makes its folders.'
+    ),
+    ('tmdb.py', 'Cache._make'): 'It makes the folders of the lookup cache.',
+    ('tmdb.py', 'Cache._remove'): 'It removes 1 entry of the lookup cache.',
+    ('tmdb.py', 'Cache.take'): 'It writes 1 entry of the lookup cache.',
+    ('tmdb.py', 'Pins.write'): 'It writes the pin file of the lookup.',
 }
 WRITE_CALLS = frozenset(
     (
         'write_text', 'write_bytes', 'touch', 'mkstemp',
         'TemporaryFile', 'SpooledTemporaryFile',
         'NamedTemporaryFile', 'copyfile', 'copyfileobj', 'copy2', 'copytree',
+        'write_new', 'rename', 'unlink', 'rmdir', 'mkdir', 'makedirs',
+        'rmtree', 'symlink_to', 'hardlink_to', 'renames', 'removedirs',
+        'chmod', 'chown', 'utime', 'mkfifo', 'mknod', 'ftruncate',
+        'write_whole', 'append_flushed',
     )
 )  # fmt: skip
-# The last name alone does not tell these calls from a copy of a dict.
-SHUTIL_CALLS = frozenset(('copy', 'move', 'shutil.copy', 'shutil.move'))
+# The last name alone does not tell these calls from a call of a dict, of a
+# list, or of a text.
+FULL_CALLS = frozenset(
+    (
+        'copy', 'move', 'shutil.copy', 'shutil.move', 'os.replace',
+        'os.remove', 'os.link', 'os.symlink', 'os.truncate',
+    )
+)  # fmt: skip
 # An os.open for a write names one of these flags.
 WRITE_FLAGS = frozenset(
     ('O_WRONLY', 'O_RDWR', 'O_CREAT', 'O_APPEND', 'O_TRUNC', 'O_TMPFILE')
 )
+# `posix` holds the calls of `os` under a second name.
+WRITE_NAMES = WRITE_FLAGS | {'posix'}
+# `FULL_CALLS` names a call by its module, so an import that hides the name of
+# the module counts as a write.
+WRITE_MODULES = frozenset(('os', 'shutil'))
 
 
 class WriteNewTests(TestCase):
@@ -108,15 +148,17 @@ def most_file_bytes(count: int) -> Iterator[None]:
 
 
 class WriterTests(TestCase):
-    """The guard on the modules of the package video_library. It cannot
-    see a flag, a mode or a function that only a run knows, such as flags
-    from another module."""
+    """The guard on the modules of the package video_library. It finds only
+    the calls that the sets of this module name. It passes over a call that
+    only a run knows, such as a function bound to another name, or flags from
+    another module. It also passes over the method `replace` of a path, because
+    a text has the same method."""
 
     def test_modules(t) -> None:
         found = {
             (str(path.relative_to(PACKAGE)), place)
             for path in PACKAGE.rglob('*.py')
-                if path.name != WRITER
+                if path.name not in WRITERS
                 and 'tests' not in path.relative_to(PACKAGE).parts
             for place in write_places(ast.parse(path.read_text()))
         }  # fmt: skip
@@ -150,6 +192,42 @@ class WriterTests(TestCase):
             'shutil.copytree(old, new)',
             'shutil.move(old, new)',
             'move(old, new)',
+            'path.rename(new)',
+            'os.rename(old, new)',
+            'path.unlink(missing_ok=True)',
+            'os.unlink(name, dir_fd=folder)',
+            'path.rmdir()',
+            'os.mkdir(name, dir_fd=folder)',
+            'os.makedirs(path)',
+            'shutil.rmtree(path)',
+            'path.symlink_to(old)',
+            'path.hardlink_to(old)',
+            'write_new(name, data, mode, folder)',
+            'os.replace(old, new)',
+            'os.remove(path)',
+            'os.link(old, new)',
+            'os.symlink(old, new)',
+            'os.truncate(path, 0)',
+            'os.ftruncate(file, 0)',
+            'os.renames(old, new)',
+            'os.removedirs(path)',
+            'path.chmod(0o644)',
+            'os.chown(path, 0, 0)',
+            'os.utime(path)',
+            'os.mkfifo(path)',
+            'os.mknod(path)',
+            'from os import unlink as u',
+            'from os import remove',
+            'from .noreplace import rename as put',
+            "write_whole(path, b'x', 'table')",
+            "append_flushed(path, b'x', 'journal', None)",
+            'import os as system',
+            'import shutil as files',
+            'from os import *',
+            'from shutil import *',
+            'import posix',
+            'from posix import remove',
+            'posix.remove(path)',
         ):
             with t.subTest(source, kind='a write'):
                 tree = ast.parse(f'class A:\n def b(t):\n  {source}')
@@ -162,6 +240,11 @@ class WriterTests(TestCase):
             "path.open('rb')",
             'open(path)',
             'words.copy()',
+            "text.replace('a', 'b')",
+            'words.remove(word)',
+            'from os import unlink',
+            'from os import stat as facts',
+            'import os, shutil',
             "open(path, 'r', encoding='utf-8')",
             "os.fdopen(descriptor, 'rb', closefd=False)",
             'os.open(path, os.O_RDONLY | flags, dir_fd=folder)',
@@ -185,19 +268,33 @@ def write_places(node: ast.AST, place: str = '') -> Iterator[str]:
 
 
 def writes(node: ast.AST) -> bool:
-    """Return whether `node` itself writes a file: a call that writes,
-    makes or copies a file, an open in a write mode, or the name of a
-    write flag."""
+    """Return whether `node` itself writes a file or changes a folder: a call
+    that writes, makes, copies, renames or removes a file or a folder, an
+    open in a write mode, the name of a write flag or of `posix`, or an import
+    that hides such a call."""
     if isinstance(node, ast.alias):
-        return node.name in WRITE_FLAGS
+        is_renamed = node.asname is not None and node.name in WRITE_MODULES
+        return is_renamed or node.name in WRITE_NAMES
+    if isinstance(node, ast.ImportFrom):
+        return any(hides_write(node.module, name) for name in node.names)
     if not isinstance(node, ast.Call):
-        return name_of(node) in WRITE_FLAGS
+        return name_of(node) in WRITE_NAMES
     name = name_of(node.func)
     return (
         name in WRITE_CALLS
-        or ast.unparse(node.func) in SHUTIL_CALLS
+        or ast.unparse(node.func) in FULL_CALLS
         or (name in ('open', 'fdopen') and mode_writes(node))
     )
+
+
+def hides_write(module: str | None, name: ast.alias) -> bool:
+    """Return whether an import gives a call that writes a name that the
+    guard does not find at the call."""
+    if module == 'posix' or (module in WRITE_MODULES and name.name == '*'):
+        return True
+    if name.asname and name.name in WRITE_CALLS:
+        return True
+    return f'{module}.{name.name}' in FULL_CALLS
 
 
 def name_of(node: ast.AST) -> str:
