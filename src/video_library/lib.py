@@ -158,11 +158,9 @@ def plan_addition(addition: Addition, out: Path) -> Library:
         Catalog(addition.catalog),
         addition.streams,
         addition.damage,
-        Crc32Table(
-            ['path\tsize\texpected\tactual\tresult'], out / 'crc32.tsv'
-        ),
+        addition.crc32,
         addition.read_text,
-        '',
+        addition.verified_on,
     )
     inputs = {
         'listing.tsv': ''.join(f'{line}\n' for line in addition.listing),

@@ -357,6 +357,16 @@ def _parser() -> ArgumentParser:
         type=Path,
         help='the damage record of the arrival files, in the form of plan',
     )
+    add.add_argument(
+        '--crc32',
+        type=Path,
+        help='the CRC32 table of the arrival files, in the form of plan',
+    )
+    add.add_argument(
+        '--verified-on',
+        type=_date,
+        help='the date of the CRC32 test, which --crc32 needs',
+    )
     _add_arrivals(add)
     tidy = commands.add_parser('tidy', help=TIDY_HELP)
     tidy.add_argument(
@@ -885,6 +895,8 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
         inputs = AdditionInputs(
             streams=arguments.streams,
             damage=arguments.damage,
+            crc32=arguments.crc32,
+            verified_on=arguments.verified_on,
         )
         addition = Addition(arguments.batch, found, found[0].root, inputs)
         library = plan_addition(addition, arguments.out)

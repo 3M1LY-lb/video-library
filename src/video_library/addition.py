@@ -8,6 +8,7 @@ device of the root folder. The addition writes nothing.
 
 import re
 from collections.abc import Iterable
+from datetime import date
 from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
@@ -15,7 +16,7 @@ from typing import NamedTuple
 from .catalog_text import toml_value
 from .controls import escaped
 from .files import table_lines
-from .health import Crc32Table, DamageRecord
+from .health import CRC32_HEADER, Crc32Table, DamageRecord
 from .identity import SIDES, Identity
 from .listing import DriveListing, Listing
 from .nfo import NFO_LIMIT
@@ -374,12 +375,15 @@ class Addition:
             The CRC32 file is not UTF-8, is out of form, or names a path
             that is not a file of an arrival.
         """
-        raise NotImplementedError
+        self._check_paths(self._crc32_table.results, 'crc32')
+        return self._crc32_table
 
     @cached_property
     def _crc32_table(self) -> Crc32Table:
         """The table of the CRC32 file, or a header line alone."""
-        raise NotImplementedError
+        if self._inputs.crc32 is None:
+            return Crc32Table([CRC32_HEADER], Path('crc32.tsv'))
+        return Crc32Table(table_lines(self._inputs.crc32), self._inputs.crc32)
 
     @cached_property
     def verified_on(self) -> str:
@@ -391,7 +395,14 @@ class Addition:
         ValueError
             The call gives a CRC32 file without the date of its test.
         """
-        raise NotImplementedError
+        if self._inputs.verified_on is not None:
+            return self._inputs.verified_on
+        if self._inputs.crc32 is not None:
+            raise ValueError(
+                '--crc32 stands without --verified-on; add --verified-on '
+                '<date of the CRC32 test>'
+            )
+        return date.today().isoformat()
 
     def read_text(
         self,
