@@ -4,13 +4,13 @@ on with.
 
 import os
 from collections.abc import Iterable, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import contextmanager
 from os.path import realpath
 from pathlib import Path
 from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
 
 from .controls import quoted_if_needed
-from .files import TABLE_LIMIT
+from .files import TABLE_LIMIT, is_folder_at, named, open_folder
 from .reading import RootFolder
 from .streams import trusted_lines
 from .wholefile import SHOWN_PATH, write_whole
@@ -61,27 +61,8 @@ class ScanTable:
         """The path of the file for a stop line."""
         return quoted_if_needed(str(self._path), SHOWN_PATH)
 
-    def check_second_name(self, root: RootFolder) -> None:
-        """Refuse a table below another name of the root folder.
-
-        Parameters
-        ----------
-        root
-            The open root folder.
-
-        Raises
-        ------
-        ValueError
-            A folder above the table is the root.
-        """
-        if root.holds(Path(realpath(self._path))):
-            raise ValueError(
-                '--out lies in the root by another name: '
-                f'{self._shown_path}; give a file in a folder outside the '
-                'library'
-            )
-
-    def opened(self, root: RootFolder) -> AbstractContextManager[None]:
+    @contextmanager
+    def opened(self, root: RootFolder) -> Iterator[None]:
         """Open the folder of the table for the length of a `with` block.
         Each save in the block writes the table into this folder.
 
@@ -97,12 +78,37 @@ class ScanTable:
         ValueError
             The folder is the root or lies below it, or does not exist.
         """
-        raise NotImplementedError
+        # The test by the path also finds the root above a missing folder.
+        if root.holds(Path(realpath(self._path))):
+            raise self._second_name
+        if not self._path.parent.is_dir():
+            raise ValueError(
+                f'no folder for the {self._word} file {self._shown_path}; '
+                'make the folder, or give another --out'
+            )
+        with open_folder(self._path.parent) as folder:
+            self._root, self._folder = root, folder
+            try:
+                self._check_open_folder()
+                yield
+            finally:
+                del self._root, self._folder
+
+    @property
+    def _second_name(self) -> ValueError:
+        """The stop at a table below another name of the root folder."""
+        return ValueError(
+            f'--out lies in the root by another name: {self._shown_path}; '
+            'give a file in a folder outside the library'
+        )
 
     def _check_open_folder(self) -> None:
         """Raise ValueError when the open folder is the root folder or lies
         below it."""
-        raise NotImplementedError
+        with named(self._path):
+            held = self._root.holds_folder(self._folder)
+        if held:
+            raise self._second_name
 
     def load(self) -> list[str]:
         """Return the lines below the header of the present table, none
@@ -113,16 +119,11 @@ class ScanTable:
         OSError
             The file cannot be read.
         ValueError
-            The file is not a table of the action, another account can write
-            it, or its folder does not exist.
+            The file is not a table of the action, or another account can
+            write it.
         """
         self._last_state = self._state
         if self._last_state is None:
-            if not self._path.parent.is_dir():
-                raise ValueError(
-                    f'no folder for the {self._word} file {self._shown_path}; '
-                    'make the folder, or give another --out'
-                )
             return []
         lines = trusted_lines(self._path, stop=self._other_writers)
         if lines[:1] != [self._header]:
@@ -140,10 +141,13 @@ class ScanTable:
 
     @property
     def _state(self) -> tuple[int, int, int] | None:
-        """The inode, the size and the time of the last change of the file,
-        or None without a file."""
+        """The inode, the size and the time of the last change of the file
+        in the open folder, or None without a file."""
         try:
-            status = os.lstat(self._path)
+            with named(self._path):
+                # A path such as / has no last name.
+                name = self._path.name or '.'
+                status = os.lstat(name, dir_fd=self._folder)
         except FileNotFoundError:
             return None
         return status.st_ino, status.st_size, status.st_mtime_ns
@@ -161,17 +165,18 @@ class ScanTable:
         )
 
     def save(self, lines: Iterable[str], time_ns: int | None = None) -> None:
-        """Write the whole table: the header, then `lines`. The file
-        gets `time_ns` as the time of its last change, by default the
-        time of the write.
+        """Write the whole table into the open folder: the header, then
+        `lines`. The file gets `time_ns` as the time of its last change, by
+        default the time of the write.
 
         Raises
         ------
         OSError
             The write fails.
         ValueError
-            The table holds more bytes than `plan` reads, or the file is
-            not the file of the load or of the last save.
+            The table holds more bytes than `plan` reads, the path of the
+            file does not give the open folder, or the file is not the file
+            of the load or of the last save.
         """
         data = ''.join(f'{line}\n' for line in (self._header, *lines)).encode()
         if len(data) > TABLE_LIMIT:
@@ -180,6 +185,7 @@ class ScanTable:
                 'that plan reads; give --path and another --out for each part '
                 'of the library'
             )
+        self._check_folder()
         if self._state != self._last_state:
             raise ValueError(
                 f'another program changed the {self._word} file: '
@@ -193,6 +199,7 @@ class ScanTable:
                 f'{self._word} file',
                 new=self._last_state is None,
                 mode=_FILE_MODE,
+                folder=self._folder,
                 time_ns=time_ns,
             )
             self._last_state = self._state
@@ -200,7 +207,12 @@ class ScanTable:
     def _check_folder(self) -> None:
         """Raise ValueError unless the path of the file gives a file in the
         open folder."""
-        raise NotImplementedError
+        if not is_folder_at(self._path.parent, self._folder):
+            raise ValueError(
+                '--out is no longer in the folder that the run opened: '
+                f'{self._shown_path}; run the same command again; a table '
+                'that a save wrote stays in that folder'
+            )
 
 
 @contextmanager

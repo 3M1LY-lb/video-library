@@ -106,8 +106,8 @@ class StreamScan:
         with (
             StreamReader(self._program) as reader,
             RootFolder(self._root) as root,
+            self._table.opened(root),
         ):
-            self._table.check_second_name(root)
             reader.test()
             self._say(
                 f'reader: {self._shown_program}, MediaInfoLib {reader.version}'

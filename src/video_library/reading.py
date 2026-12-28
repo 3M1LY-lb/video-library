@@ -53,7 +53,7 @@ from typing import Any, NamedTuple, Self
 from zlib import crc32
 
 from .controls import escaped
-from .files import read_limited
+from .files import lies_in, read_limited
 from .listing import path_problem
 from .nfo import NFO_LIMIT
 
@@ -86,7 +86,8 @@ class RootFolder:
     def __enter__(self) -> Self:
         """Open the root folder for the reads.
 
-        Keep the device of the root folder for the check of each part.
+        Keep the status of the root folder for `holds_folder`, and its
+        device for the check of each part.
 
         A root folder that is a symbolic link opens: the caller chose it.
 
@@ -99,7 +100,8 @@ class RootFolder:
         """
         self._descriptor = os.open(self._raw_path, _ROOT_FLAGS)
         try:
-            self._device = os.fstat(self._descriptor).st_dev
+            self._status = os.fstat(self._descriptor)
+            self._device = self._status.st_dev
         except OSError:
             with suppress(OSError):
                 self.__exit__()
@@ -111,6 +113,9 @@ class RootFolder:
         a bad path."""
         os.close(self._descriptor)
         del self._descriptor
+        # A failed `fstat` in `__enter__` leaves no status.
+        with suppress(AttributeError):
+            del self._status
 
     def holds(self, path: Path) -> bool:
         """Return whether a folder above `path` is the root folder, by its
@@ -130,7 +135,8 @@ class RootFolder:
 
     def holds_folder(self, folder: int) -> bool:
         """Return whether an open folder is the root folder or lies below
-        it.
+        it. The test takes the status of the root folder at its open, so it
+        does not need an answer of the drive.
 
         Parameters
         ----------
@@ -142,7 +148,7 @@ class RootFolder:
         OSError
             A call of the system fails.
         """
-        raise NotImplementedError
+        return lies_in(folder, self._status)
 
     def _is_root(self, folder: Path) -> bool:
         """Return whether the folder at `folder` is the root folder."""

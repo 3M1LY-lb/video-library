@@ -80,8 +80,7 @@ class Crc32Scan:
         """
         self._table.check_outside(self._root)
         total = len(self._videos)
-        with RootFolder(self._root) as root:
-            self._table.check_second_name(root)
+        with RootFolder(self._root) as root, self._table.opened(root):
             self._say(f'root: {quoted_if_needed(self._root)}')
             self._check_rows(root)
             untested = self._untested
