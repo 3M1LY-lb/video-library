@@ -4237,6 +4237,22 @@ class ApplyCommandTests(TestCase):
                 t.assertEqual(ret.returncode, 0, ret.stdout)
                 t.assertEqual(made, expected)
 
+    def test_apply_creates_each_new_file_after_the_moves(t) -> None:
+        with t.subTest('the plan has only folder rows after them'):
+            rows = (t.out / 'plan.tsv').read_text().splitlines()
+            actions = [row.partition('\t')[0] for row in rows]
+            first = actions.index('create')
+            t.assertLessEqual({'move', 'remove'}, set(actions[:first]))
+            t.assertEqual(
+                list(dict.fromkeys(actions[first:])), ['create', 'rmdir']
+            )
+
+        with t.subTest('a scoped run has no step after them'):
+            ret = run('apply', *t.common, *t.scope)
+
+            *_, last, _ = ret.stdout.splitlines()
+            t.assertEqual(last, 'create: shows/show.one/INFO.yaml')
+
     def test_apply_escapes_the_line_of_a_folder(t) -> None:
         t.inputs['listing'].write_text(
             'd\t0\tOld\xa0x\nf\t4\tOld\xa0x/a.txt\n'
