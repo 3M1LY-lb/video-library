@@ -22,6 +22,7 @@ from .identity import SIDES, Identity
 from .library import Row
 from .listing import DriveListing, Listing, path_problem
 from .nfo import NFO_LIMIT
+from .paths import REMOVED
 from .reading import DriveScan, RootFolder
 from .records import record_fields
 from .streams import COLUMNS, StreamTable, trusted_lines
@@ -433,7 +434,8 @@ class Addition:
 
     def check_rows(self, rows: list[Row]) -> None:
         """Check that the plan makes each new file in the film folder of an
-        arrival, and deletes no file.
+        arrival, moves each removed file to the `_removed/` twin of its
+        folder, and deletes no file.
 
         Parameters
         ----------
@@ -444,8 +446,9 @@ class Addition:
         ------
         ValueError
             A row deletes a file, or has a new path that `path_problem`
-            reports. A `move` or `create` row has its new path outside the
-            film folders of the arrivals.
+            reports. A `remove` row has its new path outside the
+            `_removed/` twin of its folder. A `move` or `create` row has its
+            new path outside the film folders of the arrivals.
         """
         for row in rows:
             if row.action == 'delete':
@@ -459,6 +462,12 @@ class Addition:
                     'the plan gives a file a path that check refuses: '
                     f'{shown(row.new, SHOWN_PATH)}; correct its rule in the '
                     '--catalog file'
+                )
+            if row.action == 'remove' and not _is_twin(row):
+                raise ValueError(
+                    'the plan removes a file to the place of another folder: '
+                    f'{shown(row.new, SHOWN_PATH)}; give its rule in the '
+                    '--catalog file the action remove in place of other'
                 )
             if row.action in ('move', 'create') and not row.new.startswith(
                 self._film_starts
@@ -611,7 +620,8 @@ def _rule_table(folder: str, action: str) -> str:
 def _is_twin(row: Row) -> bool:
     """Return whether the new folder of a `remove` row is the `_removed/`
     twin of its old folder."""
-    raise NotImplementedError
+    old, new = (path.rpartition('/')[0] for path in (row.old, row.new))
+    return new == f'{REMOVED}{old}'
 
 
 _REFUSED = (
