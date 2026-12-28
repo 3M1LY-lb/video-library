@@ -4982,6 +4982,34 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, frozenset())
 
+    def test__is_ruled(t) -> None:
+        t.tidy._case_starts = ('shows/x/a.',)
+        for label, path, expected in (
+            ('a text subtitle', 'shows/x/b.SRT', True),
+            ('a subtitle of a video of a new case', 'shows/x/A.srt', False),
+            ('another kind of file', 'shows/x/b.idx', False),
+        ):
+            with t.subTest(label):
+                ret = t.tidy._is_ruled(path)
+
+                t.assertIs(ret, expected)
+
+    @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
+    def test__case_starts(t, _draft_plan: PropertyMock) -> None:
+        _draft_plan.return_value = Mock(
+            spec=['rows'],
+            rows=[
+                row_of('move', 'shows/x/A.b.mkv', 'shows/x/a.b.mkv'),
+                row_of('move', 'shows/x/C.mkv', 'shows/x/d.mkv'),
+                row_of('move', 'shows/x/E.srt', 'shows/x/e.srt'),
+                row_of('keep', 'shows/x/f.mkv', 'shows/x/f.mkv'),
+            ],
+        )
+
+        ret = t.tidy._case_starts
+
+        t.assertEqual(ret, ('shows/x/a.b.',))
+
     @patch(f'{SRC}.Tidy._draft_plan', new_callable=PropertyMock)
     def test_note(t, _draft_plan: PropertyMock) -> None:
         with t.subTest('is empty when the plan has its rows'):
