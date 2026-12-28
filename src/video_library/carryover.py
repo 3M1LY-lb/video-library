@@ -258,11 +258,15 @@ class Carryover:
         ------
         ValueError
             An old file gives a value under the new file name of a renamed
-            or moved video or of a renamed kept file.
+            or moved video, of a renamed kept file, or of a video of
+            `_outside_without_crc32`.
         """
         covered = []
         keys: dict[str, set[str]] = {}
-        for target in self._retargeted.values():
+        for target in [
+            *self._retargeted.values(),
+            *self._outside_without_crc32,
+        ]:
             name = target.rpartition('/')[2]
             folder = self._tree.place(target).folder
             if name in self._old_crc32.get(folder, {}):
@@ -898,7 +902,15 @@ class Carryover:
 
     @cached_property
     def _outside_without_crc32(self) -> list[str]:
-        raise NotImplementedError
+        """The new path of each video from outside the library folders whose
+        names give no CRC32 value. A value of the names replaces a kept
+        value in the new INFO.yaml."""
+        return [
+            self._targets[path]
+            for path in self._videos
+                if not self._tree.place(path).folder
+                and not self._placements[path].crc32
+        ]  # fmt: skip
 
     @cached_property
     def _orphans(self) -> list[str]:
