@@ -284,6 +284,47 @@ class AddPlanTests(TestCase):
                 t.assertEqual(code, expected, printed.getvalue())
                 t.assertEqual(found, notes)
 
+    def test_web_text_note(t) -> None:
+        for label, names, notes in (
+            ('no note without a web address', ('notes.txt',), []),
+            (
+                'names the first of 2 text files',
+                ('notes.txt', 'www.b.txt', 'www.a.txt', 'www.c.jpg'),
+                [
+                    (
+                        'note: plan removes 2 text files with a web address '
+                        'in their names, such as in/f1/www.a.txt; plan.tsv '
+                        'holds the full list'
+                    )
+                ],
+            ),
+        ):
+            with t.subTest(label):
+                base = scratch(t)
+                arrival = base / 'root/in/f1'
+                arrival.mkdir(parents=True)
+                for name in ('x.mkv', *names):
+                    (arrival / name).write_bytes(name.encode())
+                store(base / 'cache', film_document())
+                with redirect_stdout(StringIO()):
+                    main(['inspect', 'scan', '--root', f'{base}/root',
+                          '--batch', f'{base}/batch.json'])  # fmt: skip
+
+                with redirect_stdout(StringIO()) as printed:
+                    code = main(
+                        ['add', '--plan', str(arrival), '--id', '1001',
+                         '--batch', f'{base}/batch.json',
+                         '--cache', f'{base}/cache', '--out', f'{base}/out']
+                    )  # fmt: skip
+
+                found = [
+                    line
+                    for line in printed.getvalue().splitlines()
+                        if 'web address' in line
+                ]  # fmt: skip
+                t.assertEqual(code, 0, printed.getvalue())
+                t.assertEqual(found, notes)
+
     def test_marked_row(t) -> None:
         base = scratch(t)
         arrival = base / 'root/in/f1'

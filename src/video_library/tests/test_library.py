@@ -1598,6 +1598,42 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, [late_note.return_value])
             late_note.assert_called_once_with(2, 'a.srt', 'a.mkv')
 
+    @patch(f'{SRC}._web_text_note', autospec=True)
+    def test_web_text_note(t, web_text_note: Mock) -> None:
+        with t.subTest('no note without such a file'):
+            t.library._web_texts = []
+
+            ret = t.library.web_text_note
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('gives the count and the first file'):
+            t.library.__dict__.pop('web_text_note', None)
+            t.library._web_texts = ['in/www.b.txt', 'in/www.a.txt']
+
+            ret = t.library.web_text_note
+
+            t.assertEqual(ret, web_text_note.return_value)
+            web_text_note.assert_called_once_with(2, 'in/www.b.txt')
+
+    def test__web_texts(t) -> None:
+        t.library.rows = [
+            library.Row(action, old, 'new', '')
+            for action, old in (
+                ('remove', 'in/www.b.txt'),
+                ('remove', 'in/sub/Film WWW.a.TXT'),
+                ('remove', 'in/notes.txt'),
+                ('remove', 'in/www.a/notes.txt'),
+                ('remove', 'in/awww.a.txt'),
+                ('remove', 'in/www.a.jpg'),
+                ('move', 'in/www.c.txt'),
+            )
+        ]
+
+        ret = t.library._web_texts
+
+        t.assertEqual(ret, ['in/www.b.txt', 'in/sub/Film WWW.a.TXT'])
+
     @patch(f'{SRC}._lossy_note', autospec=True)
     @patch(f'{SRC}.symbol_note', autospec=True)
     def test__title_notes(t, symbol_note: Mock, lossy_note: Mock) -> None:
@@ -7569,6 +7605,24 @@ class LateNoteTests(TestCase):
                     ret,
                     f'note: {files}, such as a\\u2800.srt with the video '
                     'v\\u2800.mkv; plan.tsv holds the full list',
+                )
+
+
+class WebTextNoteTests(TestCase):
+    """Unit tests for video_library.library._web_text_note."""
+
+    def test_count(t) -> None:
+        for count, files in (
+            (1, '1 text file with a web address in its name'),
+            (2, '2 text files with a web address in their names'),
+        ):
+            with t.subTest(count=count):
+                ret = library._web_text_note(count, 'in/www.a\u2800.txt')
+
+                t.assertEqual(
+                    ret,
+                    f'note: plan removes {files}, such as '
+                    'in/www.a\\u2800.txt; plan.tsv holds the full list',
                 )
 
 

@@ -1893,6 +1893,7 @@ class AddPlanTests(TestCase):
             )
         ]
         t.next_commands.return_value = []
+        t.plan_addition.return_value.web_text_note = ''
 
     def test__add_plan(t) -> None:
         note = (
@@ -1939,9 +1940,20 @@ class AddPlanTests(TestCase):
             t.assertEqual(ret, 0)
             t.assertEqual(t.stdout.getvalue(), f'note: s\n{note}')
 
+        with t.subTest('prints the text file note before the title note'):
+            t.stdout.seek(0)
+            t.stdout.truncate()
+            t.plan_addition.return_value.web_text_note = 'note: w'
+
+            ret = cli._add_plan(t.arguments, t.found)
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(t.stdout.getvalue(), f'note: w\nnote: s\n{note}')
+
         with t.subTest('prints the next commands after the note'):
             t.stdout.seek(0)
             t.stdout.truncate()
+            t.plan_addition.return_value.web_text_note = ''
             t.found[0].symbol_note = ''
             t.arguments.streams = None
             t.Addition.return_value.skipped = []

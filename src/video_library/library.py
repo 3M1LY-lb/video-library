@@ -446,6 +446,18 @@ class Library:
         )
 
     @cached_property
+    def web_text_note(self) -> str:
+        """The note of the files of `_web_texts` with their count and the
+        first of them, or an empty text without such a file."""
+        raise NotImplementedError
+
+    @cached_property
+    def _web_texts(self) -> list[str]:
+        """The old path of each `.txt` file with a web address in its name
+        that the plan removes, in the order of the rows."""
+        raise NotImplementedError
+
+    @cached_property
     def actor_namesakes(self) -> frozenset[str]:
         """The old paths of the actor images that move to `_removed`: each
         image that shares its new path with a keeper of its listed size."""
@@ -2984,6 +2996,12 @@ def _late_note(count: int, path: str, video: str) -> str:
         f'note: {count} late {joins}, such as {escaped(path)} with the video '
         f'{escaped(video)}; plan.tsv holds the full list'
     )
+
+
+def _web_text_note(count: int, path: str) -> str:
+    """Return the note of the `count` text files with a web address in
+    their names that the plan removes, such as the file at `path`."""
+    raise NotImplementedError
 
 
 def _lossy_note(titles: dict[str, str]) -> str:
