@@ -59,7 +59,7 @@ class Listing:
             A line holds a kind other than `f` or `d`, or a path that the
             tool refuses.
             A line holds fewer than 3 fields.
-            A line holds a size that `int` refuses.
+            A line holds a size that `int` refuses, or a size below 0.
         """
         rows = []
         for number, line in enumerate(self._lines, start=1):
@@ -82,6 +82,11 @@ class Listing:
                     f'bad --listing line {number}: size {quoted(size)}; '
                     'a whole number of bytes'
                 ) from error
+            if size_in_bytes < 0:
+                raise ValueError(
+                    f'bad --listing line {number}: size {quoted(size)}; '
+                    'a whole number of bytes, 0 or more'
+                )
             rows.append((kind, size_in_bytes, path))
         return rows
 
