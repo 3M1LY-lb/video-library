@@ -4958,6 +4958,9 @@ also as a capital letter:
 
 For another spelling, set the key `title` of the rule of an episode, or the
 key `show` or `movie` of the rules of a title folder, in `catalog.toml`.
+A letter that is a form of an ASCII letter gives that letter, such as `c` for
+U+2102. A symbol can lose ASCII letters without a note: U+2122 goes, and
+U+2116 leaves `o`.
 A letter without an ASCII form, such as U+0436, goes without a break, and
 so does a sign `*`. The `note:` line below names such a letter, and a `*`
 directly beside a letter.

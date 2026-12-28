@@ -119,14 +119,22 @@ def _bare(text: str) -> str:
     `_SPELLINGS` spelled out, without its combining marks, U+0060 and
     U+00B4. The last 2 stand for an apostrophe."""
     # NFKD turns U+00B4 into a space and gives U+0060 for its variants.
-    plain = text.replace('\u00b4', '')
-    decomposed = normalize('NFKD', plain.lower())
+    plain = text.replace('\u00b4', '').lower()
+    decomposed = ''.join(map(_decomposed, plain))
     return ''.join(
         char
         for char in decomposed.translate(_SPELLINGS)
             if char != '`'
             and not combining(char)
     )  # fmt: skip
+
+
+def _decomposed(char: str) -> str:
+    """Return the NFKD form of `char`, in lower case for a letter, such as
+    `c` for U+2102. A symbol, such as U+2122, keeps its capital letters, so
+    that `slug` drops them."""
+    form = normalize('NFKD', char)
+    return form if _is_symbol(char) else form.lower()
 
 
 def symbol_note(title: str, key: str) -> str:
