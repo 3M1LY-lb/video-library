@@ -707,12 +707,14 @@ python3 -I bin/video-library <command> \
   the size of each file.
   A new folder that is missing counts as reversed, also in the dry run:
   `undo` prints `new folder missing, counts as reversed: <new folder>` and
-  goes on.
+  goes on. When the run created a file in that folder, `undo` stops first (see
+  "What undo cannot reverse").
   Without `--real` it is a dry run, which changes nothing on the drive.
   The dry run walks the steps in the order of the real run, and a model of the
   drive in memory takes each earlier reversal. At each step it tests the paths.
   A problem is an entry other than a folder in place of a new folder, a moved
   file that is missing at its new path or has another size than the listing,
+  a created file that is missing with its folder,
   an entry at the old path of a moved file, an entry other than a folder at
   the old path of a removed folder, such as a pipe, and a file in place of a
   folder above an old path.
@@ -931,6 +933,11 @@ changes no mode and no owner.
 - A moved file that is gone. Undo stops before a change and names the file,
   and it has no option to go on without the file. Put the file back at its new
   path, then run the command again.
+- A created file that is missing with its folder, such as after a rename of
+  the folder. Undo stops before a change with
+  `new file missing with its folder: <new path>; put the folder back, or make
+  it again, then run the command again`. In a folder that you make again, undo
+  reports the file as kept, and goes on.
 - A run on an empty root folder, such as the mount folder of a drive that is
   not connected. Undo stops before a change, also without `--real`, with
   `run stopped: root folder is empty: <root>; connect the drive, then run the

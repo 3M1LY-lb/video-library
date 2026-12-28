@@ -291,7 +291,8 @@ class DriveRun:
             journal step leaves the preview folder, the root folder is
             empty, the probe fails, the drive refuses a path of a step, an
             old path exists, an old or a made folder is a file, a moved
-            file is missing at its new path, or a dry run finds a problem.
+            file is missing at its new path, a created file is missing
+            with its folder, or a dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
