@@ -4,7 +4,7 @@ on with.
 
 import os
 from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from os.path import realpath
 from pathlib import Path
 from signal import SIG_BLOCK, SIG_SETMASK, SIGINT, pthread_sigmask
@@ -80,6 +80,29 @@ class ScanTable:
                 f'{self._shown_path}; give a file in a folder outside the '
                 'library'
             )
+
+    def opened(self, root: RootFolder) -> AbstractContextManager[None]:
+        """Open the folder of the table for the length of a `with` block.
+        Each save in the block writes the table into this folder.
+
+        Parameters
+        ----------
+        root
+            The open root folder.
+
+        Raises
+        ------
+        OSError
+            The folder does not open.
+        ValueError
+            The folder is the root or lies below it, or does not exist.
+        """
+        raise NotImplementedError
+
+    def _check_open_folder(self) -> None:
+        """Raise ValueError when the open folder is the root folder or lies
+        below it."""
+        raise NotImplementedError
 
     def load(self) -> list[str]:
         """Return the lines below the header of the present table, none
@@ -173,6 +196,11 @@ class ScanTable:
                 time_ns=time_ns,
             )
             self._last_state = self._state
+
+    def _check_folder(self) -> None:
+        """Raise ValueError unless the path of the file gives a file in the
+        open folder."""
+        raise NotImplementedError
 
 
 @contextmanager

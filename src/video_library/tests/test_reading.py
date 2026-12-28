@@ -67,6 +67,7 @@ class RootFolderTests(TestCase):
         t.addCleanup(patcher.stop)
         t.root_folder = RootFolder('<root>', chunk=4)
         t.root_folder._descriptor = sentinel.root
+        t.root_folder._status = sentinel.status
         t.root_folder._device = sentinel.device
         t.descriptors = Mock(spec=list)
 
@@ -77,6 +78,13 @@ class RootFolderTests(TestCase):
         with t.subTest('stores the path and the chunk'):
             t.assertEqual(t.root_folder._raw_path, '<root>')
             t.assertEqual(t.root_folder._chunk, 4)
+
+    @patch(f'{SRC}.lies_in', autospec=True)
+    def test_holds_folder(t, lies_in: Mock) -> None:
+        ret = t.root_folder.holds_folder(5)
+
+        t.assertIs(ret, lies_in.return_value)
+        lies_in.assert_called_once_with(5, sentinel.status)
 
     @patch(f'{SRC}.samestat', autospec=True)
     def test_holds(t, samestat: Mock) -> None:
@@ -167,10 +175,23 @@ class RootFolderTests(TestCase):
             t.os.close.assert_called_once_with(sentinel.opened)
 
     def test___exit__(t) -> None:
-        t.root_folder.__exit__(None, None, None)
+        with t.subTest('closes a root folder without a status'):
+            del t.root_folder._status
 
-        t.os.close.assert_called_once_with(sentinel.root)
-        t.assertNotIn('_descriptor', vars(t.root_folder))
+            t.root_folder.__exit__(None, None, None)
+
+            t.os.close.assert_called_once_with(sentinel.root)
+            t.assertNotIn('_descriptor', vars(t.root_folder))
+        with t.subTest('drops the descriptor and the status'):
+            t.os.close.reset_mock()
+            t.root_folder._descriptor = sentinel.root
+            t.root_folder._status = sentinel.status
+
+            t.root_folder.__exit__(None, None, None)
+
+            t.os.close.assert_called_once_with(sentinel.root)
+            t.assertNotIn('_descriptor', vars(t.root_folder))
+            t.assertNotIn('_status', vars(t.root_folder))
 
     @patch(f'{SRC}._error_of', autospec=True, return_value=sentinel.error)
     @patch(f'{SRC}._entry_of', autospec=True, return_value=sentinel.entry)

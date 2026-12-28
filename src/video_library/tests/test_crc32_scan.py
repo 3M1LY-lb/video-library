@@ -42,6 +42,7 @@ class Crc32ScanTests(TestCase):
         t.addCleanup(patcher.stop)
         t.root = t.RootFolder.return_value.__enter__.return_value
         t.table = t.ScanTable.return_value
+        t.table.opened.return_value.__exit__.return_value = None
         t.lines = []
         t.scope = Mock(spec=['videos', 'listed_cells'])
         t.crc32_scan = Crc32Scan(
@@ -80,7 +81,7 @@ class Crc32ScanTests(TestCase):
         )
         t.table.check_outside.assert_called_once_with('/the drive')
         t.RootFolder.assert_called_once_with('/the drive')
-        t.table.check_second_name.assert_called_once_with(t.root)
+        t.table.opened.assert_called_once_with(t.root)
         check_rows.assert_called_once_with(t.crc32_scan, t.root)
         test_videos.assert_called_once_with(
             t.crc32_scan, [listed(B), listed('c')], t.root

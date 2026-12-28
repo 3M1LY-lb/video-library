@@ -61,6 +61,7 @@ class StreamScanTests(TestCase):
         t.reader.version = '24.01'
         t.root = t.RootFolder.return_value.__enter__.return_value
         t.table = t.ScanTable.return_value
+        t.table.opened.return_value.__exit__.return_value = None
         t.lines = []
         t.stream_scan = StreamScan(
             Mock(spec=['files', 'folders']),
@@ -101,7 +102,7 @@ class StreamScanTests(TestCase):
         t.stream_scan._videos = []
         t.stream_scan._rows = {}
         for check, argument in (
-            (t.table.check_second_name, t.root),
+            (t.table.opened, t.root),
             (t.table.check_outside, '/drive'),
         ):
             with t.subTest(argument=argument):

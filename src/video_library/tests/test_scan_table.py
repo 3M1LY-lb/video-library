@@ -1,9 +1,9 @@
 from contextlib import suppress
-from errno import ENOSPC
+from errno import ENOENT, ENOSPC
 from pathlib import Path
 from signal import SIG_BLOCK, SIG_SETMASK, SIGINT
 from unittest import TestCase
-from unittest.mock import Mock, PropertyMock, patch, sentinel
+from unittest.mock import MagicMock, Mock, PropertyMock, patch, sentinel
 
 from video_library import scan_table
 from video_library.scan_table import ScanTable
@@ -24,6 +24,10 @@ class ScanTableTests(TestCase):
         t.state = patcher.start()
         t.addCleanup(patcher.stop)
         t.state.return_value = None
+        patcher = patch.object(ScanTable, '_check_folder', autospec=True)
+        t.check_folder = patcher.start()
+        t.addCleanup(patcher.stop)
+        t.scan_table._folder = 3
 
     @patch(f'{SRC}.realpath', autospec=True, side_effect=str)
     def test_check_outside(t, realpath: Mock) -> None:
@@ -50,46 +54,90 @@ class ScanTableTests(TestCase):
 
             t.assertEqual(realpath.call_count, 2)
 
+    @patch.object(Path, 'is_dir', autospec=True, return_value=True)
+    @patch(f'{SRC}.open_folder', autospec=True)
     @patch(f'{SRC}.realpath', autospec=True, return_value='/second/out.tsv')
-    def test_check_second_name(t, realpath: Mock) -> None:
+    def test_opened(
+        t, realpath: Mock, open_folder: MagicMock, is_dir: Mock
+    ) -> None:
+        opened = open_folder.return_value
+        opened.__enter__.return_value = 5
+        opened.__exit__.return_value = None
         root = Mock(spec=scan_table.RootFolder)
-        out = Path(f'o\x1b{"x" * 200}')
+        out = Path(f'above/o\x1b{"x" * 200}')
+        shown = f"'above/o\\x1b{'x' * 192}'..."
         t.scan_table._path = out
-        with t.subTest('raises ValueError below a second name of the root'):
-            root.holds.return_value = True
+        for label, path_held, folder_held in (
+            ('the path', True, False),
+            ('the open folder', False, True),
+        ):
+            with t.subTest('raises ValueError below the root', by=label):
+                root.holds.return_value = path_held
+                root.holds_folder.return_value = folder_held
 
-            with t.assertRaises(ValueError) as caught:
-                t.scan_table.check_second_name(root)
+                with (
+                    t.assertRaises(ValueError) as caught,
+                    t.scan_table.opened(root),
+                ):
+                    pass
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'--out lies in the root by another name: {shown}; give '
+                    'a file in a folder outside the library',
+                )
+        root.holds_folder.return_value = False
+        with t.subTest('keeps the folder open for the block'):
+            opened.__exit__.reset_mock()
+
+            with t.scan_table.opened(root):
+                opened.__exit__.assert_not_called()
+                t.assertEqual(t.scan_table._folder, 5)
+                held = {*vars(t.scan_table)}
+
+            t.assertLessEqual({'_root', '_folder'}, held)
+            t.assertFalse({'_root', '_folder'} & {*vars(t.scan_table)})
+            opened.__exit__.assert_called_once_with(None, None, None)
+            open_folder.assert_called_with(Path('above'))
+            realpath.assert_called_with(out)
+            root.holds.assert_called_with(Path('/second/out.tsv'))
+            root.holds_folder.assert_called_with(5)
+        with t.subTest('drops the folder after an error of the block'):
+            with t.assertRaises(KeyError), t.scan_table.opened(root):
+                raise KeyError
+
+            t.assertFalse({'_root', '_folder'} & {*vars(t.scan_table)})
+        with t.subTest('names the file in an error of the test'):
+            root.holds_folder.side_effect = PermissionError(13, 'no', '..')
+
+            with (
+                t.assertRaises(PermissionError) as caught,
+                t.scan_table.opened(root),
+            ):
+                pass
+
+            t.assertEqual(caught.exception.filename, str(out))
+        with t.subTest('raises ValueError without a folder'):
+            is_dir.return_value = False
+
+            with (
+                t.assertRaises(ValueError) as caught,
+                t.scan_table.opened(root),
+            ):
+                pass
 
             t.assertEqual(
                 str(caught.exception),
-                '--out lies in the root by another name: '
-                f"'o\\x1b{'x' * 198}'...; give a file in a folder outside the "
-                'library',
+                f'no folder for the word file {shown}; make the folder, or '
+                'give another --out',
             )
-            realpath.assert_called_once_with(out)
-            root.holds.assert_called_once_with(Path('/second/out.tsv'))
-        with t.subTest('passes a table outside the root'):
-            root.holds.return_value = False
-            t.scan_table.check_second_name(root)
+            is_dir.assert_called_with(Path('above'))
 
     @patch(f'{SRC}.trusted_lines', autospec=True)
     def test_load(t, trusted_lines: Mock) -> None:
         with t.subTest('gives no row without a file'):
             ret = t.scan_table.load()
             t.assertEqual(ret, [])
-        with (
-            t.subTest('raises ValueError without a folder'),
-            patch.object(Path, 'is_dir', autospec=True, return_value=False),
-        ):
-            with t.assertRaises(ValueError) as caught:
-                t.scan_table.load()
-
-            t.assertEqual(
-                str(caught.exception),
-                'no folder for the word file out.tsv; make the folder, or '
-                'give another --out',
-            )
         t.state.return_value = (1, 2, 3)
         with t.subTest('gives the lines below the header'):
             trusted_lines.return_value = [HEADER, 'a.mkv\t5', 'a']
@@ -121,12 +169,10 @@ class ScanTableTests(TestCase):
                     'out.tsv; give another --out, or remove the file',
                 )
 
-    @patch.object(Path, 'is_dir', autospec=True, return_value=False)
     @patch(f'{SRC}.trusted_lines', autospec=True, return_value=[])
     def test_each_stop_cuts_a_long_path(t, *_: Mock) -> None:
         t.scan_table._path = Path(f'/{"x" * 200}')
         for label, state, stopped in (
-            ('no folder', None, t.scan_table.load),
             ('not a table', (1, 2, 3), t.scan_table.load),
             ('another file', (4, 5, 6), lambda: t.scan_table.save([])),
         ):
@@ -206,6 +252,7 @@ class ScanTableTests(TestCase):
                 'word file',
                 new=True,
                 mode=0o600,
+                folder=3,
                 time_ns=None,
             )
         with (
@@ -223,6 +270,14 @@ class ScanTableTests(TestCase):
                 'that plan reads; give --path and another --out for each part '
                 'of the library',
             )
+            t.write_whole.assert_not_called()
+        with t.subTest('raises ValueError at another folder'):
+            t.check_folder.side_effect = ValueError('the cause')
+
+            with t.assertRaisesRegex(ValueError, '^the cause$'):
+                t.scan_table.save([])
+
+            t.check_folder.assert_called_with(t.scan_table)
             t.write_whole.assert_not_called()
 
     def test_save_gives_the_file_a_time(t) -> None:
@@ -277,12 +332,37 @@ class InterruptHeldTests(TestCase):
         sigmask.assert_called_with(SIG_SETMASK, sentinel.mask)
 
 
+class ScanTableCheckOpenFolderTests(TestCase):
+    """Unit tests for video_library.scan_table.ScanTable._check_open_folder."""
+
+    def test__check_open_folder(t) -> None:
+        table = ScanTable(Path('above/out.tsv'), 'word', HEADER)
+        table._root = Mock(spec=scan_table.RootFolder)
+        table._folder = 3
+        with t.subTest('passes a folder outside the root'):
+            table._root.holds_folder.return_value = False
+            table._check_open_folder()
+            table._root.holds_folder.assert_called_once_with(3)
+        with t.subTest('raises ValueError at a folder in the root'):
+            table._root.holds_folder.return_value = True
+
+            with t.assertRaises(ValueError) as caught:
+                table._check_open_folder()
+
+            t.assertEqual(
+                str(caught.exception),
+                '--out lies in the root by another name: above/out.tsv; give '
+                'a file in a folder outside the library',
+            )
+
+
 class ScanTableStateTests(TestCase):
     """Unit tests for video_library.scan_table.ScanTable._state."""
 
     @patch(f'{SRC}.os', autospec=True)
     def test__state(t, os: Mock) -> None:
-        table = ScanTable(Path('out.tsv'), 'word', HEADER)
+        table = ScanTable(Path('above/out.tsv'), 'word', HEADER)
+        table._folder = 3
         with t.subTest('gives the inode, the size and the time'):
             os.lstat.return_value = Mock(
                 spec=['st_ino', 'st_size', 'st_mtime_ns'],
@@ -292,8 +372,39 @@ class ScanTableStateTests(TestCase):
             ret = table._state
 
             t.assertEqual(ret, (1, 2, 3))
-            os.lstat.assert_called_once_with(Path('out.tsv'))
+            os.lstat.assert_called_once_with('out.tsv', dir_fd=3)
+        with t.subTest('reads a path without a last name'):
+            table._path = Path('/')
+            _ = table._state
+            os.lstat.assert_called_with('.', dir_fd=3)
         with t.subTest('returns None without a file'):
-            os.lstat.side_effect = FileNotFoundError
+            os.lstat.side_effect = FileNotFoundError(ENOENT, 'gone')
             ret = table._state
             t.assertIsNone(ret)
+
+
+class ScanTableCheckFolderTests(TestCase):
+    """Unit tests for video_library.scan_table.ScanTable._check_folder."""
+
+    @patch(f'{SRC}.is_folder_at', autospec=True)
+    def test__check_folder(t, is_folder_at: Mock) -> None:
+        table = ScanTable(Path('above') / ('x' * 200), 'word', HEADER)
+        table._folder = 3
+        with t.subTest('passes the open folder'):
+            is_folder_at.return_value = True
+
+            table._check_folder()
+
+            is_folder_at.assert_called_once_with(Path('above'), 3)
+        with t.subTest('raises ValueError at another folder'):
+            is_folder_at.return_value = False
+
+            with t.assertRaises(ValueError) as caught:
+                table._check_folder()
+
+            t.assertEqual(
+                str(caught.exception),
+                '--out is no longer in the folder that the run opened: '
+                f"'above/{'x' * 194}'...; run the same command again; a table "
+                'that a save wrote stays in that folder',
+            )

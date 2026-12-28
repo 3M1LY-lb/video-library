@@ -477,6 +477,26 @@ class StopTests(TestCase):
         t.assertRegex(ret, '^another program changed the streams file: ')
         t.assertEqual(t.drive.out.read_text(), 'changed')
 
+    def test_writes_into_the_folder_that_it_tested(t) -> None:
+        paths = [f'movies/{number:02}.mkv' for number in range(51)]
+        tables = t.drive.folder / 'tables'
+        tables.mkdir()
+
+        def move() -> Reading:
+            tables.rename(t.drive.folder / 'moved')
+            tables.symlink_to(t.drive.root / 'movies')
+            return Reading(cells=CELLS)
+
+        t.drive.write(*paths)
+        t.drive.answers[paths[-1].encode()] = move
+
+        ret = t.drive.scan(out=tables / 'streams.tsv')
+
+        t.assertRegex(ret, '^--out is no longer in the folder that the run ')
+        t.assertFalse((t.drive.root / 'movies/streams.tsv').exists())
+        table = t.drive.folder / 'moved/streams.tsv'
+        t.assertEqual(len(table.read_text().splitlines()), 51)
+
     def test_stops_after_3_failures_in_a_row(t) -> None:
         paths = [f'movies/{name}.mkv' for name in 'abcdef']
         t.drive.write(*paths)

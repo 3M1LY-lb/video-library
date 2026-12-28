@@ -128,6 +128,22 @@ class RootFolder:
         """
         return any(self._is_root(folder) for folder in path.parents)
 
+    def holds_folder(self, folder: int) -> bool:
+        """Return whether an open folder is the root folder or lies below
+        it.
+
+        Parameters
+        ----------
+        folder
+            The descriptor of the open folder. It stays open.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails.
+        """
+        raise NotImplementedError
+
     def _is_root(self, folder: Path) -> bool:
         """Return whether the folder at `folder` is the root folder."""
         try:

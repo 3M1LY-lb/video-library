@@ -384,6 +384,31 @@ class Crc32ScanTests(TestCase):
             t.assertRegex(ret, '^--out lies in the root by another name: ')
             t.assertFalse(t.out.exists())
 
+    def test_writes_no_table_outside_the_tested_folder(t) -> None:
+        tables = t.folder / 'tables'
+        tables.mkdir()
+        t.out = tables / 'crc32.tsv'
+        other = t.root / 'other'
+        other.mkdir()
+        read_file = os.read
+
+        def read(file: int, count: int) -> bytes:
+            if not tables.is_symlink():
+                tables.rename(t.folder / 'moved')
+                tables.symlink_to(other)
+            return read_file(file, count)
+
+        with patch('video_library.reading.os.read', read):
+            ret = t.scan()
+
+        t.assertEqual(
+            ret,
+            f'--out is no longer in the folder that the run opened: {t.out}; '
+            'run the same command again; a table that a save wrote stays in '
+            'that folder',
+        )
+        t.assertEqual(list(other.iterdir()), [])
+
     def test_names_an_unlisted_folder(t) -> None:
         ret = t.scan('shows/y')
         t.assertEqual(
