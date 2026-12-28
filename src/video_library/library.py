@@ -2276,6 +2276,13 @@ class Library:
             new = self._shows[rule.show].path(placement, lead, part_3d)
             if kind == 'extra':
                 return new
+            if twin := self._case_twin(path, new):
+                pair = ' and '.join(sorted((path, twin)))
+                raise ValueError(
+                    'copies whose names differ only in letter case: '
+                    f'{escaped(pair)}; give each of them a rule with a label '
+                    'that changes its name'
+                )
             if part_3d and not placement.title:
                 raise ValueError(
                     '3D copy of an episode without a title: '
@@ -2379,7 +2386,16 @@ class Library:
         only in letter case, when `new` is that path too, letter case
         ignored, or ''. `check` refuses `new` then, because the other file
         holds that name in another letter case."""
-        raise NotImplementedError
+        if new.casefold() != path.casefold():
+            return ''
+        twins = (
+            other
+            for other in self._code_sharers(self._copies[path])
+                if other != path
+                and other in self._copy_cases
+                and other.casefold() == path.casefold()
+        )  # fmt: skip
+        return next(twins, '')
 
     @cached_property
     def _unlabelled_copies(self) -> frozenset[str]:
