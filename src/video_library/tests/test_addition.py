@@ -643,6 +643,24 @@ class AdditionTests(TestCase):
                 ),
             ),
             (
+                'stops at a move to a path with a .. part',
+                addition.Row('move', 'in/a/a.srt', 'movies/x/../y/\x1b', ''),
+                (
+                    'the plan gives a file a path that check refuses: '
+                    'movies/x/../y/\\x1b; correct its rule in the --catalog '
+                    'file'
+                ),
+            ),
+            (
+                'stops at a remove to a path with a .. part, and cuts it',
+                addition.Row('remove', 'in/a/a.srt', f'../{"z" * 201}', ''),
+                (
+                    'the plan gives a file a path that check refuses: '
+                    f'../{"z" * 197}...; correct its rule in the --catalog '
+                    'file'
+                ),
+            ),
+            (
                 'stops at a delete row',
                 addition.Row('delete', 'in/a/n\x1b.txt', '', ''),
                 (

@@ -593,6 +593,22 @@ class AddInputsTests(TestCase):
                     'action remove'
                 ),
             ),
+            (
+                'a rule with a path in other that check refuses',
+                {
+                    '--catalog': t.file(
+                        'path.toml',
+                        f"{rule}action = 'remove'\n"
+                        "[[rule]]\nmatch = '^in/f1/'\n"
+                        "other = 'movies/film.x.2001/\ufffe'\n",
+                    )
+                },
+                (
+                    'the plan gives a file a path that check refuses: '
+                    'movies/film.x.2001/\\ufffe/x.1234abcd.mkv; correct its '
+                    'rule in the --catalog file'
+                ),
+            ),
         ):
             with t.subTest(label):
                 code, printed = t.add(t.base / 'out', options)
