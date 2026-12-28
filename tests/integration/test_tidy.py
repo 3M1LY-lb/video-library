@@ -5201,6 +5201,10 @@ class SymbolNotePlanTests(TestCase):
     def test_symbol_notes(t) -> None:
         show_key = 'show of each rule of the show in catalog.toml'
         title_key = 'title of each rule with this title in catalog.toml'
+        plan_key = (
+            r"title of the rule '^shows/show\.x/Show\.X\.S01E01\-GRP\.mkv\Z' "
+            'in catalog.toml'
+        )
         for label, show, title, name, notes in (
             ('no symbol', 'Show X', 'Word One', 'word.one', []),
             (
@@ -5274,7 +5278,13 @@ class SymbolNotePlanTests(TestCase):
                 stem = '.'.join(filter(None, ['show.x.s01e01', name]))
                 t.assertEqual(codes, [0, 0, 0], printed)
                 t.assertIn(f'{SHOW}/{stem}.mkv', [row[2] for row in rows])
-                t.assertEqual(noted(printed), notes_of(notes))
+                # The notes of tidy, then the notes of plan.
+                planned = [
+                    (text, signs, plan_key)
+                    for text, signs, key in notes
+                        if key == title_key
+                ]  # fmt: skip
+                t.assertEqual(noted(printed), notes_of([*notes, *planned]))
 
         with t.subTest('a symbol of a film title'):
             film = film_document({'title': 'Film\u221eX', 'year': 2001})

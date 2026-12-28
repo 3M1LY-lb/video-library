@@ -1447,6 +1447,7 @@ class LibraryTests(TestCase):
         t.library._undecoded_notes = ['undecoded note']
         t.library._code_notes = ['code note']
         t.library._late_notes = ['late note']
+        t.library._title_notes = ['title note']
 
         ret = t.library.notes
 
@@ -1471,6 +1472,7 @@ class LibraryTests(TestCase):
                 'undecoded note',
                 'code note',
                 'late note',
+                'title note',
             ],
         )
 
@@ -1491,6 +1493,70 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, [late_note.return_value])
             late_note.assert_called_once_with(2, 'a.srt', 'a.mkv')
+
+    @patch(f'{SRC}._lossy_note', autospec=True)
+    @patch(f'{SRC}.symbol_note', autospec=True)
+    def test__title_notes(t, symbol_note: Mock, lossy_note: Mock) -> None:
+        with t.subTest('no line without such a rule'):
+            t.library._lossy_titles = {}
+
+            ret = t.library._title_notes
+
+            t.assertEqual(ret, [])
+
+        with t.subTest('1 line for each of 2 rules'):
+            t.library.__dict__.pop('_title_notes', None)
+            t.library._lossy_titles = {'^a\u200b': 'A', '^b': 'B'}
+
+            ret = t.library._title_notes
+
+            t.assertEqual(ret, [symbol_note.return_value] * 2)
+            t.assertEqual(
+                symbol_note.mock_calls,
+                [
+                    call('A', "title of the rule '^a\\u200b' in catalog.toml"),
+                    call('B', "title of the rule '^b' in catalog.toml"),
+                ],
+            )
+
+        with t.subTest('1 line in all for 3 rules'):
+            t.library.__dict__.pop('_title_notes', None)
+            titles = {'^a': 'A', '^b': 'B', '^c': 'C'}
+            t.library._lossy_titles = titles
+
+            ret = t.library._title_notes
+
+            t.assertEqual(ret, [lossy_note.return_value])
+            lossy_note.assert_called_once_with(titles)
+
+    @patch(f'{SRC}.symbol_note', autospec=True)
+    def test__lossy_titles(t, symbol_note: Mock) -> None:
+        symbol_note.side_effect = lambda title, _: title.replace('plain', '')
+        cases = {
+            'b.mkv': ('episode', '^b', 'lossy b'),
+            'a.mkv': ('episode', '^a', 'lossy a'),
+            'a2.mkv': ('episode', '^a', 'lossy a'),
+            'film.mkv': ('movie', '^film', 'lossy film'),
+            'plain.mkv': ('episode', '^plain', 'plain'),
+            'untitled.mkv': ('episode', '^untitled', None),
+        }
+        t.library._videos = list(cases)
+        t.library._placements = {
+            path: Mock(
+                spec=['kind', 'rule_match'], kind=kind, rule_match=match
+            )
+            for path, (kind, match, _) in cases.items()
+        }
+        t.library._rules = {
+            path: Mock(spec=['title'], title=title)
+            for path, (_, _, title) in cases.items()
+        }
+
+        ret = t.library._lossy_titles
+
+        t.assertEqual(
+            list(ret.items()), [('^a', 'lossy a'), ('^b', 'lossy b')]
+        )
 
     def test__late_joins(t) -> None:
         episode, film = 'shows/x/x.s01e01.mkv', 'movies/m/m.mkv'
@@ -7298,6 +7364,24 @@ class LateNoteTests(TestCase):
                     f'note: {files}, such as a\\u2800.srt with the video '
                     'v\\u2800.mkv; plan.tsv holds the full list',
                 )
+
+
+class LossyNoteTests(TestCase):
+    """Unit tests for video_library.library._lossy_note."""
+
+    def test_note(t) -> None:
+        titles = {'^a\u200b': 'A\u200b', '^b': 'B', '^c': 'C', '^d': 'D'}
+
+        ret = library._lossy_note(titles)
+
+        t.assertEqual(
+            ret,
+            'note: the titles of 4 rules lose a letter, a digit or a symbol '
+            "in their names: 'A\\u200b' of the rule '^a\\u200b', "
+            "'B' of the rule '^b', 'C' of the rule '^c' and 1 more: "
+            'to set the words by hand, change the key title of each such rule '
+            'in catalog.toml',
+        )
 
 
 class StartsAssScriptTests(TestCase):

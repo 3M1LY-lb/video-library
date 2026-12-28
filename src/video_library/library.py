@@ -1497,6 +1497,19 @@ class Library:
         return [_late_note(len(self._late_joins), path, video)]
 
     @cached_property
+    def _title_notes(self) -> list[str]:
+        """The note of each rule of `_lossy_titles`: 1 line for each rule
+        (`symbol_note`), or 1 line in all for 3 rules or more."""
+        raise NotImplementedError
+
+    @cached_property
+    def _lossy_titles(self) -> dict[str, str]:
+        """The title of each rule that places an episode and whose title
+        loses a sign in the name (`symbol_note`), by the `match` of the
+        rule, in the order of the old paths."""
+        raise NotImplementedError
+
+    @cached_property
     def _late_joins(self) -> list[tuple[str, str]]:
         """The old path of each late file that joins a kept video, and the
         path of that video, in old path order. A file of the library folder
@@ -2850,6 +2863,13 @@ def _late_note(count: int, path: str, video: str) -> str:
         f'note: {count} late {joins}, such as {escaped(path)} with the video '
         f'{escaped(video)}; plan.tsv holds the full list'
     )
+
+
+def _lossy_note(titles: dict[str, str]) -> str:
+    """Return the note of 3 or more rules whose `titles`, by the `match` of
+    the rule, lose a sign in their names: the first 3, and the count of the
+    others."""
+    raise NotImplementedError
 
 
 def _starts_ass_script(text: str) -> bool:

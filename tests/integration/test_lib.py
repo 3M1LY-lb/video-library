@@ -9089,6 +9089,68 @@ collection = 'film.x.collection'
 
         t.assertEqual(problems, [])
 
+    def test_title_notes(t) -> None:
+        way = 'to set the words by hand, change the key title of'
+        stem = '^staging/Show\\.X\\.S01E0'
+        for label, titles, notes in (
+            ('a title without a loss', ['Word One'], []),
+            (
+                'a lost letter and a lost symbol',
+                ['Word\u0436', 'Word', 'The B*** Day'],
+                [
+                    (
+                        "note: the title 'Word\u0436' loses \u0436 in its "
+                        f"name: {way} the rule '{stem}1' in catalog.toml"
+                    ),
+                    (
+                        "note: the title 'The B*** Day' loses * in its name: "
+                        f"{way} the rule '{stem}3' in catalog.toml"
+                    ),
+                ],
+            ),
+            (
+                '4 lost letters',
+                ['A\u0436', 'B\u0436', 'C\u0436', 'D\u0436'],
+                [
+                    (
+                        'note: the titles of 4 rules lose a letter, a digit '
+                        'or a symbol in their names: '
+                        f"'A\u0436' of the rule '{stem}1', "
+                        f"'B\u0436' of the rule '{stem}2', "
+                        f"'C\u0436' of the rule '{stem}3' and 1 more: "
+                        f'{way} each such rule in catalog.toml'
+                    )
+                ],
+            ),
+        ):
+            with t.subTest(label):
+                numbered = list(enumerate(titles, 1))
+                t.inputs['listing'].write_text(
+                    'd\t0\tstaging\n'
+                    + ''.join(
+                        f'f\t1\tstaging/Show.X.S01E0{number}.mkv\n'
+                        for number, _ in numbered
+                    )
+                )
+                t.inputs['catalog'].write_text(
+                    ''.join(
+                        f"[[rule]]\nmatch = '{stem}{number}'\n"
+                        "show = 'show.x'\nregular_seasons = 1\n"
+                        f"title = '{title}'\n\n"
+                        for number, title in numbered
+                    )
+                )
+                out = t.out.with_name(label.replace(' ', '-'))
+
+                ret = write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+
+                found = [
+                    line
+                    for line in ret.notes
+                        if line.startswith('note: the title')
+                ]  # fmt: skip
+                t.assertEqual(found, notes)
+
     def test_extras_of_a_collection_in_the_library(t) -> None:
         clips = 'staging/Coll.Extras'
         folders = ['', 'movies', 'movies/coll', 'movies/coll/film.one.2001']
