@@ -167,25 +167,26 @@ space. Read a table with Python or `cut`, not with bash `read`.
 ## Catalog keys
 
 The catalog holds `[[rule]]`, `[[ruling]]`, and `[[collection]]` tables.
-`plan` tests the `match` of each rule against an old path, in catalog
-order. The first rule that matches decides the file, so put a narrow
-rule above a broad one. A key outside these lists stops `plan`.
+The first rule whose `match` fits an old path decides the file, so put a
+narrow rule above a broad one. A key outside these lists stops `plan`.
 
 Rule keys:
 
-- `match`: a regular expression that selects old paths. Each rule needs it.
-- `show`: the library name of a show. Its files go to `shows/<show>/`.
+- `match`: a regular expression for old paths. Each rule needs it.
+- `show`: the library name of a show, for `shows/<show>/`.
 - `regular_seasons`: the count of regular seasons, season 0 not counted.
   A rule of the episodes or extras of a show needs it.
   With 2 or more, episodes go to `s01/` and up, and specials to `s00/`.
 - `episode_digits`: 2, 3, or 4 digits for each episode number of the
   show. It needs `show`, and each rule of the show gives the same value.
-- `movie`: the library name of a film. Its files go to `movies/<movie>/`.
+- `movie`: the library name of a film, for `movies/<movie>/`.
 - `label`: dotted words of `a-z` and `0-9` that name one copy, such as
   `extended`, `ja`, or `3d.hsbs`.
   A 3D label ends in `3d.` and `hsbs`, `htab`, `sbs`, or `tab`. On a keep
   rule, it states the label that the kept name holds. The artwork of a
-  film takes the label of its video, unless its rule does not fit the video.
+  film takes the label of its video if its rule fits the video.
+- `part`: 1 to 9 for a file of a film in parts, with `movie`, no `label`,
+  no `extra`. It gives `<movie>.cd<part>.<ext>`.
 - `collection`: the library name of a folder `movies/<collection>/` that
   holds films. It needs `movie`, apart from a rule with `extra = true`
   and without `order`, `show`, `action`, and `other`.
