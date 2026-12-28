@@ -15,6 +15,8 @@ WORDS = (
     ('a word after the label', 'copy1.a', 'copy1.a', 0),
     ('the number 0', 'a.copy0', 'a.copy0', 0),
     ('a zero before the number', 'a.copy01', 'a.copy01', 0),
+    ('a number of 251 digits', f'a.copy{"1" * 251}', 'a', int('1' * 251)),
+    ('a longer number', f'a.copy{"1" * 5000}', f'a.copy{"1" * 5000}', 0),
     ('no number', 'a.copy', 'a.copy', 0),
     ('no words', '', '', 0),
 )
