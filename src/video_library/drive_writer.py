@@ -28,6 +28,8 @@ from .wholefile import write_new
 # The mode of a new file, less the bits of the umask.
 _NEW_MODE = 0o666
 _PROBE_PREFIX = '.video-library-probe-'
+# This open only holds a file. It does not need permission to read the file.
+_HOLD_FLAGS = os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC
 # Each kind of step that the writer takes.
 _KnownStep = MoveFile | CreateFile | RemoveFile | MakeFolder | RemoveFolder
 
@@ -65,8 +67,9 @@ class DriveWriter:
             The writer does not take a step of this kind.
         RunStopped
             The step refuses the drive or its preview file, the proof of
-            `prove` fails, another program takes the new path, the system
-            keeps an old folder, or the flush of a folder fails.
+            `prove` fails, another program takes the new path or replaces
+            the file to remove, the system keeps an old folder, or the flush
+            of a folder fails.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the step.
@@ -187,11 +190,15 @@ class DriveWriter:
     @contextmanager
     def _errors(self, step: _KnownStep) -> Iterator[None]:
         """Name the full path of each path of a step in each OSError of the
-        `with` block. An old folder that the system keeps gives
+        `with` block. An error that names the preview file of a removal
+        keeps its path. An old folder that the system keeps gives
         RunStopped."""
         try:
             yield
         except OSError as error:
+            is_removal = isinstance(step, RemoveFile)
+            if is_removal and error.filename == str(step.known):
+                raise
             if isinstance(step, RemoveFolder) and not step.undoes:
                 raise RunStopped(
                     f'cannot remove folder {step.path}: {error.strerror}'
@@ -275,7 +282,20 @@ def _move(step: MoveFile, held: HeldFolders) -> None:
 def _remove(step: RemoveFile, held: HeldFolders) -> None:
     """Remove the file of a step from its held folder, when the file that
     the step tests is still the one at the name."""
-    raise NotImplementedError(samestat)
+    folder, name = held.place(step.path)
+    # The open file keeps its inode number, so no other file can take it.
+    file = os.open(name, _HOLD_FLAGS, dir_fd=folder)
+    try:
+        _check(step, held)
+        found = os.stat(name, dir_fd=folder, follow_symlinks=False)
+        if not samestat(os.fstat(file), found):
+            raise RunStopped(
+                f'file changed during its step: {step.path}; stop each other '
+                'program that writes to the drive, then run the command again'
+            )
+        os.unlink(name, dir_fd=folder)
+    finally:
+        os.close(file)
 
 
 def _flush(path: str, held: HeldFolders) -> None:

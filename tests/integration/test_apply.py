@@ -3144,16 +3144,16 @@ class DriveRunTests(TestCase):
             t.assertEqual(tree(t.base / 'outside'), ['x.s01e01.mkv'])
             t.assertFalse((t.root / 'Old/a.mkv').exists())
 
-        with t.subTest('the removal of a new file takes it from the folder'):
-            # The step does not test its folder again: a later change
-            # refuses it.
+        with t.subTest('the removal of a new file refuses a link'):
             t.reset()
             (t.root / 'shows/x').mkdir(parents=True)
             list(t.make([ROWS[4]]).apply(real=True))
 
-            ret = t.swap_folder('undo', 'undo', ROWS[4], 'shows/x')
+            with t.assertRaises(DriveRefusal) as caught:
+                t.swap_folder('undo', 'undo', ROWS[4], 'shows/x')
 
-            t.assertEqual(ret, (['remove new file: shows/x/INFO.yaml'], []))
+            t.assertEqual(str(caught.exception), folder_link('shows/x'))
+            t.assertEqual(tree(t.base / 'outside'), ['INFO.yaml'])
 
     def test_undo_folder_step_swap(t) -> None:
         for name, step, plan, folder, held in (

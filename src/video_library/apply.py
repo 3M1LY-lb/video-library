@@ -316,8 +316,9 @@ class DriveRun:
             refuses a path of a step, an old path exists, an old or a made
             folder is a file, a moved file is missing at its new path or
             has another size, the listing does not hold the old path of a
-            moved file, a created file is missing with its folder, a folder
-            does not flush, or a dry run finds a problem.
+            moved file, a created file is missing with its folder or changes
+            during its removal, a folder does not flush, or a dry run finds a
+            problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
@@ -344,14 +345,10 @@ class DriveRun:
                 yield kept
             else:
                 line = _undo_text(row, drive)
-                if not real:
-                    drive.take(self._step(row).reversal)
-                elif row.action != 'create':
+                if real:
                     writer.take(self._step(row).reversal)
                 else:
-                    self._begin('undo', row)
-                    self._path(row.new).unlink()
-                    self._journal.record('undone', row)
+                    drive.take(self._step(row).reversal)
                 yield line
         if problems:
             raise _dry_stop(problems)

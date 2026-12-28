@@ -27,6 +27,9 @@ OTHER_STEP = apply.MoveFile('old/other.mkv', 'new/other.mkv', apply.UNLISTED)
 BACK = apply.MoveFile(
     'new/moved.mkv', 'old/moved.mkv', apply.UNLISTED, undoes=MOVE
 )
+UNCREATE = apply.RemoveFile(
+    'new/INFO.yaml', Path('preview/new/INFO.yaml'), undoes=CREATED
+)
 UNMAKE = apply.RemoveFolder('new', undoes=MADE)
 FACTS = ['is_file', 'is_folder', 'size']
 FILE = Mock(spec=FACTS, is_file=True, is_folder=False, size=4)
@@ -414,7 +417,6 @@ class DriveRunTests(TestCase):
 
             t.assertIs(caught.exception, stop)
 
-    @patch.object(apply.DriveRun, '_path', autospec=True)
     @patch.object(apply.DriveRun, '_kept_text', autospec=True)
     @patch.object(apply, 'DriveModel', autospec=True)
     @patch.object(apply.DriveRun, '_check_undo', autospec=True)
@@ -439,7 +441,6 @@ class DriveRunTests(TestCase):
         check_undo: MagicMock,
         drive_model: MagicMock,
         kept_text: MagicMock,
-        path: MagicMock,
     ) -> None:
         drive = drive_model.return_value
         kept_text.return_value = ''
@@ -561,22 +562,14 @@ class DriveRunTests(TestCase):
                 ],
             )
 
-        with t.subTest('a real run removes a new file between its 2 lines'):
-            steps = _steps({**doubles, 'path': path})
+        with t.subTest('a real run gives the removal of a file to the writer'):
+            steps = _steps(doubles)
             undo_rows.return_value = [CREATED]
 
             ret = list(t.drive_run.undo(real=True))
 
             t.assertEqual(ret, ['remove new file: new/INFO.yaml'])
-            t.assertEqual(
-                steps.mock_calls[-4:],
-                [
-                    call.record('undo', CREATED),
-                    call.path(t.drive_run, 'new/INFO.yaml'),
-                    call.path().unlink(),
-                    call.record('undone', CREATED),
-                ],
-            )
+            t.assertEqual(steps.mock_calls[-1], call.writer().take(UNCREATE))
 
         with t.subTest('a real run stops before the journal line of a step'):
             steps = _steps(doubles)
