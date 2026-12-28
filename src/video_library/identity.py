@@ -15,9 +15,9 @@ from typing import NamedTuple
 
 from .batch import SaveFile
 from .catalog import Catalog, Rule
-from .catalog_text import key_lines
+from .catalog_text import key_lines, rule_table
 from .controls import quoted
-from .episode_rules import EpisodeRules
+from .episode_rules import EpisodeRules, untitled
 from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .film_title import FilmTitle, misread_question, year_words
@@ -1777,25 +1777,39 @@ class Identity:
 
     @cached_property
     def table(self) -> str:
-        """The `[[rule]]` table of the folder as TOML text, or an empty text
-        while a question is open."""
+        """The `_episode_tables` of the folder, then its `_table`, or an empty
+        text while a question is open. The first rule that matches a path
+        decides."""
         if self.questions:
             return ''
-        return self._table
+        return '\n'.join([*self._episode_tables, self._table])
 
     @cached_property
     def _episode_tables(self) -> list[str]:
         """The `[[rule]]` table of each of `_episode_videos` as TOML text."""
-        raise NotImplementedError
+        return [
+            rule_table(path, self._episode_keys(path), '')
+            for path in self._episode_videos
+        ]
 
     def _episode_keys(self, path: str) -> str:
         """Return the `EpisodeRules.keys` of the video `path`."""
-        raise NotImplementedError
+        title = self._episode_rules.title(path)
+        label = self._episode_rules.label(path, title)
+        return self._episode_rules.keys(path, title, label)
 
     @cached_property
     def _episode_rules(self) -> EpisodeRules:
         """The rules of `_episode_videos` under the rule of the show."""
-        raise NotImplementedError
+        return EpisodeRules(
+            self._answer.entry,
+            show=self._rule.show,
+            show_keys=key_lines(self._title_keys),
+            videos=self._episode_videos,
+            placement=self._placement,
+            codes=self._codes,
+            new_title=lambda path: self._episode_rules.title(path),
+        )
 
     @cached_property
     def _episode_videos(self) -> list[str]:
@@ -1803,22 +1817,30 @@ class Identity:
         episode code, outside a sample folder and `extras/`; none for a film.
         A video with the word `sample` in its name gets no rule of its
         own."""
-        raise NotImplementedError
+        if self._kind.key != 'show':
+            return []
+        return [
+            path
+            for path in film_videos(self.place, self.paths)
+                if self._codes(path) and not self._has_sample_name(path)
+        ]  # fmt: skip
 
     def _codes(self, path: str) -> list[tuple[int | None, int | None]]:
         """Return the season and the number of each episode that the name of
         the video `path` states."""
-        raise NotImplementedError
+        return self._placement(path).old_codes
 
     def _has_sample_name(self, path: str) -> bool:
         """Return whether the file name of the video `path` holds the word
         `sample`, or the title that `plan` reads in that name does."""
-        raise NotImplementedError
+        return holds_sample(untitled(path, ())) or holds_sample(
+            self._placement(path).title
+        )
 
     def _placement(self, path: str) -> Placement:
         """Return the placement of the video `path` under the rule of the
         show."""
-        raise NotImplementedError
+        return Placement(path, self._rule)
 
     @property
     def hand_note(self) -> str:
