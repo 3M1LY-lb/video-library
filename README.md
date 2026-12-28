@@ -2133,24 +2133,25 @@ changes no mode and no owner.
   episode, or with action = 'keep' or 'remove', above each rule that fits
   it`. When the
   key names no stem and fits 2 or more
-  copies of 1 film, or of 1 episode with a ruled copies case, the subtitle
+  copies of 1 film, or of 1 episode with a ruled copies case or with copies
+  that settle it (see "The copies case"), the subtitle
   joins the copy with the `label` or the `part` of its rule. Without them,
   only a copy whose name starts with the key counts: the subtitle joins the
   plain copy beside labelled copies (see "A plain copy beside a labelled
-  copy"), or else the one copy of that kind. When the `label` is not the
-  label of exactly 1 copy, or the key gives no copy, `plan` stops with
+  copy"), or else the one copy of that kind. Copies that settle their case
+  without a ruling give no plain copy: write the `[[ruling]]` table of the case
+  with an `outcome` to join the subtitle to the plain copy. When the `label` is
+  not the label of exactly 1 copy, or the key gives no copy, `plan` stops with
   `cannot choose a copy for the subtitle: <old path>; <old paths>; give the
-  subtitle alone a rule with the label or the part of its copy, or with
-  action = 'keep'
-  or 'remove', above each rule that fits it`. A key without an episode can
-  fit the copies of a film only. When the key starts the name of a video
-  that can take the subtitle, only a video with such a name takes it, and
-  no extra with another name. With 2 or more copies, a `label` in the
-  rule of the subtitle goes before the key. When the folder above holds no
-  video that can take the subtitle, the subtitle joins
-  a video by the next item, and `plan` stops with
-  `subtitle without a video: <old path>; no video matches it` when no
-  video fits.
+  subtitle alone a rule with the label or the part of its copy, or with action
+  = 'keep' or 'remove', above each rule that fits it, or give the case of the
+  copies an outcome`. A key without an episode can fit the copies of a film
+  only. When the key starts the name of a video that can take the subtitle,
+  only a video with such a name takes it, and no extra with another name. With
+  2 or more copies, a `label` in the rule of the subtitle goes before the key.
+  When the folder above holds no video that can take the subtitle, the subtitle
+  joins a video by the next item, and `plan` stops with `subtitle without a
+  video: <old path>; no video matches it` when no video fits.
 - When the old folder of a subtitle holds no video that the plan places,
   the subtitle joins a kept video. The old folder of a subtitle in a
   `Subs/` or `Subtitles/` folder is the folder above that folder. When the
@@ -3346,6 +3347,10 @@ note: the source of <count> README.md files holds text after its byte order
 mark that does not decode, such as <old path>
 note: <count> late files join kept videos, such as <old path> with the video
 <path of the video>; plan.tsv holds the full list
+note: plan opens no copies case for <count> episodes, because each of their
+copies keeps its name, such as <id>: to get such a case, give 1 of the copies
+a rule with another label, or write a [[ruling]] table with that id and
+without an outcome into the catalog
 note: the title '<title>' loses <signs> in its name: to set the words by hand,
 change the key title of the rule '<match>' in catalog.toml
 note: the titles of <count> rules lose a letter, a digit or a symbol in their
@@ -3608,18 +3613,31 @@ it is. A file of two episodes thus belongs to one case only.
 of the case, so a ruling whose id holds another width does not
 decide the case.
 
-While the catalog holds no `outcome` for the case, the case is open. The
+The names of the copies settle the case when each copy of the episodes of its
+files keeps its path, and no 2 of them have the same stem, letter case
+ignored. The case then does not open, and `plan` prints 1 `note:` line with
+the count of such cases. A subtitle in a key folder treats it as a ruled case,
+except that a key that fits 2 or more of the copies does not choose the plain
+copy (see Inputs).
+The stops of "Labels" that need a ruling do not apply. To open the case, give 1
+of the copies a rule with another `label`, or write a `[[ruling]]` table with
+the id of the case and without an `outcome`.
+
+Each other case is open while the catalog holds no `outcome` for it. The
 plan then shows the names that option b gives. A placed copy whose rule
 holds a label keeps that label. A copy without a label takes its plain
 name when the label of each other copy of its episodes passes the test of
 "A plain copy beside a labelled copy", such as `x.s01e01.pilot.mkv` beside
 `x.s01e01.pilot.3d.hsbs.mkv`. Each other copy without a label takes a
-provisional label, `copy1`, `copy2` and so on in the order of the old
-paths, such as `x.s01e01.pilot.copy1.mkv`, so that two copies never take
-one name. The
-rows of each placed copy and of its subtitles carry the id of the case.
-`check` passes such a plan, because a row of an open case alone does not
-make a test of video stems refuse a set of videos (see Commands).
+provisional label, `copy1`, `copy2` and so on, such as
+`x.s01e01.pilot.copy1.mkv`, so that two copies never take one name. The copies
+take the numbers in the order of the copy labels in their old names, such as
+`copy2` before `copy10`, then in the order of the old paths. A number that
+another copy of the episode holds is not free: at the end of the name of a kept
+copy, at the end of an old name that differs only in letter case, or in the
+`label` of a rule. The rows of each placed copy and of its subtitles carry the
+id of the case. `check` passes such a plan, because a row of an open case alone
+does not make a test of video stems refuse a set of videos (see Commands).
 `preflight` and `apply`, dry or real, refuse each row of the case with
 `row has an open ruling: <old path>; ruling '<id>' is open in the plan`, and
 the run changes nothing.
@@ -3657,6 +3675,12 @@ a copy that breaks this rule:
 - `copy with the label of a kept copy: <old path>; kept copy
   <old path>`: a placed copy takes the label that a kept copy of one of
   its episodes holds. The line names each such kept copy.
+- `copies whose names differ only in letter case: <old path> and <old path>;
+  give each of them a rule with a label that changes its name`: the new path of
+  1 of the 2 placed copies is the old path of the other, letter case ignored.
+  `check` refuses that new path, because the other file holds it in another
+  letter case. This stop applies also when the case is open. 2 copies that
+  arrive from another folder pass, because each file leaves its old name.
 - `copy whose new name starts the new name of another copy of its
   episode: <old path> beside <old path>; give the first file of each pair
   a rule that sets the keys show and label`: `check` refuses the two
@@ -5177,7 +5201,8 @@ question: the choice of the titles can change the name of 4 of the videos,
 In each other case without the 2 options, the command uses the titles of the
 cache. In a show that keeps its held titles, these videos have no held
 title. They get the title of the cache, or for a code that the cache lacks
-the words of the old name before its first release word. Some release words,
+the words of the old name before its first release word or its label. Some
+release words,
 such as `remux`, stay in that title, so
 `Show.X.S01E09.Tale.REMUX.1080p-GRP.mkv` gets the title `tale.remux`. These
 are the videos without a held title:
@@ -5201,7 +5226,7 @@ do not count:
 
 - a release word that the tool knows, such as `1080p` or `remux`, and a
   CRC32 value in brackets;
-- a word of a 3D label that the new name keeps;
+- a word of a label that the new name keeps;
 - a copy label at the end, such as `copy1` (see below);
 - the group name after a hyphen or a dot at the end, such as `-GRP`, unless
   the name holds another group name in square brackets, such as `[GRP]` in
@@ -5218,17 +5243,15 @@ version mark, such as `v2`. To give such a video another title, set the key
 A 3D label at the end of the held words goes into the key `label` and not
 into the title: `show.x.s01e01.tale.3d.hsbs.mkv` holds the title `tale`.
 
-A copy label at the end of the held words, `copy` and a number from 1 in any
-letter case, is not part of the title: `show.x.s01e01.tale.copy1.mkv` holds the
-title `tale`. `plan` gives the label again to each of 2 or more copies of the
-episode, in the order of their old paths (see "The copies case"). This rule has
-a limit: a real title that ends in such a word, such as `Tale Copy1`, loses the
-word. To keep it, set the key `title` in the rule of the video after each
-`tidy`. When the title of the database ends in such a word, `tidy` also prints
-the note that a held title differs (see below), and `--titles held` then
-renames the file. `plan` has a limit too: with 10 or more copies of 1 episode,
-`copy10` sorts before `copy2`, so the plan renumbers the copies, and `check`
-refuses that plan.
+A copy label at the end of the held words, `copy` and a number from 1 of at
+most 251 digits in any letter case, is not part of the title:
+`show.x.s01e01.tale.copy1.mkv` holds the title `tale`. For 2 or more copies of
+the episode, `tidy` writes the label into the key `label` (see "The label of a
+second copy"). This rule has a limit: a real title that ends in such a word,
+such as `Tale Copy1`, loses the word. To keep it, set the key `title` in the
+rule of the video after each `tidy`. When the title of the database ends in
+such a word, `tidy` also prints the note that a held title differs (see below),
+and `--titles held` then renames the file.
 
 A held title that is a placeholder, such as `episode.5`, stays. A video of
 2 or more episodes keeps its held title without a ruling. A video of a code
@@ -5270,7 +5293,8 @@ folder without an `INFO.yaml`, because no line has the same meaning.
   - A video whose old name gives an episode code that the cache holds
     gets the show keys and the `title` of the cache, or its held title in a
     show that keeps them, and the key `label` when the name holds a 3D
-    label (see "The 3D label of a held name"). A cache title of only the
+    label (see "The 3D label of a held name") or is that of a second copy (see
+    "The label of a second copy"). A cache title of only the
     word `Episode` and a number, such as `Episode 5`, letter case ignored,
     is a placeholder and counts as no title. The name of an episode without
     a title ends at the code, such as
@@ -5344,7 +5368,9 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     that folder. In a folder that gets a new name, `keep` for the `.nfo` file
     of a season splits the folder, because the file stays in the old folder.
   - A video of a code that the cache lacks gets the show keys and a
-    ruling. A held title of a show that keeps them comes before the
+    ruling. A video with a second copy or a copy label also gets the key
+    `title`, and a second copy the key `label` (see "The label of a second
+    copy"). A held title of a show that keeps them comes before the
     next rules. A video of 2 or more episodes gets the title that its
     episodes share, without a ruling: the title of each when all are
     equal, or the text before their part markers, such as `A` for
@@ -5719,6 +5745,39 @@ plan, and no `plan` command. That plan reads no file text, so a stop of
 `orphan.<n>` ruling of an `.nfo` file without a video of its stem, or
 beside a video that gets `remove`, prevents that stop.
 
+#### The label of a second copy
+
+`tidy` writes the key `label` for a video of an episode with 2 or more videos
+when these conditions hold:
+
+- The video has a library name, such as `show.x.s01e01.tale.extended.mkv`.
+- The words after the code start with the title of the cache, or else with the
+  words that the library names of the copies share. A title of the cache
+  without a letter or a digit of a library name gives no label, except in a show
+  that keeps its held titles. The rest is the label: 1 or more
+  words of letters and digits with dots between them, without a hyphen.
+- The label does not name a part, such as `part2`, `cd.ii`, or `part.two`, an
+  extra (`trailer`, `samples`, `behind.the.scenes`), or an episode, such as
+  `e02`, `ep02`, or `1x02`.
+- The name holds no release word: no group, no source, and no word for a
+  stream, such as the language name `japanese`. A language tag, such as `ja`,
+  is a label. A resolution, such as `1080p`, passes.
+- No other copy of the episode takes the same title and the same label.
+- The old name has at most 255 bytes with the new title and the label in it.
+- No other copy of the episode has an old path that differs only in letter case.
+
+A copy label at the end, such as `copy1`, is the label also when the second,
+the third, or the fourth condition does not hold. A video without words after
+the title gets no key `label`: it is the plain copy. For a code that the cache
+lacks, the key `title` holds the words before the label. An episode with only 1
+video gets no such key: its copy label goes, and its edition label goes too, or
+stays as a word of a held title.
+
+`tidy` does not read each such word exactly. A season word, such as `s02` or
+`season2`, passes as a label. An extra word in another form, such as `trailers`
+or `trailer2`, and a part with a number word after `four` pass too. `excerpt.2`
+and `pt.1080p` do not pass, because `tidy` reads a part in them.
+
 #### The 3D label of a held name
 
 `tidy` reads the 3D label from the old name of a video, in any letter case,
@@ -5757,12 +5816,12 @@ because a title can hold these words. `3D` can also join each form, as in
   A film name that holds the word 2 times gives no line either, as in
   `Tab.2001.TAB.1080p` of the film `Tab`. An episode name that holds it 2 times
   can give the line, as in `Tab.S01E01.TAB.1080p` of the show `Tab`.
-- An edition label, such as `extended`, gives no key and no line: 2 copies of
-  that episode take `copy1` and `copy2`. Only the library name of an episode
-  keeps the words between its title and its 3D part, such as `ja.3d.hsbs`.
+- An edition label, such as `extended`, is no 3D label (see "The label of a
+  second copy"). Only the library name of an episode keeps the words between
+  its title and its 3D part, such as `ja.3d.hsbs`.
 - A held pair `copy1` and `copy2` keeps its names, because they do not say
   which copy is 3D. Set `label` in the rule of the 3D copy.
-- A video of a code that the cache lacks gets no label.
+- A video of a code that the cache lacks gets no 3D label.
 - A word of the title of the show, of the episode, or of the film is no word
   of a label where the old name holds that title: `The.Tab.3D.1080p` of the
   film `The Tab` gives no label. Where the old name holds the title in other
