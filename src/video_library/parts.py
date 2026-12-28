@@ -19,7 +19,7 @@ _PART_NAME = re.compile(r'(.+)\.cd([1-9])\.[^.]+')
 # run, so the search stays linear in the words.
 _PART_MARK = re.compile(
     r'(?:^|(?<![\W_])[\W_]+)(?:cd|pt|part)[\W_]?([1-9])(?![^\W_])',
-    re.ASCII | re.IGNORECASE,
+    re.IGNORECASE,
 )
 # The signs between the words of an old name.
 _SEPARATORS = re.compile(r'[\s._()\[\]-]+')
