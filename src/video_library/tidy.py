@@ -2158,25 +2158,26 @@ class Tidy(_Tidy):
     def _held_title(self, path: str, placement: Placement) -> str:
         """Return the held title of the video `path` of `placement`: the
         words of its file name after the code, without the 3D label
-        (`_unlabelled`) and the `CopyLabel` at their end. It is '' for a
-        name out of the library form, and for a code other than the old code
-        of `placement`. It is '' for words with a sign that the name drops
-        (`drops_letter`), and for words without a letter or a digit. It is ''
-        for words with another 3D label, which a title cannot hold beside
-        the key `label`. It is '' for words that make Kodi read another
-        episode or a part of one from the new name, because `plan` or
-        `check` refuses that name."""
+        (`_unlabelled`) and the `CopyLabel` at their end, or the title of
+        `_held_names`. It is '' for a name out of the library form, and for
+        a code other than the old code of `placement`. It is '' for words
+        with a sign that the name drops (`drops_letter`), and for words
+        without a letter or a digit. It is '' for words with another 3D
+        label, which a title cannot hold beside the key `label`. It is ''
+        for words that make Kodi read another episode or a part of one from
+        the new name, because `plan` or `check` refuses that name."""
         name = EpisodeName(path.rpartition('/')[2])
         if placement.episode is None or name.codes != placement.old_codes:
             return ''
         words = name.words or ''
         if label_3d(words):
             words = self._unlabelled(path, placement, words.lower())
-        words = CopyLabel(words).before
+        held = self._held_names.get(path)
+        words = held.title if held else CopyLabel(words).before
         if drops_letter(words) or not slug(words):
             return ''
-        _, read = episodes(f'{self._show}.{name.code}.{slug(words)}.mkv')
-        return words if read == [(*code, 0) for code in name.codes] else ''
+        new = f'{self._show}.{name.code}.{slug(words)}.mkv'
+        return words if _gives_codes(new, name.codes) else ''
 
     @cached_property
     def _held_names(self) -> dict[str, HeldName]:
@@ -2184,23 +2185,41 @@ class Tidy(_Tidy):
         `_episode_videos` holds beside another copy of its episode
         (`HeldCopies.names`), by its path. The first episode that a video
         shares gives them, as in the copies case of `plan`."""
-        raise NotImplementedError
+        names: dict[str, HeldName] = {}
+        for _, paths in sorted(self._code_videos.items(), reverse=True):
+            names |= self._copies_of(paths).names
+        return names
 
     @property
     def _code_videos(self) -> dict[tuple[int, int], list[str]]:
         """The path of each video of `_episode_videos` that its rule places
         for an episode, by the code of each of its episodes."""
-        raise NotImplementedError
+        videos: dict[tuple[int, int], list[str]] = {}
+        for path in self._episode_videos:
+            placement = self._placement(path)
+            if None not in (placement.season, placement.episode):
+                for code in episode_codes(placement):
+                    videos.setdefault(code, []).append(path)
+        return videos
 
     def _copies_of(self, paths: list[str]) -> HeldCopies:
         """Return the copies `paths` of 1 episode, with the words and the
         title of the rule of each."""
-        raise NotImplementedError
+        return HeldCopies(
+            {path: self._copy_words(path) for path in paths},
+            {
+                path: self._rule_title(path, self._placement(path))
+                for path in paths
+            },
+            keeps_titles=self._keeps_titles,
+        )
 
     def _copy_words(self, path: str) -> str:
         """Return the `_library_words` of the video `path`, or '' when Kodi
         reads a part or another code from its name."""
-        raise NotImplementedError
+        codes = self._placement(path).old_codes
+        reads = _gives_codes(path.rpartition('/')[2], codes)
+        return _library_words(path) if reads else ''
 
     def _unlabelled(self, path: str, placement: Placement, words: str) -> str:
         """Return the title in the `words` of the video `path` of
@@ -2285,17 +2304,18 @@ class Tidy(_Tidy):
     def _title_keys(self, path: str, title: str | None) -> str:
         """Return the show keys of the video `path`, with the key `title`
         when `title` is not None, with the line of `_count_key`, and with the
-        key `label` of `_label`."""
+        key `label` of `_any_label`."""
         title_key = '' if title is None else f'title = {toml_value(title)}\n'
         video_keys = f'{title_key}{self._count_key(path)}'
-        label_key = _label_key(self._label(path, title))
+        label_key = _label_key(self._any_label(path, title))
         return f'{self._show_keys}{video_keys}{label_key}'
 
     def _any_label(self, path: str, title: str | None) -> str:
         """Return the 3D label of the video `path` beside `title`
         (`_label`), or else the label of `_held_names`, or ''. It is ''
         when `title` is None, as in `_label`."""
-        raise NotImplementedError
+        held = None if title is None else self._held_names.get(path)
+        return self._label(path, title) or (held.label if held else '')
 
     def _count_key(self, path: str) -> str:
         """Return the line of the key `episode_count` of the video `path`: a
@@ -2601,7 +2621,7 @@ class Tidy(_Tidy):
         """Return whether the video `path` has no `_held_title` and gets a
         title that lacks a word of its name after the code
         (`ReleaseName.other_words`). For a code that the cache lacks, that is
-        the title of its placement. A word of its 3D label and its
+        the title of its placement. A word of its `_any_label` and its
         `CopyLabel` are no lost words, and a video that keeps its name
         loses no word."""
         placement = self._placement(path)
@@ -2617,7 +2637,7 @@ class Tidy(_Tidy):
         words = CopyLabel(other).before
         if symbol_note(words, 'title'):
             return True
-        kept = f'{given}.{self._label(path, title)}'
+        kept = f'{given}.{self._any_label(path, title)}'
         return not {*slug(words).split('.')} <= {'', *kept.split('.')}
 
     @property
@@ -3707,7 +3727,8 @@ def _given_words(placement: Placement, title: str | None) -> str:
 def _gives_codes(name: str, codes: list[_Code]) -> bool:
     """Return whether Kodi reads the file name `name` as the episodes
     `codes` alone, without a part of an episode."""
-    raise NotImplementedError
+    _, read = episodes(name)
+    return read == [(*code, 0) for code in codes]
 
 
 def _label_beside(path: str, titles: tuple[str, ...]) -> str:
