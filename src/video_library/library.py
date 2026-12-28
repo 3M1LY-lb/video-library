@@ -608,6 +608,12 @@ class Library:
         return names if new else []
 
     @cached_property
+    def _stray_followers(self) -> list[str]:
+        """Each file whose rule names another part of an episode than its
+        video is, and that video, as a stop line shows them."""
+        raise NotImplementedError
+
+    @cached_property
     def _split_names(self) -> list[str]:
         """Each file of `_split_files` and its video, as a stop line shows
         them."""

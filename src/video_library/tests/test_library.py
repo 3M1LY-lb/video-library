@@ -149,6 +149,7 @@ class LibraryTests(TestCase):
             t.library._rows = [Row('move', 'a/one.mkv', 'b/one.mkv', '')]
             t.library._shared_problems = []
             t.library._part_problems = []
+            t.library._stray_followers = []
             t.library._split_files = {}
             t.library._prefix_copies = []
             t.library._tag_labels = []
@@ -268,6 +269,8 @@ class LibraryTests(TestCase):
 
         with t.subTest('the stops come in one order, each with 20 pairs'):
             stops = {
+                '_stray_followers': 'file whose rule names another part than '
+                'its video',
                 '_split_names': 'keep rule of a file whose video takes a new '
                 'name',
                 '_prefix_copies': 'copy whose new name starts the new name '
@@ -297,6 +300,35 @@ class LibraryTests(TestCase):
                 lead = f'{stop}: {", ".join(pairs[:20])} and 2 more; '
                 t.assertEqual(str(caught.exception)[: len(lead)], lead)
                 setattr(t.library, member, [])
+
+    def test__stray_followers(t) -> None:
+        t.library._nfo_videos = {'a.nfo': 'one.mkv'}
+        t.library._followed_videos = {
+            f'{name}.srt': video
+            for name, video in (
+                ('b', 'one.mkv'), ('c', 'a b.mkv'), ('d', 'two.mkv'),
+                ('e', 'two.mkv'), ('f', 'film.mkv'),
+            )
+        }  # fmt: skip
+        t.library._video_parts = {'one.mkv': 1, 'two.mkv': 2, 'a b.mkv': None}
+        t.library._rules = {
+            'a.nfo': rule(show='x', part=2),
+            'b.srt': rule(show='x', part=1),
+            'c.srt': rule(show='x', part=1),
+            'd.srt': rule(show='x'),
+            'e.srt': None,
+            'f.srt': rule(movie='x', part=2),
+        }
+
+        ret = t.library._stray_followers
+
+        t.assertEqual(
+            ret,
+            [
+                'a.nfo with part = 2 beside one.mkv, which is part 1',
+                "c.srt with part = 1 beside 'a b.mkv', which is no part",
+            ],
+        )
 
     def test__part_problems(t) -> None:
         t.library._film_part_sets = [

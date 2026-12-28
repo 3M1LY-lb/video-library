@@ -295,6 +295,36 @@ class EpisodePartsTests(TestCase):
                 expected = stop.format(f'{new}, {held[0]}')
                 t.assertEqual(text, expected.replace(in_key, follower))
 
+    def test_plan_stops_at_a_follower_of_another_part(t) -> None:
+        whole = 'in/S01E01.mkv'
+        parts = ['in/S01E01.CD1.mkv', 'in/S01E01.CD2.mkv']
+        for name, paths, follower, catalog, video, found in (
+            ('the name of another part', parts, 'in/S01E01.CD2.en.srt', PARTS,
+             parts[1], 'part 2'),
+            ('a thumb of another part', parts, 'in/S01E01.CD2-thumb.jpg',
+             PARTS, parts[1], 'part 2'),
+            ('a video that is no part', [whole], 'in/Subs/S01E01/en.srt',
+             rule('^in/S', ''), whole, 'no part'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                own = rule(follower.replace('.', '[.]'), 'part = 1')
+
+                code, text = planned(
+                    t.work(name), [*paths, follower], own + catalog
+                )
+
+                t.assertEqual(code, 1, text)
+                t.assertEqual(
+                    text,
+                    'plan stopped: file whose rule names another part than '
+                    f'its video: {follower} with part = 1 beside {video}, '
+                    f'which is {found}; give each file a rule with the part '
+                    'of its video, or without the key part when the video is '
+                    "no part, or with action = 'remove', above each rule that "
+                    'fits it, or move the file beside the video of its part, '
+                    'then scan again\n',
+                )
+
     def test_plan_stops_at_an_old_title_with_the_part(t) -> None:
         names = ['in/Show.X.S01E01.Tale.CD1.mkv', 'in/Show.X.S01E01.CD2.mkv']
         catalog = PARTS.replace("title = 'tale'\n", '')
