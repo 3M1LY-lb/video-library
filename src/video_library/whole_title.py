@@ -19,7 +19,7 @@ _PART = r'(?:part|pt\.)\s+'
 # The part marker at the end of a title: `(1)`, `(Part 1)`, or `Part 1`.
 # A number without a bracket or a part word can belong to the name. ASCII
 # keeps a letter such as U+0131, which has no value, from matching `i`.
-_MARKER = re.compile(
+PART_MARKER = re.compile(
     rf'(?:\((?:{_PART})?{_NUMBER}\)|\s{_PART}{_NUMBER})\Z',
     re.ASCII | re.IGNORECASE,
 )
@@ -81,7 +81,7 @@ class _Part(NamedTuple):
 def _part(title: str) -> _Part:
     """Return the part that `title` names, or a part without a title when
     `title` ends in no part marker."""
-    marker = _MARKER.search(title)
+    marker = PART_MARKER.search(title)
     if marker is None:
         return _Part('', 0)
     number = marker[marker.lastindex].lower()

@@ -8,6 +8,7 @@ from .controls import quoted_if_needed
 from .copy_label import CopyLabel
 from .kodi import stacks
 from .names import slug, symbol_note
+from .whole_title import PART_MARKER
 
 # The file name of a part: the name of the film or the episode and the number
 # of the part.
@@ -173,14 +174,14 @@ class HeldParts:
     @property
     def _fits_title(self) -> bool:
         """Whether the names have the same words before the part word, and
-        no word `3d`. Beside a database title with a part word of its own,
+        no word `3d`. Beside a database title with a part number of its own,
         these words are that title, because 2 episodes under 1 wrong code
         look like 2 parts."""
         if len(self._befores) > 1:
             return False
         if '3d' in '.'.join(self._befores).split('.'):
             return False
-        return not PartMark(self._known_title).number or self._befores == {
+        return not self._numbers_title or self._befores == {
             slug(self._known_title)
         }
 
@@ -200,6 +201,15 @@ class HeldParts:
         """The words before the part word of each name, as a new name writes
         them."""
         return {slug(mark.before) for mark in self._marks.values()}
+
+    @property
+    def _numbers_title(self) -> bool:
+        """Whether the database title holds a part word (`PartMark`) or ends
+        in a part marker (`PART_MARKER`), such as `(1)` or `Part One`."""
+        return (
+            PartMark(self._known_title).number > 0
+            or PART_MARKER.search(self._known_title) is not None
+        )
 
     @property
     def _known_title(self) -> str:
