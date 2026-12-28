@@ -11,6 +11,9 @@ FILE = steps.DriveEntry(
 FOLDER = steps.DriveEntry(
     is_file=False, is_folder=True, size=0, other_device=False
 )
+PIPE = steps.DriveEntry(
+    is_file=False, is_folder=False, size=0, other_device=False
+)
 MADE = steps.Row('mkdir', '', 'new', '')
 REMOVED = steps.Row('rmdir', 'old', '', '')
 MAKE = steps.MakeFolder('new')
@@ -183,6 +186,8 @@ class MakeFolderTests(TestCase):
             ('an old folder at a free path', MAKE_AGAIN, {}, ''),
             ('an old folder that is there', MAKE_AGAIN, {'old': FOLDER}, ''),
             ('an old folder that is a file', MAKE_AGAIN, {'old': FILE},
+             'old path exists: old'),
+            ('an old folder that is a pipe', MAKE_AGAIN, {'old': PIPE},
              'old path exists: old'),
             ('an old folder below a folder', below, {'old': FOLDER}, ''),
             ('an old folder below a file', below, {'old': FILE},

@@ -1,6 +1,7 @@
 """Property of the dry runs: `apply`, `undo`, and `delete` give the answer of
 the real run on a drawn drive."""
 
+from os import mkfifo
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -70,7 +71,7 @@ UNDO_REFUSED = {
     'move': MOVE_PROBLEMS,
     'remove': MOVE_PROBLEMS,
     'create': ('new link', 'new folder missing'),
-    'rmdir': ('file at old folder', 'old link'),
+    'rmdir': ('file at old folder', 'old link', 'old pipe'),
     'refill': MOVE_PROBLEMS,
 }
 STEP_LINES = (
@@ -254,6 +255,8 @@ class Work:
             self.write(old)
         if state in ('old link', 'new link'):
             self.spoil(old if state == 'old link' else new, state)
+        if state == 'old pipe':
+            mkfifo(self.root / old)
         if state == 'file at old folder':
             self.write(old.partition('/')[0])
 

@@ -1862,27 +1862,38 @@ class DriveRunTests(TestCase):
         moved = t.root / 'shows/x/x.s01e01.mkv'
         t.assertEqual(moved.read_bytes(), b'aaaa')
 
-    def test_undo_file_at_removed_folder(t) -> None:
+    def test_undo_entry_at_removed_folder(t) -> None:
         rows = [Row('rmdir', 'Removed', '', '')]
-        (t.root / 'Removed').mkdir()
-        list(t.make(rows).apply(real=True))
-        (t.root / 'Removed').write_bytes(b'file')
-        before = snapshot(t.root)
+        removed = t.root / 'Removed'
+        line = 'old path exists: Removed'
+        for name, make in (
+            ('a file', lambda: removed.write_bytes(b'file')),
+            ('a FIFO', lambda: os.mkfifo(removed)),
+        ):
+            with t.subTest(name):
+                t.reset()
+                removed.mkdir()
+                list(t.make(rows).apply(real=True))
+                make()
+                journal = t.paths['journal'].read_text()
+                before = tree(t.root)
 
-        # A dry run and a real run share one test of the old path.
-        dry = t.dry_undo(rows)
+                # A dry run and a real run share one test of the old path.
+                dry = t.dry_undo(rows)
+                real = t.lines_and_stop(t.make(rows).undo(real=True))
 
-        t.assertEqual(
-            dry,
-            (
-                ['old path exists: Removed'],
-                'dry run found 1 problem, nothing changed',
-            ),
-        )
-        with t.assertRaises(RunStopped) as caught:
-            list(t.make(rows).undo(real=True))
-        t.assertEqual(str(caught.exception), 'old path exists: Removed')
-        t.assertEqual(snapshot(t.root), before)
+                problems = 'dry run found 1 problem, nothing changed'
+                t.assertEqual(dry, ([line], problems))
+                t.assertEqual(real, ([], line))
+                t.assertEqual(tree(t.root), before)
+                t.assertEqual(t.paths['journal'].read_text(), journal)
+
+                # The same command goes on once the entry has left the path.
+                removed.unlink()
+                ret = list(t.make(rows).undo(real=True))
+
+                t.assertEqual(ret, ['make folder: Removed'])
+                t.assertTrue(removed.is_dir())
 
     def test_probe(t) -> None:
         for renameat2, failure in (
