@@ -5270,6 +5270,13 @@ class SymbolNotePlanTests(TestCase):
                 'word.one',
                 [('Word \\\\ $ One', '$', title_key)],
             ),
+            (
+                'a digit without an ASCII form',
+                'Show X',
+                'Word\u0663 One',
+                'word.one',
+                [('Word\u0663 One', '\u0663', title_key)],
+            ),
         ):
             with t.subTest(label):
                 base = t.base / label.replace(' ', '-')

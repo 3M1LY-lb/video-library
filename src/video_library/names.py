@@ -180,6 +180,23 @@ def _lost_symbols(text: str) -> list[str]:
     return list(dict.fromkeys(symbols))
 
 
+def drops_letter(text: str) -> bool:
+    """Return whether `slug` drops a letter or a digit of `text`.
+
+    Parameters
+    ----------
+    text
+        Free text, such as a title.
+
+    Returns
+    -------
+    bool
+        True for a text with a letter or a digit without an ASCII form,
+        such as U+0436. An apostrophe, such as U+02BC, is no loss.
+    """
+    raise NotImplementedError
+
+
 def _is_dropped_letter(char: str) -> bool:
     """Return whether `char` of a `_bare` text is a letter without an ASCII
     form. A modifier letter from U+02B0 to U+02FF, such as U+02BC, stands

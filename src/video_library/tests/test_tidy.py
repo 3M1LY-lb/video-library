@@ -3757,6 +3757,7 @@ class TidyTests(TestCase):
             ('a symbol', named, '', step, 'A', 'a.\u2603', '', True),
             ('a digit', named, '', step, 'A', 'a.\u0663', '', True),
             ('a letter', named, '', step, 'A', 'a.\u3044', '', True),
+            ('an apostrophe', named, '', step, 'A', 'a\u02bc', '', False),
             ('a joiner', named, '', step, 'A', ' + a', '', False),
             ('no words', named, '', step, 'A', '', '', False),
             ('a title word', named, '', step, 'A B', 'b', '', False),
@@ -4561,17 +4562,6 @@ class TidyTests(TestCase):
                 ret = t.tidy._stays
 
                 t.assertEqual(ret, stays)
-
-    def test__drops_sign(t) -> None:
-        for words, drops in (
-            ('a.tale.é.2', False),
-            ('a.あ', True),
-            ('a.\u0663', True),
-        ):
-            with t.subTest(words):
-                ret = tidy._drops_sign(words)
-
-                t.assertIs(ret, drops)
 
     def test__no_text(t) -> None:
         ret = tidy._no_text(

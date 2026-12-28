@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from video_library.names import (
     _lost_symbols,
     broken_name,
+    drops_letter,
     holds_sample,
     is_dot_name,
     joined,
@@ -203,11 +204,31 @@ class LostSymbolsTests(TestCase):
             ),
             ('leaves out a letter with a spelling', 'x\u00f8x\u00e9', []),
             ('leaves out a modifier letter', 'owner\u02bcs', []),
+            ('gives a digit without an ASCII form', 'x\u06631', ['\u0663']),
+            ('leaves out a digit with an ASCII form', 'x\u00b2', []),
             ('gives a sign that repeats a letter', 'x\u3005', ['\u3005']),
         ):
             with t.subTest(label):
                 ret = _lost_symbols(text)
                 t.assertEqual(ret, expected)
+
+
+class DropsLetterTests(TestCase):
+    """Unit tests for video_library.names.drops_letter."""
+
+    def test_letters_and_digits(t) -> None:
+        for label, text, expected in (
+            ('an accent', 'a.tale.\u00e9.2', False),
+            ('a letter without an ASCII form', 'a.\u3042', True),
+            ('a digit without an ASCII form', 'a.\u0663', True),
+            ('a letter inside a symbol', 'a.\u2f00', True),
+            ('a letter with a capital ASCII form', 'a.\u2102', False),
+            ('a modifier letter', 'owner\u02bcs', False),
+            ('a symbol', 'a$', False),
+        ):
+            with t.subTest(label):
+                ret = drops_letter(text)
+                t.assertIs(ret, expected)
 
 
 class PaddedTests(TestCase):
