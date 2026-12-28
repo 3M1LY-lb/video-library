@@ -293,6 +293,22 @@ class TextCopyTests(TestCase):
         )
         t.assertFalse(t.out.exists())
 
+    @patch('video_library.text_copy.disk_usage', autospec=True)
+    def test_stops_without_a_count_of_the_free_space(
+        t, disk_usage: Mock
+    ) -> None:
+        disk_usage.side_effect = OSError(5, 'Input/output error')
+
+        with t.assertRaises(ValueError) as caught:
+            t.run_copy()
+
+        t.assertEqual(
+            str(caught.exception),
+            f'no count of the free space of {t.folder}: Input/output error; '
+            'give another --out',
+        )
+        t.assertFalse(t.out.exists())
+
     @skipIf(os.geteuid() == 0, 'the mode of a folder does not bind root')
     def test_stops_at_a_folder_that_takes_no_folder(t) -> None:
         above = t.folder / 'above'

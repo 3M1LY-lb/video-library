@@ -52,22 +52,38 @@ class TextCopyTests(TestCase):
             free.assert_called_once_with()
         with t.subTest('stops at a sum over the free space'):
             free.return_value = 19
+            free.reset_mock()
+
+            with t.assertRaises(ValueError) as caught:
+                t.text_copy.check_space()
+
+            free.assert_called_once_with()
+            t.assertEqual(
+                str(caught.exception),
+                'the copies need 20 bytes, and above has 19 free; free '
+                'space, or give another --out',
+            )
+        for passed in (
+            FileNotFoundError, NotADirectoryError, PermissionError
+        ):  # fmt: skip
+            with t.subTest('passes', fault=passed.__name__):
+                free.reset_mock()
+                free.side_effect = passed
+
+                t.text_copy.check_space()
+
+                free.assert_called_once_with()
+        with t.subTest('stops at another fault of the count'):
+            free.side_effect = OSError(5, 'Input/output error')
 
             with t.assertRaises(ValueError) as caught:
                 t.text_copy.check_space()
 
             t.assertEqual(
                 str(caught.exception),
-                'the copies need 20 bytes, and above has 19 free; free '
-                'space, or give another --out',
+                'no count of the free space of above: Input/output error; '
+                'give another --out',
             )
-        with t.subTest('passes a parent folder that gives no count'):
-            free.reset_mock()
-            free.side_effect = FileNotFoundError
-
-            t.text_copy.check_space()
-
-            free.assert_called_once_with()
 
     def test__needed(t) -> None:
         t.text_copy._files = [
