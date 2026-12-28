@@ -388,6 +388,24 @@ class AddPlanTests(TestCase):
             (base / 'out/plan.tsv').read_text(),
         )
 
+    def test_held_crc32(t) -> None:
+        base = scratch(t)
+        info = (
+            'tmdb: 1001\nfiles:\n  film.x.2001.mkv:\n    source: DVD\n'
+            "crc32:\n  film.x.2001.extended.mkv: '0000000A'\n"
+        )
+
+        code, printed = add_copy(base, info, {})
+
+        t.assertEqual(code, 1, printed)
+        t.assertEqual(
+            printed.splitlines()[-1],
+            'plan stopped: kept entries cover new files: '
+            'film.x.2001.extended.mkv; folder movies/film.x.2001: crc32 '
+            'film.x.2001.extended.mkv',
+        )
+        t.assertFalse((base / 'out').exists())
+
     def test_marked_row(t) -> None:
         base = scratch(t)
         arrival = base / 'root/in/f1'

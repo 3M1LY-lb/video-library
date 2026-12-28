@@ -351,6 +351,26 @@ class CarryoverTests(TestCase):
             ],
         )
 
+    def test__outside_without_crc32(t) -> None:
+        t.carryover._placements = {
+            path: placement('movie', crc32=value)
+            for path, value in (
+                ('in/a/a.mkv', ''),
+                ('in/b/b.[0000000B].mkv', '0000000B'),
+                ('movies/c/c.mkv', ''),
+            )
+        }
+        t.carryover._videos = [*t.carryover._placements]
+        t.carryover._targets = {
+            'in/a/a.mkv': 'movies/a/a.new.mkv',
+            'in/b/b.[0000000B].mkv': 'movies/b/b.new.mkv',
+            'movies/c/c.mkv': 'movies/c/c.new.mkv',
+        }
+
+        ret = t.carryover._outside_without_crc32
+
+        t.assertEqual(ret, ['movies/a/a.new.mkv'])
+
     def test__renamed(t) -> None:
         with t.subTest('returns the new path of a video in its folder'):
             t.carryover._videos = [
@@ -1499,6 +1519,7 @@ class CarryoverTests(TestCase):
         t.carryover._moved_crc32 = {}
         t.carryover._renamed = {}
         t.carryover._reflowed = {}
+        t.carryover._outside_without_crc32 = []
 
         ret = t.carryover.kept_crc32
 
@@ -1595,6 +1616,24 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'kept entries cover new files: x.s01e001.mkv; '
                 'folder shows/x: crc32 x.s01e001.mkv',
+            )
+
+        with t.subTest('raises ValueError for the name of an outside video'):
+            t.carryover.__dict__.pop('kept_crc32', None)
+            t.carryover._old_crc32 = {'movies/m': {'m.mkv': '0000000F'}}
+            t.carryover._reflowed = {}
+            t.carryover._outside_without_crc32 = [
+                'movies/m/m.mkv',
+                'movies/m/m.new.mkv',
+            ]
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.kept_crc32
+
+            t.assertEqual(
+                str(caught.exception),
+                'kept entries cover new files: m.mkv; '
+                'folder movies/m: crc32 m.mkv',
             )
 
     @patch.object(Carryover, '_owns', autospec=True, return_value=False)

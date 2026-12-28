@@ -897,6 +897,10 @@ class Carryover:
         return self._renamed | self._reflowed
 
     @cached_property
+    def _outside_without_crc32(self) -> list[str]:
+        raise NotImplementedError
+
+    @cached_property
     def _orphans(self) -> list[str]:
         """The folders of `_entry_folders` outside `_alone_folders`, in the
         order of `_kept_entries`."""
