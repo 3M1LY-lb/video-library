@@ -6024,6 +6024,7 @@ class FilmTidyTests(TestCase):
             _entry.return_value, 'tale.3d.2001', '3d.hsbs'
         )
 
+    @patch(f'{SRC}.FilmTidy._cut_notes', ['note: c'])
     @patch(f'{SRC}.FilmTidy._movie', 'tale.2001')
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
     def test_title_notes(t, _entry: PropertyMock) -> None:
@@ -6042,7 +6043,11 @@ class FilmTidyTests(TestCase):
                     )
                 ],
             ),
-            ('no note for a name that Kodi reads whole', '3d.tab.2001', []),
+            (
+                'the notes of a cut title behind another name',
+                '3d.tab.2001',
+                ['note: c'],
+            ),
         ):
             with t.subTest(label):
                 film_folder.library_name.return_value = name
@@ -6051,6 +6056,26 @@ class FilmTidyTests(TestCase):
 
                 t.assertEqual(ret, notes)
         film_folder.library_name.assert_called_with(_entry.return_value)
+
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__cut_notes(t, _entry: PropertyMock) -> None:
+        _entry.return_value = entry_of('Tale\t\\', 2001)
+        text = (
+            'note: the name x holds more words than the title of the film '
+            "'Tale\\t\\\\' of 2001, which tidy takes for the folder: for "
+            'another film, look up that film and hand over the answer with '
+            "'lookup take', then pin the whole name with 'lookup pin --kind "
+            "film --name x --id <id>', then run tidy again"
+        )
+        for drops, notes in ((True, [text]), (False, [])):
+            with t.subTest(drops=drops):
+                t.tidy._film_folder = Mock(
+                    spec=['drops_undated_words'], drops_undated_words=drops
+                )
+
+                ret = t.tidy._cut_notes
+
+                t.assertEqual(ret, notes)
 
     @patch(f'{SRC}.FilmTidy._movie', 'film.x.2001')
     @patch(f'{SRC}.FilmTidy._copies', ['movies/x/a.mkv'])

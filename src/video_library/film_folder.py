@@ -63,6 +63,13 @@ class FilmFolder:
         return title
 
     @property
+    def drops_undated_words(self) -> bool:
+        """Whether the title that Kodi reads finds the film of a name without
+        a year, but not the title with the words that Kodi cuts. Such a word
+        can be a release word or a word of the title."""
+        raise NotImplementedError
+
+    @property
     def year(self) -> int | None:
         """The year of the name, or None."""
         return int(self._name_read[1]) if self._name_read[1] else None

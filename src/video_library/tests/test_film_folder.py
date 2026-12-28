@@ -96,6 +96,24 @@ class FilmFolderTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_drops_undated_words(t) -> None:
+        for label, cut, year, is_pinned, fits, expected in (
+            ('a cut word without a year', 'F1', '', False, False, True),
+            ('no cut word', '', '', False, False, False),
+            ('a year', 'F1', '2001', False, False, False),
+            ('a pin of the whole name', 'F1', '', True, False, False),
+            ('a film of the whole title', 'F1', '', False, True, False),
+        ):
+            with t.subTest(label):
+                read = film_folder.TitleRead('F1 Pal', cut, year)
+                t.film_folder._title_read = read
+                t.film_folder._fits_whole = fits
+                t.cache.is_pinned.return_value = is_pinned
+
+                ret = t.film_folder.drops_undated_words
+
+                t.assertIs(ret, expected)
+
     def test_year(t) -> None:
         for label, text, year in (
             ('reads the year of the name', '2001', 2001),

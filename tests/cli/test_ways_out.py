@@ -1,6 +1,7 @@
 """CLI tests for the ways out that the printed lines name: each test runs
 the printed command as it reads, then the first command again."""
 
+import json
 import re
 import shlex
 from pathlib import Path
@@ -2551,6 +2552,91 @@ class WaysOutTests(TestCase):
 
                 found = re.findall(r'\.mkv \(([a-z.]+)\); to keep', printed)
                 t.assertEqual(found, words, printed)
+
+    def test_tidy_film_undated_cut_title(t) -> None:
+        films = [
+            film_document({'title': 'Tale', 'year': 2001}, 1001),
+            film_document({'title': 'Other', 'year': 2001}, 1002),
+        ]
+        t.write_films(['movies/Tale.Extended'], films)
+
+        # Two cycles, because the pin of the note changes the cache.
+        noted = t.tidy_film('Tale.Extended')
+        [command] = pins(noted.stdout)
+
+        t.assert_settled(noted)
+        t.assertIn(
+            'note: the name tale.extended holds more words than the title of '
+            "the film 'Tale' of 2001, which tidy takes for the folder: ",
+            noted.stdout,
+        )
+
+        t.enter(command.replace('<id>', '1002'))
+        ret = t.tidy_film('Tale.Extended')
+
+        t.assert_settled(ret)
+        t.assertNotIn('holds more words', ret.stdout)
+
+    def test_identify_film_undated_cut_arrival(t) -> None:
+        films = [
+            film_document({'title': 'Tale', 'year': 2001}, 1001),
+            film_document({'title': 'Other', 'year': 2001}, 1002),
+        ]
+        t.write_films(['movies/x'], films)
+
+        # Two cycles, because the pin of the note changes the cache.
+        noted = t.identify('Tale.3D')
+        [command] = pins(noted.stdout)
+
+        t.assert_settled(noted)
+        t.assertIn(
+            'note: the arrival name tale.3d holds more words than the title of '
+            "the film 'Tale' of 2001, which identify takes for it: ",
+            noted.stdout,
+        )
+        t.assertIn('movie = "tale.2001"', noted.stdout)
+
+        t.enter(command.replace('<id>', '1002'))
+        ret = t.identify('Tale.3D')
+
+        t.assert_settled(ret)
+        t.assertNotIn('holds more words', ret.stdout)
+        t.assertIn('movie = "other.2001"', ret.stdout)
+
+    def tidy_rules(t, name: str) -> str:
+        """Run tidy on the film folder `name`, and return the printed text
+        and the rules."""
+        out, printed = t.tidy_3d(name, 'v')
+        return printed + (out / 'catalog.toml').read_text()
+
+    def test_film_undated_cut_title_of_a_new_film(t) -> None:
+        tale, other = (
+            film_document({'title': title, 'year': 2001}, ident)
+            for title, ident in (('Tale', 1001), ('Film One', 1009))
+        )
+        answer = t.base / 'answer.json'
+        answer.write_text(json.dumps(other))
+        for label, printed in (
+            ('tidy', t.tidy_rules),
+            ('identify', lambda name: t.identify(name).stdout),
+        ):
+            with t.subTest(label):
+                rmtree(t.base / 'cache', ignore_errors=True)
+                t.write_films(['movies/x'], [tale])
+
+                # Two cycles, because the steps of the note change the cache.
+                noted = printed('Tale.Extended')
+                [pin] = pins(noted)
+                typed = [
+                    t.enter(f'lookup take --answer {answer}').returncode,
+                    t.enter(pin.replace('<id>', '1009')).returncode,
+                ]
+                ret = printed('Tale.Extended')
+
+                t.assertIn("'lookup take', then pin the whole name", noted)
+                t.assertEqual(typed, [0, 0])
+                t.assertIn('movie = "film.one.2001"', ret)
+                t.assertNotIn('holds more words', ret)
 
     def test_tidy_film_3d_title(t) -> None:
         facts = {'title': '3D Tab Tale', 'year': 2001}

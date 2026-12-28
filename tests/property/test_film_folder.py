@@ -181,3 +181,19 @@ class FilmOfFolderTests(TestCase):
             title = ' '.join(cut).title()
             t.assertIn(f"{asks}'{title}' of {YEAR}: ", printed)
             t.assertIn(f' --id {1000 + at}', printed)
+
+    @given(name=WORDS)
+    def test_undated_film(t, name: tuple[str, ...]) -> None:
+        """A name without a year goes to the film of the title that Kodi reads.
+        tidy notes the whole name exactly when Kodi cuts a word of it."""
+        title = kept(name)
+        state = State(name, ((title, YEAR),))
+
+        ret = tidied(state, '{0}')
+
+        t.assertEqual((ret.code, ret.stderr), (0, ''))
+        t.assertEqual(taken_film(ret.stdout), 1000, ret.stdout)
+        note = f'note: the name {".".join(name)} holds more words than '
+        if 'question:' not in ret.stdout:
+            is_cut = title != whole(name)
+            t.assertEqual(note in ret.stdout, is_cut, ret.stdout)

@@ -3006,6 +3006,13 @@ class FilmTidy(_Tidy):
         return {path: word} if word else {}
 
     @property
+    def _cut_notes(self) -> list[str]:
+        """The note of a film that the folder name finds only without words of
+        it (`FilmFolder.drops_undated_words`), or no note. Raises as `_entry`
+        does."""
+        raise NotImplementedError
+
+    @property
     def actor_notes(self) -> list[str]:
         """The note of each name of `_actor_images` with 2 or more images.
         Raises as `_entry` does."""

@@ -1386,16 +1386,30 @@ class IdentifyTests(TestCase):
 
     def test__identify(t) -> None:
         held = Mock(
-            spec=['records', 'questions', 'symbol_note', 'table'],
+            spec=[
+                'records',
+                'questions',
+                'cut_note',
+                'symbol_note',
+                'table',
+            ],
             records=[['folder', 'path=a'], ['question: q']],
             questions=[['question: q']],
+            cut_note='',
             symbol_note='',
             table='',
         )
         free = Mock(
-            spec=['records', 'questions', 'symbol_note', 'table'],
+            spec=[
+                'records',
+                'questions',
+                'cut_note',
+                'symbol_note',
+                'table',
+            ],
             records=[['folder', 'path=b']],
             questions=[],
+            cut_note='',
             symbol_note='',
             table='[[rule]]\nmovie = "f1"\n',
         )
@@ -1454,9 +1468,10 @@ class IdentifyTests(TestCase):
             )
             t.assertEqual(t.stdout.getvalue(), '\n[[rule]]\nmovie = "f1"\n')
 
-        with t.subTest('prints the note of a title before the tables'):
+        with t.subTest('prints the notes of a folder before the tables'):
             t.stdout.seek(0)
             t.stdout.truncate()
+            free.cut_note = 'note: c'
             free.symbol_note = 'note: s'
 
             ret = cli._identify(
@@ -1465,7 +1480,8 @@ class IdentifyTests(TestCase):
 
             t.assertEqual(ret, 1)
             t.assertEqual(
-                t.stdout.getvalue(), 'note: s\n\n[[rule]]\nmovie = "f1"\n'
+                t.stdout.getvalue(),
+                'note: c\nnote: s\n\n[[rule]]\nmovie = "f1"\n',
             )
 
         with t.subTest('passes the flags of 1 folder'):

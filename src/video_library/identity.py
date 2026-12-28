@@ -1690,6 +1690,19 @@ class Identity:
         )
 
     @cached_property
+    def cut_note(self) -> str:
+        """The note of a film that the cache finds only without words of an
+        arrival name without a year (`_drops_undated_words`), or an empty
+        text while a question is open."""
+        raise NotImplementedError
+
+    @property
+    def _drops_undated_words(self) -> bool:
+        """Whether Kodi cuts words of a film name without a year, and no film
+        has the title with these words. An `--id` tells the film."""
+        raise NotImplementedError
+
+    @cached_property
     def replaced(self) -> str:
         """The film folder that the add replaces, or an empty text while a
         question is open."""

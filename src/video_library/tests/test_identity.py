@@ -3117,6 +3117,59 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch(f'{SRC}.Identity._drops_undated_words', new_callable=PropertyMock)
+    def test_cut_note(t, _drops_undated_words: PropertyMock) -> None:
+        t.identity._names = ['F1 Pal']
+        t.identity._answer = Mock(
+            spec=['entry'],
+            entry=Mock(spec=['title', 'year'], title='F1', year=2001),
+        )
+        text = (
+            'note: the arrival name f1.pal holds more words than the title of '
+            "the film 'F1' of 2001, which identify takes for it: for another "
+            'film, look up that film and hand over the answer with '
+            "'lookup take', then pin the whole name with 'lookup pin --kind "
+            "film --name f1.pal --id <id>', then run identify again"
+        )
+        for label, table, drops, expected in (
+            ('a film of the cut title', '[[rule]]', True, text),
+            ('a film of the whole title', '[[rule]]', False, ''),
+            ('an open question', '', True, ''),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('cut_note', None)
+                t.identity.table = table
+                _drops_undated_words.return_value = drops
+
+                ret = t.identity.cut_note
+
+                t.assertEqual(ret, expected)
+
+    def test__drops_undated_words(t) -> None:
+        miss, hit = (
+            identity._Answer([], None, question) for question in (NO_ENTRY, '')
+        )
+        film, series = (identity.KINDS[kind] for kind in ('film', 'series'))
+        for label, kind, year, keys, kept, whole, expected in (
+            ('a cut word', film, None, {}, 'F1', miss, True),
+            ('a series', series, None, {}, 'F1', miss, False),
+            ('a year', film, 2001, {}, 'F1', miss, False),
+            ('an id', film, None, {'tmdb': 1}, 'F1', miss, False),
+            ('no cut word', film, None, {}, 'F1 Pal', miss, False),
+            ('a film of the whole title', film, None, {}, 'F1', hit, False),
+        ):
+            with t.subTest(label):
+                t.identity._names = ['F1 Pal']
+                t.identity._kept_names = [kept]
+                t.identity._kind = kind
+                t.identity._year = year
+                t.identity._keys = keys
+                t.identity._whole_answer = whole
+
+                ret = t.identity._drops_undated_words
+
+                t.assertIs(ret, expected)
+
     @patch(f'{SRC}.symbol_note', autospec=True)
     def test_symbol_note(t, symbol_note: Mock) -> None:
         t.identity._answer = Mock(spec=['entry'])
