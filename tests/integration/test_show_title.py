@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory, mkdtemp
 from typing import Any
 from unittest import TestCase
 
+from tests.integration.test_extras import Held, plan_and_check
 from tests.integration.test_tidy import show_document, store, write_save_file
 from video_library.cli import main
 
@@ -588,6 +589,41 @@ class TidyShowTests(TestCase):
 
     def setUp(t) -> None:
         t.base = scratch(t)
+
+    def test_held_label_with_sample(t) -> None:
+        video = 'show.x.s01e01.pilot.one.sample.3d.hsbs.mkv'
+        path = f'shows/show.x/{video}'
+        write_save_file(
+            t.base / 'lib.json',
+            t.base / 'drive',
+            [('d', 'shows/show.x'), ('f', path)],
+        )
+        store(t.base / 'cache', show(1001, 'Show X', 2001))
+        out = t.base / 'tidy'
+        with redirect_stdout(StringIO()):
+            ret = main(
+                ['tidy', 'shows/show.x', '--batch', f'{t.base}/lib.json',
+                 '--cache', f'{t.base}/cache', '--out', str(out)]
+            )  # fmt: skip
+        inputs = {
+            'listing': out / 'listing.tsv',
+            'catalog': out / 'catalog.toml',
+            'texts': t.base / 'texts',
+        } | {
+            key: out / f'no-{key}.tsv'
+            for key in ('streams', 'damage', 'crc32')
+        }
+        inputs['texts'].mkdir()
+
+        rows, _, code = plan_and_check(
+            inputs, t.base, Held('shows/show.x', video, '')
+        )
+
+        t.assertEqual((ret, code), (0, 0))
+        t.assertIn('label = "sample.3d.hsbs"', inputs['catalog'].read_text())
+        t.assertEqual(
+            [row for row in rows if row[0] == 'keep'], [['keep', path, path]]
+        )
 
     def test__show(t) -> None:
         with t.subTest('takes the year of the folder name'):

@@ -527,6 +527,14 @@ class CatalogTests(TestCase):
 
             t.assertEqual(ret[0].label, 'hsbs.3d')
 
+        with t.subTest('reads a label with the word sample'):
+            t.catalog._tables = {'rule': [{'match': 'x', 'label': 'sample'}]}
+            t.catalog.__dict__.pop('_rules', None)
+
+            ret = t.catalog._rules
+
+            t.assertEqual(ret[0].label, 'sample')
+
         with t.subTest('reads a 3D label'):
             t.catalog._tables = {
                 'rule': [
