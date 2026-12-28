@@ -1008,6 +1008,70 @@ class StreamsTests(TestCase):
         )
 
 
+class TextsTests(TestCase):
+    """Unit tests for the action `texts` of video_library.cli."""
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}.copy_texts', autospec=True, return_value=0)
+    def test_texts(t, copy_texts: Mock, stdout: StringIO) -> None:
+        required = ['inspect', 'texts', '--listing', 'l.tsv', '--out', 'o']
+        with t.subTest('default parameters'):
+            ret = main(required)
+
+            t.assertEqual(ret, 0)
+            copy_texts.assert_called_once_with(
+                Path('l.tsv'), None, Path('o'), cli._print
+            )
+        with t.subTest('a save file and a root'):
+            ret = main(
+                ['inspect', 'texts', '--batch', 'b.json', '--out', 'o',
+                 '--root', 'r']
+            )  # fmt: skip
+
+            [batch, root, _, _] = copy_texts.call_args.args
+            t.assertEqual(ret, 0)
+            t.assertEqual(batch.name, 'b.json')
+            t.assertEqual(root, Path('r'))
+        with t.subTest('returns 1 after a file without a copy'):
+            copy_texts.return_value = 2
+
+            ret = main(required)
+
+            t.assertEqual(ret, 1)
+        for stop in (
+            ValueError('bad value'),
+            OSError('no file'),
+            cli.DriveRefusal('no root'),
+        ):
+            with t.subTest(str(stop)):
+                stdout.truncate(0)
+                stdout.seek(0)
+                copy_texts.side_effect = stop
+
+                ret = main(required)
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(stdout.getvalue(), f'inspect stopped: {stop}\n')
+
+    @patch('sys.stdout', new_callable=StringIO)
+    @patch(f'{SRC}.copy_texts', autospec=True, side_effect=KeyboardInterrupt)
+    def test_texts_reports_an_interrupt(
+        t, copy_texts: Mock, stdout: StringIO
+    ) -> None:
+        ret = None
+
+        # A KeyboardInterrupt that leaves a test ends the test run.
+        with suppress(KeyboardInterrupt):
+            ret = main(['inspect', 'texts', '--listing', 'l', '--out', 'o'])
+
+        t.assertEqual(ret, 1)
+        t.assertEqual(
+            stdout.getvalue(),
+            'inspect stopped: an interrupt from the keyboard; run the command '
+            'again, with another --out when the folder exists\n',
+        )
+
+
 class InspectLinesTests(TestCase):
     """Unit tests for video_library.cli._inspect_lines."""
 

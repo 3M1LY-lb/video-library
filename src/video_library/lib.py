@@ -32,6 +32,7 @@ from .report import (
 from .standing import Standing
 from .stream_scan import StreamScan
 from .streams import StreamTable, trusted_lines
+from .text_copy import TextCopy
 from .tree import (
     Holdings,
     LibraryTree,
@@ -388,6 +389,48 @@ def scan_streams(
     """
     known = known_root(batch.root, root)
     StreamScan(batch, known, out, folders, program, say).run()
+
+
+def copy_texts(
+    listing: Path | SaveFile,
+    root: Path | None,
+    out: Path,
+    say: Callable[[str], None],
+) -> int:
+    """Copy the listed text files of a drive that `plan` can read into a new
+    folder.
+
+    Parameters
+    ----------
+    listing
+        The drive listing, or a save file in its place.
+    root
+        The root folder of the listed paths, for a listing or a save file
+        without one.
+    out
+        The new folder, outside the root.
+    say
+        The function that prints 1 line.
+
+    Returns
+    -------
+    int
+        The count of the text files that got no copy.
+
+    Raises
+    ------
+    DriveRefusal
+        The root folder does not open.
+    OSError
+        The listing cannot be read, or the new folder cannot be made.
+    ValueError
+        No root is known, `out` exists or lies in the root, the listing has
+        a fault, or the disk does not have the space for the copies. Another
+        account owns the new folder or can use it, or the folder holds an
+        entry. A write fails, or an interrupt from the keyboard comes during
+        the copies.
+    """
+    raise NotImplementedError
 
 
 @contextmanager

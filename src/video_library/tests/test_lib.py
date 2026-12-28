@@ -7,6 +7,7 @@ from video_library.lib import (
     _library_tree,
     _listed,
     check_plan,
+    copy_texts,
     drive_run,
     holdings,
     import_listing,
@@ -668,6 +669,69 @@ class ScanStreamsTests(TestCase):
             sentinel.program, sentinel.say,
         )  # fmt: skip
         stream_scan.return_value.run.assert_called_once_with()
+
+
+class CopyTextsTests(TestCase):
+    """Unit tests for video_library.lib.copy_texts."""
+
+    @patch(f'{SRC}.TextCopy', autospec=True)
+    @patch(f'{SRC}.Drive', autospec=True)
+    @patch(f'{SRC}._listed', autospec=True)
+    @patch(f'{SRC}._check_new_folder', autospec=True)
+    @patch(f'{SRC}.known_root', autospec=True)
+    def test_runs_a_text_copy(
+        t,
+        known_root: Mock,
+        check_new_folder: Mock,
+        listed: Mock,
+        drive: MagicMock,
+        text_copy: Mock,
+    ) -> None:
+        batch = Mock(spec=SaveFile, root='/drive')
+        files = PropertyMock(spec=[])
+        listed.return_value = Mock(spec=['files'])
+        type(listed.return_value).files = files
+        steps = Mock(spec=[])
+        steps.attach_mock(files, 'files')
+        steps.attach_mock(text_copy.return_value.check_space, 'space')
+        steps.attach_mock(check_new_folder, 'check')
+        steps.attach_mock(text_copy.return_value.run, 'run')
+        for label, listing, saved in (
+            ('a listing', Path('listing.tsv'), None),
+            ('a save file', batch, '/drive'),
+        ):
+            with t.subTest(label):
+                known_root.reset_mock()
+                text_copy.reset_mock()
+                steps.mock_calls.clear()
+
+                ret = copy_texts(
+                    listing, sentinel.root, sentinel.out, sentinel.say
+                )
+
+                t.assertIs(ret, text_copy.return_value.run.return_value)
+                known_root.assert_called_once_with(saved, sentinel.root)
+                # Only the tests of the folder come between the work on the
+                # listing and the new folder.
+                t.assertEqual(
+                    steps.mock_calls,
+                    [
+                        call.files(),
+                        call.space(),
+                        call.check(
+                            sentinel.out, known_root.return_value, 'folder'
+                        ),
+                        call.run(),
+                    ],
+                )
+                drive.assert_called_with(known_root.return_value)
+                listed.assert_called_with(listing)
+                text_copy.assert_called_once_with(
+                    listed.return_value,
+                    drive.return_value.__enter__.return_value,
+                    sentinel.out,
+                    sentinel.say,
+                )
 
 
 class ScanRootTests(TestCase):

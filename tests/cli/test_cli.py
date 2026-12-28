@@ -297,6 +297,35 @@ _COVER_KEPT_COPY_FILES = (
     'staging/Show.X.S01E02.Second.mkv',
 )
 
+# A library for `inspect texts`: the text files that `plan` reads, the other
+# files, and the rules of a plan of both.
+TEXT_FILES = {
+    'shows/show.x/INFO.yaml': 'files:\n  show.x.s01e01:\n    group: GRP\n',
+    'shows/show.x/tvshow.nfo': '<tvshow><title>Show X</title></tvshow>\n',
+    'shows/show.x/s01/show.x.s01e01.en.srt': 'x\n',
+    'shows/show.x/s01/show.x.s01e02.en.srt': '[Script Info]\n',
+    'movies/film.one.2001/movie.nfo': '<movie><title>x</title></movie>\n',
+}
+TEXT_DRIVE = {
+    'shows/show.x/s01/show.x.s01e01.mkv': 'x',
+    'shows/show.x/s01/show.x.s01e02.mkv': 'x',
+    'movies/film.one.2001/film.one.2001.mkv': 'x',
+}
+TEXT_CATALOG = """
+[[rule]]
+match = 'INFO[.]yaml$'
+action = 'remove'
+
+[[rule]]
+match = '^shows/'
+show = 'show.x'
+regular_seasons = 1
+
+[[rule]]
+match = '^movies/film'
+movie = 'film.one.2001'
+"""
+
 
 def write_drive(root: Path) -> dict[str, Path]:
     """Write the input files of an invented drive under `root`."""
@@ -5708,6 +5737,164 @@ class InspectCommandTests(TestCase):
                 'path without it, such as a symbolic link to the folder\n',
             )
             t.assertFalse(batch.exists())
+
+
+class InspectTextsCommandTests(TestCase):
+    """CLI tests for the video-library inspect texts command."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.work = Path(folder.name).resolve()
+        t.drive = t.work / 'drive'
+        t.out = t.work / 'texts'
+        t.listing = t.work / 'listing.tsv'
+        for path, text in {**TEXT_DRIVE, **TEXT_FILES}.items():
+            file = t.drive / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(text)
+        t.listing.write_text(listing_of(t.drive))
+
+    def texts(t, *options: str) -> subprocess.CompletedProcess[str]:
+        """Run the command on the listing with the folder `t.out`."""
+        return run(
+            'inspect', 'texts', '--listing', str(t.listing),
+            '--out', str(t.out), *options,
+        )  # fmt: skip
+
+    def plan(
+        t, texts: Path, rules: str = ''
+    ) -> subprocess.CompletedProcess[str]:
+        """Run `plan` with the folder `texts`, and with `rules` above the
+        rules of the catalog, into the folder `plan-<texts>`."""
+        for name, text in (
+            ('streams.tsv', f'{STREAM_HEADER}\n'),
+            ('damage.tsv', ''),
+            ('crc32.tsv', 'path\tsize\texpected\tactual\tresult\n'),
+            ('catalog.toml', f'{rules}{TEXT_CATALOG}'),
+        ):
+            (t.work / name).write_text(text)
+        (t.work / 'streams.tsv').chmod(0o600)
+        return run(
+            'plan', '--listing', str(t.listing), '--texts', str(texts),
+            '--streams', str(t.work / 'streams.tsv'),
+            '--damage', str(t.work / 'damage.tsv'),
+            '--crc32', str(t.work / 'crc32.tsv'),
+            '--catalog', str(t.work / 'catalog.toml'),
+            '--verified-on', '2001-02-03',
+            '--out', str(t.work / f'plan-{texts.name}'),
+        )  # fmt: skip
+
+    def test_makes_the_folder_that_plan_reads(t) -> None:
+        hand = t.work / 'hand'
+        for path, text in TEXT_FILES.items():
+            file = hand / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(text)
+
+        ret = t.texts('--root', str(t.drive))
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            f'text copies of {t.drive} written to {t.out}\n'
+            'copies: 5; refused: 0\n',
+        )
+        t.assertEqual(tree_bytes(t.out), tree_bytes(hand))
+        for texts in (t.out, hand):
+            planned = t.plan(texts)
+            t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(
+            (t.work / 'plan-texts/plan.tsv').read_bytes(),
+            (t.work / 'plan-hand/plan.tsv').read_bytes(),
+        )
+
+    def test_takes_the_root_of_a_save_file(t) -> None:
+        batch = t.work / 'batch.json'
+        run('inspect', 'scan', '--root', str(t.drive), '--batch', str(batch))
+
+        ret = run(
+            'inspect', 'texts', '--batch', str(batch), '--out', str(t.out)
+        )
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        t.assertEqual(sorted(tree_bytes(t.out)), sorted(TEXT_FILES))
+
+    def test_counts_a_file_without_a_copy(t) -> None:
+        (t.drive / 'movies/film.one.2001/movie.nfo').unlink()
+
+        ret = t.texts('--root', str(t.drive))
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'refused: movies/film.one.2001/movie.nfo: changed since the '
+            'listing; make a new listing\n'
+            f'text copies of {t.drive} written to {t.out}\n'
+            'copies: 4; refused: 1\n',
+        )
+
+    def test_stops_before_the_folder(t) -> None:
+        root = ['--root', str(t.drive)]
+        lies = '--out lies in the root or holds it'
+        for label, out, options, line in (
+            (
+                'an --out in the root',
+                t.drive / 'texts',
+                root,
+                f'{lies}: {t.drive}/texts; give a folder outside the root',
+            ),
+            (
+                'no root',
+                t.work / 'new',
+                [],
+                'no root in the save file; give --root <folder>',
+            ),
+            (
+                'a root that is missing',
+                t.work / 'new',
+                ['--root', str(t.work / 'none')],
+                (
+                    f'root does not open: {t.work}/none: No such file or '
+                    'directory; connect the drive, or fix --root'
+                ),
+            ),
+            (
+                'an --out in a missing folder of the root',
+                t.drive / 'none/texts',
+                root,
+                f'{lies}: {t.drive}/none/texts; give a folder outside the root',
+            ),
+            (
+                'an --out in a missing folder',
+                t.work / 'none/new',
+                root,
+                (
+                    f'no folder {t.work}/none for --out; make the folder, or '
+                    'give another --out'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                t.out = out
+
+                ret = t.texts(*options)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, f'inspect stopped: {line}\n')
+                t.assertFalse(out.exists())
+        with t.subTest('an empty folder at --out'):
+            t.out = t.work / 'taken'
+            t.out.mkdir()
+
+            ret = t.texts(*root)
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                f'inspect stopped: --out exists: {t.out}; give a new folder\n',
+            )
+            t.assertEqual(list(t.out.iterdir()), [])
 
 
 class UsageErrorTests(TestCase):

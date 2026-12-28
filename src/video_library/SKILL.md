@@ -115,6 +115,7 @@ video-library inspect scan --root drive --batch batch.json
 video-library inspect import --listing listing.tsv --batch batch.json
 video-library inspect status --batch batch.json
 video-library inspect streams --batch batch.json --out streams.tsv
+video-library inspect texts --batch batch.json --out texts
 video-library inspect node --listing listing.tsv --path shows/x
 video-library inspect has --listing listing.tsv --film f1 --year 2001
 video-library identify in/f1 --batch batch.json --cache cache
@@ -150,12 +151,10 @@ video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
   `result`. One row per file with a CRC32 in its name, such as
   `[0A1B2C3D]`, or in a `.sfv` file. `actual` is the CRC32 of the full
   content. `result` is `ok` or `mismatch`.
-- `--texts <folder>`: a copy of each small text file of the batch, such
-  as release notes, `.nfo`, `.sfv`, `.txt`, `.md`, and `.xml`, at its
-  old path below the folder. Copy the first 4096 bytes of each `.srt`,
-  `.sub`, and `.smi` file too, because `plan` gives `.ass` to an ASS
-  script among them. Copy regular files only and no link. A `.sub` file
-  beside an `.idx` file holds images and needs no copy.
+- `--texts <folder>`: the text copies at their old paths. `inspect texts`
+  copies each `INFO.yaml` and `.nfo`, and the start of each `.srt`, `.sub`
+  and `.smi`; a `refused:` file gets no copy, and the exit code is 1. Copy
+  the release notes of a `readme` rule by hand, as regular files.
 - `--catalog <file>`: the TOML catalog (see "Catalog keys").
 - `--verified-on <date>`: the date of the CRC32 test.
 
@@ -397,7 +396,7 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
   again, or correct the hand row. Then run `check` again.
 - `inspect stopped: <reason>`: the listing or the save file has a fault,
   or the save file exists. Correct the listing, or give a new path. For
-  `inspect streams`, do what the reason says.
+  `inspect streams` and `texts`, do what the reason says.
 - `preflight failed: <n> problems`, `run not started: <n> problems`,
   `delete not started: <n> problems`: the drive does not match the plan,
   and nothing changed. Correct each cause, then run the command again.

@@ -32,6 +32,7 @@ from .identity import KINDS, Identity, identities
 from .journal import JournalError
 from .lib import (
     check_plan,
+    copy_texts,
     drive_run,
     holdings,
     import_listing,
@@ -108,6 +109,15 @@ STREAMS_HELP = (
 STREAMS_PATH_HELP = (
     'A listed folder that limits the run to the videos below it. Give it '
     'more than once for more folders.'
+)
+COPY_HELP = (
+    'copy the listed text files that plan reads from a drive into a new '
+    'folder for --texts'
+)
+COPY_OUT_HELP = 'The new folder of the copies, outside the root.'
+COPY_ROOT_HELP = (
+    'The root folder of the listed paths, for --listing or a save file '
+    'without one.'
 )
 READER_HELP = 'The absolute path of mediainfo.'
 ROOT_HELP = 'the root folder of the listed paths for a save file without one'
@@ -269,6 +279,10 @@ def _parser() -> ArgumentParser:
     streams.add_argument(
         '--reader', default='/usr/bin/mediainfo', help=READER_HELP
     )
+    texts = actions.add_parser('texts', help=COPY_HELP)
+    _add_listing(texts)
+    texts.add_argument('--out', type=Path, required=True, help=COPY_OUT_HELP)
+    texts.add_argument('--root', type=Path, help=COPY_ROOT_HELP)
     lookup = commands.add_parser(
         'lookup', help='store or print the TMDb facts of a show or a film'
     )
@@ -584,6 +598,8 @@ def _inspect(arguments: Namespace) -> int:
         return _has(arguments)
     if arguments.action == 'streams':
         return _streams(arguments)
+    if arguments.action == 'texts':
+        return _texts(arguments)
     try:
         lines = _inspect_lines(arguments)
     except CHECK_STOPS as stop:
@@ -647,6 +663,12 @@ def _streams(arguments: Namespace) -> int:
         _print(f'inspect stopped: {stop}')
         return 1
     return 0
+
+
+def _texts(arguments: Namespace) -> int:
+    """Copy the text files and print each line of the run as it comes, or
+    report a stop without a traceback. Return 1 when a file got no copy."""
+    raise NotImplementedError
 
 
 def _inspect_lines(arguments: Namespace) -> list[str]:
