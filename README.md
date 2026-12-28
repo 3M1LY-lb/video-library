@@ -2686,14 +2686,31 @@ changes no mode and no owner.
   carried entries take one new name in one new folder. The stop on a
   CRC32 value also holds for a rename inside one folder, when the old
   file holds a value under the new name, and for a video from outside the
-  library folders without a CRC32 value in its names. The line names each folder
+  library folders without a CRC32 value in its names. It also holds when the
+  folder keeps a value under the episode code of exactly the episodes of a
+  video that comes into the folder, or whose old name does not give exactly
+  these episodes, because the value belongs to another file. Two cases do not
+  stop: the video has a CRC32 value in its names or one that moves with it, or
+  a video that stays in the folder has these episodes before and after the plan
+  and no CRC32 value under its own name. A line of `--crc32` alone is not such a
+  value.
+  The line names each folder
   once, in sorted order, with each key that covers a new file there, and
-  it names `crc32 <name>` for a CRC32 value. For a video from outside the
+  it names `crc32 <name>` or `crc32 <code>`, such as `crc32 s01e02`, for a
+  CRC32 value. The stop on a CRC32 value ends with its way out:
+  `take each of these crc32 lines out of the old file and its copy, then scan
+  the drive again`. For a video from outside the
   library folders, leave an entry of that name out of `kept_entries`, and
   take the line of that name below `crc32:` out of the old file and its
   copy, then scan the drive again. To keep the old CRC32 value, leave only
   the entry out of `kept_entries` and put the value in square brackets in
-  the file name of that video, then scan the drive again. The entries of
+  the file name of that video, then scan the drive again. For a value under an
+  episode code, take only the line of that code below `crc32:` out. Take the
+  code out of `kept_entries` too when the old file holds no entry of it below
+  `files:`. To keep that value instead, put the CRC32 value of a video from
+  outside the library folders in square brackets in its file name. For a library
+  video that a rule renumbers, write the value under the old file name of the
+  video in place of the code, in the old file and its copy. The entries of
   several old folders that move into one folder, such as two copies of one film,
   land in one `INFO.yaml`, after its new entries and in the order of the old
   paths. A new `INFO.yaml` holds no `crc32_verified` when some values
@@ -2795,7 +2812,14 @@ changes no mode and no owner.
   exactly the episodes of the key, as an entry does. A value under a range key
   or the key of a folder goes to no placed video. A
   value under a key of `kept_entries` stays under that key, also when a placed
-  video has the episodes of the key.
+  video of the folder has the episodes of the key. `plan` stops when a video
+  that is new to these episodes could take a kept value under their code later
+  and no staying video answers the code (see `kept entries cover new files`
+  above). When a staying video answers the code, `plan` passes. If that video
+  later leaves the folder or gets a CRC32 value under its own name, a later plan
+  can give the kept value to the other video. To prevent that, move the value
+  under the file name of the video that it belongs to, or take its line out, in
+  the old file and its copy.
   Beside a carried value, and when its kept values come with two or
   more dates, the new file holds the oldest date of its values, or no
   `crc32_verified` line when a value has no date: each value passed its
