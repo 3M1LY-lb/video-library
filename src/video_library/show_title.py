@@ -4,7 +4,9 @@ other shows of the library, and the rule keys of the show."""
 from collections.abc import Collection
 
 from .folder_name import FolderName
+from .kodi import clean_title
 from .names import holds_sample, slug
+from .records import record_fields
 from .tmdb import Entry
 
 # Why a show cannot take its library name, in the words of a question.
@@ -127,17 +129,40 @@ class ShowTitle:
             The fields of the question, with the title, the name, and what
             Kodi reads from the name; empty for a name that a show can take.
         """
-        raise NotImplementedError
+        if not self.is_unfit:
+            return []
+        cause = f'{self._cause}{held}'
+        return record_fields(
+            ': '.join(('question', cause, self._ways(ident))),
+            path=path,
+            title=self._raw_title,
+            name=self.name,
+            **self._reading,
+        )
 
     def _ways(self, ident: int) -> str:
         """Return the steps that end the question of the show `ident`."""
-        raise NotImplementedError
+        hand = (
+            'write the rule of the show by hand, with another show name that '
+            'Kodi reads whole and without the word sample, so that the folder '
+            'and its episode files take that name, then pin that name with '
+            f"'lookup pin --kind tv --name <show> --id {ident}'"
+        )
+        if self._cause != _NO_YEAR:
+            return hand
+        return (
+            'look up the show and hand over an answer that holds its year '
+            f"with 'lookup take', or {hand}"
+        )
 
     @property
     def _reading(self) -> dict[str, str | None]:
         """The title and the year that Kodi reads from the name, by the field
         of each; empty for a name that `check` refuses because of a word."""
-        raise NotImplementedError
+        if self._cause == _SAMPLE:
+            return {}
+        title, year = clean_title(self.name)
+        return {'reads': title, 'year': year or None}
 
 
 def show_keys(name: str, entry: Entry) -> dict[str, str | int]:

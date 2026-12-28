@@ -1715,6 +1715,8 @@ class Tidy(_Tidy):
                 other=self._namesake,
             )
             return printed(fields)
+        if self._name_question:
+            return self._name_question
         if self._title_question:
             return self._title_question
         if self._undecided:
@@ -1817,7 +1819,11 @@ class Tidy(_Tidy):
     def _name_question(self) -> str:
         """The `ShowFolder.name_question` of the target folder, or ''. Raises
         as `_entry` does."""
-        raise NotImplementedError
+        return printed(
+            self._show_folder.name_question(
+                self._entry, self._other_names, self._named_videos
+            )
+        )
 
     @property
     def _title_question(self) -> str:

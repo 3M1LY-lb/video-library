@@ -295,7 +295,11 @@ class ShowFolder:
         ValueError
             The cache folder is a symbolic link.
         """
-        raise NotImplementedError
+        title = self._show_title(entry, others)
+        if not title.is_unfit or self.hand_name(entry, others, videos):
+            return []
+        held = self._held_words(entry, others, videos)
+        return title.question(entry.id, f'shows/{self._name}', held)
 
     def _held_words(
         self, entry: Entry, others: list[str], videos: Collection[str]
@@ -303,7 +307,11 @@ class ShowFolder:
         """Return the words of the question on the `_hand_fault` of the name
         of the folder; an empty text for the library name of the show, with or
         without the year word of the folder."""
-        raise NotImplementedError
+        name = self.library_name(entry, others)
+        if slug(self._name) in (name, f'{name}.{self.year}'):
+            return ''
+        fault = self._hand_fault(entry, others, videos)
+        return f'; tidy does not keep the folder name, because {fault}'
 
     @property
     def question(self) -> str:

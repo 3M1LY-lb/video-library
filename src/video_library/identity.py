@@ -894,14 +894,14 @@ class Identity:
 
     @cached_property
     def _found_questions(self) -> list[list[str]]:
-        """The question of the film name when `_open_questions` is empty or
-        holds only `_LONG_NAME`, which gives no label and no pin. Else
+        """The `_hand_question` when `_open_questions` is empty or holds
+        only `_LONG_NAME`, which gives no label and no pin. Else
         `_open_questions`."""
         if (
             self._open_questions in ([], [[_LONG_NAME]])
-            and self._misread_question
+            and self._hand_question
         ):
-            return [[self._misread_question]]
+            return [self._hand_question]
         return self._open_questions
 
     @cached_property
@@ -1343,10 +1343,10 @@ class Identity:
 
     @cached_property
     def _show_questions(self) -> list[list[str]]:
-        """The question of each folder of `_unclear_shows`, or else of each
-        folder that holds the show at another name than the rule gives,
-        of the folder of another show at the name of the rule, and of each
-        folder of `_other_year_shows`; none without a name form."""
+        """The question of each folder of `_unclear_shows`, or else the
+        `_held_show_question` of each folder that holds the show, and the
+        question of the folder of another show at the name of the rule, and of
+        each folder of `_other_year_shows`; none without a name form."""
         if not self._name_form:
             return []
         if self._unclear_shows:
@@ -1358,11 +1358,11 @@ class Identity:
             ]
         return [
             *(
-                record_fields(
-                    self._other_name_question(name), path=f'shows/{name}'
-                )
+                question
                 for name, holds in self._show_folders.items()
-                    if holds and name != self._name_form
+                    if holds
+                for question in [self._held_show_question(name)]
+                    if question
             ),
             *(
                 record_fields(
@@ -1386,12 +1386,21 @@ class Identity:
         an empty list: the `ShowFolder.name_question`, except when
         `_needs_merge`, or else the `_other_name_question` of another name
         than the rule gives."""
-        raise NotImplementedError
+        question = [] if self._needs_merge else self._show_name_question(name)
+        if question or name == self._name_form:
+            return question
+        return record_fields(
+            self._other_name_question(name), path=f'shows/{name}'
+        )
 
     def _show_name_question(self, name: str) -> list[str]:
         """Return the `ShowFolder.name_question` of the show folder
         `name`."""
-        raise NotImplementedError
+        return ShowFolder(name, self._cache).name_question(
+            self._answer.entry,
+            self._shows_beside(name),
+            film_videos(f'shows/{name}', self._listed_paths),
+        )
 
     def _unclear_question(self, name: str) -> str:
         """Return the text of the question of the folder `name` of
@@ -1420,7 +1429,7 @@ class Identity:
         library_name = self._folder_hand_name(name) or folder.library_name(
             self._answer.entry, self._shows_beside(name)
         )
-        if len(self._own_years) > 1 and not self._year_tells:
+        if self._needs_merge:
             way = 'merge its 2 folders by hand'
         elif library_name != name:
             way = _rename_way(name, library_name)
@@ -1432,7 +1441,7 @@ class Identity:
     def _needs_merge(self) -> bool:
         """Whether several folders hold the show, and no year in the arrival
         name tells them apart."""
-        raise NotImplementedError
+        return len(self._own_years) > 1 and not self._year_tells
 
     @cached_property
     def _own_years(self) -> list[int | None]:
@@ -1540,7 +1549,15 @@ class Identity:
         list: the `_misread_question` of a film, or the question of the
         `_show_title` of a show without a `_show_hand_name`. A folder that
         holds the show asks first (`_held_show_question`)."""
-        raise NotImplementedError
+        if self._misread_question:
+            return [self._misread_question]
+        if (
+            self._kind.key == 'movie'
+            or self._answer.entry is None
+            or self._show_hand_name
+        ):
+            return []
+        return self._show_title.question(self._answer.entry.id)
 
     @cached_property
     def _misread_question(self) -> str:
