@@ -2375,6 +2375,37 @@ class WaysOutTests(TestCase):
         t.assertEqual(typed.returncode, 0, typed.stdout)
         t.assert_settled(ret)
 
+    def test_tidy_film_pin_of_a_pinned_name(t) -> None:
+        films = [
+            film_document({'title': title, 'year': 2001}, ident)
+            for ident, title in ((1001, 'Tale'), (1002, 'Film One'))
+        ]
+        films[0]['facts']['original_title'] = 'Film X'
+        for label, folders, pinned, ident in (
+            ('a miss', ['tale.2001'], 'tale', '1009'),
+            ('2 folders', ['film.x.2001', 'tale.2001'], 'tale.2001', '1001'),
+        ):
+            with t.subTest(label):
+                rmtree(t.base / 'cache', ignore_errors=True)
+                t.write_films([f'movies/{name}' for name in folders], films)
+                t.enter(f'lookup pin --kind film --name {pinned} --id {ident}')
+
+                # Two cycles, because the printed commands change the cache.
+                asked = t.tidy_film(folders[0])
+                commands = pins(asked.stdout)
+                typed = [
+                    t.enter(command.replace('<id>', new)).returncode
+                    for command, new in zip(
+                        commands, ('1001', '1002'), strict=False
+                    )
+                ]
+                ret = t.tidy_film(folders[0])
+
+                t.assertEqual(typed, [0] * len(folders), commands)
+                t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+                t.assertIn(f'--name {pinned} --replace --id', commands[-1])
+                t.assertNotIn(commands[-1], ret.stdout)
+
     def test_tidy_film_cut_title(t) -> None:
         folder = 'tale.extended.2001'
         tale = film_document({'title': 'Tale', 'year': 2001}, 1002)

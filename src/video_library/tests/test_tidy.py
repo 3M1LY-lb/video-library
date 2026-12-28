@@ -5342,7 +5342,8 @@ class FilmTidyTests(TestCase):
             listed('movies/x/Extras/e.mkv', 1),
             listed('movies/xy/b.mkv', 1),
         ]
-        t.cache = Mock(spec=['find', 'entry'])
+        t.cache = Mock(spec=['find', 'entry', 'is_pinned'])
+        t.cache.is_pinned.return_value = False
         t.tidy = tidy.FilmTidy('movies/x', t.batch, t.cache)
 
     @patch(f'{SRC}.FilmTidy._copies', new_callable=PropertyMock)
@@ -5686,6 +5687,28 @@ class FilmTidyTests(TestCase):
             ret = t.tidy.question
 
             t.assertEqual(ret, 'question: m')
+
+    @patch(f'{SRC}.FilmTidy._film_pin', autospec=True)
+    def test__folder_pin(t, _film_pin: Mock) -> None:
+        t.tidy._film_folder = Mock(spec=['pin_name'], pin_name='Film X')
+
+        ret = t.tidy._folder_pin
+
+        t.assertIs(ret, _film_pin.return_value)
+        _film_pin.assert_called_once_with(t.tidy, 'Film X')
+
+    def test__film_pin(t) -> None:
+        for is_pinned, flag in ((False, ''), (True, ' --replace')):
+            with t.subTest(is_pinned=is_pinned):
+                t.cache.is_pinned.return_value = is_pinned
+
+                ret = t.tidy._film_pin('Film X')
+
+                t.assertEqual(
+                    ret,
+                    f'lookup pin --kind film --name film.x{flag} --id <id>',
+                )
+        t.cache.is_pinned.assert_called_with('movie', 'Film X')
 
     def test__candidates_question(t) -> None:
         films = [entry_of('Tale', 2001), entry_of('Tale\t2001', None)]

@@ -2927,6 +2927,16 @@ class FilmTidy(_Tidy):
         return self._misread_question or super().question or self._cut_question
 
     @property
+    def _folder_pin(self) -> str:
+        """The `_film_pin` of the name that tells the film of the folder."""
+        raise NotImplementedError
+
+    def _film_pin(self, name: str) -> str:
+        """Return the command that pins the film name `name`, where `<id>`
+        stands for the TMDb id to give. It replaces a pin of that name."""
+        raise NotImplementedError
+
+    @property
     def _cut_question(self) -> str:
         """The question of a name that holds the film only without the words
         that Kodi cuts (`FilmFolder.whole_title`), or ''. Raises as `_entry`
