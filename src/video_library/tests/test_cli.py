@@ -661,6 +661,25 @@ class ParserTests(TestCase):
                 if isinstance(action, _SubParsersAction):
                     parsers.extend(action.choices.values())
 
+    @patch('sys.stderr', new_callable=StringIO)
+    @patch(f'{SRC}._batch', autospec=True)
+    def test_refuses_a_second_library(
+        t, batch: Mock, stderr: StringIO
+    ) -> None:
+        for command in ('check', 'preflight', 'apply', 'delete'):
+            with t.subTest(command):
+                with t.assertRaises(SystemExit) as caught:
+                    cli._parser().parse_args(
+                        [command, '--library', 'one', '--library', 'two']
+                    )
+
+                t.assertEqual(caught.exception.code, 2)
+                t.assertEqual(
+                    stderr.getvalue().splitlines()[-1],
+                    f'video-library {command}: error: argument --library: '
+                    'given more than once; give the option 1 time',
+                )
+
 
 class CommandParserTests(TestCase):
     """Unit tests for video_library.cli._CommandParser."""

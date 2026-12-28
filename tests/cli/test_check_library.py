@@ -206,6 +206,30 @@ class CheckLibraryTests(TestCase):
         t.assertNotIn('done before', first.stdout)
         t.assertIn('done before', second.stdout)
 
+    def test_a_second_library_stops(t) -> None:
+        t.fill_drive('shows/show.x/show.x.s01e001.a.mkv')
+        before = sorted(t.root.rglob('*'))
+        option = ['--library', str(t.library)]
+
+        for name, method, arguments in (
+            ('check', t.check, option),
+            ('preflight', t.drive, ['preflight']),
+            ('apply', t.drive, ['apply', '--real']),
+            ('delete', t.drive, ['delete', '--real']),
+        ):
+            with t.subTest(name):
+                ret = method(*arguments, *option)
+
+                t.assertEqual(ret.returncode, 2, ret.stdout)
+                t.assertEqual(ret.stdout, '')
+                t.assertEqual(
+                    ret.stderr.splitlines()[-1],
+                    f'video-library {name}: error: argument --library: '
+                    'given more than once; give the option 1 time',
+                )
+                t.assertEqual(sorted(t.root.rglob('*')), before)
+                t.assertFalse(t.journal.exists())
+
     def assert_refused(t, ret: CompletedProcess[str], reason: str) -> None:
         """Assert that check stops with 1 line that names the option, the
         save file and `reason`."""
