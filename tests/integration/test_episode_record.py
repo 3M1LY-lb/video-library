@@ -188,6 +188,35 @@ class SecondTidyTests(TestCase):
             ret,
         )
 
+    def test_code_key_without_a_video(t) -> None:
+        """No video of the folder states the code of the key."""
+        t.store_titles('Tale (1)', 'Tale (2)', 'Other')
+        (t.folder / 'show.x.s01e03.other.avi').write_text('x')
+        (t.folder / 'INFO.yaml').write_text(f'files:\n  s01e01:\n{LINE}')
+
+        ret = t.tidied('note', '--texts', str(t.drive))
+
+        t.assertIn('renamed: 0\n', ret)
+        t.assertNotIn('a line episodes', ret)
+
+    def test_videos_without_a_code(t) -> None:
+        """With `--titles held`, a lacking or unreadable text copy does not
+        stop the run."""
+        t.store_titles('Tale (1)', 'Tale (2)')
+        (t.folder / 'show.x.special.avi').write_text('x')
+        (t.folder / 'INFO.yaml').write_text(
+            'files:\n  show.x.special.avi: {source: DVD}\n'
+        )
+        empty = t.base / 'texts'
+        empty.mkdir()
+
+        for name, texts in (('lacking', empty), ('unreadable', t.drive)):
+            with t.subTest(name):
+                ret = t.tidied(name, '--texts', str(texts), '--titles', 'held')
+
+                t.assertTrue((t.base / name / 'catalog.toml').exists())
+                t.assertNotIn('tidy stopped', ret)
+
     def test_lacking_copy(t) -> None:
         t.store_titles('Tale (1)', 'Tale (2)')
         (t.folder / f'{NEW}.avi').write_text('x')
