@@ -390,6 +390,48 @@ def scan_streams(
     StreamScan(batch, known, out, folders, program, say).run()
 
 
+def scan_crc32(
+    listing: Path | SaveFile,
+    root: Path | None,
+    out: Path,
+    folders: list[str],
+    say: Callable[[str], None],
+) -> int:
+    """Write the CRC32 table of the listed videos whose names hold a CRC32
+    value.
+
+    Parameters
+    ----------
+    listing
+        The drive listing, or a save file in its place.
+    root
+        The root folder of the listed paths, for a listing or a save file
+        without one.
+    out
+        The CRC32 table, outside the root.
+    folders
+        The listed folders that hold the videos in scope, or none for each
+        listed video.
+    say
+        The function that prints 1 line.
+
+    Returns
+    -------
+    int
+        The count of the videos in scope without a row.
+
+    Raises
+    ------
+    OSError
+        The listing cannot be read, the root folder does not open, or a
+        write fails.
+    ValueError
+        No root is known, or an argument, the listing, the present table or
+        3 failed reads in a row stop the run.
+    """
+    raise NotImplementedError
+
+
 def copy_texts(
     listing: Path | SaveFile,
     root: Path | None,

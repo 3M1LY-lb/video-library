@@ -110,6 +110,11 @@ STREAMS_HELP = (
     'write the streams table of plan: read each listed video with mediainfo '
     'in a sandbox'
 )
+CRC32_HELP = (
+    'write the CRC32 table of plan: test each listed video whose name holds a '
+    'CRC32 value'
+)
+CRC32_OUT_HELP = 'The CRC32 table, outside the root.'
 SCOPE_HELP = (
     'A listed folder that limits the run to the videos below it. Give it '
     'more than once for more folders.'
@@ -281,6 +286,11 @@ def _parser() -> ArgumentParser:
     streams.add_argument(
         '--reader', default='/usr/bin/mediainfo', help=READER_HELP
     )
+    crc32 = actions.add_parser('crc32', help=CRC32_HELP)
+    _add_listing(crc32)
+    crc32.add_argument('--out', type=Path, required=True, help=CRC32_OUT_HELP)
+    _add_scope(crc32)
+    crc32.add_argument('--root', type=Path, help=COPY_ROOT_HELP)
     texts = actions.add_parser('texts', help=COPY_HELP)
     _add_listing(texts)
     texts.add_argument('--out', type=Path, required=True, help=COPY_OUT_HELP)
@@ -627,6 +637,8 @@ def _inspect(arguments: Namespace) -> int:
         return _has(arguments)
     if arguments.action == 'streams':
         return _streams(arguments)
+    if arguments.action == 'crc32':
+        return _crc32(arguments)
     if arguments.action == 'texts':
         return _texts(arguments)
     try:
@@ -689,6 +701,21 @@ def _streams(arguments: Namespace) -> int:
         _print(f'inspect stopped: {stop}')
         return 1
     return 0
+
+
+def _crc32(arguments: Namespace) -> int:
+    """Write the CRC32 table and print each line of the run as it comes, then
+    the options of `plan` for the table, or report a stop without a
+    traceback. Return 1 when a video got no row."""
+    raise NotImplementedError
+
+
+def _plan_options(out: Path) -> str:
+    """Return the line of the options of `plan` for the CRC32 table `out`,
+    each with its value as 1 word quoted for a shell: the table, and the date
+    of the run in the local time zone. A note replaces a line that a shell
+    can split."""
+    raise NotImplementedError
 
 
 def _splits(line: str) -> bool:

@@ -1008,6 +1008,100 @@ class StreamsTests(TestCase):
         )
 
 
+class Crc32Tests(TestCase):
+    """Unit tests for the action `crc32` of video_library.cli."""
+
+    def setUp(t) -> None:
+        for name, target, options in (
+            ('stdout', 'sys.stdout', {'new_callable': StringIO}),
+            ('date', f'{SRC}.date', {'autospec': True}),
+            ('scan_crc32', f'{SRC}.scan_crc32', {'autospec': True}),
+        ):
+            patcher = patch(target, **options)
+            setattr(t, name, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.date.today.return_value.isoformat.return_value = '2001-02-03'
+        t.scan_crc32.return_value = 0
+
+    def crc32(t, *options: str) -> int:
+        """Run the action with a new standard output."""
+        t.stdout.truncate(0)
+        t.stdout.seek(0)
+        return main(['inspect', 'crc32', *options])
+
+    def test_crc32(t) -> None:
+        required = ['--listing', 'l.tsv', '--out', 'c.tsv']
+        with t.subTest('default parameters'):
+            ret = t.crc32(*required)
+
+            t.assertEqual(ret, 0)
+            t.scan_crc32.assert_called_once_with(
+                Path('l.tsv'), None, Path('c.tsv'), [], cli._print
+            )
+            t.assertEqual(
+                t.stdout.getvalue(),
+                'options of plan: --crc32=c.tsv --verified-on=2001-02-03\n',
+            )
+        with t.subTest('each option'):
+            ret = t.crc32(
+                '--batch', 'b.json', '--out', 'c.tsv', '--path', 'a',
+                '--path', 'b', '--root', 'r',
+            )  # fmt: skip
+
+            [batch, *arguments] = t.scan_crc32.call_args.args
+            t.assertEqual(ret, 0)
+            t.assertEqual(batch.name, 'b.json')
+            t.assertEqual(
+                arguments, [Path('r'), Path('c.tsv'), ['a', 'b'], cli._print]
+            )
+        with t.subTest('returns 1 after a video without a row'):
+            t.scan_crc32.return_value = 2
+            ret = t.crc32(*required)
+            t.assertEqual(ret, 1)
+        for stop, line in (
+            (ValueError('bad value'), 'bad value'),
+            (OSError('no file'), 'no file'),
+            (
+                KeyboardInterrupt(),
+                (
+                    'an interrupt from the keyboard; run the same command '
+                    'again to go on'
+                ),
+            ),
+        ):
+            with t.subTest(line):
+                t.scan_crc32.side_effect = stop
+                ret = None
+
+                # A KeyboardInterrupt that leaves a test ends the test run.
+                with suppress(KeyboardInterrupt):
+                    ret = t.crc32(*required)
+
+                t.assertEqual(ret, 1)
+                t.assertEqual(
+                    t.stdout.getvalue(), f'inspect stopped: {line}\n'
+                )
+
+    def test__plan_options(t) -> None:
+        note = (
+            'note: --out holds a backslash or a hidden character: inspect '
+            'crc32 prints no options of plan'
+        )
+        options = 'options of plan: {} --verified-on=2001-02-03'
+        for out, expected in (
+            ('-c.tsv', options.format('--crc32=-c.tsv')),
+            (
+                "the 'c'.tsv",
+                options.format("""'--crc32=the '"'"'c'"'"'.tsv'"""),
+            ),
+            ('c\\.tsv', note),
+            ('c\u200b.tsv', note),
+        ):
+            with t.subTest(out):
+                ret = cli._plan_options(Path(out))
+                t.assertEqual(ret, expected)
+
+
 class TextsTests(TestCase):
     """Unit tests for the action `texts` of video_library.cli."""
 

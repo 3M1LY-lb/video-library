@@ -14,6 +14,7 @@ from video_library.lib import (
     node_records,
     plan_addition,
     read_guide,
+    scan_crc32,
     scan_root,
     scan_streams,
     write_plan,
@@ -677,6 +678,39 @@ class ScanStreamsTests(TestCase):
             sentinel.program, sentinel.say,
         )  # fmt: skip
         stream_scan.return_value.run.assert_called_once_with()
+
+
+class ScanCrc32Tests(TestCase):
+    """Unit tests for video_library.lib.scan_crc32."""
+
+    @patch(f'{SRC}.Crc32Scan', autospec=True)
+    @patch(f'{SRC}.VideoScope', autospec=True)
+    @patch(f'{SRC}._listed', autospec=True)
+    @patch(f'{SRC}.known_root', autospec=True)
+    def test_runs_a_crc32_scan(
+        t, known_root: Mock, listed: Mock, video_scope: Mock, scan: Mock
+    ) -> None:
+        batch = Mock(spec=SaveFile, root='/drive')
+        for listing, saved, noun in (
+            (Path('listing.tsv'), None, 'listing'),
+            (batch, '/drive', 'save file'),
+        ):
+            with t.subTest(noun):
+                ret = scan_crc32(
+                    listing, sentinel.root, sentinel.out, sentinel.folders,
+                    sentinel.say,
+                )  # fmt: skip
+
+                t.assertIs(ret, scan.return_value.run.return_value)
+                known_root.assert_called_with(saved, sentinel.root)
+                listed.assert_called_with(listing)
+                video_scope.assert_called_with(
+                    listed.return_value, noun, sentinel.folders
+                )
+                scan.assert_called_with(
+                    video_scope.return_value, known_root.return_value,
+                    sentinel.out, sentinel.say,
+                )  # fmt: skip
 
 
 class CopyTextsTests(TestCase):
