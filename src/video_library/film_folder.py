@@ -49,7 +49,7 @@ class FilmFolder:
         title, _, year = self._title_read
         whole = FilmFolder(self._name, self._cache)
         whole._name_read = (title, year)
-        is_told = not self._is_pinned and whole._pinned_id is not None
+        is_told = not self._is_pinned and whole.pinned_id is not None
         return is_told or bool(whole._fitting_films)
 
     @property
@@ -133,7 +133,7 @@ class FilmFolder:
         return self._cache.is_pinned('movie', self._name)
 
     @property
-    def _pinned_id(self) -> int | None:
+    def pinned_id(self) -> int | None:
         """The TMDb id of the pin of the whole name; or else of the pin of the
         title, but not of a film of another year; or None."""
         if self._is_pinned:
@@ -148,7 +148,7 @@ class FilmFolder:
         """The films that the folder can hold: each of `_fitting_films` when
         2 or more fit and no pin tells the film, or an empty list. Raises as
         `Cache.named` does."""
-        if self._pinned_id is not None or len(self._fitting_films) < 2:
+        if self.pinned_id is not None or len(self._fitting_films) < 2:
             return []
         return self._fitting_films
 
@@ -235,8 +235,8 @@ class FilmFolder:
         if entry.id in [film.id for film in self.candidates]:
             return None
         if self.has_year_word(entry):
-            if self._pinned_id is not None:
-                return self._pinned_id == entry.id
+            if self.pinned_id is not None:
+                return self.pinned_id == entry.id
             return entry.id in [film.id for film in self._fitting_films]
         # The cache also finds a film of another year by the title alone.
         if self.year and entry.year and self.year != entry.year:
@@ -310,7 +310,7 @@ class FilmFolder:
         whole = joined(f'{self.title} {self.year}')
         if self.year is None or whole not in entry.joined_names:
             return False
-        return self._pinned_id == entry.id or not held_entries(
+        return self.pinned_id == entry.id or not held_entries(
             self._cache, 'movie', self.title, self.year
         )
 
