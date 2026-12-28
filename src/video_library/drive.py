@@ -151,7 +151,7 @@ class Drive:
             The path leaves the root, it or a folder of it is a symbolic
             link, or a folder lies on another device than the root.
             A folder of the path gives no read or no search permission.
-            The path, or a name in it, is too long.
+            The path holds a NUL, or it or a name in it is too long.
         OSError
             A call of the system fails.
         """
@@ -321,11 +321,16 @@ class Drive:
 
     @contextmanager
     def _refusals(self, path: str) -> Iterator[None]:
-        """Refuse a `path` that leaves the root or is too long. Give each
-        refusal of the `with` block as DriveRefusal, and each OSError with
-        the full path."""
+        """Refuse a `path` that leaves the root, holds a NUL, or is too
+        long. Give each refusal of the `with` block as DriveRefusal, and each
+        OSError with the full path."""
         try:
             check_below(PurePosixPath(path))
+            if '\0' in path:
+                raise BadFile(
+                    f'path holds a NUL character: {escaped(path)}; give the '
+                    'plan and the journal of the run'
+                )
             self._check_length(path)
             with named(self.root / path):
                 yield
