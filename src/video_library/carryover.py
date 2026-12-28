@@ -9,6 +9,7 @@ from collections.abc import (
 )
 from datetime import date
 from functools import cached_property
+from itertools import chain
 from typing import NamedTuple
 
 from .catalog import RULE_ACTIONS, Rule
@@ -259,7 +260,7 @@ class Carryover:
         ValueError
             An old file gives a value under the new file name of a renamed
             or moved video, of a renamed kept file, or of a video of
-            `_outside_without_crc32`.
+            `_outside_without_crc32`, or under a code of `_covering_codes`.
         """
         covered = []
         keys: dict[str, set[str]] = {}
@@ -272,6 +273,9 @@ class Carryover:
             if name in self._old_crc32.get(folder, {}):
                 covered.append(name)
                 keys.setdefault(folder, set()).add(name)
+        for folder, name, key in self._covering_codes:
+            covered.append(name)
+            keys.setdefault(folder, set()).add(key)
         if covered:
             raise _covered_error(covered, keys, 'crc32')
         kept = dict(self._old_crc32)
@@ -917,20 +921,58 @@ class Carryover:
         """The library folder, the new file name, and the key of each
         `_later_code` of a placed video that no staying video of that folder
         answers (`_staying_codes`): the value belongs to another file."""
-        raise NotImplementedError
+        covering = []
+        for path in self._videos:
+            code = self._later_code(path)
+            if code and code not in self._staying_codes:
+                folder, key = code
+                name = self._targets[path].rpartition('/')[2]
+                covering.append((folder, name, key))
+        return covering
 
     @cached_property
     def _staying_codes(self) -> frozenset[tuple[str, str]]:
         """Each `_later_code` of a video that stays in its library folder
         and whose old name alone gives the same episodes."""
-        raise NotImplementedError
+        staying = set()
+        for path in chain(self._videos, *self._kept_videos.values()):
+            code = self._later_code(path)
+            if code is None:
+                continue
+            folder, key = code
+            named, _ = self._readings(path)
+            if (
+                self._tree.place(path).folder == folder
+                and code_key([key], named) is not None
+            ):
+                staying.add(code)
+        return frozenset(staying)
 
     def _later_code(self, path: str) -> tuple[str, str] | None:
         """Return the new library folder of a placed or kept video and the
         episode code in that folder whose kept CRC32 value a later plan can
         give it, or None. A video with a CRC32 value under its new file name
         takes no other."""
-        raise NotImplementedError
+        target = self._targets[path]
+        folder, name = (
+            self._tree.place(target).folder,
+            target.rpartition('/')[2],
+        )
+        placement = self._placements[path]
+        episodic = placement.kind == 'episode'
+        codes = (
+            episode_codes(placement) if episodic else self._readings(path)[0]
+        )
+        values = self._old_crc32.get(folder, {})
+        key = code_key(values, codes)
+        if (
+            key is None
+            or name in values
+            or name in self._moved_crc32.get(folder, {})
+            or (episodic and self.video_crc32[path].value)
+        ):
+            return None
+        return folder, key
 
     @cached_property
     def _orphans(self) -> list[str]:
