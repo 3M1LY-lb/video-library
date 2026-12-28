@@ -393,8 +393,9 @@ folder of the plan, also a row of a `README.md` or a `.nomedia` file:
 `create row without its file in the preview folder of the plan: <path>;
 put the file there, or run plan again with the listing and the catalog of
 this plan`. A planned `INFO.yaml` whose path leaves the folder gets only the
-line above. After a run, a plan from another listing or catalog does not
-match the journal, and `delete`, `verify` and `undo` then stop. `apply`
+line above. After a run, a plan from another listing or catalog that does
+not hold each step of the journal does not match it, and `delete`, `verify`
+and `undo` then stop. `apply`
 copies each new file from the `preview` folder alone, so a file in the
 folder of `--preview` does not replace it, and a link to a file outside
 the folder does not either. A `preview` folder that is a link does not
@@ -706,7 +707,11 @@ python3 -I bin/video-library <command> \
   failure of these tests and changes nothing. A preview file whose path
   resolves outside `preview/`, such as through a link, fails as
   `preview path leaves the preview folder: <new path>`. To clear it,
-  remove the link, and run `plan` again.
+  remove the link, and run `plan` again. A preview file over
+  33554432 bytes, such as a `README.md` that joins many notes, fails as
+  `preview file over 33554432 bytes: <new path>; run plan again; for a
+  README.md, first give 1 or more of its notes a rule with
+  action = 'remove'`.
 - `apply` runs the plan check first. Without `--real` it is a dry run,
   which changes nothing on the drive. The dry run makes the tests of
   `preflight` and each other read test that the real run makes at a step.
@@ -817,9 +822,17 @@ python3 -I bin/video-library <command> \
 
 Each drive command first tests the preview file of each `create` row that the
 journal holds, also without `--real` and outside the scope of the run. A file
-that does not resolve inside `preview/` stops the command before any change
-(see "Commands"). `preflight`, `apply` and `delete` run the plan check before
-that test. To clear either stop, do what the item `preflight` says above.
+that does not resolve inside `preview/`, or that holds more than 33554432
+bytes, stops the command before any change (see "Commands"). `preflight`,
+`apply` and `delete` run the plan check before that test. To clear each stop,
+do what the item `preflight` says above. When a run already created a
+`README.md` over the limit, leave 1 or more of its notes under their rule with
+`readme` in the new plan. `undo` then runs and keeps that file, `verify` fails
+with `new path has another size`, and `preflight` and `apply` stop at
+`new path exists`. To clear both, move that file off the drive, then run
+`apply --real` with the same journal. Without a note, the plan has no row for
+the file, and `verify` and `undo` stop, because the plan does not match the
+journal.
 
 ### The probe
 
@@ -947,7 +960,7 @@ A `create` row comes after each move of the plan, so a show folder can hold no
 `INFO.yaml` after a stop. When the plan itself needs a correction, run
 `undo --real` first. The old `INFO.yaml` is then back in its folder for the new
 listing and the new plan. Give the new plan a new journal, because a journal
-fits only the plan that wrote it.
+fits only a plan that holds each of its steps.
 
 After a power cut, check the filesystem first.
 A file that another program writes again at its old path during a run, such
@@ -1009,8 +1022,8 @@ without `--real`:
   a `create` row
 
 The command then continues with the same journal. A new scan and a new
-plan also clear a refusal, but only before the first step of the plan: a new
-plan does not fit the old journal.
+plan also clear a refusal before the first step of the plan. After that step, a
+new plan fits the old journal only when it holds each step of the journal.
 
 So a real run stops at each of these:
 
