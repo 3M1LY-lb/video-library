@@ -128,6 +128,7 @@ def write(work: Path, files: dict[str, bytes]) -> None:
     (work / 'streams.tsv').chmod(0o600)
     (work / 'damage.tsv').write_text('')
     (work / 'crc32.tsv').write_text(CRC32_HEADER)
+    (work / 'crc32.tsv').chmod(0o600)
     (work / 'catalog.toml').write_text(TEXT_CATALOG)
 
 

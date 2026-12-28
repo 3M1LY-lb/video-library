@@ -2629,6 +2629,7 @@ class WaysOutTests(TestCase):
         (t.base / 'crc32.tsv').write_text(
             'path\tsize\texpected\tactual\tresult\n'
         )
+        (t.base / 'crc32.tsv').chmod(0o600)
         tables = ('--listing', f'{out}/listing.tsv',
                   '--catalog', f'{out}/catalog.toml')  # fmt: skip
         planned = run(

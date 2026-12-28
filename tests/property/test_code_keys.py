@@ -309,6 +309,7 @@ class Folder(NamedTuple):
         ):
             (work / f'{name}.tsv').write_text(text)
         (work / 'streams.tsv').chmod(0o600)
+        (work / 'crc32.tsv').chmod(0o600)
 
     def catalog(self, kept_line: str) -> str:
         """The catalog, with the line `kept_line` in the rule that removes

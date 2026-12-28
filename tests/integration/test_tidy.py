@@ -1907,6 +1907,7 @@ def proof_run(
     list_copies(base / 'lib.json', base / 'texts')
     (base / 'damage.tsv').write_text('')
     (base / 'crc32.tsv').write_text('path\tsize\texpected\tactual\tresult\n')
+    (base / 'crc32.tsv').chmod(0o600)
     tidy, plan = base / 'tidy', base / 'plan'
     pin = ['lookup', 'pin', '--kind', 'tv', '--name', show.partition('/')[2],
            '--id', '1001', '--cache', f'{base}/cache']  # fmt: skip
@@ -3715,6 +3716,7 @@ def film_run(
     list_copies(base / 'lib.json', base / 'texts')
     (base / 'damage.tsv').write_text('')
     (base / 'crc32.tsv').write_text('path\tsize\texpected\tactual\tresult\n')
+    (base / 'crc32.tsv').chmod(0o600)
     tidy, plan = base / 'tidy', base / 'plan'
     pin = ['lookup', 'pin', '--kind', 'film', '--id', '1001',
            '--cache', f'{base}/cache', '--name']  # fmt: skip

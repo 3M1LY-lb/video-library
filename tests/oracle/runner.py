@@ -115,9 +115,10 @@ def _in_work_folder(
 def _outputs(work: Path) -> dict[str, bytes]:
     """Run `check` on the plan file of the case, or `plan` and then `check`
     on the plan that it writes, and return their outputs by name."""
-    streams = work / 'streams.tsv'
-    if streams.exists():
-        streams.chmod(0o600)
+    for name in ('streams.tsv', 'crc32.tsv'):
+        table = work / name
+        if table.exists():
+            table.chmod(0o600)
     texts = work / 'texts'
     texts.mkdir(exist_ok=True)
     given = work / 'plan.tsv'

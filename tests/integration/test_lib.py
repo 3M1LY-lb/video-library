@@ -1534,6 +1534,7 @@ def replacement_inputs(base: Path) -> dict[str, Path]:
     paths['streams'].chmod(0o600)
     paths['damage'].write_text('')
     paths['crc32'].write_text('path\tsize\texpected\tactual\tresult\n')
+    paths['crc32'].chmod(0o600)
     paths['catalog'].write_text(CATALOG)
     paths['texts'].mkdir()
     return paths

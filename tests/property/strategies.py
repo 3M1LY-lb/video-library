@@ -588,6 +588,7 @@ class Show(NamedTuple):
         (work / 'streams.tsv').chmod(0o600)
         (work / 'damage.tsv').write_text(self.damage_table)
         (work / 'crc32.tsv').write_text(self.crc32_table)
+        (work / 'crc32.tsv').chmod(0o600)
         (work / 'catalog.toml').write_text(self.catalog)
         (work / 'texts').mkdir()
         for path, text in self._old_files.items():
@@ -966,6 +967,7 @@ def write_plain_inputs(work: Path, paths: list[str], catalog: str) -> None:
     (work / 'streams.tsv').chmod(0o600)
     (work / 'damage.tsv').write_text('')
     (work / 'crc32.tsv').write_text(CRC32_HEADER)
+    (work / 'crc32.tsv').chmod(0o600)
     (work / 'catalog.toml').write_text(catalog)
     (work / 'texts').mkdir()
 

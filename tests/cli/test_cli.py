@@ -352,6 +352,7 @@ def write_drive(root: Path) -> dict[str, Path]:
         '/x [compare.txt:1 TRUNCATED]\n'
     )
     paths['crc32'].write_text('path\tsize\texpected\tactual\tresult\n')
+    paths['crc32'].chmod(0o600)
     paths['catalog'].write_text(CATALOG)
     release = paths['texts'] / SHOW / 'release.nfo'
     release.parent.mkdir(parents=True)
@@ -5778,6 +5779,7 @@ class InspectTextsCommandTests(TestCase):
         ):
             (t.work / name).write_text(text)
         (t.work / 'streams.tsv').chmod(0o600)
+        (t.work / 'crc32.tsv').chmod(0o600)
         return run(
             'plan', '--listing', str(t.listing), '--texts', str(texts),
             '--streams', str(t.work / 'streams.tsv'),

@@ -167,6 +167,7 @@ def inputs_of(
     for name, head in heads.items():
         paths[name].write_text(head + rows.get(name, ''))
     paths['streams'].chmod(0o600)
+    paths['crc32'].chmod(0o600)
     paths['listing'].write_text(listing_of(list(files)))
     paths['catalog'] = base / 'catalog.toml'
     paths['catalog'].write_text(catalog)

@@ -35,6 +35,7 @@ def planned(work: Path, paths: list[str], catalog: str) -> tuple[int, str]:
     (work / 'streams.tsv').write_text('path\n')
     (work / 'damage.tsv').write_text('')
     (work / 'crc32.tsv').write_text('path\tsize\texpected\tactual\tresult\n')
+    (work / 'crc32.tsv').chmod(0o600)
     (work / 'texts').mkdir()
     (work / 'catalog.toml').write_text(catalog)
     return command(

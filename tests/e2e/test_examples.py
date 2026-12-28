@@ -153,6 +153,7 @@ def prepare_leg_1(copy: Path) -> None:
     `fetched`, and the catalog that settles the subtitle ruling."""
     library = copy / 'library'
     (copy / 'inputs' / 'streams.tsv').chmod(0o644)
+    (copy / 'inputs' / 'crc32.tsv').chmod(0o644)
     (copy / 'listing1.tsv').write_text(listing_of(library))
     copy_texts(library, copy / 'texts1')
     fetched = datetime.now(UTC) - timedelta(days=1)

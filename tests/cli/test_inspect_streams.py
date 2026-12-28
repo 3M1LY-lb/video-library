@@ -103,6 +103,7 @@ class InspectStreamsCommandTests(TestCase):
         (t.folder / 'crc32.tsv').write_text(
             'path\tsize\texpected\tactual\tresult\n'
         )
+        (t.folder / 'crc32.tsv').chmod(0o600)
         (t.folder / 'catalog.toml').write_text(
             "[[rule]]\nmatch = '^in/film'\nmovie = 'film.one.2001'\n"
             "[[rule]]\nmatch = '^in/other'\nmovie = 'film.two.2001'\n"
