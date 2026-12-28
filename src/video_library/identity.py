@@ -24,7 +24,14 @@ from .folder_name import FolderName, TitleRead, read_title
 from .kodi import dated_text, kept_title, spaced
 from .library_name import LibraryName
 from .listing import ListedFile, Listing
-from .names import NAME_LIMIT, joined, long_names, slug, symbol_note
+from .names import (
+    NAME_LIMIT,
+    holds_sample,
+    joined,
+    long_names,
+    slug,
+    symbol_note,
+)
 from .paths import Layout, is_video
 from .placement import IMAGES, SUBTITLES
 from .reading import DriveScan
@@ -862,7 +869,8 @@ class Identity:
     def _open_questions(self) -> list[list[str]]:
         """The questions of the walk, the name, the place, the videos, the
         library, the cache, the show folders, the articles, the rule, the
-        pins, the new path, the match, and the other arrivals."""
+        label, the pins, the new path, the match, and the other
+        arrivals."""
         return [
             *self._walk_questions,
             *self._name_questions,
@@ -875,6 +883,7 @@ class Identity:
             *self._show_questions,
             *self._article_questions,
             *self._rule_questions,
+            *self._label_questions,
             *self._pin_questions,
             *self._path_questions,
             *self._fit_questions,
@@ -1463,7 +1472,9 @@ class Identity:
     @cached_property
     def _label_questions(self) -> list[list[str]]:
         """The question of a `--label` with the word `sample`."""
-        raise NotImplementedError
+        if holds_sample(self._keys.get('label', '')):
+            return [[_SAMPLE_LABEL]]
+        return []
 
     @cached_property
     def _misread_question(self) -> str:
