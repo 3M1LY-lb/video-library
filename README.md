@@ -5092,6 +5092,73 @@ for the show `Show 1999` of 2001. A show that the library holds at that
 name gets its table: its `new` record says `free=no`. For a name by hand,
 `identify` prints the `note:` line of `tidy`.
 
+The table of a show starts with 1 rule for each video that states an episode
+code, and that rule holds the title of the episode in the cache. The rule of
+the show is the last one: it places each other file, such as a subtitle. The
+first rule that matches a path decides, so a key by hand that each video needs,
+such as `episode_offset`, goes into each rule. In the rule of the show
+alone, it does not reach these videos. A key that changes the code of a video
+does not change its `title`: correct that key too.
+
+- The title replaces the words of the release name after the code. This rule
+  has a limit: `identify` prints no line when the 2 titles differ. A word of
+  an edition in the release name, such as `extended`, goes too: give it with
+  `--label`.
+- An episode with an empty title or a placeholder in the cache gets
+  `title = ""`, and its name ends at the code.
+- A video of 2 or more episodes gets the title that they share, or else the
+  title of the first one. The comment `# episode_count = 2` gives the count.
+  To keep each code, make the comment a key.
+- `--label` goes into each rule, before the 3D label that `tidy` reads in the
+  name of the video, such as `extended.3d.hsbs`. A `--label` with the word `3d`
+  stands alone.
+- A video with the word `sample` in its name, a video in a sample folder or in
+  `extras/`, and a video without an episode code get no rule of their own.
+- 2 or more videos of 1 episode get the same title, and `plan` numbers them as
+  copies with a ruling. With `--label`, `plan` can stop instead, because their
+  names are equal: write another `label` into the rule of each video.
+- `identify` writes no key `part`, so the files `cd1` and `cd2` of 1 episode
+  are such copies. To file them as parts, set the key in the rule of each file
+  (see "The parts of an episode").
+
+A rule holds no `title` when the cache lacks the episode, or when `plan` or
+`check` refuses the title or the 3D label beside it. Such a title is `5 Tales`,
+which Kodi reads as a part of an episode, or a title with the word `sample`. A
+3D video needs a title, and 2 copies of it cannot hold 1 layout. Give 1 of them
+a label with a word before the 3D part, such as `uncut.3d.hsbs`. Without a
+`title`, the new name keeps the words of the old name, and `plan` can stop at
+the 3D words among them. A video whose name holds a second episode code gets a
+rule without a `title` too, such as `S01E01E03`, `S01E01-E03`, or
+`S01E01.S02E05`. `S01E01E02` and `S01E01-E02` each hold 1 range, and such a
+video gets a title. 1 note gives the count of the videos without a `title` and
+the path of the first one:
+
+```text
+note: a video keeps the words of its old name, because the cache lacks the
+  title of its episode, or plan or check refuses that title or its 3D label:
+  write the key title in its rule by hand, and the key label for a 3D video
+```
+
+Change the key `label` when the rule holds one, such as `extended` to
+`extended.3d.hsbs`: `plan` stops at a second `label` line in 1 rule.
+
+This rule has a limit: a title that reads as a part or as an episode code, such
+as `CD1` or `S02E03`, stays in the rule, and `plan` or `check` stops at it.
+Change the key `title` of that rule.
+
+A second note does the same for a video whose new name is too long for
+`check`. The rule keeps the full title:
+
+```text
+note: the new name of a video passes 255 bytes, which check refuses: write a
+  shorter key title in its rule by hand
+```
+
+This note has a limit: it reads only the videos that get a rule of their own.
+Only `check` finds a longer name of a subtitle, a name that `plan` numbers as a
+copy, or a name that passes the limit because the library folder holds an
+episode 100.
+
 `identify` tells the folder of this show from the folder of another show
 by the cache, as `tidy` finds the show of a folder. The year of a season in
 the arrival name, such as `Show.X.2002.S02`, drops no folder of the show.
@@ -5597,9 +5664,10 @@ and `--titles held` then renames the file.
 A held title that is a placeholder, such as `episode.5`, stays. A video of
 2 or more episodes keeps its held title without a ruling. A video of a code
 that the cache lacks keeps its held title and its ruling. `identify --type
-series` writes no `title` key, so an arrival of such a show takes the title
-of its release name, and a later `tidy` keeps that title. To give the
-arrival another title, set the key `title` in its rule before you plan it.
+series` does not read this choice: an arrival of such a show takes the title
+of the database, and a later `tidy` keeps that title. To give the arrival
+another title, change the key `title` in the rule of the video before you
+plan it.
 A film has no episode title and no episode code, so `--titles` and `--codes`
 stop for a folder of `movies/`, and `--texts` has no effect there.
 
