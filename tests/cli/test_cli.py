@@ -3330,6 +3330,35 @@ class PlanCommandTests(TestCase):
             'check failed: 3 problems\n',
         )
 
+    def test_film_in_parts(t) -> None:
+        parts = {f'staging/{part}.avi': part for part in (1, 2)}
+        t.inputs['listing'].write_text(
+            'd\t0\tstaging\n' + ''.join(f'f\t10\t{old}\n' for old in parts)
+        )
+        t.inputs['catalog'].write_text(
+            ''.join(
+                f"[[rule]]\nmatch = '{old}'\nmovie = 'film.x'\npart = {part}\n"
+                for old, part in parts.items()
+            )
+        )
+
+        planned = run(*t.plan_arguments)
+        ret = run(
+            'check',
+            '--listing', str(t.inputs['listing']),
+            '--plan', str(t.out / 'plan.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout + planned.stderr)
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            (t.out / 'plan.tsv').read_text().splitlines()[:2],
+            [
+                f'move\t{old}\tmovies/film.x/film.x.cd{part}.avi\t'
+                for old, part in parts.items()
+            ],
+        )
+
     def test_check_film_folders_with_a_year(t) -> None:
         t.inputs['listing'].write_text(
             'd\t0\tstaging\nf\t10\tstaging/a.mkv\nf\t10\tstaging/b.mkv\n'

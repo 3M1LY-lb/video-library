@@ -991,6 +991,36 @@ class FilmCopies(NamedTuple):
         )
 
 
+def film_parts() -> st.SearchStrategy['FilmParts']:
+    """Draw a film in 2 to 9 parts, with or without a year."""
+    return st.builds(
+        FilmParts,
+        st.sampled_from(('tale.2001', 'tale.part.two.1999', 'tale')),
+        st.integers(2, 9),
+    )
+
+
+class FilmParts(NamedTuple):
+    """The parts 1 to `count` of the film `movie` in the folder `in`."""
+
+    movie: str
+    count: int
+
+    def write(self, work: Path) -> None:
+        """Write the inputs of `plan` into `work`."""
+        parts = range(1, self.count + 1)
+        rules = [
+            f"[[rule]]\nmatch = '^{self.old_path(part)}$'\n"
+            f"movie = '{self.movie}'\npart = {part}\n"
+            for part in parts
+        ]
+        write_plain_inputs(work, [*map(self.old_path, parts)], ''.join(rules))
+
+    def old_path(self, part: int) -> str:
+        """Return the old path of 1 part."""
+        return f'in/{part}.avi'
+
+
 @st.composite
 def key_folders(draw: st.DrawFn) -> 'KeyFolder':
     """Draw a folder of 1 to 4 videos beside a subtitle in `Subs/<key>/`.
