@@ -260,6 +260,26 @@ class Crc32ScanTests(TestCase):
             ],
         )
 
+    def test_drops_the_rows_of_a_table_time_after_the_start(t) -> None:
+        t.scan()
+        later = time_ns() + 3600 * 10**9
+        os.utime(t.out, ns=(later, later))
+
+        ret = t.scan()
+
+        t.assertEqual(ret, 0)
+        t.assertEqual(
+            t.lines[1:3],
+            [
+                (
+                    'note: rows dropped: 3; the file at --out has a later '
+                    'time than this run'
+                ),
+                'videos: 3; tested before: 0; to read: 3',
+            ],
+        )
+        t.assertLess(t.out.stat().st_mtime_ns, later)
+
     def test_drops_the_row_of_an_unlisted_video(t) -> None:
         t.scan()
         (t.root / A).unlink()

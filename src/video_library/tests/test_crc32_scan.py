@@ -126,6 +126,7 @@ class Crc32ScanTests(TestCase):
             ('a later write', 77, 5, 78, 1, {}),
             ('a later change', 77, 5, 1, 78, {}),
             ('another size', 77, 6, 1, 1, {}),
+            ('a table time at the start of the run', 88, 5, 1, 1, held),
         ):
             with t.subTest(label):
                 t.table.time_ns = time
@@ -152,6 +153,23 @@ class Crc32ScanTests(TestCase):
 
                 t.assertEqual(t.crc32_scan._rows, held)
                 t.assertEqual(t.crc32_scan._unchecked, {A})
+        note = (
+            'note: rows dropped: 2; the file at --out has a later time than '
+            'this run'
+        )
+        for label, rows, lines in (
+            ('names the count', {A: row(A), B: row(B)}, [note]),
+            ('no line without a row', {}, []),
+        ):
+            with t.subTest('a table time after the start', label=label):
+                t.table.time_ns = 89
+                t.lines.clear()
+                t.crc32_scan._rows = rows
+
+                t.crc32_scan._check_rows(t.root)
+
+                t.assertEqual(t.crc32_scan._rows, {})
+                t.assertEqual(t.lines, lines)
 
     def test__untested(t) -> None:
         t.crc32_scan._videos = [listed(A), listed('c'), listed(B)]
