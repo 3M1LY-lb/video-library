@@ -923,6 +923,7 @@ def _tidy(arguments: Namespace) -> int:
             *tidy.title_notes,
             *tidy.long_name_notes,
             *tidy.symbol_notes,
+            *tidy.layout_notes,
             *tidy.whole_title_notes,
             *tidy.code_notes,
             *tidy.actor_notes,

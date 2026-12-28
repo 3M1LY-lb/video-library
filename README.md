@@ -5352,10 +5352,24 @@ because a title can hold these words. `3D` can also join each form, as in
 - A video whose name holds the word `3D` outside its title and none of these
   forms, such as `3D.1080p`, keeps its name, with the ruling `label-form`
   below. A film gets a question.
-- A name without `3D`, such as `SBS` alone, gives no label and no message.
-- An edition label, such as `extended`, gives no key: 2 copies of that
-  episode take `copy1` and `copy2`. Only the library name of an episode keeps
-  the words between its title and its 3D part, such as `ja.3d.hsbs`.
+- The word `SBS`, `TAB`, or `OU` without `3D` gives no label, because a title or
+  a release name can hold it. When the file name of a video holds such a word
+  outside its titles, the new name lacks it, and `tidy` prints the `note:` line
+  below. The words after the code in a library name count as a title when a new
+  name can hold them, and so does the title in the name of a film folder. The
+  note also comes for a word of another title that the cache does not hold. It
+  also comes for a title with dots between single letters, when the file name
+  holds these letters as 1 word, such as `OU.Tale` for the show `O.U. Tale`. A
+  word that only the folder name holds gives no line.
+- A layout word of a title gives no line where the old name holds it 1 time,
+  also when it is the layout of the copy: `hand.s01e01.tab.3d` of the show
+  `Tab 3D` becomes `tab.3d.s01e01.pilot`. Set `label` in the rule of the copy.
+  A film name that holds the word 2 times gives no line either, as in
+  `Tab.2001.TAB.1080p` of the film `Tab`. An episode name that holds it 2 times
+  can give the line, as in `Tab.S01E01.TAB.1080p` of the show `Tab`.
+- An edition label, such as `extended`, gives no key and no line: 2 copies of
+  that episode take `copy1` and `copy2`. Only the library name of an episode
+  keeps the words between its title and its 3D part, such as `ja.3d.hsbs`.
 - A held pair `copy1` and `copy2` keeps its names, because they do not say
   which copy is 3D. Set `label` in the rule of the 3D copy.
 - A video of a code that the cache lacks gets no label.
@@ -5368,6 +5382,15 @@ because a title can hold these words. `3D` can also join each form, as in
   `x.s01e01.pilot.3d.tab.mkv`. That label counts also when it is the whole
   title of the show or of the episode, such as `3D Tab`. For a show such as
   `3D-Tab`, the ruling `label-form` below asks for the label.
+
+The note on a layout word without `3D` names each video, with its word behind
+it. For a film, it names the rule of the film folder. It is 1 line, wrapped here:
+
+```text
+note: 1 new name lacks a layout word that stands without 3D in the old name:
+  <path> (sbs); to keep such a word as a 3D label, set the key label of the rule
+  of the video in catalog.toml, such as label = "3d.sbs", then run plan
+```
 
 `plan` or `check` refuses the label of some 3D copies. `tidy` then does not
 drop the label. A 3D copy of an episode keeps its name by a `keep` rule with

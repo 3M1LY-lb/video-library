@@ -38,6 +38,7 @@ from .info import (
 from .kodi import episodes, holds_sub_episode
 from .library import (
     IMAGE_FOLLOWERS,
+    LAYOUT_FORM,
     Library,
     count_3d_parts,
     first_code_clause,
@@ -213,7 +214,9 @@ _CASES = {
     'label-form': (
         (
             'a 3D copy whose name holds the word 3D and no layout that tidy '
-            f'reads, such as hsbs or tab{_HELD}'
+            'reads, such as hsbs or tab; a plain copy beside it, if any, '
+            'takes the provisional label copy1 until this copy has its '
+            f'label{_HELD}'
         ),
         (
             (
@@ -329,6 +332,8 @@ class _Tidy:
     `_step`, `_stays` and `_case_only`, and its `question` ends with the
     question of `_Tidy`."""
 
+    # The rule in a note of `layout_notes`: the one that takes the label.
+    _LABEL_RULE = 'the rule of the video'
     # The remedy in a note of `long_name_notes`: the keys of the catalog
     # that set the new names in a show folder.
     _REMEDY = (
@@ -1346,7 +1351,25 @@ class _Tidy:
     def layout_notes(self) -> list[str]:
         """The note of the videos of `_loose_layouts`, or no note. Raises as
         `records` does."""
-        raise NotImplementedError
+        words = self._loose_layouts
+        if not words:
+            return []
+        lack = (
+            '1 new name lacks'
+            if len(words) == 1
+            else f'{len(words)} new names lack'
+        )
+        videos = [f'{escaped(path)} ({word})' for path, word in words.items()]
+        label = label_3d(f'3d.{next(iter(words.values()))}')
+        return [
+            (
+                f'note: {lack} a layout word that stands without 3D in the '
+                f'old name: {first_of(videos, KEY_COUNT)}; to keep such a '
+                f'word as a 3D label, set the key label of {self._LABEL_RULE} '
+                f'in catalog.toml, such as {_label_key(label).strip()}, then '
+                'run plan'
+            )
+        ]
 
     @property
     def whole_title_notes(self) -> list[str]:
@@ -2581,12 +2604,24 @@ class Tidy(_Tidy):
         """The `_loose_layout` of each video of `_episode_videos` that gets a
         new name without that word, by its path; without a plan (`note`), of
         each video that a show rule places."""
-        raise NotImplementedError
+        return {
+            path: word
+            for path in self._episode_videos
+                if self._steps[path].keys not in ('', _KEEP, _REMOVE)
+                and (self.note or path in self._renamed)
+                and (word := self._lost_layout(path))
+        }  # fmt: skip
 
     def _lost_layout(self, path: str) -> str:
         """Return the `_loose_layout` of the video `path` outside the title
         of its new name and its `_held_title`."""
-        raise NotImplementedError
+        placement = self._placement(path)
+        title = self._steps[path].title or None
+        titles = (
+            _given_words(placement, title),
+            self._held_title(path, placement),
+        )
+        return _loose_layout(path, titles, self._entry)
 
     @property
     def code_notes(self) -> list[str]:
@@ -2722,6 +2757,8 @@ class FilmTidy(_Tidy):
     directly in `movies/` that holds a video directly, from the save file
     of the library and the lookup cache."""
 
+    # The rule in a note of `layout_notes`: the one that takes the label.
+    _LABEL_RULE = 'the rule of the film folder'
     # The remedy in a note of `long_name_notes`: the key of the catalog
     # that sets the new names in a film folder.
     _REMEDY = (
@@ -2963,7 +3000,10 @@ class FilmTidy(_Tidy):
     def _loose_layouts(self) -> dict[str, str]:
         """The `_loose_layout` of the video of the film by its path, or an
         empty dict. Raises as `_entry` does."""
-        raise NotImplementedError
+        path = self._copies[0]
+        titles = (self._movie, self._read_title)
+        word = _loose_layout(path, titles, self._entry)
+        return {path: word} if word else {}
 
     @property
     def actor_notes(self) -> list[str]:
@@ -3529,7 +3569,10 @@ def _loose_layout(path: str, titles: tuple[str, ...], entry: Entry) -> str:
     """Return the first layout word of the name of the file `path`, with a
     word `half` before it, or '' for a name with a 3D label. A word of a
     title of `titles` or of `entry` does not count (`_untitled`)."""
-    raise NotImplementedError
+    others = sorted(entry.names - {slug(entry.title)})
+    words = _untitled(path, (*titles, entry.title, *others))
+    found = None if label_3d(words) else LAYOUT_FORM.search(words)
+    return found[0] if found else ''
 
 
 def _hides_label(path: str, titles: tuple[str, ...]) -> bool:

@@ -99,7 +99,7 @@ _APART_WAYS = (
 _KEEP_WAY = ", or with action = 'keep' when its old path is not the new path,"
 # A layout word in a form of a release name: an optional half word, such as
 # the `half` of `half.sbs`, then the layout, in words joined by dots.
-_LAYOUT_FORM = re.compile(rf'(?<![^.]){LAYOUT}')
+LAYOUT_FORM = re.compile(rf'(?<![^.]){LAYOUT}')
 # The `3d` that a name joins to a layout word, such as `3dsbs`.
 _JOINED_3D = re.compile(rf'(?<![^.])3d(?={LAYOUT})')
 # A half word before a full layout word that is also a word of titles.
@@ -3256,19 +3256,19 @@ def label_3d(name: str) -> str:
         word gives the label, because it names a 3D layout alone, or the
         text is empty. The 2 words of `half.tab` or `half.ou` name a layout
         only beside a word `3d` in `name`. An over-under word counts as `tab`
-        (`_LAYOUT_FORM`).
+        (`LAYOUT_FORM`).
     """
     words = _JOINED_3D.sub('3d.', re.sub('[^a-z0-9]+', '.', name.lower()))
     if '3d' not in words.split('.'):
         words = _TITLE_HALF.sub('', words)
-    text = _LAYOUT_FORM.sub(_layout_word, words)
+    text = LAYOUT_FORM.sub(_layout_word, words)
     halves = [f'3d.{word}' for word in text.split('.') if word in _HALF_WORDS]
     parts = _parts_3d(text) or halves
     return parts[-1] if parts else ''
 
 
 def _layout_word(form: re.Match[str]) -> str:
-    """Return the word of `LAYOUT_WORDS` of a match of `_LAYOUT_FORM`."""
+    """Return the word of `LAYOUT_WORDS` of a match of `LAYOUT_FORM`."""
     half = 'h' if form[1] else ''
     return f'{half}{form[2].replace("ou", "tab")}'
 
