@@ -215,10 +215,11 @@ class HeldParts:
     @property
     def _numbers_title(self) -> bool:
         """Whether the database title holds a part word (`PartMark`) or ends
-        in a part marker (`PART_MARKER`), such as `(1)` or `Part One`."""
+        in a part marker (`PART_MARKER`), such as `(1)` or `Part One`. The
+        space before the title lets a title that is only a marker match."""
         return (
             PartMark(self._known_title).number > 0
-            or PART_MARKER.search(self._known_title) is not None
+            or PART_MARKER.search(f' {self._known_title}') is not None
         )
 
     @property
