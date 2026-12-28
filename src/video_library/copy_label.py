@@ -2,8 +2,9 @@
 
 import re
 
-# The word of the label, with a number from 1.
-COPY_WORD = 'copy[1-9][0-9]*'
+# The word of the label, with a number from 1. A name of 255 bytes holds at
+# most 251 digits after `copy`, and `int` refuses over 4300 digits.
+COPY_WORD = 'copy[1-9][0-9]{0,250}'
 # The label with each sign before it. The lookbehind starts a match only at
 # the first sign of a run, so the search stays linear in the words.
 _AT_END = re.compile(rf'(?:^|(?<![\W_])[\W_]+)({COPY_WORD})$', re.IGNORECASE)
