@@ -131,6 +131,29 @@ class FolderNameTests(TestCase):
 
             t.assertEqual(ret, 'nothing')
 
+    def test_misread_title(t) -> None:
+        for label, title, year, text, expected in (
+            ('a cut name', 'show', '', 'show.3d', 'show'),
+            ('a cut name with a year', 'show', '2001', 'show.3d.2001', 'show'),
+            ('the whole name', 'show x', '', 'show.x', ''),
+            (
+                'the whole name with a year',
+                'show x',
+                '2001',
+                'show.x.2001',
+                '',
+            ),
+        ):
+            with t.subTest(label):
+                vars(t.folder_name).pop('_form', None)
+                t.folder_name._name_read = (title, year)
+                t.folder_name._slug = text
+                t.folder_name._loses_title = False
+
+                ret = t.folder_name.misread_title
+
+                t.assertEqual(ret, expected)
+
     @patch(f'{SRC}.clean_title', autospec=True)
     def test_forms(t, clean_title: Mock) -> None:
         with t.subTest('returns each title that the name can hold'):

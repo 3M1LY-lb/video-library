@@ -140,6 +140,182 @@ class ShowFolderTests(TestCase):
         t.assertEqual(ret, show_title.return_value.name)
         show_title.assert_called_once_with('S 1', 2001, 1999, ['s2'])
 
+    @patch(f'{SRC}.ShowTitle', autospec=True)
+    def test__show_title(t, show_title: Mock) -> None:
+        entry = Mock(spec=show_folder.Entry, title='S 1', year=2001)
+
+        ret = t.show_folder._show_title(entry, ['s2'])
+
+        t.assertIs(ret, show_title.return_value)
+        show_title.assert_called_once_with('S 1', 2001, 1999, ['s2'])
+
+    @patch(f'{SRC}.ShowFolder._hand_fault', autospec=True)
+    @patch(f'{SRC}.ShowFolder._show_title', autospec=True)
+    def test_hand_name(t, show_title: Mock, hand_fault: Mock) -> None:
+        entry = Mock(spec=show_folder.Entry)
+        title = Mock(spec=show_folder.ShowTitle)
+        show_title.return_value = title
+        t.show_folder._name = 'hand'
+        for label, unfit, library, fault, expected in (
+            ('keeps the name', True, 'library', '', 'hand'),
+            ('a library name that fits', False, 'library', '', ''),
+            ('the library name', True, 'hand', '', ''),
+            ('a name with a fault', True, 'library', 'fault', ''),
+        ):
+            with t.subTest(label):
+                title.is_unfit = unfit
+                title.name = library
+                hand_fault.return_value = fault
+
+                ret = t.show_folder.hand_name(entry, ['s2'], ['v'])
+
+                t.assertEqual(ret, expected)
+
+        show_title.assert_called_with(t.show_folder, entry, ['s2'])
+        hand_fault.assert_called_with(t.show_folder, entry, ['s2'], ['v'])
+
+    @patch(f'{SRC}.ShowFolder._is_name_of_other', autospec=True)
+    def test__hand_fault(t, is_name_of_other: Mock) -> None:
+        entry = Mock(spec=show_folder.Entry, year=2001)
+        own = 'shows/hand/s01/Hand S01E01.mkv'
+        other = 'shows/hand/s01/other.s01e02.mkv'
+        near = 'shows/hand/s01/handy.s01e02.mkv'
+        far = 'shows/hand/s01/hand.far.s01e02.mkv'
+        no_file = 'no episode file name starts with it and an episode code'
+        for label, name, misread, is_other, videos, expected in (
+            ('a name by hand', 'hand', '', False, [own], ''),
+            (
+                'a file of another name too',
+                'hand',
+                '',
+                False,
+                [other, own],
+                '',
+            ),
+            (
+                'a name with a sign',
+                'Hand (2001)',
+                '',
+                False,
+                [own],
+                'it is not dotted words of a-z and 0-9',
+            ),
+            (
+                'a name that Kodi cuts',
+                'hand',
+                'title',
+                False,
+                [own],
+                'Kodi does not read it whole',
+            ),
+            (
+                'the word sample',
+                'hand.sample',
+                '',
+                False,
+                [own],
+                'check refuses the word sample in it',
+            ),
+            (
+                'the name of another show',
+                'hand',
+                '',
+                True,
+                [own],
+                'it is the library name of another show',
+            ),
+            (
+                'no file of the name',
+                'hand',
+                '',
+                False,
+                [other, near, far],
+                no_file,
+            ),
+            ('no file', 'hand', '', False, [], no_file),
+        ):
+            with t.subTest(label):
+                t.show_folder._name = name
+                t.show_folder._folder_name = Mock(
+                    spec=['misread_title', 'year'],
+                    misread_title=misread,
+                    year=None,
+                )
+                is_name_of_other.return_value = is_other
+
+                ret = t.show_folder._hand_fault(entry, ['s2'], videos)
+
+                t.assertEqual(ret, expected)
+
+        is_name_of_other.assert_called_with(t.show_folder, entry, ['s2'])
+
+        for label, word, year, expected in (
+            ('the year of the show', 2001, 2001, ''),
+            (
+                'another year',
+                2049,
+                2001,
+                'its year word is not the year of the show',
+            ),
+            ('no year in the cache', 2049, None, ''),
+        ):
+            with t.subTest(label):
+                is_name_of_other.return_value = False
+                t.show_folder._name = 'hand'
+                t.show_folder._folder_name = Mock(
+                    spec=['misread_title', 'year'],
+                    misread_title='',
+                    year=word,
+                )
+                entry.year = year
+
+                ret = t.show_folder._hand_fault(entry, ['s2'], [own])
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.ShowFolder._named_shows', new_callable=PropertyMock)
+    @patch(f'{SRC}.ShowFolder.library_name', autospec=True)
+    def test__is_name_of_other(
+        t, library_name: Mock, _named_shows: PropertyMock
+    ) -> None:
+        entry = Mock(spec=show_folder.Entry, id=1001)
+        other = Mock(spec=show_folder.Entry, id=1002)
+        own = 's1.1999'
+        for label, shows, name, name_beside, expected in (
+            ('the name of another show', [entry, other], own, 's1', True),
+            ('its name beside the folder', [other], 's1', own, True),
+            ('another library name', [other], 's1', 's1.2011', False),
+            ('only the show itself', [entry], own, own, False),
+            ('no show', [], own, own, False),
+        ):
+            with t.subTest(label):
+                library_name.reset_mock()
+                library_name.side_effect = [name, name_beside]
+                _named_shows.return_value = shows
+
+                ret = t.show_folder._is_name_of_other(entry, ['s2'])
+
+                t.assertIs(ret, expected)
+                if other in shows:
+                    t.assertEqual(
+                        library_name.mock_calls,
+                        [
+                            call(t.show_folder, other, ['s2']),
+                            call(t.show_folder, other, ['s2', 'S1 (1999)']),
+                        ],
+                    )
+
+    def test__named_shows(t) -> None:
+        t.cache.named.side_effect = [['words'], ['whole']]
+
+        ret = t.show_folder._named_shows
+
+        t.assertEqual(ret, ['words', 'whole'])
+        t.assertEqual(
+            t.cache.named.mock_calls,
+            [call('tv', 's1'), call('tv', 'S1 (1999)')],
+        )
+
     def test_question(t) -> None:
         with t.subTest('names the pin of each of 2 readings'):
             t.show_folder._ids = {'s1': 1001, 's1 1999': 1002}

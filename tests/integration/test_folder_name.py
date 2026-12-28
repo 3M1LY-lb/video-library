@@ -12,6 +12,7 @@ from unittest import TestCase
 from tests.integration.test_show_title import pin, scratch, show
 from tests.integration.test_tidy import film_document, store, write_save_file
 from video_library.cli import main
+from video_library.folder_name import FolderName
 
 
 def write_library(
@@ -175,6 +176,25 @@ class FolderNameTests(TestCase):
 
     def setUp(t) -> None:
         t.base = scratch(t)
+
+    def test_misread_title(t) -> None:
+        for name, expected in (
+            ('show.1080p', 'show'),
+            ('show.3d', 'show'),
+            ('show.3d.2001', 'show'),
+            ('show.opus', 'show'),
+            ('show', ''),
+            ('the.show', ''),
+            ('show.7', ''),
+            ('7.shows', ''),
+            ('show.part.two', ''),
+            ('show.of.the.night', ''),
+            ('show.x.2001', ''),
+            ('tale.sample', ''),
+        ):
+            with t.subTest(name):
+                ret = FolderName(name).misread_title
+                t.assertEqual(ret, expected)
 
     def test_forms(t) -> None:
         films = [

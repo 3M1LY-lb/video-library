@@ -7,6 +7,14 @@ from .folder_name import FolderName
 from .names import slug
 from .tmdb import Entry
 
+# Why a show cannot take its library name, in the words of a question.
+_MISREAD = 'Kodi does not read the library name of the show whole'
+_SAMPLE = 'check refuses the word sample in the library name of the show'
+_NO_YEAR = (
+    'the cache holds no year of the show, and Kodi takes the last word of its '
+    'library name for the year'
+)
+
 
 class ShowTitle:
     """The title of 1 show as the library names it.
@@ -77,6 +85,22 @@ class ShowTitle:
         return any(
             FolderName(other).words == self._words for other in self._others
         )
+
+    @property
+    def is_unfit(self) -> bool:
+        """Whether a show cannot take the name."""
+        raise NotImplementedError
+
+    @property
+    def _cause(self) -> str:
+        """Why a show cannot take the name, or an empty text."""
+        raise NotImplementedError
+
+    @property
+    def _lacks_year(self) -> bool:
+        """Whether a reader of the name takes the last word of the title for
+        the year of the show, because the cache entry holds none."""
+        raise NotImplementedError
 
 
 def show_keys(name: str, entry: Entry) -> dict[str, str | int]:

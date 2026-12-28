@@ -106,6 +106,70 @@ class ShowTitleTests(TestCase):
 
                 t.assertIs(ret, expected)
 
+    @patch(f'{SRC}.ShowTitle._cause', new_callable=PropertyMock)
+    def test_is_unfit(t, _cause: PropertyMock) -> None:
+        for cause, expected in (('cause', True), ('', False)):
+            with t.subTest(cause):
+                _cause.return_value = cause
+
+                ret = t.show_title.is_unfit
+
+                t.assertIs(ret, expected)
+
+    @patch(f'{SRC}.ShowTitle._lacks_year', new_callable=PropertyMock)
+    @patch(f'{SRC}.ShowTitle.name', new_callable=PropertyMock)
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__cause(
+        t, folder_name: Mock, name: PropertyMock, _lacks_year: PropertyMock
+    ) -> None:
+        misread = 'Kodi does not read the library name of the show whole'
+        for label, folder, title, lacks_year, expected in (
+            ('a name that Kodi cuts', 'x', 's1', False, misread),
+            ('a cut name without a year', 'x', 's1', True, misread),
+            (
+                'the word sample',
+                'x.sample',
+                '',
+                True,
+                'check refuses the word sample in the library name of the show',
+            ),
+            (
+                'no year of the show',
+                'x',
+                '',
+                True,
+                (
+                    'the cache holds no year of the show, and Kodi takes the '
+                    'last word of its library name for the year'
+                ),
+            ),
+            ('a name that fits', 'x', '', False, ''),
+        ):
+            with t.subTest(label):
+                name.return_value = folder
+                folder_name.return_value.misread_title = title
+                _lacks_year.return_value = lacks_year
+
+                ret = t.show_title._cause
+
+                t.assertEqual(ret, expected)
+                folder_name.assert_called_with(folder)
+
+    @patch(f'{SRC}.ShowTitle._ends_in_year', new_callable=PropertyMock)
+    def test__lacks_year(t, _ends_in_year: PropertyMock) -> None:
+        for label, ends, year, expected in (
+            ('a year word at the end', True, None, True),
+            ('a year in the cache', True, 2001, False),
+            ('no year word', False, None, False),
+        ):
+            with t.subTest(label):
+                _ends_in_year.return_value = ends
+                t.show_title._year = year
+
+                ret = t.show_title._lacks_year
+
+                t.assertIs(ret, expected)
+
 
 class ShowKeysTests(TestCase):
     """Unit tests for video_library.show_title.show_keys."""

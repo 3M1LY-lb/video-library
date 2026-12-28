@@ -1,7 +1,7 @@
 """The show of a show folder, as the TMDb cache finds it by the name of the
 folder."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from functools import cached_property, partial
 
 from .folder_name import FolderName
@@ -176,6 +176,60 @@ class ShowFolder:
             The name of the `ShowTitle` of the show.
         """
         return ShowTitle(entry.title, entry.year, self.year, others).name
+
+    def _show_title(self, entry: Entry, others: list[str]) -> ShowTitle:
+        """Return the title of the show of `entry` beside the show folders
+        `others`."""
+        raise NotImplementedError
+
+    def hand_name(
+        self, entry: Entry, others: list[str], videos: Iterable[str]
+    ) -> str:
+        """Return the name by hand that the folder keeps in place of its
+        library name.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the show.
+        others
+            The name of each other folder directly in `shows/`.
+        videos
+            The paths of the episode files of the folder.
+
+        Returns
+        -------
+        str
+            The name of the folder, when a show cannot take the library name
+            (`ShowTitle.is_unfit`), and the name of the folder is another
+            name without a `_hand_fault`; or an empty text.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache folder is a symbolic link.
+        """
+        raise NotImplementedError
+
+    def _hand_fault(
+        self, entry: Entry, others: list[str], videos: Iterable[str]
+    ) -> str:
+        """Return why the name of the folder is no name by hand for the show
+        of `entry`, or an empty text."""
+        raise NotImplementedError
+
+    def _is_name_of_other(self, entry: Entry, others: list[str]) -> bool:
+        """Return whether the name of the folder is the library name of
+        another show of the cache than the show of `entry`."""
+        raise NotImplementedError
+
+    @property
+    def _named_shows(self) -> list[Entry]:
+        """Each show of the cache with the title of the words of the name, or
+        of the whole name: its year word can be the last word of a title."""
+        raise NotImplementedError
 
     @property
     def question(self) -> str:

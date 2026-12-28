@@ -80,6 +80,15 @@ class FolderName:
         return f'{title!r} {year}'.rstrip()
 
     @property
+    def misread_title(self) -> str:
+        """The title that Kodi reads from a folder of this name, such as
+        `show` for `show.3d`; empty when Kodi reads each word of the name,
+        with or without a year word at its end. A folder name has no file
+        extension, so Kodi drops a last word such as `opus` as if it were
+        one."""
+        raise NotImplementedError
+
+    @property
     def forms(self) -> set[str]:
         """The `joined` form of each title of `_readings`."""
         return {joined(title) for title, _ in self._readings}
