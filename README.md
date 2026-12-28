@@ -2579,11 +2579,17 @@ changes no mode and no owner.
   keeps an entry or a CRC32 value under that new name, or when two
   carried entries take one new name in one new folder. The stop on a
   CRC32 value also holds for a rename inside one folder, when the old
-  file holds a value under the new name. The line names each folder
+  file holds a value under the new name, and for a video from outside the
+  library folders without a CRC32 value in its names. The line names each folder
   once, in sorted order, with each key that covers a new file there, and
-  it names `crc32 <name>` for a CRC32 value. The entries of several old
-  folders that move into one folder, such as two copies of one film, land
-  in one `INFO.yaml`, after its new entries and in the order of the old
+  it names `crc32 <name>` for a CRC32 value. For a video from outside the
+  library folders, leave an entry of that name out of `kept_entries`, and
+  take the line of that name below `crc32:` out of the old file and its
+  copy, then scan the drive again. To keep the old CRC32 value, leave only
+  the entry out of `kept_entries` and put the value in square brackets in
+  the file name of that video, then scan the drive again. The entries of
+  several old folders that move into one folder, such as two copies of one film,
+  land in one `INFO.yaml`, after its new entries and in the order of the old
   paths. A new `INFO.yaml` holds no `crc32_verified` when some values
   have a date and others have none. Each old `INFO.yaml` moves to
   `_removed/` with its date, and it
@@ -2593,8 +2599,8 @@ changes no mode and no owner.
   The new `INFO.yaml` takes `show`, `collection` and `order` from the rule
   of its folder, because each old value is part of the old path that the
   plan row shows.
-  A placed film below `movies/` is the exception: it keeps these old
-  values unless its rule sets the key.
+  A placed film with its old and its new path below `movies/` is the
+  exception: it keeps these old values unless its rule sets the key.
   The entry of a video that the plan places from the library takes each
   value from the first of these sources that holds it:
 
@@ -4821,6 +4827,33 @@ It gives the stream table of the arrival files in the form of the
 `--streams` input of `plan` (see [Inputs](#inputs)), with 1 row per file
 of an arrival and its path below the root.
 
+4 more options give the other inputs of `plan`, each in the form of
+[Inputs](#inputs):
+
+- `--damage <file>`: the damage record of the arrival files.
+- `--crc32 <file>`: the CRC32 table of the arrival files. It needs
+  `--verified-on`.
+- `--verified-on <date>`: the date of the CRC32 test. Without `--crc32`
+  and without this option, it is the date of the run.
+- `--catalog <file>`: a catalog of rules, rulings, and collection tables.
+
+The command takes no `--texts`, because it reads each text file below the
+root.
+
+The rules of `--catalog` stand below the `remove` and `keep` rules of the
+library folders, and above the rules of the arrivals. The first rule that
+fits a path wins, so a rule of the file cannot move a listed file of the
+library. This catalog makes the `README.md` of the film from the notes of its
+arrival. For a film in a collection, the rule also needs the key
+`collection`, and the key `order` when the film has an order:
+
+```toml
+[[rule]]
+match = '^in/f1/notes\.txt$'
+movie = 'film.x.2001'
+readme = true
+```
+
 `--replace` answers the question of a film that the library holds: the
 arrival takes the place of the old copy. The flag takes 1 arrival
 folder. The catalog then starts with a `remove` rule of the film folder
@@ -4846,11 +4879,18 @@ deletes nothing.
 `INFO.yaml`, the catalog starts with a `remove` rule of that file, with each
 of its entries in `kept_entries`. The plan moves the old file to `_removed/`
 and writes a new one, which holds the old entries and the entry of the new
-copy. When the plan then places no video in the folder, the command stops, such
-as with `kept entries without a new file`: correct the rules of the `--catalog`
-file. The command also stops when the old file holds an entry with the file
-name of the new copy, with `kept entries cover new files`: give another label,
-or take the entry out of the old file and scan the drive again.
+copy. The new file takes `show`, `collection`, and `order` from the rule of the
+arrival, not from the old file, which stays in `_removed/`. When the plan then
+places no video in the folder, the command stops, such as with `kept entries
+without a new file` or `TMDb id <id> of <path> reaches no new INFO.yaml; keep
+the old file`: correct the rules of the `--catalog` file. The command also
+stops with `kept entries cover new files` when the old file holds an entry with
+the file name of the new copy, or, for an arrival without a CRC32 value in its
+names, a line of that file name below `crc32:`. Give another label, or take
+each entry and line of that file name out of the old file and scan the drive
+again. To keep the old CRC32 value, take only the entry out of the old file and
+put the value in square brackets in the file name of the arrival, then scan the
+drive again.
 
 An old video of another file type at the new path is a copy of the film
 too: `identify` prints `free=no` in its `new` record, and `--replace`
@@ -4909,8 +4949,36 @@ command again. Each stop line and its remedy:
 - `plan stopped: <stop>`: a stop at a stream table out of form, or at one
   that another account owns or can write. Do what the line names (see
   [Inputs](#inputs)).
-- `plan stopped: the streams file names a path that is not a file of an
-  arrival: <path>`: remove the row, or give its arrival folder.
+- `plan stopped: the <name> file names a path that is not a file of an
+  arrival: <path>`, with the name `streams`, `damage`, or `crc32`: remove
+  the row, or give its arrival folder.
+- `plan stopped: --crc32 stands without --verified-on; add --verified-on
+  <date of the CRC32 test>`: add the option.
+- `plan stopped: unknown top-level key in the catalog: '<key>'; the top
+  level takes only [[rule]], [[ruling]] and [[collection]] tables`: put the
+  key into its table, or remove it.
+- `plan stopped: bad <key>: <value>; use [[<key>]] tables`: give each table
+  of the `--catalog` file a header line such as `[[rule]]`. An array of
+  tables on 1 line, such as `rule = [{...}]`, can stop the plan with another
+  text.
+- `plan stopped: rule table <n> without match`: the number also counts the
+  rules of the library folders, which stand above the `--catalog` file.
+- `plan stopped: the plan makes a file outside the film folders of the
+  arrivals: <path>; give its rule in the --catalog file the movie and any
+  collection and order of its arrival`: correct the rule that fits the file.
+- `plan stopped: the plan gives a file a path that check refuses: <path>;
+  correct its rule in the --catalog file`: correct the rule that fits the
+  file.
+- `plan stopped: the plan removes a file to the place of another folder:
+  <path>; give its rule in the --catalog file the action remove in place of
+  other`: a removed file goes to the folder in `_removed/` that has the path of
+  its old folder. Write `action = 'remove'` in place of the key `other`.
+- `plan stopped: the plan removes <path> and makes no new INFO.yaml there;
+  correct the rules of the --catalog file, so that they place a video in that
+  folder`: correct the rule that fits the video of the arrival.
+- `plan stopped: add deletes nothing, and the plan deletes <path>; give its
+  rule in the --catalog file the action remove`: correct the rule that fits
+  the file.
 - `plan stopped: <reason>`: a walk, a read, or the plan stops. The read
   of the start of a subtitle stops nothing (see [Inputs](#inputs)). Fix what
   the line names. When the write of the plan folder fails, the command
@@ -4939,6 +5007,18 @@ of the plan, each option with its value as 1 word quoted for a shell. When
 replaces the 3 lines. Give the journal of the plan in place of
 `<journal>`. Each line shows each control character in its escape form.
 
+When no video of an arrival gets a path in its film folder, such as with a
+`remove` rule of `--catalog` that fits each video, 1 `note:` line after the
+counts of `plan` names the arrival. The exit code stays 0. A film folder that
+holds an `INFO.yaml` is the exception: without `--replace`, the command stops
+(see `--label` above):
+
+```text
+note: the plan places no video of the arrival in its film folder: if the film
+  belongs there, correct the rules of the --catalog file, then run add again
+  with a new --out <tab> place=<arrival>
+```
+
 When the plan removes a `.txt` file with a web address in its name, 1
 `note:` line after the notes of `plan` gives the count of these files and the
 first of them. The command finds a web address only by `www.` at the start of
@@ -4953,10 +5033,16 @@ Before the note on `--streams`, the command prints the `note:` line of
 `identify` for each film title that loses a symbol in its name. The rule
 that the line names stands in `catalog.toml` of the plan folder.
 
-The command has 4 limits:
+The command has these limits:
 
 - An `INFO.yaml` file of a new folder stops the plan with
-  `unplanned files`.
+  `unplanned files`, until a rule of `--catalog` with the action `remove`
+  fits it.
+- A rule of `--catalog` cannot stand above a `keep` rule of a library
+  folder.
+- With 2 or more arrivals, a `match` of `--catalog` that fits files of more
+  than 1 arrival can place a file of an arrival in the film folder of
+  another. Start each `match` with the path of its arrival.
 - The walk skips a link, so the plan can hold the removal of a folder
   that still holds the link.
 - The command plans films only. A series goes through `plan`.
