@@ -111,6 +111,16 @@ SUBTITLE_TAG_FORMS = (
     re.compile(rf'(?P<number>{NUMBER_TAG})'),
     re.compile(rf'(?P<role>{OLD_ROLE_TAG})', re.IGNORECASE | re.ASCII),
 )
+# The end of a subtitle stem that does not start with the video stem: a
+# language word and a region or a role after it, or a role and a language
+# word after it. No other role stands before these tags.
+LATE_TAGS = re.compile(
+    ''.join(rf'(?<![.-]{re.escape(role)})' for role in sorted(ROLES))
+    + rf'(?:{LANGUAGE_TAG}(?!{NUMBER_TAG}?\Z)'
+    rf'{REGION_TAG}?{NUMBER_TAG}?{OLD_ROLE_TAG}?'
+    rf'|{OLD_ROLE_TAG}{LANGUAGE_TAG}{REGION_TAG}?{NUMBER_TAG}?)\Z',
+    re.IGNORECASE | re.ASCII,
+)
 # The tags of a subtitle name that the tool writes: a language that is not
 # a role, then a number, or an optional region and an optional role; or a
 # number alone; or no tag. A label, a region or a role, takes the place of
@@ -499,7 +509,7 @@ class Placement:
 
     @property
     def number(self) -> int:
-        """The number tag of a subtitle after its video stem, or 0."""
+        """The number tag of a subtitle, or 0."""
         return int(self._tags.get('number', 0))
 
     @property
@@ -580,8 +590,8 @@ class Placement:
 
     @property
     def _tags(self) -> dict[str, str]:
-        """The tags in the stem tail, by name."""
-        return subtitle_tags(self._stem_tail)
+        """The tags in the stem tail or in the late tail, by name."""
+        return subtitle_tags(self._stem_tail or self._late_tail)
 
     @property
     def _stem_tail(self) -> str:
@@ -595,13 +605,18 @@ class Placement:
         """The end tags of a stem that does not start with the video stem,
         or an empty text. A word that the video stem also holds can belong
         to the title, so end tags with such a word give an empty text."""
-        raise NotImplementedError
+        if self._stem.startswith(self._video_stem):
+            return ''
+        if _words(self._end_tags) & _words(self._video_stem):
+            return ''
+        return self._end_tags
 
     @property
     def _end_tags(self) -> str:
         """The text at the end of the stem that `LATE_TAGS` matches, or an
         empty text."""
-        raise NotImplementedError
+        found = LATE_TAGS.search(self._stem)
+        return found.group() if found else ''
 
     @property
     def _language_name(self) -> re.Match[str] | None:
@@ -1617,7 +1632,7 @@ def _episode_numbers(placement: ShowFile) -> range:
 
 
 def subtitle_tags(tail: str) -> dict[str, str]:
-    """Return the tags that follow a video stem in a subtitle name.
+    """Return the tags in the tail of a subtitle stem.
 
     The first form of `SUBTITLE_TAG_FORMS` that matches all of the text
     gives the tags.
@@ -1625,7 +1640,8 @@ def subtitle_tags(tail: str) -> dict[str, str]:
     Parameters
     ----------
     tail
-        The rest of the subtitle stem after the video stem.
+        The text after the video stem, or the end tags of a late
+        subtitle.
 
     Returns
     -------
@@ -1646,7 +1662,7 @@ def subtitle_tags(tail: str) -> dict[str, str]:
 
 def _words(text: str) -> set[str]:
     """Return each run of letters and digits of `text`, in lower case."""
-    raise NotImplementedError
+    return set(re.findall(r'[^\W_]+', text.lower()))
 
 
 def is_text_subtitle(path: str) -> bool:
