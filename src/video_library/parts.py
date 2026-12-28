@@ -7,7 +7,7 @@ from functools import cached_property
 from .controls import quoted_if_needed
 from .copy_label import CopyLabel
 from .kodi import stacks
-from .names import slug
+from .names import slug, symbol_note
 
 # The file name of a part: the name of the film or the episode and the number
 # of the part.
@@ -120,7 +120,12 @@ class HeldParts:
     @property
     def _is_full(self) -> bool:
         """Whether the files are a full set (`numbers`)."""
-        return self._counts_up and self._ends_names and self._fits_title
+        return (
+            self._counts_up
+            and self._ends_names
+            and self._keeps_words
+            and self._fits_title
+        )
 
     @cached_property
     def _marks(self) -> dict[str, PartMark]:
@@ -140,6 +145,14 @@ class HeldParts:
         """Whether only a copy label follows each part word."""
         return not any(
             slug(CopyLabel(mark.after).before) for mark in self._marks.values()
+        )
+
+    @property
+    def _keeps_words(self) -> bool:
+        """Whether the words after the code hold no sign that `symbol_note`
+        names as lost in a new name."""
+        return not any(
+            symbol_note(words, 'title') for words in self._words.values()
         )
 
     @property
