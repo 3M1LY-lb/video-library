@@ -84,9 +84,7 @@ class MoveFile(DriveStep):
         """Return why the present place of the file refuses this step, or
         ''."""
         if not self.undoes:
-            return listed_refusal(self.old, self.size, view) or _kind_text(
-                self.old, view
-            )
+            return listed_refusal(self.old, self.size, view)
         found = view.entry(self.old)
         if found is None or not found.is_file:
             return (
@@ -292,7 +290,7 @@ def listed_refusal(path: str, size: int | str, view: DriveView) -> str:
     if found is None:
         return f'old path missing: {path}'
     if size == found.size:
-        return ''
+        return '' if found.is_file else _kind_text(path)
     if size == UNLISTED:
         return f'size {found.size}, listing does not hold the path: {path}'
     return f'size {found.size}, listing says {size}: {path}'
@@ -338,12 +336,9 @@ def preview_data(preview: Path) -> bytes:
         raise RunStopped(f'bad preview file {preview}: {error}') from error
 
 
-def _kind_text(path: str, view: DriveView) -> str:
+def _kind_text(path: str) -> str:
     """Return the line of an old path that holds another entry than a
-    regular file, or ''."""
-    found = view.entry(path)
-    if found is None or found.is_file:
-        return ''
+    regular file."""
     return (
         f'old path is not a regular file: {path}; put the listed file back '
         'there, then run the command again'
