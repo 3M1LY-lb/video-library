@@ -90,6 +90,24 @@ class InspectCrc32CommandTests(TestCase):
         show = (preview / 'shows/show.x/INFO.yaml').read_text()
         t.assertNotIn('crc32_verified: ', show)
 
+    def test_names_the_rows_of_an_earlier_run(t) -> None:
+        words = [
+            'inspect', 'crc32', '--listing', str(t.listing), '--root',
+            str(t.drive), '--out', str(t.out),
+        ]  # fmt: skip
+        run(*words)
+
+        ret = run(*words)
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        *_, note, last = ret.stdout.splitlines()
+        t.assertEqual(
+            note,
+            'note: rows of an earlier run: 2; --verified-on gives them the '
+            'date of this run; a new --out tests each video',
+        )
+        t.assertRegex(last, '^options of plan: ')
+
     def test_returns_1_after_a_video_without_a_row(t) -> None:
         (t.drive / FILM).unlink()
 

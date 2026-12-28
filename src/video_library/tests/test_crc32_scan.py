@@ -67,6 +67,10 @@ class Crc32ScanTests(TestCase):
                 "crc32 file written to 'the out.tsv'",
                 'rows: 3',
                 'tested: 2; ok: 1; differ: 1; not read: 1',
+                (
+                    'note: rows of an earlier run: 2; --verified-on gives '
+                    'them the date of this run; a new --out tests each video'
+                ),
             ],
         )
         t.table.check_outside.assert_called_once_with('/the drive')

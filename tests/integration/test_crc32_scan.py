@@ -297,8 +297,15 @@ class Crc32ScanTests(TestCase):
 
         t.assertEqual(ret, 0)
         t.assertEqual(
-            t.lines[-2:],
-            ['rows: 3', 'tested: 2; ok: 1; differ: 1; not read: 0'],
+            t.lines[-3:],
+            [
+                'rows: 3',
+                'tested: 2; ok: 1; differ: 1; not read: 0',
+                (
+                    'note: rows of an earlier run: 1; --verified-on gives '
+                    'them the date of this run; a new --out tests each video'
+                ),
+            ],
         )
         t.assertEqual(t.rows(), list(ROWS.values()))
 
