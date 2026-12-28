@@ -6191,7 +6191,7 @@ when these conditions hold:
 
 - The video has a library name, such as `show.x.s01e01.tale.extended.mkv`.
 - The words after the code start with the title of the cache, or else with the
-  words that the library names of the copies share. A title of the cache
+  words that the copies share (see below). A title of the cache
   without a letter or a digit of a library name gives no label, except in a show
   that keeps its held titles. The rest is the label: 1 or more
   words of letters and digits with dots between them, without a hyphen.
@@ -6211,6 +6211,36 @@ the title gets no key `label`: it is the plain copy. For a code that the cache
 lacks, the key `title` holds the words before the label. An episode with only 1
 video gets no such key: its copy label goes, and its edition label goes too, or
 stays as a word of a held title.
+
+To find the words that the copies share, `tidy` compares the words after the
+code of each library name, without a copy label at the end. For a code that the
+cache lacks, it compares the title that `plan` reads from each old name, except
+from a library name in a show that keeps its held titles. The compared words end
+before a 3D part at the end, such as `3d.hou`. A name does not count when its
+code has no words after it other than the title of the cache, a 3D part, and a
+copy label, such as `show.x.s01e01.copy1.mkv`. In a show that keeps its held titles,
+a name with a 3D label does not count beside a title of the cache, because the
+new name can take that title.
+
+So a second run of `tidy` on the new names keeps the names of the copies, with
+these limits:
+
+- `plan` keeps the name of a video that differs from its new name only in letter
+  case. A second run can give that video another name, such as
+  `Show.X.S01E09.Tale.Copy1.mkv` beside `show.x.s01e09.mkv`.
+- In a show that keeps its held titles, a second run can drop the copy label of
+  a copy with a 3D label, such as `show.x.s01e09.tale.3d.hou.mkv` beside
+  `show.x.s01e09.tale.mkv`.
+- In such a show, the same applies when the word `3d` stands at the end of the
+  title, such as `show.x.s01e09.tale.3d.hou.mkv` beside
+  `show.x.s01e09.tale.3d.extended.mkv`. `tidy` reads `tale.3d` there as a title
+  or as the start of a 3D label.
+- A 3D label in another form than `3d.<layout>`, such as `hsbs` or `3dhsbs`, can
+  take the form `3d.<layout>` in the first run and a copy label in the second,
+  such as `show.x.s01e09.tale.3dhsbs.mkv` beside `show.x.s01e09.tale.mkv`.
+
+The first run of a newer `tidy` can also give a copy another name, when 2 runs
+of an older one gave the names.
 
 `tidy` does not read each such word exactly. A season word, such as `s02` or
 `season2`, passes as a label. An extra word in another form, such as `trailers`
