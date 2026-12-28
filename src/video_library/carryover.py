@@ -679,11 +679,12 @@ class Carryover:
             folder = path.rpartition('/')[0]
             info = self._kept_infos[folder]
             blocks = info.entries
+            crc32 = info.crc32
             missing = [
                 key
                 for key in rule.kept_entries
                     if key not in blocks
-                    and key not in info.crc32
+                    and key not in crc32
             ]  # fmt: skip
             if missing:
                 keys = escaped(', '.join(missing))
