@@ -138,8 +138,8 @@ def _decomposed(char: str) -> str:
 
 
 def symbol_note(title: str, key: str) -> str:
-    """Return the note of a title that loses a symbol or a letter in its
-    name.
+    """Return the note of a title that loses a symbol, a letter or a digit
+    in its name.
 
     Parameters
     ----------
@@ -165,7 +165,7 @@ def symbol_note(title: str, key: str) -> str:
 
 
 def _lost_symbols(text: str) -> list[str]:
-    """Return each symbol and each letter that `slug` drops from `text`
+    """Return each symbol, letter and digit that `slug` drops from `text`
     once, in the decomposed form that `slug` reads, and `*` for a text with
     `_LEFT_OUT`. A joiner such as `+` is no loss."""
     bare = _bare(text)
@@ -194,15 +194,15 @@ def drops_letter(text: str) -> bool:
         True for a text with a letter or a digit without an ASCII form,
         such as U+0436. An apostrophe, such as U+02BC, is no loss.
     """
-    raise NotImplementedError
+    return any(map(_is_dropped_letter, _bare(text)))
 
 
 def _is_dropped_letter(char: str) -> bool:
-    """Return whether `char` of a `_bare` text is a letter without an ASCII
-    form. A modifier letter from U+02B0 to U+02FF, such as U+02BC, stands
-    for an apostrophe."""
+    """Return whether `char` of a `_bare` text is a letter or a digit
+    without an ASCII form. A modifier letter from U+02B0 to U+02FF, such as
+    U+02BC, stands for an apostrophe."""
     is_modifier = '\u02b0' <= char <= '\u02ff'
-    return char.isalpha() and not char.isascii() and not is_modifier
+    return char.isalnum() and not char.isascii() and not is_modifier
 
 
 def padded(name: str, width: int) -> str:

@@ -4961,9 +4961,11 @@ key `show` or `movie` of the rules of a title folder, in `catalog.toml`.
 A letter that is a form of an ASCII letter gives that letter, such as `c` for
 U+2102. A symbol can lose ASCII letters without a note: U+2122 goes, and
 U+2116 leaves `o`.
-A letter without an ASCII form, such as U+0436, goes without a break, and
-so does a sign `*`. The `note:` line below names such a letter, and a `*`
-directly beside a letter.
+A letter or a digit without an ASCII form, such as U+0436 or U+0663, goes
+without a break, and so does a sign `*`. The `note:` line below names such a
+letter or digit, and a `*` directly beside a letter. A modifier letter that
+stands for an apostrophe, such as U+02BC, gives no note. U+FC5E, whose NFKD
+form starts with a space, breaks the word and gives no note.
 
 The show takes the library name of the cache title, with the year of
 the show when another folder of `shows/` in the save file has that name,
@@ -5053,8 +5055,8 @@ The command also prints 1 `note:` line per title that loses a symbol in
 its name: the title of the show or the film, and the title of each
 episode that the catalog names. The line names the title, each lost
 symbol, and the key of `catalog.toml` that sets the words by hand. A
-letter without an ASCII form counts as such a symbol, and so does a sign
-`*` directly beside a letter, which stands for left-out letters, as in
+letter or a digit without an ASCII form counts as such a symbol, and so does
+a sign `*` directly beside a letter, which stands for left-out letters, as in
 `The B*** Day`. A joiner, such as `+`, gives no note. The note stops
 nothing, and the exit code stays 0:
 

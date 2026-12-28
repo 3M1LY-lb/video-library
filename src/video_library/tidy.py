@@ -53,6 +53,7 @@ from .listing import Listing
 from .names import (
     NAME,
     NAME_LIMIT,
+    drops_letter,
     holds_sample,
     long_names,
     slug,
@@ -2026,7 +2027,7 @@ class Tidy(_Tidy):
         (`_unlabelled`) and the `_COPY_LABEL` at their end. It is '' for a
         name out of the library form, and for a code other than the old code
         of `placement`. It is '' for words with a sign that the name drops
-        (`_drops_sign`), and for words without a letter or a digit. It is ''
+        (`drops_letter`), and for words without a letter or a digit. It is ''
         for words with another 3D label, which a title cannot hold beside
         the key `label`. It is '' for words that make Kodi read another
         episode or a part of one from the new name, because `plan` or
@@ -2038,7 +2039,7 @@ class Tidy(_Tidy):
         if label_3d(words):
             words = self._unlabelled(path, placement, words.lower())
         words = _COPY_LABEL.sub('', words)
-        if _drops_sign(words) or not slug(words):
+        if drops_letter(words) or not slug(words):
             return ''
         _, read = episodes(f'{self._show}.{name.code}.{slug(words)}.mkv')
         return words if read == [(*code, 0) for code in name.codes] else ''
@@ -2424,7 +2425,7 @@ class Tidy(_Tidy):
         given = _given_words(placement, title)
         other = ReleaseName(path.rpartition('/')[2]).other_words
         words = _COPY_LABEL.sub('', other)
-        if _drops_sign(words) or symbol_note(words, 'title'):
+        if symbol_note(words, 'title'):
             return True
         kept = f'{given}.{self._label(path, title)}'
         return not {*slug(words).split('.')} <= {'', *kept.split('.')}
@@ -3543,12 +3544,6 @@ def _rename_question(folder: str) -> str:
         f'question: the name of {escaped(folder)} holds no Latin letter and '
         'no digit: rename the folder to a name with a Latin letter or a digit'
     )
-
-
-def _drops_sign(words: str) -> bool:
-    """Return whether a library name has no form for a letter or a digit of
-    `words`."""
-    return any(sign.isalnum() and not slug(sign) for sign in words)
 
 
 def _no_text(
