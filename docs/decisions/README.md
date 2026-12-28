@@ -80,8 +80,9 @@ decision, grouped as the folders are.
 | [0078](0000-foundational/0024-library-format/0078-read-cut-words.md) | Read the words that Kodi cuts before the year | Accepted | 2026-12-24 |
 | [0082](0000-foundational/0024-library-format/0082-episodes-on-record.md) | Record the episodes that the name of a video does not state | Accepted, superseded in part by 0083 | 2026-12-24 |
 | [0083](0000-foundational/0024-library-format/0083-first-code-by-default.md) | Give a video of several episodes its first code by default | Accepted | 2026-12-27 |
-| [0084](0000-foundational/0024-library-format/0084-spell-letters-in-ascii.md) | Spell 8 letters in ASCII, and note each letter that a name loses | Accepted | 2026-12-27 |
+| [0084](0000-foundational/0024-library-format/0084-spell-letters-in-ascii.md) | Spell 8 letters in ASCII, and note each letter that a name loses | Accepted, superseded in part by 0087 | 2026-12-27 |
 | [0085](0000-foundational/0024-library-format/0085-ask-for-a-name-at-sample.md) | Ask for a name by hand for a film with the word `sample` | Accepted | 2026-12-27 |
+| [0087](0000-foundational/0024-library-format/0087-one-rule-for-a-lost-letter.md) | Let 1 rule decide whether a name loses a letter | Accepted | 2026-12-27 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |

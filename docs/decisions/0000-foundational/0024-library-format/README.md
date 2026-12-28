@@ -37,5 +37,6 @@ that gives each name.
 | 0078 | [Read the words that Kodi cuts before the year](0078-read-cut-words.md) |
 | 0082 | [Record the episodes that the name of a video does not state](0082-episodes-on-record.md), superseded in part by 0083 |
 | 0083 | [Give a video of several episodes its first code by default](0083-first-code-by-default.md) |
-| 0084 | [Spell 8 letters in ASCII, and note each letter that a name loses](0084-spell-letters-in-ascii.md) |
+| 0084 | [Spell 8 letters in ASCII, and note each letter that a name loses](0084-spell-letters-in-ascii.md), superseded in part by 0087 |
 | 0085 | [Ask for a name by hand for a film with the word `sample`](0085-ask-for-a-name-at-sample.md) |
+| 0087 | [Let 1 rule decide whether a name loses a letter](0087-one-rule-for-a-lost-letter.md) |
