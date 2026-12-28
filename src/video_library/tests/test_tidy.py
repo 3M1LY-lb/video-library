@@ -6914,6 +6914,28 @@ class RulingTableTests(TestCase):
         autospec=True,
         side_effect=lambda text: f'<{text}>',
     )
+    def test_held(t, toml_value: Mock) -> None:
+        for case in (
+            'label-title',
+            'label-part',
+            'label-twice',
+            'label-form',
+            'sub-episode',
+        ):
+            with t.subTest(case):
+                ret = tidy._ruling_table('<id>', '<path>', case, '<option>')
+                t.assertIn(
+                    '. In a folder that gets a new name, the video stays in '
+                    'the old folder until its rule holds the keys that the '
+                    'first option names. Each file that follows the video ',
+                    ret,
+                )
+
+    @patch(
+        f'{SRC}.toml_value',
+        autospec=True,
+        side_effect=lambda text: f'<{text}>',
+    )
     def test_film_file(t, toml_value: Mock) -> None:
         for case, text in (
             ('picture', 'a folder picture that the film leaves behind'),
