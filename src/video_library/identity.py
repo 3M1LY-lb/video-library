@@ -1739,6 +1739,12 @@ class Identity:
             return ''
         return self._table
 
+    @property
+    def hand_note(self) -> str:
+        """The `hand_note` of a show that takes the `_show_hand_name`, or an
+        empty text while a question is open."""
+        raise NotImplementedError
+
     @cached_property
     def symbol_note(self) -> str:
         """The `symbol_note` of the cache title of `table`, or an empty text

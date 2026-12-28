@@ -1472,12 +1472,14 @@ class IdentifyTests(TestCase):
                 'records',
                 'questions',
                 'cut_note',
+                'hand_note',
                 'symbol_note',
                 'table',
             ],
             records=[['folder', 'path=a'], ['question: q']],
             questions=[['question: q']],
             cut_note='',
+            hand_note='',
             symbol_note='',
             table='',
         )
@@ -1486,12 +1488,14 @@ class IdentifyTests(TestCase):
                 'records',
                 'questions',
                 'cut_note',
+                'hand_note',
                 'symbol_note',
                 'table',
             ],
             records=[['folder', 'path=b']],
             questions=[],
             cut_note='',
+            hand_note='',
             symbol_note='',
             table='[[rule]]\nmovie = "f1"\n',
         )
@@ -1554,6 +1558,7 @@ class IdentifyTests(TestCase):
             t.stdout.seek(0)
             t.stdout.truncate()
             free.cut_note = 'note: c'
+            free.hand_note = 'note: h'
             free.symbol_note = 'note: s'
 
             ret = cli._identify(
@@ -1563,7 +1568,7 @@ class IdentifyTests(TestCase):
             t.assertEqual(ret, 1)
             t.assertEqual(
                 t.stdout.getvalue(),
-                'note: c\nnote: s\n\n[[rule]]\nmovie = "f1"\n',
+                'note: c\nnote: h\nnote: s\n\n[[rule]]\nmovie = "f1"\n',
             )
 
         with t.subTest('passes the flags of 1 folder'):

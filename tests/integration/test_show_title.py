@@ -224,6 +224,42 @@ class IdentityShowTests(TestCase):
 
             t.assertEqual(ret, 'tale.specimen.2011')
 
+    def test_hand_note(t) -> None:
+        held = show(1001, 'Tale Sample', 2001)
+        held['facts']['original_title'] = 'Tale Specimen'
+        write_library(
+            t.base,
+            ['tale.specimen', 'show.x'],
+            [held, show(1002, 'Show X', 2001)],
+            own_names=True,
+        )
+        note = (
+            'note: the show keeps the name tale.specimen by hand, because the '
+            'show cannot take the library name of the database title '
+            "'Tale Sample'"
+        )
+        for arrival, expected in (
+            ('Tale.Sample.S02', [note]),
+            ('Show.X.S02', []),
+        ):
+            with t.subTest(arrival):
+                folder = t.base / 'drive' / 'in' / arrival
+                folder.mkdir(parents=True)
+                (folder / 'x.s02e01.mkv').write_bytes(b'x')
+                with redirect_stdout(StringIO()) as printed:
+                    ret = main(
+                        ['identify', str(folder), '--type', 'series',
+                         '--batch', f'{t.base}/lib.json',
+                         '--cache', f'{t.base}/cache']
+                    )  # fmt: skip
+
+                notes = [
+                    line
+                    for line in printed.getvalue().splitlines()
+                        if line.startswith('note:')
+                ]  # fmt: skip
+                t.assertEqual((ret, notes), (0, expected))
+
     def test__show_questions(t) -> None:
         shows = [show(1001, 'Show X', 2001)]
         for label, folder in (

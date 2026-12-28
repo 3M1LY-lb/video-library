@@ -3291,6 +3291,28 @@ class IdentityTests(TestCase):
 
                 t.assertIs(ret, expected)
 
+    @patch(f'{SRC}.hand_note', autospec=True)
+    def test_hand_note(t, hand_note: Mock) -> None:
+        t.identity._answer = Mock(spec=['entry'])
+        t.identity._answer.entry = Mock(spec=['title'], title='Show X')
+        note = hand_note.return_value
+        for label, table, kind, name, expected in (
+            ('a name by hand', '[[rule]]', SERIES, 'show.y', note),
+            ('the library name', '[[rule]]', SERIES, '', ''),
+            ('a film', '[[rule]]', FILM, 'show.y', ''),
+            ('an open question', '', SERIES, 'show.y', ''),
+        ):
+            with t.subTest(label):
+                t.identity.table = table
+                t.identity._kind = kind
+                t.identity._show_hand_name = name
+
+                ret = t.identity.hand_note
+
+                t.assertEqual(ret, expected)
+
+        hand_note.assert_called_once_with('show.y', 'Show X')
+
     @patch(f'{SRC}.symbol_note', autospec=True)
     def test_symbol_note(t, symbol_note: Mock) -> None:
         t.identity._answer = Mock(spec=['entry'])
