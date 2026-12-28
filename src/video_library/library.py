@@ -2141,7 +2141,9 @@ class Library:
                 f'copy {escaped(self._label_holders(path))}'
             )
         if path in self._unlabelled_copies:
-            raise ValueError(f'copy without a label: {escaped(path)}')
+            raise ValueError(
+                f'copy without a label: {self._unlabelled_copy(path)}'
+            )
         if kind == 'delete':
             return ''
         if kind == 'keep':
@@ -2295,25 +2297,32 @@ class Library:
         """Return whether each other copy of the episodes of an episode
         file has a label that `_stands_beside_plain` passes. The caller
         passes a copy of a case, so another copy exists."""
-        copy = self._copies[path]
-        by_code = self._media[copy.show].by_code
-        labels = [
-            other.label
-            for code in copy.codes
-            for other in by_code[code]
-                if other.source != path
-        ]  # fmt: skip
-        return all(_stands_beside_plain(f'.{label}') for label in labels)
+        return not self._refusing_copies(path)
 
     def _refusing_copies(self, path: str) -> list[StagedCopy]:
         """Return each other copy of the episodes of an episode file whose
         label `_stands_beside_plain` does not pass, or that has no label."""
-        raise NotImplementedError
+        copy = self._copies[path]
+        by_code = self._media[copy.show].by_code
+        return [
+            other
+            for code in copy.codes
+            for other in by_code[code]
+                if other.source != path
+                and not _stands_beside_plain(f'.{other.label}')
+        ]  # fmt: skip
 
     def _unlabelled_copy(self, path: str) -> str:
         """Return a copy without a label, the first copy that cannot stand
         beside it, and the reason, as a stop line shows them."""
-        raise NotImplementedError
+        other = self._refusing_copies(path)[0]
+        reason = (
+            f" with the label '{escaped(other.label)}', which reads as a "
+            'subtitle tag or starts one'
+            if other.label
+            else ', whose rule holds no label'
+        )
+        return f'{escaped(path)} beside {escaped(other.source)}{reason}'
 
     def _removed_path(self, path: str) -> str:
         """Return the new path of a file that moves to `_removed`: its old

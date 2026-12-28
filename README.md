@@ -3448,12 +3448,15 @@ placed copy. The `label` key of the rule of a copy names the copy (see
 Inputs), and the subtitles of the copy take its new stem. `plan` stops at
 a copy that breaks this rule:
 
-- `copy without a label: <old path>`: the rule of the copy does not hold
-  a label. A kept copy counts as one without a label unless its keep rule
-  declares the label, because a label and a word of a title have the same
-  form. A copy passes without a label when the label of each other copy
-  of its episodes passes the test of "A plain copy beside a labelled
-  copy".
+- `copy without a label: <old path> beside <old path> with the label
+  '<label>', which reads as a subtitle tag or starts one`, or `copy without
+  a label: <old path> beside <old path>, whose rule holds no label`: the
+  rule of the first copy does not hold a label, and the line names the copy
+  that cannot stand beside it, with the reason. A kept copy counts as one
+  without a label unless its keep rule declares the label, because a label
+  and a word of a title have the same form. A copy passes without a label
+  when the label of each other copy of its episodes passes the test of "A
+  plain copy beside a labelled copy".
 - `kept copy without its label: <old path>; keep rule label '<label>'`:
   a keep rule declares a label, and the name of the kept episode file
   does not hold it. This
