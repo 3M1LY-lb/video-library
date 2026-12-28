@@ -64,7 +64,7 @@ decisions, grouped as the folders are.
 | [0036](0000-foundational/0024-library-format/0036-actor-images.md) | Count 2 actor images of 1 name and 1 size as 1 picture | Accepted | 2026-12-01 |
 | [0053](0000-foundational/0024-library-format/0053-film-year-always.md) | Give each film folder name the year of the film | Accepted | 2026-12-22 |
 | [0054](0000-foundational/0024-library-format/0054-show-year-for-namesakes.md) | Give a show folder a year only when the library holds 2 shows of 1 name | Accepted | 2026-12-22 |
-| [0057](0000-foundational/0024-library-format/0057-one-name-object-per-title.md) | Give each name of a film and of a show 1 builder | Proposed | 2026-12-22 |
+| [0057](0000-foundational/0024-library-format/0057-one-name-object-per-title.md) | Give each name of a film and of a show 1 builder | Accepted | 2026-12-22 |
 | [0058](0000-foundational/0024-library-format/0058-break-a-word-at-a-symbol.md) | Break a word at a symbol, and note a title that loses one | Accepted, changed in part by 0084 | 2026-12-22 |
 | [0059](0000-foundational/0024-library-format/0059-held-extras-stay.md) | Keep a held extra in `extras/` under its own name | Accepted | 2026-12-22 |
 | [0060](0000-foundational/0024-library-format/0060-title-of-a-whole-video.md) | Give a video of 2 episodes the title that they share | Accepted | 2026-12-22 |

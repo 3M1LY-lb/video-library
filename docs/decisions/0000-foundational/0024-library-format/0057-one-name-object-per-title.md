@@ -1,7 +1,7 @@
 # Give each name of a film and of a show 1 builder
 
 Date: 2026-12-22
-Status: Proposed
+Status: Accepted
 
 ## Context
 
