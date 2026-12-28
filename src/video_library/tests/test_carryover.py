@@ -76,7 +76,7 @@ class CarryoverTests(TestCase):
             kept_videos={},
             kept_paths=frozenset(),
             reflowed={},
-            copy_cases={},
+            sharers=frozenset(),
             read_text=t.read_text,
             sizes={'shows/w/INFO.yaml': 6, 'shows/x/INFO.yaml': 5},
             verified_on='2001-02-03',
@@ -824,7 +824,7 @@ class CarryoverTests(TestCase):
             'shows/x/b.mkv': 'shows/x/s01/b.mkv',
             'shows/x/c.mkv': 'shows/x/c.mkv',
         }
-        t.carryover._copy_cases = {'New/a.mkv': 'case'}
+        t.carryover._sharers = frozenset({'New/a.mkv'})
         for path, item in (
             ('New/a.mkv',
              carryover.InfoItem('x.a.mkv', (1, 2), {}, '', False, 's01', 2,
@@ -2376,7 +2376,7 @@ class CarryoverTests(TestCase):
         takes_alone: Mock,
         doubts: Mock,
     ) -> None:
-        t.carryover._copy_cases = {'copy': '', 'sole': ''}
+        t.carryover._sharers = frozenset({'copy', 'sole'})
         t.carryover._sole_videos = frozenset({'sole'})
         t.carryover._dropping_sharers = frozenset({'drops'})
         for name, path, held, own, alone, doubt, expected in (

@@ -66,7 +66,7 @@ class InfoRenewalTests(TestCase):
             targets={},
             videos=[],
             shows={},
-            copy_cases={},
+            sharers=frozenset(),
             streams=t.streams,
             damage=t.damage,
             verified_on='2001-02-03',
@@ -245,7 +245,7 @@ class InfoRenewalTests(TestCase):
         kept_crc32.return_value = {'shows/x': sentinel.kept_crc32}
         t.renewal._carryover.dates = {'shows/x': {'k.mkv': '1999-01-01'}}
         t.renewal._carryover.kept_files = {'shows/x': sentinel.kept_files}
-        t.renewal._copy_cases = {}
+        t.renewal._sharers = frozenset()
         t.renewal._carryover.unkeyed = frozenset()
         t.renewal._carryover.episode_counts = {}
         t.renewal._moved = frozenset()
@@ -505,7 +505,7 @@ class InfoRenewalTests(TestCase):
             t.renewal._rules = {'c.mkv': rule(show='x')}
             t.renewal._targets = {'c.mkv': 'shows/x/x.s01e01.copy1.mkv'}
             t.renewal._attributes = {'c.mkv': sentinel.c}
-            t.renewal._copy_cases = {'c.mkv': 'copies-x.s01e01'}
+            t.renewal._sharers = frozenset({'c.mkv'})
 
             ret = t.renewal._new_infos
 
@@ -546,7 +546,7 @@ class InfoRenewalTests(TestCase):
                 'f.mkv': 'shows/x/s01.film.one/x.s00e900.mkv'
             }
             t.renewal._attributes = {'f.mkv': sentinel.f}
-            t.renewal._copy_cases = {}
+            t.renewal._sharers = frozenset()
 
             ret = t.renewal._new_infos
 
@@ -582,7 +582,7 @@ class InfoRenewalTests(TestCase):
             t.renewal._rules = {'shows/x/c.mkv': rule(show='x')}
             t.renewal._targets = {'shows/x/c.mkv': 'shows/x/x.s01e01.en.mkv'}
             t.renewal._attributes = {'shows/x/c.mkv': sentinel.c}
-            t.renewal._copy_cases = {'shows/x/c.mkv': 'copies-x.s01e01'}
+            t.renewal._sharers = frozenset({'shows/x/c.mkv'})
             t.renewal._carryover.unkeyed = frozenset({'shows/x/c.mkv'})
 
             ret = t.renewal._new_infos
@@ -620,7 +620,7 @@ class InfoRenewalTests(TestCase):
             t.renewal._rules = {'shows/x/r.mkv': rule(show='x')}
             t.renewal._targets = {'shows/x/r.mkv': 'shows/x/x.s01e02.mkv'}
             t.renewal._attributes = {'shows/x/r.mkv': sentinel.r}
-            t.renewal._copy_cases = {}
+            t.renewal._sharers = frozenset()
             t.renewal._carryover.unkeyed = frozenset()
             t.renewal._moved = frozenset({'shows/x/r.mkv'})
 
@@ -664,7 +664,7 @@ class InfoRenewalTests(TestCase):
             title.collection = 'saga'
             title.order = '020.0'
             t.renewal._attributes = {'c.mkv': sentinel.c}
-            t.renewal._copy_cases = {}
+            t.renewal._sharers = frozenset()
             t.renewal._carryover.unkeyed = frozenset()
 
             ret = t.renewal._new_infos
@@ -780,7 +780,7 @@ class InfoRenewalTests(TestCase):
                 for number, path in enumerate(facts, 1)
             }
             t.renewal._attributes = dict.fromkeys(facts, sentinel.attributes)
-            t.renewal._copy_cases = {}
+            t.renewal._sharers = frozenset()
             t.renewal._carryover.unkeyed = frozenset()
             t.renewal._moved = frozenset()
             t.renewal._carryover.kept_folders = frozenset()
@@ -834,7 +834,7 @@ class InfoRenewalTests(TestCase):
             t.renewal._rules = {'e.mkv': rule(show='x')}
             t.renewal._targets = {'e.mkv': 'shows/x/x.s01e02.mkv'}
             t.renewal._attributes = {'e.mkv': sentinel.e}
-            t.renewal._copy_cases = {}
+            t.renewal._sharers = frozenset()
             t.renewal._carryover.unkeyed = frozenset()
             t.renewal._moved = frozenset()
             t.renewal._carryover.video_crc32 = defaultdict(crc32_facts)
@@ -1235,7 +1235,7 @@ class InfoRenewalTests(TestCase):
         t.renewal._attributes = {
             path: {'group': 'GRP'} for path in t.renewal._placements
         }
-        t.renewal._copy_cases = {}
+        t.renewal._sharers = frozenset()
         t.renewal._moved = frozenset()
         t.renewal._carryover = Mock(spec=renewal.Carryover)
         t.renewal._carryover.video_crc32 = defaultdict(crc32_facts)

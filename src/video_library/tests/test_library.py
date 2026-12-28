@@ -1286,7 +1286,7 @@ class LibraryTests(TestCase):
         t.library._targets = sentinel.targets
         t.library._videos = sentinel.videos
         t.library._shows = sentinel.shows
-        t.library._copy_cases = sentinel.copy_cases
+        t.library._sharers = sentinel.sharers
 
         ret = t.library._info_renewal
 
@@ -1299,7 +1299,7 @@ class LibraryTests(TestCase):
             targets=sentinel.targets,
             videos=sentinel.videos,
             shows=sentinel.shows,
-            copy_cases=sentinel.copy_cases,
+            sharers=sentinel.sharers,
             streams=t.streams,
             damage=t.damage,
             verified_on='2001-02-03',
@@ -1316,7 +1316,7 @@ class LibraryTests(TestCase):
         t.library._kept_videos = sentinel.kept_videos
         t.library._kept_paths = sentinel.kept_paths
         t.library._reflowed = sentinel.reflowed
-        t.library._copy_cases = sentinel.copy_cases
+        t.library._sharers = sentinel.sharers
         t.library._sizes = sentinel.sizes
 
         ret = t.library._carryover
@@ -1331,7 +1331,7 @@ class LibraryTests(TestCase):
             kept_videos=sentinel.kept_videos,
             kept_paths=sentinel.kept_paths,
             reflowed=sentinel.reflowed,
-            copy_cases=sentinel.copy_cases,
+            sharers=sentinel.sharers,
             read_text=t.read_text,
             sizes=sentinel.sizes,
             verified_on='2001-02-03',
@@ -3509,9 +3509,9 @@ class LibraryTests(TestCase):
         ]
         t.library._copies = {copy.source: copy for copy in copies}
         t.library._media = staged_media(t.library._copies)
-        t.library._copy_cases = {
-            copy.source: 'case' for copy in copies if not copy.kept
-        }
+        t.library._sharers = frozenset(
+            copy.source for copy in copies if not copy.kept
+        )
 
         for label, path, new, expected in (
             ('a move to the name of the other', 'x/A.mkv', 'x/a.mkv',
@@ -5508,6 +5508,23 @@ class LibraryTests(TestCase):
                 'o.mkv': 'copies-x.s01e04',
             },
         )
+
+    @patch.object(Library, '_code_sharers', autospec=True)
+    def test__sharers(t, code_sharers: Mock) -> None:
+        sharers = {
+            'placed.mkv': ['placed.mkv', 'kept.mkv'],
+            'kept.mkv': ['placed.mkv', 'kept.mkv'],
+            'sole.mkv': ['sole.mkv'],
+        }
+        t.library._copies = {
+            path: staged(path, 'x', [], kept=path == 'kept.mkv')
+            for path in sharers
+        }
+        code_sharers.side_effect = lambda _, copy: sharers[copy.source]
+
+        ret = t.library._sharers
+
+        t.assertEqual(ret, frozenset({'placed.mkv'}))
 
     def test__copies(t) -> None:
         copies = {

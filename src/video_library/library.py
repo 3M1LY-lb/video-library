@@ -2118,6 +2118,17 @@ class Library:
         }
 
     @cached_property
+    def _sharers(self) -> frozenset[str]:
+        """The old path of each placed episode file that shares an episode
+        with another episode file of its show, placed or kept."""
+        return frozenset(
+            path
+            for path, copy in self._copies.items()
+                if not copy.kept
+                and len(self._code_sharers(copy)) > 1
+        )  # fmt: skip
+
+    @cached_property
     def _copies(self) -> dict[str, StagedCopy]:
         """The copies of an episode of each show that the plan places files
         in, by old path: the new copies in path order, then the kept
@@ -2151,7 +2162,7 @@ class Library:
             targets=self._targets,
             videos=self._videos,
             shows=self._shows,
-            copy_cases=self._copy_cases,
+            sharers=self._sharers,
             streams=self._streams,
             damage=self._damage,
             verified_on=self._verified_on,
@@ -2170,7 +2181,7 @@ class Library:
             kept_videos=self._kept_videos,
             kept_paths=self._kept_paths,
             reflowed=self._reflowed,
-            copy_cases=self._copy_cases,
+            sharers=self._sharers,
             read_text=self._read_text,
             sizes=self._sizes,
             verified_on=self._verified_on,
@@ -2409,7 +2420,7 @@ class Library:
             other
             for other in self._code_sharers(self._copies[path])
                 if other != path
-                and other in self._copy_cases
+                and other in self._sharers
                 and other.casefold() == path.casefold()
         )  # fmt: skip
         return next(twins, '')

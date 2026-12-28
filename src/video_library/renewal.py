@@ -37,7 +37,7 @@ class InfoRenewal:
         targets: dict[str, str],
         videos: list[str],
         shows: dict[str, Show],
-        copy_cases: dict[str, str],
+        sharers: frozenset[str],
         streams: StreamTable,
         damage: DamageRecord,
         verified_on: str,
@@ -50,7 +50,7 @@ class InfoRenewal:
         self._targets = targets
         self._videos = videos
         self._shows = shows
-        self._copy_cases = copy_cases
+        self._sharers = sharers
         self._streams = streams
         self._damage = damage
         self._verified_on = verified_on
@@ -279,7 +279,7 @@ class InfoRenewal:
             crc32.verified,
             place.sub,
             count,
-            copy=path in self._copy_cases,
+            copy=path in self._sharers,
             unkeyed=path in self._carryover.unkeyed,
             moved=path in self._moved,
             in_film_folder=(

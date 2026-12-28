@@ -62,7 +62,7 @@ class Carryover:
         kept_videos: dict[str, list[str]],
         kept_paths: frozenset[str],
         reflowed: dict[str, str],
-        copy_cases: dict[str, str],
+        sharers: frozenset[str],
         read_text: Callable[[str, int, int], str],
         sizes: dict[str, int],
         verified_on: str,
@@ -78,7 +78,7 @@ class Carryover:
         self._kept_videos = kept_videos
         self._kept_paths = kept_paths
         self._reflowed = reflowed
-        self._copy_cases = copy_cases
+        self._sharers = sharers
         self._read_text = read_text
         self._sizes = sizes
         self._verified_on = verified_on
@@ -878,7 +878,7 @@ class Carryover:
             False,
             place.sub,
             placement.episode_count if episodic else 1,
-            copy=path in self._copy_cases,
+            copy=path in self._sharers,
             moved=(
                 target != path
                 and self._tree.place(path).folder == place.folder
@@ -1379,7 +1379,7 @@ class Carryover:
             return key
         if key_codes(key):
             return key if self._takes_alone(path, key, keys) else None
-        copied = path in self._copy_cases and path not in self._sole_videos
+        copied = path in self._sharers and path not in self._sole_videos
         shared = copied or path in self._dropping_sharers
         return None if shared or self._doubts(path, keys) else key
 
