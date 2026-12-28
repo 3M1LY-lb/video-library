@@ -359,12 +359,13 @@ def write_drive(root: Path) -> dict[str, Path]:
     notes = paths['texts'] / FILM / 'notes.txt'
     notes.parent.mkdir(parents=True)
     notes.write_text('Release notes\r\n')
+    list_copies(paths['listing'], paths['texts'])
     return paths
 
 
 def save_file_text(listing: list[tuple[str, str]]) -> str:
-    """Return the JSON text of the save file of `listing`, with the size of
-    10 that `write_drive` gives each line."""
+    """Return the JSON text of the save file of `listing`, with a size of 10
+    for each entry."""
     return json.dumps(
         {
             'format': 'video-library-batch',
@@ -770,6 +771,7 @@ class PlanCommandTests(TestCase):
         notes.write_text(
             'Notes\x1b[2J\x7f\x9b\u202e\tend\r\nline\x00\u2028two\n'
         )
+        list_copies(t.inputs['listing'], t.inputs['texts'])
         streams = t.inputs['streams']
         streams.write_text(
             streams.read_text()
@@ -5357,6 +5359,7 @@ class BatchOptionTests(TestCase):
         t.inputs = write_drive(t.root)
         t.batch = t.root / 'batch.json'
         t.batch.write_text(save_file_text(LISTING))
+        list_copies(t.batch, t.inputs['texts'])
         t.tables = [
             argument
             for name in ('streams', 'damage', 'crc32', 'texts', 'catalog')
@@ -5521,7 +5524,7 @@ class InspectCommandTests(TestCase):
             t.assertEqual(
                 ret.stdout.splitlines(),
                 [
-                    'batch: 10 files, 100 bytes, 4 folders; open steps: list',
+                    'batch: 10 files, 123 bytes, 4 folders; open steps: list',
                     (
                         f'save file: {t.batch}, format video-library-batch, '
                         'version 1'

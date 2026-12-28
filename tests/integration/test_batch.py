@@ -15,7 +15,7 @@ from tests.cli.test_cli import (
     tree_bytes,
     write_drive,
 )
-from tests.integration.text_copies import write_plan
+from tests.integration.text_copies import list_copies, write_plan
 from video_library.batch import (
     ListingFile,
     SaveFile,
@@ -588,6 +588,7 @@ class SaveFileListingTests(TestCase):
         t.inputs = write_drive(t.root)
         t.batch = t.root / 'batch.json'
         t.batch.write_text(save_file_text(LISTING))
+        list_copies(t.batch, t.inputs['texts'])
 
     def test_write_plan(t) -> None:
         write_plan(**t.inputs, verified_on='2001-02-03', out=t.root / 'listed')

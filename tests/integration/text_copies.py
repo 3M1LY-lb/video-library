@@ -1,4 +1,4 @@
-"""The listed size of each INFO.yaml copy in the inputs of a test."""
+"""The listed size of each text copy in the inputs of a test."""
 
 import json
 from pathlib import Path
@@ -8,7 +8,7 @@ from video_library import lib
 
 
 def list_copies(listing: Path, texts: Path) -> None:
-    """Write the size of each INFO.yaml copy below `texts` into its entry of
+    """Write the size of each text copy below `texts` into its entry of
     `listing`, a table or a save file."""
     text = listing.read_text()
     if text.startswith('{'):
@@ -26,16 +26,14 @@ def list_copies(listing: Path, texts: Path) -> None:
 
 def write_plan(**inputs: Any) -> lib.Library:
     """Call `video_library.lib.write_plan` on `inputs`, with the size of
-    each INFO.yaml copy in a listing table (`list_copies`)."""
+    each text copy in a listing table (`list_copies`)."""
     if isinstance(inputs['listing'], Path):
         list_copies(inputs['listing'], inputs['texts'])
     return lib.write_plan(**inputs)
 
 
 def _copy_size(texts: Path, path: str, size: object) -> object:
-    """Return the size of the copy of the INFO.yaml at `path`, or `size` for
-    another file and for a file without a copy."""
+    """Return the size of the copy of the file at `path`, or `size` for a
+    file without a copy."""
     copy = texts / path
-    if not path.endswith('/INFO.yaml') or not copy.is_file():
-        return size
-    return copy.stat().st_size
+    return copy.stat().st_size if copy.is_file() else size
