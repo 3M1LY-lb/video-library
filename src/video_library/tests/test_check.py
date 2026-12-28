@@ -1829,6 +1829,27 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+        with t.subTest('shows a folder in quotes when it needs them'):
+            t.plan_check.__dict__.pop('_new_names', None)
+            stacks.return_value = [['film.x.a.mkv', 'film.x.b.mkv']]
+            collection_movies.return_value = {}
+            t.plan_check._rows = [
+                Row('move', 'F/a.mkv', 'movies/film x/film.x.a.mkv', ''),
+                Row('move', 'F/b.mkv', 'movies/film x/film.x.b.mkv', ''),
+            ]
+
+            ret = t.plan_check._stack_problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'Kodi stacks film.x.a.mkv and film.x.b.mkv in '
+                        "'movies/film x'"
+                    ),
+                ],
+            )
+
     @patch.object(PlanCheck, '_shown_name', autospec=True)
     @patch.object(PlanCheck, '_film_names', new_callable=PropertyMock)
     @patch(f'{SRC}.PartSet', autospec=True)
