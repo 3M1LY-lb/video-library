@@ -10,6 +10,7 @@ from typing import NamedTuple
 from .catalog import LABEL
 from .copy_label import CopyLabel
 from .episode_name import EpisodeName
+from .folder_name import PART_3D
 from .kodi import PART_WORDS
 from .library import label_3d
 from .names import NAME_LIMIT, holds_sample, name_size, slug
@@ -139,8 +140,13 @@ class HeldCopies:
 
     @cached_property
     def _shared_words(self) -> str:
-        """The words that start each library name, or '' for 1 such name."""
-        names = [words.split('.') for words in self._words.values() if words]
+        """The words that start each of the `_own_words`, or '' when fewer
+        than 2 copies have such words."""
+        names = [
+            words.split('.')
+            for words in map(self._own_words, self._words)
+                if words
+        ]  # fmt: skip
         if len(names) < 2:
             return ''
         same = takewhile(
@@ -153,8 +159,19 @@ class HeldCopies:
         words of its name beside a title of its rule or as a held title, or
         else the title that `plan` reads. A copy label does not count, and
         neither does the title of the rule alone, because a first round can
-        add both. The words end before a 3D label, so no split cuts it."""
-        raise NotImplementedError
+        add both. The words end before a 3D part at the end, so no split cuts
+        it. With held titles, a copy with a 3D label gives no words beside a
+        title of its rule, because its new name can take that title."""
+        title = self._titles[path]
+        words = self._words[path]
+        if title is None and not (self._keeps_titles and words):
+            words = self._read_titles[path]
+        own = CopyLabel(words).before
+        if label_3d(own):
+            if self._keeps_titles and title is not None:
+                return ''
+            own = PART_3D.sub('', f'.{own}')[1:]
+        return '' if own == slug(title or '') else own
 
 
 def _is_release(words: str) -> bool:

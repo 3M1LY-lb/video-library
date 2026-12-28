@@ -2273,7 +2273,7 @@ class Tidy(_Tidy):
         return HeldCopies(
             {path: self._copy_words(path) for path in paths},
             {path: self._episode_rules.title(path) for path in paths},
-            {},
+            {path: self._placement(path).title for path in paths},
             keeps_titles=self._keeps_titles,
         )
 
