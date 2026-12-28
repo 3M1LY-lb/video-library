@@ -13,8 +13,8 @@ from .controls import (
     escaped,
     quoted_if_needed,
 )
-from .episode_name import EpisodeName, key_codes
-from .names import NAME
+from .episode_name import CODE, EpisodeName, key_codes
+from .names import NAME, NAME_LIMIT
 from .paths import Layout
 
 PLAIN_SCALAR = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,+/()'-]*(?<! )")
@@ -29,6 +29,14 @@ EPISODE_RANGE = re.compile(
     's([0-9]+)e([0-9]+)-s([0-9]+)e([0-9]+)', re.ASCII | re.IGNORECASE
 )
 SEASON_RANGE = re.compile('s([0-9]+)-s([0-9]+)', re.ASCII | re.IGNORECASE)
+# An old key that names episodes by their numbers alone.
+_NUMBER_KEY = re.compile(
+    f'{CODE}|{EPISODE_RANGE.pattern}|{SEASON_RANGE.pattern}',
+    re.ASCII | re.IGNORECASE,
+)
+# The season and episode numbers of a `_NUMBER_KEY`: each number that a rule
+# can give.
+_KEY_NUMBERS = range(10000)
 SCALAR = rf"(?:{PLAIN_SCALAR.pattern}|'(?:(?!{CONTROLS.pattern})[^']|'')*')"
 NEVER = re.compile('(?!)')
 NO_LINE = (NEVER, NEVER)
@@ -1204,7 +1212,18 @@ class InfoText:
         ValueError
             The text holds such a key under `files` or under `crc32`.
         """
-        raise NotImplementedError
+        for word, keys in (
+            ('key', self.entries),
+            ('crc32 key', dict(self._crc32_pairs)),
+        ):
+            for key in filter(_has_wide_number, keys):
+                raise ValueError(
+                    f'{word} {shown_key(key, escaped)} of '
+                    f'{escaped(self._path)} holds a number outside 0 to '
+                    f'{_KEY_NUMBERS[-1]} or of over {NAME_LIMIT} digits: '
+                    'correct the key, or put the file name of each of its '
+                    f'videos in its place, in {OLD_FILES}'
+                )
 
     @property
     def repeated_keys(self) -> dict[str, int]:
@@ -1222,10 +1241,7 @@ class InfoText:
         ValueError
             The text holds a file name under `crc32` more than one time.
         """
-        pairs = [
-            line.strip().rsplit(': ', 1) for line in self._section('crc32')
-        ]
-        counts = Counter(_unquoted(name) for name, _ in pairs)
+        counts = Counter(name for name, _ in self._crc32_pairs)
         repeated = sorted(
             name
             for name, count in counts.items()
@@ -1237,7 +1253,16 @@ class InfoText:
                 f'crc32 key {key} more than once in {escaped(self._path)}: '
                 f'keep one line of it in {OLD_FILES}'
             )
-        return {_unquoted(name): _unquoted(value) for name, value in pairs}
+        return dict(self._crc32_pairs)
+
+    @property
+    def _crc32_pairs(self) -> list[tuple[str, str]]:
+        """The file name and the value of each line under `crc32`, in text
+        order, with each repeat of a name."""
+        pairs = [
+            line.strip().rsplit(': ', 1) for line in self._section('crc32')
+        ]
+        return [(_unquoted(name), _unquoted(value)) for name, value in pairs]
 
     @property
     def verified_on(self) -> str:
@@ -1372,7 +1397,13 @@ def _has_wide_number(key: str) -> bool:
     """Return whether an old key is an episode code or a range key with a
     number outside `_KEY_NUMBERS`, or holds a number of over `NAME_LIMIT`
     digits there or in the video code of a file name."""
-    raise NotImplementedError
+    named = _NUMBER_KEY.fullmatch(key) is not None
+    code = key if named else EpisodeName(key).code or ''
+    numbers = re.findall('[0-9]+', code)
+    return any(
+        len(number) > NAME_LIMIT or (named and int(number) not in _KEY_NUMBERS)
+        for number in numbers
+    )
 
 
 def _attribute(line: str) -> tuple[str, str]:

@@ -2598,6 +2598,12 @@ changes no mode and no owner.
   at 2 keys of 1 section that name the same episodes, such as with `keys
   s01e01 and S01E01 of <old INFO.yaml> name the same episodes: remove one
   of them in the old file and its copy, then scan the drive again`,
+  at a season or an episode number outside 0 to 9999 in a key such as
+  `s01e02`, `s01e01-s01e03`, or `s01-s02`, at a number of over 255 digits
+  in such a key or in the episode code of a file name, with `key s01e10000
+  of <old INFO.yaml> holds a number outside 0 to 9999 or of over 255
+  digits: correct the key, or put the file name of each of its videos in
+  its place, in the old file and its copy, then scan the drive again`,
   at a `crc32_verified` date outside the calendar, and at an old
   `INFO.yaml` over 1048576 bytes. `plan` also stops at a `crc32_verified`
   date after the date of the run, `--verified-on`, with `crc32_verified
