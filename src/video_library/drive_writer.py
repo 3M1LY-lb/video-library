@@ -3,7 +3,7 @@
 import os
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
-from os.path import abspath
+from os.path import abspath, samestat
 from pathlib import Path, PurePosixPath
 from secrets import token_hex
 
@@ -18,6 +18,7 @@ from .steps import (
     DriveView,
     MakeFolder,
     MoveFile,
+    RemoveFile,
     RemoveFolder,
     RunStopped,
     preview_data,
@@ -28,7 +29,7 @@ from .wholefile import write_new
 _NEW_MODE = 0o666
 _PROBE_PREFIX = '.video-library-probe-'
 # Each kind of step that the writer takes.
-_KnownStep = MoveFile | CreateFile | MakeFolder | RemoveFolder
+_KnownStep = MoveFile | CreateFile | RemoveFile | MakeFolder | RemoveFolder
 
 
 class DriveWriter:
@@ -152,9 +153,9 @@ class DriveWriter:
 
     def _change(self, step: _KnownStep) -> None:
         """Test a step in the held folders of its paths, change the drive
-        there, and flush each folder. A reversal first makes the missing
-        folders of its old path."""
-        if step.undoes and not isinstance(step, RemoveFolder):
+        there, and flush each folder. A reversal that fills an old path first
+        makes the missing folders of that path."""
+        if step.undoes and isinstance(step, MoveFile | MakeFolder):
             _check(step, self._drive)
             self._make_folders(_paths(step)[-1])
         # An error of the preview file names no path of the drive.
@@ -249,6 +250,9 @@ def _act(step: _KnownStep, held: HeldFolders) -> None:
     if isinstance(step, MoveFile):
         _move(step, held)
         return
+    if isinstance(step, RemoveFile):
+        _remove(step, held)
+        return
     folder, name = held.place(step.path)
     if isinstance(step, RemoveFolder):
         os.rmdir(name, dir_fd=folder)
@@ -266,6 +270,12 @@ def _move(step: MoveFile, held: HeldFolders) -> None:
     except FileExistsError as error:
         side = 'old' if step.undoes else 'new'
         raise RunStopped(f'{side} path exists: {step.new}') from error
+
+
+def _remove(step: RemoveFile, held: HeldFolders) -> None:
+    """Remove the file of a step from its held folder, when the file that
+    the step tests is still the one at the name."""
+    raise NotImplementedError(samestat)
 
 
 def _flush(path: str, held: HeldFolders) -> None:

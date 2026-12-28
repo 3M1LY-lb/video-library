@@ -1,6 +1,13 @@
 from contextlib import nullcontext
 from errno import EACCES, EBUSY, EEXIST, EINVAL, ENOENT, ENOTDIR
-from os import O_CREAT, O_EXCL, O_NOFOLLOW, O_WRONLY
+from os import (
+    O_CLOEXEC,
+    O_CREAT,
+    O_EXCL,
+    O_NOFOLLOW,
+    O_PATH,
+    O_WRONLY,
+)
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import (
@@ -389,6 +396,84 @@ class DriveWriterTests(TestCase):
                     t.writer.take(step)
 
                 t.assertEqual(str(caught.exception), expected)
+
+    @patch(f'{SRC}.samestat', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_take_new_file_removal(t, os: Mock, samestat: MagicMock) -> None:
+        t.writer._is_proved = True
+        os.open.return_value = 7
+        held = t.hold({'a/x.yaml': (5, 'x.yaml')})
+        # The removal makes no folder, also when each folder is missing.
+        t.drive.entry.return_value = None
+        step = t.make_file_step(
+            drive_writer.RemoveFile, undoes=sentinel.created, known=Path('p')
+        )
+        calls = Mock(spec=[])
+        for name, double in (
+            ('refusal', step.refusal), ('record', t.journal.record),
+            ('check', t.journal.check), ('hold', t.drive.hold), ('os', os),
+        ):  # fmt: skip
+            calls.attach_mock(double, name)
+        with t.subTest('holds the file open and tests it again'):
+            samestat.return_value = True
+
+            ret = t.writer.take(step)
+
+            t.assertIsNone(ret)
+            samestat.assert_called_once_with(
+                os.fstat.return_value, os.stat.return_value
+            )
+            t.assertEqual(
+                calls.mock_calls,
+                [
+                    call.refusal(t.drive),
+                    call.record('undo', sentinel.row),
+                    call.check(),
+                    call.hold('a'),
+                    call.refusal(held),
+                    call.os.open(
+                        'x.yaml', O_PATH | O_NOFOLLOW | O_CLOEXEC, dir_fd=5
+                    ),
+                    call.refusal(held),
+                    call.os.stat('x.yaml', dir_fd=5, follow_symlinks=False),
+                    call.os.fstat(7),
+                    call.os.unlink('x.yaml', dir_fd=5),
+                    call.os.close(7),
+                    call.os.fsync(5),
+                    call.record('undone', sentinel.row),
+                ],
+            )
+
+        changed = (
+            'file changed during its step: a/x.yaml; stop each other program '
+            'that writes to the drive, then run the command again'
+        )
+        for name, refusals, is_same, act, error, expected, removals in (
+            ('stops at a file that changes after the open',
+             ['', '', 'changed'], True, None, drive_writer.RunStopped,
+             'changed', 0),
+            ('stops at another file at the name', ['', '', ''], False, None,
+             drive_writer.RunStopped, changed, 0),
+            ('names the path of a failed removal', ['', '', ''], True,
+             OSError(EBUSY, 'busy', 'x.yaml'), OSError,
+             "[Errno 16] busy: '/drive/a/x.yaml'", 1),
+            ('keeps the path of the preview file in its error',
+             ['', '', OSError(EACCES, 'denied', 'p')], True, None, OSError,
+             "[Errno 13] denied: 'p'", 0),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.hold({'a/x.yaml': (5, 'x.yaml')})
+                os.reset_mock()
+                step.refusal.side_effect = refusals
+                samestat.return_value = is_same
+                os.unlink.side_effect = act
+
+                with t.assertRaises(error) as caught:
+                    t.writer.take(step)
+
+                t.assertEqual(str(caught.exception), expected)
+                t.assertEqual(os.unlink.call_count, removals)
+                os.close.assert_called_once_with(7)
 
     @patch(f'{SRC}.preview_data', autospec=True)
     def test_take_new_file_without_preview(t, preview_data: MagicMock) -> None:

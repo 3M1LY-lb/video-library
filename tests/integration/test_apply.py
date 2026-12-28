@@ -1710,6 +1710,18 @@ class DriveRunTests(TestCase):
             again = list(t.make([ROWS[4]]).apply(real=True))
             t.assertEqual(again, ['done before: shows/x/INFO.yaml'])
 
+        with t.subTest('the removal of a new file leaves its line open'):
+            with failed_flush(t.root / 'shows/x'):
+                ret = t.lines_and_stop(t.make([ROWS[4]]).undo(real=True))
+
+            t.assertEqual(ret, ([], file_line))
+            journal = t.paths['journal'].read_text()
+            t.assertTrue(journal.endswith(entry_line('undo', ROWS[4])))
+
+            # A second cycle, because a rerun must end the open line.
+            again = list(t.make([ROWS[4]]).undo(real=True))
+            t.assertEqual(again, [])
+
     def test_nul_path(t) -> None:
         row = Row('move', 'Old/a.mkv', 'mov\0ies/a.mkv', '')
         line = (
@@ -2725,6 +2737,50 @@ class DriveRunTests(TestCase):
                 t.assertIn(kept, ret)
                 t.assertIn('not empty, kept: shows/x', ret)
                 t.assertEqual((t.root / 'shows/x/INFO.yaml').read_text(), text)
+
+    def test_undo_new_file_late_change(t) -> None:
+        new = t.root / 'shows/x/INFO.yaml'
+        kept = 'changed since the run, kept: shows/x/INFO.yaml'
+        for name, change, left in (
+            ('a file with another text', lambda: new.write_text('filez:\n'),
+             ['shows/', 'shows/x/', 'shows/x/INFO.yaml']),
+            ('no file', new.unlink, ['shows/', 'shows/x/']),
+            ('no folder', lambda: rmtree(new.parent), ['shows/']),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                list(t.make([ROWS[4]]).apply(real=True))
+                late = call_after('undo', ROWS[4], change)
+
+                with patch.object(
+                    Journal, 'record', autospec=True, side_effect=late
+                ):
+                    ret = t.lines_and_stop(t.make([ROWS[4]]).undo(real=True))
+
+                t.assertEqual(ret, ([], kept))
+                t.assertEqual(
+                    [path for path in tree(t.root) if 'shows' in path], left
+                )
+
+                # A second cycle, because the open line must not stop a rerun.
+                _, stop = t.lines_and_stop(t.make([ROWS[4]]).undo(real=True))
+                t.assertEqual(stop, '')
+
+        with t.subTest('names a preview file without read permission'):
+            t.reset()
+            list(t.make([ROWS[4]]).apply(real=True))
+            preview = t.paths['preview'] / ROWS[4].new
+            late = call_after('undo', ROWS[4], lambda: preview.chmod(0))
+
+            with patch.object(
+                Journal, 'record', autospec=True, side_effect=late
+            ):
+                ret = t.lines_and_stop(t.make([ROWS[4]]).undo(real=True))
+
+            t.assertEqual(
+                ret, ([], f"[Errno 13] Permission denied: '{preview}'")
+            )
+            t.assertTrue(new.is_file())
 
     def test_undo_moved_file_another_size(t) -> None:
         line = (

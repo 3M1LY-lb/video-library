@@ -148,6 +148,70 @@ class DriveWriterTests(TestCase):
             t.assertEqual(os.listdir(held), ['x.yaml'])
             t.assertEqual(os.listdir(new.parent), [])
 
+    def test_take_new_file_removal(t) -> None:
+        new, held = t.root / 'a/x.yaml', t.base / 'held'
+        preview = t.base / 'preview.yaml'
+        preview.write_bytes(b'data')
+        make = CreateFile('a/x.yaml', preview)
+        words = 'create\t\ta/x.yaml'
+        new.parent.mkdir()
+        with t.subTest('flushes the folder of the file'):
+            t.writer.take(make)
+            flushed: list[tuple[bool, int]] = []
+            fsync = os.fsync
+
+            def flush(descriptor: int) -> None:
+                fsync(descriptor)
+                path = Path(f'/proc/self/fd/{descriptor}').resolve()
+                if path == new.parent:
+                    flushed.append((new.exists(), len(t.journal_lines())))
+
+            with patch.object(os, 'fsync', autospec=True, side_effect=flush):
+                ret = t.writer.take(make.reversal)
+
+            t.assertIsNone(ret)
+            t.assertEqual(os.listdir(new.parent), [])
+            t.assertEqual(flushed, [(False, 3)])
+            t.assertEqual(
+                t.journal_lines()[2:], [f'undo\t{words}', f'undone\t{words}']
+            )
+
+        with t.subTest('acts in the folder that it tested'):
+            new.write_bytes(b'data')
+
+            with replaced_before('unlink', new.parent, held):
+                t.writer.take(make.reversal)
+
+            t.assertEqual(os.listdir(held), [])
+            t.assertEqual(os.listdir(new.parent), [])
+
+        with t.subTest('keeps another file that takes the name'):
+            new.write_bytes(b'data')
+            os_open = os.open
+
+            def open_then_replace(path: object, *facts: int, **options: int):
+                file = os_open(path, *facts, **options)
+                if path == new.name and facts[0] & os.O_PATH:
+                    new.rename(t.base / 'first')
+                    new.write_bytes(b'data')
+                return file
+
+            with (
+                patch.object(
+                    os, 'open', autospec=True, side_effect=open_then_replace
+                ),
+                t.assertRaises(RunStopped) as caught,
+            ):
+                t.writer.take(make.reversal)
+
+            t.assertEqual(
+                str(caught.exception),
+                'file changed during its step: a/x.yaml; stop each other '
+                'program that writes to the drive, then run the command '
+                'again',
+            )
+            t.assertEqual(new.read_bytes(), b'data')
+
     def test_take_folder_steps(t) -> None:
         parent, held = t.root / 'a', t.base / 'held'
         make, remove = MakeFolder('a/b'), RemoveFolder('a/b')
