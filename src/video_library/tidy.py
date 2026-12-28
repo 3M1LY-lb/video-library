@@ -23,6 +23,7 @@ from .controls import escaped, visible
 from .copy_label import CopyLabel
 from .episode_name import EpisodeName, episode_words, key_codes
 from .episode_rules import (
+    EpisodeRules,
     hand_keys,
     label_beside,
     label_key,
@@ -89,7 +90,6 @@ from .show_folder import ShowFolder, hand_note
 from .show_title import show_keys
 from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss, pin_command
-from .whole_title import WholeTitle
 from .wholefile import write_whole
 
 # The season and the episode of a video.
@@ -1921,7 +1921,7 @@ class Tidy(_Tidy):
         """Return whether the cache holds each episode of the video `path`
         of `placement`."""
         codes = self._held_codes(path, placement)
-        return all(code in self._episodes for code in codes)
+        return all(code in self._episode_rules.episodes for code in codes)
 
     def _held_codes(self, path: str, placement: Placement) -> list[_Code]:
         """Return the code of each episode of the video `path` of
@@ -1970,7 +1970,7 @@ class Tidy(_Tidy):
             return False
         placement = self._placement(path)
         held = self._held_title(path, placement)
-        title = self._rule_title(path, placement) if held else None
+        title = self._episode_rules.title(path) if held else None
         return (
             title is not None
             and slug(held) != slug(title)
@@ -2160,10 +2160,10 @@ class Tidy(_Tidy):
 
     def _new_title(self, path: str, placement: Placement) -> str | None:
         """Return the title of the new name of the video `path` of
-        `placement`: its held title in a show that keeps them, or else its
-        `_rule_title`."""
+        `placement`: its held title in a show that keeps them, or else the
+        `EpisodeRules.title`."""
         held = self._held_title(path, placement) if self._keeps_titles else ''
-        return held or self._rule_title(path, placement)
+        return held or self._episode_rules.title(path)
 
     def _held_title(self, path: str, placement: Placement) -> str:
         """Return the held title of the video `path` of `placement`: its
@@ -2194,7 +2194,7 @@ class Tidy(_Tidy):
             return ''
         words = name.words or ''
         if label_3d(words):
-            words = self._unlabelled(path, placement, words.lower())
+            words = self._unlabelled(path, words.lower())
         held = self._held_names.get(path)
         words = held.title if held else CopyLabel(words).before
         if path in self._parts:
@@ -2257,18 +2257,14 @@ class Tidy(_Tidy):
     def _part_numbers(self, paths: list[str]) -> dict[str, int]:
         """Return the `HeldParts` of the videos `paths` of 1 episode, or
         none when 1 of them holds another episode too."""
-        placements = {path: self._placement(path) for path in paths}
-        codes = {
-            tuple(episode_codes(placement))
-            for placement in placements.values()
-        }
+        placements = map(self._placement, paths)
+        codes = {tuple(episode_codes(placement)) for placement in placements}
         if len(codes) > 1:
             return {}
-        title = self._rule_title(paths[0], placements[paths[0]])
         return HeldParts(
             {path: _name_words(path) for path in paths},
             [*map(_start_words, paths)],
-            title,
+            self._episode_rules.title(paths[0]),
         ).numbers
 
     def _copies_of(self, paths: list[str]) -> HeldCopies:
@@ -2276,10 +2272,7 @@ class Tidy(_Tidy):
         title of the rule of each."""
         return HeldCopies(
             {path: self._copy_words(path) for path in paths},
-            {
-                path: self._rule_title(path, self._placement(path))
-                for path in paths
-            },
+            {path: self._episode_rules.title(path) for path in paths},
             keeps_titles=self._keeps_titles,
         )
 
@@ -2290,13 +2283,15 @@ class Tidy(_Tidy):
         reads = _gives_codes(path.rpartition('/')[2], codes)
         return library_words(path) if reads else ''
 
-    def _unlabelled(self, path: str, placement: Placement, words: str) -> str:
-        """Return the title in the `words` of the video `path` of
-        `placement` with a 3D label: the words of `_rule_title` when only its
-        `_label` follows them, or else the title of `hand_keys`."""
-        title = self._rule_title(path, placement)
-        if title and words == f'{slug(title)}.{self._label(path, title)}':
-            return slug(title)
+    def _unlabelled(self, path: str, words: str) -> str:
+        """Return the title in the `words` of the video `path` with a 3D
+        label: the words of its `EpisodeRules.title` when only its
+        `EpisodeRules.label` follows them, or else the title of
+        `hand_keys`."""
+        if title := self._episode_rules.title(path):
+            label = self._episode_rules.label(path, title)
+            if words == f'{slug(title)}.{label}':
+                return slug(title)
         return hand_keys(words)[0]
 
     def _video_step(self, path: str, placement: Placement) -> '_Step':
@@ -2305,10 +2300,10 @@ class Tidy(_Tidy):
         code = (placement.season, placement.episode)
         if None in code:
             return _Step('ruling', _REMOVE, 'no-code')
-        cached = self._episodes.get(code)
+        cached = self._episode_rules.episodes.get(code)
         title = self._own_title(path, placement) if cached is None else cached
-        whole = self._whole_title(path, placement)
-        given = self._rule_title(path, placement)
+        whole = self._episode_rules.whole_title(path)
+        given = self._episode_rules.title(path)
         case = self._label_case(path, given)
         if case != 'label-part' and self._is_sub_episode(placement, given):
             return self._sub_episode_step(path, placement)
@@ -2371,44 +2366,28 @@ class Tidy(_Tidy):
         return held
 
     @cached_property
-    def _episodes(self) -> dict[tuple[int, int], str]:
-        """The title of each episode of the show by its season number and
-        its episode number."""
-        return self._entry.episodes
-
-    def _whole_title(self, path: str, placement: Placement) -> str | None:
-        """Return the title that the episodes of the video `path` of
-        `placement` share, '' when the cache holds each episode and none
-        has a title, or None."""
-        codes = self._held_codes(path, placement)
-        return WholeTitle([*map(self._episodes.get, codes)]).text
+    def _episode_rules(self) -> EpisodeRules:
+        """The rules of the videos of the show. Raises as `_entry` does."""
+        return EpisodeRules(
+            self._entry,
+            show_keys=self._show_keys,
+            placement=self._placement,
+            codes=lambda path: self._held_codes(path, self._placement(path)),
+        )
 
     def _title_keys(self, path: str, title: str | None) -> str:
-        """Return the show keys of the video `path`, with the key `title`
-        when `title` is not None, with the key `part` of `_parts`, with the
-        line of `_count_key`, and with the key `label` of `_any_label`."""
-        title_key = '' if title is None else f'title = {toml_value(title)}\n'
-        part = self._parts.get(path)
-        part_key = f'part = {part}\n' if part else ''
-        video_keys = f'{title_key}{part_key}{self._count_key(path)}'
+        """Return the `EpisodeRules.keys` of the video `path` with `title`,
+        with its `_any_label` and with its part number of `_parts`."""
         label = self._any_label(path, title)
-        return f'{self._show_keys}{video_keys}{label_key(label)}'
+        part = self._parts.get(path, 0)
+        return self._episode_rules.keys(path, title, label, part)
 
     def _any_label(self, path: str, title: str | None) -> str:
         """Return the 3D label of the video `path` beside `title`
-        (`_label`), or else the label of `_held_names`, or ''."""
+        (`EpisodeRules.label`), or else the label of `_held_names`, or ''."""
         held = self._held_names.get(path)
-        return self._label(path, title) or (held.label if held else '')
-
-    def _count_key(self, path: str) -> str:
-        """Return the line of the key `episode_count` of the video `path`: a
-        TOML comment for a video that does not keep its codes (`_kept_count`),
-        and '' for a video of 1 episode."""
-        placement = self._placement(path)
-        if placement.episode_count > 1:
-            return f'episode_count = {placement.episode_count}\n'
-        count = len(self._held_codes(path, placement))
-        return f'# episode_count = {count}\n' if count > 1 else ''
+        label = self._episode_rules.label(path, title)
+        return label or (held.label if held else '')
 
     def _label_case(self, path: str, title: str | None) -> str:
         """Return the case of the ruling of the video `path` whose 3D label
@@ -2417,7 +2396,7 @@ class Tidy(_Tidy):
         (`_hides_label`), or ''."""
         if title is None:
             return ''
-        label = self._label(path, title)
+        label = self._episode_rules.label(path, title)
         titles = (self._entry.title, title)
         words = untitled(path, titles).split('.')
         if not label and '3d' not in words and not _hides_label(path, titles):
@@ -2443,38 +2422,11 @@ class Tidy(_Tidy):
         if case not in ('label-title', 'label-part') or not label:
             return ruling
         if not count_3d_parts(self._show):
-            title_key = f'title = {toml_value(title)}\n'
-            video_keys = f'{title_key}{self._count_key(path)}'
-            return _Step(
-                'title', f'{self._show_keys}{video_keys}{label_key(label)}'
-            )
+            return _Step('title', self._episode_rules.keys(path, title, label))
         own = path.rpartition('/')[2].startswith(f'{self._name}.')
         if own and not count_3d_parts(self._name):
             return _Step('keep', _KEEP)
         return ruling
-
-    def _rule_title(self, path: str, placement: Placement) -> str | None:
-        """Return the title of the rule of the video `path` of `placement`:
-        `_whole_title`, or else the title of its first episode, or None for
-        an episode that the cache lacks and for a video without an episode
-        code."""
-        if None in (placement.season, placement.episode):
-            return None
-        whole = self._whole_title(path, placement)
-        if whole is not None:
-            return whole
-        return self._episodes.get((placement.season, placement.episode))
-
-    def _label(self, path: str, title: str | None) -> str:
-        """Return the 3D label of the name of the video `path`
-        (`label_beside`), after the words that a library name holds between
-        `title` and its 3D part. It is '' when `title` is None: the new name
-        then holds the words of the old name."""
-        if title is None:
-            return ''
-        label = label_beside(path, (self._entry.title, title))
-        lead = _label_lead(library_words(path), slug(title))
-        return f'{lead}.{label}' if lead else label
 
     def _labelled_code(self, path: str) -> _LabelledCode:
         """Return the season, the episode and the count of the codes of
@@ -2487,7 +2439,7 @@ class Tidy(_Tidy):
             placement.episode,
             placement.episode_count,
             slug(title or ''),
-            self._label(path, title),
+            self._episode_rules.label(path, title),
         )
 
     @cached_property
@@ -2714,7 +2666,7 @@ class Tidy(_Tidy):
             or self._step(path).is_kept
         ):
             return False
-        title = self._rule_title(path, placement)
+        title = self._episode_rules.title(path)
         given = _given_words(placement, title)
         words = CopyLabel(_other_words(path)).before
         if path in self._parts:
@@ -2938,7 +2890,7 @@ class Tidy(_Tidy):
         number = PartMark(_other_words(path)).number
         if not number or path in self._parts or self._steps[path].is_kept:
             return False
-        title = self._rule_title(path, self._placement(path))
+        title = self._episode_rules.title(path)
         return number != PartMark(title or '').number
 
     @cached_property
@@ -3924,19 +3876,6 @@ def _hides_label(path: str, titles: tuple[str, ...]) -> bool:
         label_words.issuperset(slug(title).replace('-', '.').split('.'))
         for title in titles
     )
-
-
-def _label_lead(words: str, title: str) -> str:
-    """Return the words between `title` and the 3D part that ends `words`,
-    or '' for words of another form or with 2 3D parts after the title."""
-    tail = words.removeprefix(f'{title}.')
-    if (
-        tail == words
-        or count_3d_parts(tail) > 1
-        or not is_3d_label(f'.{tail}')
-    ):
-        return ''
-    return '.'.join(tail.split('.')[:-2])
 
 
 def _ruling_table(
