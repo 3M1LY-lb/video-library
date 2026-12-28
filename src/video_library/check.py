@@ -258,6 +258,25 @@ class PlanCheck:
         return _PreviewFolder(self._preview, self._planned_info_paths)
 
     @property
+    def _missing_file_problems(self) -> list[str]:
+        """Create rows whose file is not in the preview folder of the plan.
+        `apply` copies each new file from that folder alone."""
+        raise NotImplementedError
+
+    @cached_property
+    def _created_folder(self) -> '_PreviewFolder':
+        """The preview folder of the plan, with the paths of
+        `_created_file_paths`."""
+        raise NotImplementedError
+
+    @property
+    def _created_file_paths(self) -> list[str]:
+        """The paths of `_created_paths` that pass the path tests, sorted.
+        A path of `_long_name_sizes` or of the `leaving_paths` of
+        `_preview_folder` is left out, because it has a line of its own."""
+        raise NotImplementedError
+
+    @property
     def _second_path_problems(self) -> list[str]:
         """Planned `INFO.yaml` paths that resolve outside the second
         preview folder."""
@@ -1502,9 +1521,9 @@ class PlanCheck:
 
 
 class _PreviewFolder:
-    """A preview folder of the `INFO.yaml` cover test, with the planned
-    `INFO.yaml` paths that the test reads there. The folder is None only
-    without a second preview folder, and the paths are then empty."""
+    """A preview folder, with the paths that a test looks for there. The
+    folder is None only without a second preview folder, and the paths are
+    then empty."""
 
     def __init__(self, folder: Path | None, paths: list[str]) -> None:
         self._folder = folder
@@ -1562,6 +1581,19 @@ class _PreviewFolder:
             for path in self._paths
                 if not resolves_inside(self._folder, path)
         ]  # fmt: skip
+
+    @property
+    def missing_paths(self) -> list[str]:
+        """The paths without a file in the folder. A file outside the
+        folder, such as through a link, does not count. A path without a
+        file is not resolved, because a link loop can raise an error.
+
+        Raises
+        ------
+        ValueError
+            The tool cannot enter a folder on the path of a file.
+        """
+        raise NotImplementedError
 
     def _holds_file(self, path: str) -> bool:
         """Return whether the folder holds a file at `path`.

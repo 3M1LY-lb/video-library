@@ -1847,6 +1847,22 @@ def listing_of(files: list[str]) -> str:
     return ''.join(rows)
 
 
+def write_created_files(plan: Path) -> None:
+    """Write the file of each create row of the table `plan` into the
+    preview folder beside it: an INFO.yaml text with one entry for each file
+    that a move row places in the same folder."""
+    rows = [line.split('\t') for line in plan.read_text().splitlines()]
+    moved = [Path(new) for action, _, new, _ in rows if action == 'move']
+    for action, _, new, _ in rows:
+        if action == 'create':
+            names = [
+                path.name for path in moved if path.parent == Path(new).parent
+            ]
+            file = plan.with_name('preview') / new
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text('files:\n' + ''.join(f'  {n}:\n' for n in names))
+
+
 class WritePlanTests(TestCase):
     """Integration tests for video_library.lib.write_plan."""
 
@@ -7476,6 +7492,11 @@ collection = 'film.x.collection'
         keep_rules = KEEP_SHOWS_CATALOG + '\n' + NEW_SHOW_RULE
         carried = OLD_INFO_RULE + "kept_entries = ['x.s01e02.mkv']\n\n"
         kept_line = 'planned INFO.yaml without a kept entry: '
+        missing_line = (
+            'create row without its file in the preview folder of the plan: '
+            'shows/x/INFO.yaml; put the file there, or run plan again '
+            'with the listing and the catalog of this plan'
+        )
         shows_kit, other_kit = (
             (
                 [f'{root}/kit/talk.mkv'],
@@ -7702,7 +7723,7 @@ collection = 'film.x.collection'
                     catalog=inputs['catalog'],
                 )
 
-                t.assertEqual(check.problems, [])
+                t.assertEqual(check.problems, [missing_line])
                 t.assertEqual(check.notes, [note])
 
         with t.subTest('refuses a missing kept entry of a file of --preview'):
@@ -7722,7 +7743,10 @@ collection = 'film.x.collection'
 
             t.assertEqual(
                 check.problems,
-                [f'{kept_line}x.s01e02.mkv in shows/x/INFO.yaml'],
+                [
+                    missing_line,
+                    f'{kept_line}x.s01e02.mkv in shows/x/INFO.yaml',
+                ],
             )
             t.assertEqual(
                 check.notes, ['note: INFO.yaml from --preview: shows/x']
@@ -7883,6 +7907,7 @@ collection = 'film.x.collection'
                 'move\tstaging/d.mkv\tclips/020.0.foo/x.mkv\t\n'
                 'rmdir\tstaging\t\t\n'
             )
+            write_created_files(plan)
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -7914,6 +7939,7 @@ collection = 'film.x.collection'
                 'create\t\tmovies/x/010.0.film.two.2002/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
+            write_created_files(plan)
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -7962,6 +7988,7 @@ collection = 'film.x.collection'
                     'create\t\tmovies/saga/010.0.film.one.2001/INFO.yaml\t\n'
                     'rmdir\tstaging\t\t\n'
                 )
+                write_created_files(plan)
 
                 problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -7981,6 +8008,7 @@ collection = 'film.x.collection'
                 'create\t\tmovies/x/film.two.2002/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
+            write_created_files(plan)
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -8010,6 +8038,7 @@ collection = 'film.x.collection'
                 'create\t\tmovies/x/020.0.film.two.dc.2002/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
+            write_created_files(plan)
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -8031,6 +8060,7 @@ collection = 'film.x.collection'
                 'create\t\tmovies/x/010.0.film.one/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
+            write_created_files(plan)
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -8044,6 +8074,7 @@ collection = 'film.x.collection'
                 'create\t\tmovies/x/film.one/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
+            write_created_files(plan)
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -8058,6 +8089,7 @@ collection = 'film.x.collection'
                 f'create\t\t{folder}/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
+            write_created_files(plan)
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -8092,6 +8124,7 @@ collection = 'film.x.collection'
                     f'create\t\t{folder}/INFO.yaml\t\n'
                     'rmdir\tstaging\t\t\n'
                 )
+                write_created_files(plan)
 
                 problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -8109,6 +8142,7 @@ collection = 'film.x.collection'
                 'create\t\tmovies/x/film.two/INFO.yaml\t\n'
                 'rmdir\tstaging\t\t\n'
             )
+            write_created_files(plan)
 
             problems = check_plan(t.inputs['listing'], plan).problems
 
@@ -10087,6 +10121,7 @@ class CheckPlanTests(TestCase):
         folder = 'movies/c/010.0.f.2001'
         t.listing.write_text('')
         t.plan.write_text(f'create\t\t{folder}/INFO.yaml\t\n')
+        write_created_files(t.plan)
         table = t.plan.with_name('library.tsv')
         table.write_text(listing_of([f'{folder}/f.2001.mkv']))
         library = import_listing(table, t.plan.with_name('library.json'))

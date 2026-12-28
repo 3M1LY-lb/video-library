@@ -376,6 +376,18 @@ def listing_of(folder: Path) -> str:
     )
 
 
+def drop_create_rows(table: Path, folder: str = '') -> None:
+    """Take each create row of a path that starts with `folder` out of the
+    plan table `table`."""
+    table.write_text(
+        ''.join(
+            line
+            for line in table.read_text().splitlines(keepends=True)
+                if not line.startswith(f'create\t\t{folder}')
+        )
+    )  # fmt: skip
+
+
 def run(
     *arguments: str, timeout: float | None = None, cwd: Path | None = None
 ) -> subprocess.CompletedProcess[str]:
@@ -3306,9 +3318,15 @@ class PlanCommandTests(TestCase):
         t.assertEqual(
             ret.stdout,
             'note: no preview folder: INFO.yaml cover not tested\n'
+            'create row without its file in the preview folder of the plan: '
+            'movies/x/010.0.film.one.2001/INFO.yaml; put the file there, or '
+            'run plan again with the listing and the catalog of this plan\n'
+            'create row without its file in the preview folder of the plan: '
+            'movies/x/020.0.film.two.2002/INFO.yaml; put the file there, or '
+            'run plan again with the listing and the catalog of this plan\n'
             'Kodi stacks film.one.2001.a.mkv and film.one.2001.b.mkv in '
             'movies/x/010.0.film.one.2001\n'
-            'check failed: 1 problem\n',
+            'check failed: 3 problems\n',
         )
 
     def test_check_film_folders_with_a_year(t) -> None:
@@ -4358,6 +4376,7 @@ class ApplyCommandTests(TestCase):
 
     def test_apply_prints_a_note_before_the_run(t) -> None:
         (t.out / 'preview/movies/film.title.2001/INFO.yaml').unlink()
+        drop_create_rows(t.out / 'plan.tsv', 'movies/')
 
         ret = run('apply', *t.common, *t.scope)
 
@@ -4370,6 +4389,7 @@ class ApplyCommandTests(TestCase):
 
     def test_preflight_prints_a_note_first(t) -> None:
         (t.out / 'preview/movies/film.title.2001/INFO.yaml').unlink()
+        drop_create_rows(t.out / 'plan.tsv', 'movies/')
 
         ret = run('preflight', *t.common, *t.scope)
 
@@ -4385,6 +4405,7 @@ class ApplyCommandTests(TestCase):
         (t.out / 'preview').rename(second)
         arguments = ('check', *t.common[:4], '--preview', str(second))
         table = t.out / 'plan.tsv'
+        drop_create_rows(table)
 
         with t.subTest('passes a part without a preview of its own'):
             ret = run(*arguments)
@@ -4394,7 +4415,7 @@ class ApplyCommandTests(TestCase):
                 ret.stdout,
                 'note: INFO.yaml from --preview: movies/film.title.2001, '
                 'shows/show.one\n'
-                'check passed: 17 rows\n',
+                'check passed: 14 rows\n',
             )
 
         with t.subTest('refuses a video that the second file does not cover'):
@@ -4420,6 +4441,7 @@ class ApplyCommandTests(TestCase):
         second = t.out.parent / 'second'
         (t.out / 'preview').rename(second)
         table = t.out / 'plan.tsv'
+        drop_create_rows(table)
         table.write_text(
             table.read_text().replace(
                 'show.one.s01e02.mkv', 'show.one.s01e03.mkv'
@@ -4437,6 +4459,32 @@ class ApplyCommandTests(TestCase):
                     'shows/show.one\n'
                     'video without an INFO.yaml entry: '
                     'shows/show.one/show.one.s01e03.mkv\n'
+                    'check failed: 1 problem\n',
+                )
+
+    def test_commands_refuse_a_create_row_without_its_file(t) -> None:
+        second = t.out.parent / 'second'
+        info = 'shows/show.one/INFO.yaml'
+        (second / info).parent.mkdir(parents=True)
+        (t.out / 'preview' / info).rename(second / info)
+
+        for command, options in (
+            ('check', t.common[:4]),
+            ('preflight', t.common),
+            ('apply', t.common),
+            ('delete', t.common),
+        ):
+            with t.subTest(command):
+                ret = run(command, *options, '--preview', str(second))
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(
+                    ret.stdout,
+                    'note: INFO.yaml from --preview: shows/show.one\n'
+                    'create row without its file in the preview folder of '
+                    'the plan: shows/show.one/INFO.yaml; put the file there, '
+                    'or run plan again with the listing and the catalog '
+                    'of this plan\n'
                     'check failed: 1 problem\n',
                 )
 
@@ -4599,9 +4647,32 @@ class ApplyCommandTests(TestCase):
             'check failed: 1 problem\n',
         )
 
+    def test_check_refuses_a_linked_readme_of_the_own_preview(t) -> None:
+        readme = t.out / 'preview/movies/film.title.2001/README.md'
+        outside = t.out.parent / 'outside.md'
+        outside.write_text('outside\n')
+
+        for label, target in (('outside', outside), ('itself', readme)):
+            with t.subTest(label):
+                readme.unlink()
+                readme.symlink_to(target)
+
+                ret = run('check', *t.common[:4])
+
+                t.assertEqual(ret.returncode, 1, ret.stdout + ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    'create row without its file in the preview folder of '
+                    'the plan: movies/film.title.2001/README.md; put the '
+                    'file there, or run plan again with the listing and '
+                    'the catalog of this plan\n'
+                    'check failed: 1 problem\n',
+                )
+
     def test_check_refuses_a_link_out_of_a_second_preview(t) -> None:
         second = t.out.parent / 'second'
         (t.out / 'preview').rename(second)
+        drop_create_rows(t.out / 'plan.tsv')
         info = second / 'shows/show.one/INFO.yaml'
         outside = t.out.parent / 'outside.yaml'
         info.rename(outside)

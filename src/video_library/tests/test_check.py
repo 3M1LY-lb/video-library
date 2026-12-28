@@ -80,7 +80,12 @@ class PlanCheckTests(TestCase):
     def test_problems(t) -> None:
         with t.subTest('finds none in a valid plan'):
             t.plan_check._rows = VALID
+            t.plan_check._created_folder = Mock(
+                spec=['missing_paths'], missing_paths=[]
+            )
+
             ret = t.plan_check.problems
+
             t.assertEqual(ret, [])
 
         with t.subTest('finds a new path with a name past 255 bytes'):
@@ -110,9 +115,31 @@ class PlanCheckTests(TestCase):
                 ret, ['preview path leaves the preview folder: a/INFO.yaml']
             )
 
-        with t.subTest('finds an INFO.yaml in both preview folders'):
+        with t.subTest('finds a create row without its file'):
             t.plan_check._preview_folder = Mock(
                 spec=['leaving_paths'], leaving_paths=[]
+            )
+            t.plan_check._created_folder = Mock(
+                spec=['missing_paths'], missing_paths=['a/INFO.yaml']
+            )
+
+            ret = t.plan_check.problems
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'create row without its file in the preview folder '
+                        'of the plan: a/INFO.yaml; put the file there, or '
+                        'run plan again with the listing and the catalog of '
+                        'this plan'
+                    )
+                ],
+            )
+
+        with t.subTest('finds an INFO.yaml in both preview folders'):
+            t.plan_check._created_folder = Mock(
+                spec=['missing_paths'], missing_paths=[]
             )
             t.plan_check._second_folder = Mock(
                 spec=['files', 'leaving_paths'],
@@ -2119,6 +2146,36 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    @patch(f'{SRC}._PreviewFolder', autospec=True)
+    @patch.object(PlanCheck, '_created_file_paths', new_callable=PropertyMock)
+    def test__created_folder(
+        t, created_file_paths: PropertyMock, preview_folder: Mock
+    ) -> None:
+        ret = t.plan_check._created_folder
+
+        t.assertEqual(ret, preview_folder.return_value)
+        preview_folder.assert_called_once_with(
+            t.preview, created_file_paths.return_value
+        )
+
+    def test__created_file_paths(t) -> None:
+        t.plan_check._created_paths = {
+            'passes/INFO.yaml',
+            'and.passes/.nomedia',
+            '',
+            '../bad/INFO.yaml',
+            'long/README.md',
+            'leaving/INFO.yaml',
+        }
+        t.plan_check._long_name_sizes = {'long/README.md': 256}
+        t.plan_check._preview_folder = Mock(
+            spec=['leaving_paths'], leaving_paths=['leaving/INFO.yaml']
+        )
+
+        ret = t.plan_check._created_file_paths
+
+        t.assertEqual(ret, ['and.passes/.nomedia', 'passes/INFO.yaml'])
+
     @patch.object(PlanCheck, '_preview_folder', new_callable=PropertyMock)
     def test__planned_infos(t, preview_folder: PropertyMock) -> None:
         preview_folder.return_value = Mock(spec=_PreviewFolder)
@@ -4092,6 +4149,21 @@ class PreviewFolderTests(TestCase):
                 call(t.folder, 'shows/inside/INFO.yaml'),
                 call(t.folder, 'shows/outside/INFO.yaml'),
             ],
+        )
+
+    @patch(f'{SRC}.resolves_inside', autospec=True)
+    @patch.object(_PreviewFolder, '_holds_file', autospec=True)
+    def test_missing_paths(t, holds_file: Mock, resolves_inside: Mock) -> None:
+        t.preview_folder._paths = ['held.md', 'missing.md', 'outside.md']
+        holds_file.side_effect = [True, False, True]
+        resolves_inside.side_effect = [True, False]
+
+        ret = t.preview_folder.missing_paths
+
+        t.assertEqual(ret, ['missing.md', 'outside.md'])
+        t.assertEqual(
+            resolves_inside.call_args_list,
+            [call(t.folder, 'held.md'), call(t.folder, 'outside.md')],
         )
 
     def test_files(t) -> None:
