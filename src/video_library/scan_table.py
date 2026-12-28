@@ -113,7 +113,7 @@ class ScanTable:
     def time_ns(self) -> int:
         """The time of the last change of the file at the load or at the last
         save, in nanoseconds, or 0 without a file."""
-        raise NotImplementedError
+        return self._last_state[2] if self._last_state else 0
 
     @property
     def _state(self) -> tuple[int, int, int] | None:
@@ -170,6 +170,7 @@ class ScanTable:
                 f'{self._word} file',
                 new=self._last_state is None,
                 mode=_FILE_MODE,
+                time_ns=time_ns,
             )
             self._last_state = self._state
 

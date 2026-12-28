@@ -107,6 +107,8 @@ def write_whole(
                 os.fchmod(descriptor, mode or _FILE_MODE)
                 file.write(data)
                 file.flush()
+                if time_ns is not None:
+                    os.utime(descriptor, ns=(time_ns, time_ns))
                 os.fsync(descriptor)
             if new:
                 rename(temporary, path.name, folder)
