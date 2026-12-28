@@ -10,7 +10,14 @@ from os import (
 from pathlib import Path, PurePosixPath
 from stat import S_IFDIR, S_IFIFO, S_IFLNK, S_IFREG
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, PropertyMock, call, patch
+from unittest.mock import (
+    MagicMock,
+    Mock,
+    PropertyMock,
+    call,
+    create_autospec,
+    patch,
+)
 
 from video_library import drive
 
@@ -23,6 +30,13 @@ def status(mode: int, size: int = 0, device: int = 1) -> Mock:
         spec=['st_mode', 'st_size', 'st_dev'],
         st_mode=mode, st_size=size, st_dev=device,
     )  # fmt: skip
+
+
+def walk_to(descriptor: int) -> MagicMock:
+    """Return a double of the walk to a folder."""
+    walk = MagicMock(spec=['__enter__', '__exit__'])
+    walk.__enter__.return_value = descriptor
+    return walk
 
 
 class DriveTests(TestCase):
@@ -192,6 +206,14 @@ class DriveTests(TestCase):
     ) -> None:
         folder_below.return_value.__enter__.return_value = 5
         os.fstat.return_value = status(S_IFDIR)
+        with t.subTest('default parameters'):
+            os.stat.return_value = status(S_IFREG, 4)
+
+            ret = t.drive.entry('a/b/c.mkv')
+
+            t.assertEqual(ret, drive.DriveEntry(True, False, 4, False))
+            folder_below.assert_called_once_with(3, PurePosixPath('a/b'))
+
         for name, found, expected in (
             ('gives a file and its size', status(S_IFREG, 4),
              (True, False, 4, False)),
@@ -218,6 +240,21 @@ class DriveTests(TestCase):
                     'c.mkv', dir_fd=5, follow_symlinks=False
                 )
                 os.fstat.assert_called_once_with(3)
+
+        with t.subTest('reads in the open folder of the caller'):
+            os.stat.reset_mock()
+            folder_below.reset_mock()
+            check_search.reset_mock()
+            os.stat.return_value = status(S_IFREG, 4)
+
+            ret = t.drive.entry('a/b/c.mkv', 6)
+
+            t.assertEqual(ret, drive.DriveEntry(True, False, 4, False))
+            check_search.assert_called_once_with(6, PurePosixPath('a/b'))
+            os.stat.assert_called_once_with(
+                'c.mkv', dir_fd=6, follow_symlinks=False
+            )
+            folder_below.assert_not_called()
 
         with t.subTest('refuses a link at the path'):
             os.stat.return_value = status(S_IFLNK)
@@ -314,6 +351,52 @@ class DriveTests(TestCase):
                 str(caught.exception),
                 'bad drive file <a/b.yaml>: no regular file',
             )
+
+    @patch(f'{SRC}.folder_below', autospec=True)
+    @patch.object(drive.Drive, '_refusals', autospec=True)
+    @patch(f'{SRC}.HeldFolders', autospec=True)
+    def test_hold(
+        t,
+        held_folders: MagicMock,
+        refusals: MagicMock,
+        folder_below: MagicMock,
+    ) -> None:
+        with t.subTest('holds each folder 1 time, and closes it at the end'):
+            walks = [walk_to(5), walk_to(6)]
+            folder_below.side_effect = walks
+
+            with t.drive.hold('a', '.', 'a') as ret:
+                for walk in walks:
+                    walk.__exit__.assert_not_called()
+
+            t.assertIs(ret, held_folders.return_value)
+            held_folders.assert_called_once_with(
+                t.drive, {PurePosixPath('a'): 5, PurePosixPath('.'): 6}
+            )
+            t.assertEqual(
+                folder_below.mock_calls,
+                [call(3, PurePosixPath('a')), call(3, PurePosixPath('.'))],
+            )
+            t.assertEqual(
+                refusals.call_args_list,
+                [call(t.drive, 'a'), call(t.drive, '.')],
+            )
+            for walk in walks:
+                walk.__exit__.assert_called_once()
+
+        with t.subTest('closes the held folders at an error of a walk'):
+            walks = [walk_to(5), walk_to(6)]
+            folder_below.side_effect = walks
+            walks[1].__enter__.side_effect = stop = OSError('error text')
+
+            with (
+                t.assertRaises(OSError) as caught,
+                t.drive.hold('a', 'b'),
+            ):
+                t.fail('the block ran')
+
+            t.assertIs(caught.exception, stop)
+            walks[0].__exit__.assert_called_once()
 
     @patch.object(
         drive.Drive, '_name_limit', new_callable=PropertyMock, return_value=4
@@ -549,3 +632,69 @@ class DriveTests(TestCase):
                 t.drive.holds_folder(7)
 
             close.assert_called_once_with(10)
+
+
+class HeldFoldersTests(TestCase):
+    """Unit tests for video_library.drive.HeldFolders."""
+
+    def setUp(t) -> None:
+        t.drive = create_autospec(drive.Drive, instance=True)
+        t.held = drive.HeldFolders(
+            t.drive, {PurePosixPath('a'): 5, PurePosixPath('.'): 6}
+        )
+
+    def test_descriptors(t) -> None:
+        ret = t.held.descriptors
+        t.assertEqual(ret, [5, 6])
+
+    def test_place(t) -> None:
+        for path, expected in (('a/b', (5, 'b')), ('a', (6, 'a'))):
+            with t.subTest(path):
+                ret = t.held.place(path)
+                t.assertEqual(ret, expected)
+
+        for path in ('.', '..', 'a/..'):
+            with t.subTest('refuses a path without a last name', path=path):
+                with t.assertRaises(drive.DriveRefusal) as caught:
+                    t.held.place(path)
+                t.assertEqual(
+                    str(caught.exception),
+                    f'path ends with no name of an entry: {path}; give the '
+                    'path of a file or a folder, then run the command again',
+                )
+
+        with t.subTest('raises KeyError at another folder'):
+            with t.assertRaises(KeyError) as caught:
+                t.held.place('a/b/c')
+            t.assertEqual(caught.exception.args, (PurePosixPath('a/b'),))
+
+    def test_entry(t) -> None:
+        for name, path, folder in (
+            ('reads in a held folder', 'a/b', 5),
+            ('walks to each other path', 'a/b/c', None),
+        ):
+            with t.subTest(name):
+                t.drive.entry.reset_mock()
+
+                ret = t.held.entry(path)
+
+                t.assertIs(ret, t.drive.entry.return_value)
+                t.drive.entry.assert_called_once_with(path, folder)
+
+    def test_names(t) -> None:
+        ret = t.held.names('a')
+
+        t.assertIs(ret, t.drive.names.return_value)
+        t.drive.names.assert_called_once_with('a')
+
+    def test_content(t) -> None:
+        ret = t.held.content('a/b', 4)
+
+        t.assertIs(ret, t.drive.content.return_value)
+        t.drive.content.assert_called_once_with('a/b', 4)
+
+    def test_scratch_refusal(t) -> None:
+        ret = t.held.scratch_refusal('a/b')
+
+        t.assertIs(ret, t.drive.scratch_refusal.return_value)
+        t.drive.scratch_refusal.assert_called_once_with('a/b')

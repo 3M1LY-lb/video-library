@@ -1,4 +1,5 @@
 import os
+from os.path import samestat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -357,3 +358,162 @@ class DriveTests(TestCase):
 
                 t.assertIs(ret, expected)
                 t.assertTrue(os.fstat(descriptor))
+
+    def test_hold(t) -> None:
+        (t.root / 'inside').symlink_to('a')
+        with t.subTest('holds each folder 1 time'):
+            with t.drive as opened, opened.hold('a/b', 'a', 'a/b') as held:
+                ret = [samestat(os.stat(t.root / path), os.fstat(folder))
+                       for path, folder in zip(
+                           ('a/b', 'a'), held.descriptors, strict=True
+                       )]  # fmt: skip
+            t.assertEqual(ret, [True, True])
+
+        with t.subTest('closes each folder after the block'):
+            with t.drive as opened:
+                before = len(os.listdir('/proc/self/fd'))
+                with opened.hold('a', 'a/b'):
+                    during = len(os.listdir('/proc/self/fd'))
+                ret = len(os.listdir('/proc/self/fd'))
+            t.assertEqual((during, ret), (before + 2, before))
+
+        with t.subTest('keeps an error of the block, and closes each folder'):
+            stop = OSError('stop')
+            with t.drive as opened:
+                before = len(os.listdir('/proc/self/fd'))
+                with t.assertRaises(OSError) as caught, opened.hold('a'):
+                    raise stop
+                ret = len(os.listdir('/proc/self/fd'))
+            t.assertIs(caught.exception, stop)
+            t.assertEqual(ret, before)
+
+        with t.subTest('closes each folder at a refused one'):
+            with t.drive as opened:
+                before = len(os.listdir('/proc/self/fd'))
+                with (
+                    t.assertRaises(DriveRefusal) as caught,
+                    opened.hold('a', 'inside'),
+                ):
+                    t.fail('the block ran')
+                ret = len(os.listdir('/proc/self/fd'))
+            t.assertEqual(ret, before)
+            t.assertEqual(
+                str(caught.exception),
+                'folder inside is a symbolic link; put the folder itself in '
+                'place of the link, then run the command again',
+            )
+
+        with t.subTest('refuses a folder on another device'):
+            with (
+                t.drive as opened,
+                other_device(t.root / 'a/b'),
+                t.assertRaises(DriveRefusal) as caught,
+                opened.hold('a/b'),
+            ):
+                t.fail('the block ran')
+            t.assertEqual(
+                str(caught.exception),
+                'other device: a/b; put the folder on the device of the '
+                'folder above it, then run the command again',
+            )
+
+        with t.subTest('names the full path of a missing folder'):
+            with (
+                t.drive as opened,
+                t.assertRaises(FileNotFoundError) as caught,
+                opened.hold('a/gone'),
+            ):
+                t.fail('the block ran')
+            t.assertEqual(caught.exception.filename, f'{t.root}/a/gone')
+
+
+class HeldFoldersTests(TestCase):
+    """Integration tests for video_library.drive.HeldFolders."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+        t.root = t.base / 'root'
+        t.folder = t.root / 'a/b'
+        t.folder.mkdir(parents=True)
+        (t.folder / 'c.mkv').write_bytes(b'cccc')
+        t.drive = t.enterContext(Drive(t.root))
+        t.held = t.enterContext(t.drive.hold('a/b'))
+
+    def test_descriptors(t) -> None:
+        ret = [os.listdir(folder) for folder in t.held.descriptors]
+        t.assertEqual(ret, [['c.mkv']])
+
+    def test_place(t) -> None:
+        folder, name = t.held.place('a/b/c.mkv')
+
+        status = os.stat(name, dir_fd=folder)
+        t.assertEqual(status.st_size, 4)
+
+    def test_entry(t) -> None:
+        with t.subTest('gives None for a missing path'):
+            ret = t.held.entry('a/b/gone')
+            t.assertIsNone(ret)
+
+        with t.subTest('refuses a link in a held folder'):
+            (t.folder / 'link').symlink_to('c.mkv')
+            with t.assertRaises(DriveRefusal) as caught:
+                t.held.entry('a/b/link')
+            t.assertEqual(
+                str(caught.exception),
+                'path a/b/link is a symbolic link; put the file or the '
+                'folder itself in place of the link, then run the command '
+                'again',
+            )
+
+        with t.subTest('refuses a held folder without search permission'):
+            t.folder.chmod(0o644)
+            t.addCleanup(os.chmod, t.held.descriptors[0], 0o755)
+
+            with t.assertRaises(DriveRefusal) as caught:
+                t.held.entry('a/b/c.mkv')
+
+            t.folder.chmod(0o755)
+            t.assertEqual(
+                str(caught.exception),
+                'folder a/b is not searchable; give the folder search '
+                'permission, then run the command again',
+            )
+
+        with t.subTest('reads the held folder after a change of its path'):
+            t.folder.rename(t.base / 'moved')
+            t.folder.mkdir()
+
+            held = t.held.entry('a/b/c.mkv')
+            walked = t.drive.entry('a/b/c.mkv')
+
+            t.assertEqual(held, FILE)
+            t.assertIsNone(walked)
+
+        with t.subTest('walks from the root to each other path'):
+            ret = t.held.entry('a/b')
+            t.assertIs(ret.is_folder, True)
+
+    def test_names(t) -> None:
+        ret = t.held.names('a')
+        t.assertEqual(ret, ['b'])
+
+    def test_content(t) -> None:
+        ret = t.held.content('a/b/c.mkv', 3)
+        t.assertEqual(ret, b'ccc')
+
+    def test_scratch_refusal(t) -> None:
+        for path, expected in (
+            ('a/b/free', ''),
+            (
+                'a/b',
+                (
+                    'scratch path is not a regular file: a/b; remove that '
+                    'entry, then run the command again'
+                ),
+            ),
+        ):
+            with t.subTest(path):
+                ret = t.held.scratch_refusal(path)
+                t.assertEqual(ret, expected)

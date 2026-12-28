@@ -130,7 +130,9 @@ class Drive:
             return str(refusal)
         return ''
 
-    def entry(self, path: str) -> 'DriveEntry | None':
+    def entry(
+        self, path: str, folder: int | None = None
+    ) -> 'DriveEntry | None':
         """Return the facts of the file or folder at a path, or None when
         the path or a folder of it is missing.
 
@@ -138,6 +140,9 @@ class Drive:
         ----------
         path
             A path relative to the root.
+        folder
+            The descriptor of the open folder that the path is directly
+            in. By default the read walks from the root.
 
         Raises
         ------
@@ -150,6 +155,8 @@ class Drive:
             A call of the system fails.
         """
         with self._refusals(path):
+            if folder is not None:
+                raise NotImplementedError
             status = self._status(path)
             if status is None:
                 return None
@@ -283,6 +290,24 @@ class Drive:
                 ) from error
 
     @contextmanager
+    def hold(self, *folders: str) -> Iterator['HeldFolders']:
+        """Hold folders open for the length of a `with` block.
+
+        Parameters
+        ----------
+        folders
+            The path of each folder, relative to the root.
+
+        Raises
+        ------
+        DriveRefusal
+            As for `entry`.
+        OSError
+            A folder does not open.
+        """
+        raise NotImplementedError
+
+    @contextmanager
     def _refusals(self, path: str) -> Iterator[None]:
         """Refuse a `path` that leaves the root or is too long. Give each
         refusal of the `with` block as DriveRefusal, and each OSError with
@@ -390,3 +415,61 @@ class DriveEntry(NamedTuple):
     is_folder: bool
     size: int
     other_device: bool
+
+
+class HeldFolders:
+    """The reads of a drive that holds folders open.
+
+    `entry` reads a path directly in a held folder from that folder, also
+    after another folder takes its path. Each other read walks from the
+    root.
+
+    Parameters
+    ----------
+    drive
+        The open drive.
+    held
+        The descriptor of each held folder, by its path below the root.
+    """
+
+    def __init__(self, drive: Drive, held: dict[PurePosixPath, int]) -> None:
+        self._drive = drive
+        self._held = held
+
+    @property
+    def descriptors(self) -> list[int]:
+        """The descriptor of each held folder, in the order that `hold`
+        takes the folders."""
+        raise NotImplementedError
+
+    def place(self, path: str) -> tuple[int, str]:
+        """Return the descriptor of the held folder that a path is directly
+        in, and the last name of the path.
+
+        Parameters
+        ----------
+        path
+            A path relative to the root.
+
+        Raises
+        ------
+        KeyError
+            The run does not hold the folder of the path.
+        """
+        raise NotImplementedError
+
+    def entry(self, path: str) -> DriveEntry | None:
+        """As `Drive.entry`."""
+        raise NotImplementedError
+
+    def names(self, folder: str) -> list[str]:
+        """As `Drive.names`."""
+        raise NotImplementedError
+
+    def content(self, path: str, most: int) -> bytes:
+        """As `Drive.content`."""
+        raise NotImplementedError
+
+    def scratch_refusal(self, path: str) -> str:
+        """As `Drive.scratch_refusal`."""
+        raise NotImplementedError
