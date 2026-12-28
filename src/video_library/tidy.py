@@ -2916,7 +2916,7 @@ class FilmTidy(_Tidy):
         if self._label_fault:
             return (
                 f'question: {escaped(self._copies[0])} is a 3D copy, and '
-                f'check refuses its label {self._label}: {self._label_fault}'
+                f'{self._label_fault}'
             )
         if self._bare_3d:
             return (
@@ -3244,17 +3244,19 @@ class FilmTidy(_Tidy):
 
     @property
     def _label_fault(self) -> str:
-        """The reason why `check` refuses the 3D label of the video of the
-        film, with the way out, or ''. Raises as `_entry` does."""
+        """The reason why the 3D label of the video of the film needs an
+        answer, with the way out, or ''. For an entry without a year, a year
+        word of the film name counts as the year. Raises as `_entry`
+        does."""
         if not self._label:
             return ''
-        if FolderName(self._movie).year is None:
+        if self._entry.year is None and FolderName(self._movie).year is None:
             return (
                 'the cache holds no year of the film; look up the film with '
                 "its year and hand over the answer with 'lookup take'"
             )
         if count_3d_parts(self._movie):
-            return self._part_way
+            return f'check refuses its label {self._label}: {self._part_way}'
         return ''
 
     @property
