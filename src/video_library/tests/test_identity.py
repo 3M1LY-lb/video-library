@@ -843,8 +843,7 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    @patch(f'{SRC}.ShowTitle', autospec=True)
-    def test__name_form(t, show_title: Mock) -> None:
+    def test__name_form(t) -> None:
         entry = Mock(spec=identity.Entry, title='f1', year=2002)
         t.identity._answer = identity._Answer([], entry, '')
         t.identity._kind = FILM
@@ -862,18 +861,15 @@ class IdentityTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-        with t.subTest('a show takes the name of its ShowTitle'):
+        with t.subTest('a show takes the name of its title'):
             vars(t.identity).pop('_name_form', None)
-            entry = Mock(spec=identity.Entry, title='s1', year=2002)
-            t.identity._answer = identity._Answer([], entry, '')
             t.identity._kind = SERIES
-            t.identity._year = 2001
-            t.identity._other_shows = ['s1.2011']
+            t.identity._show_title = Mock(spec=['name'])
+            t.identity._show_title.name = 's1'
 
             ret = t.identity._name_form
 
-            t.assertEqual(ret, show_title.return_value.name)
-            show_title.assert_called_once_with('s1', 2002, 2001, ['s1.2011'])
+            t.assertEqual(ret, 's1')
 
         with t.subTest('no cache entry'):
             vars(t.identity).pop('_name_form', None)
@@ -932,6 +928,18 @@ class IdentityTests(TestCase):
         film_folder.assert_called_once_with('held', t.cache)
         hand_name.assert_called_once_with(entry, ['v'])
         film_videos.assert_called_once_with(held, ['movies/a'])
+
+    @patch(f'{SRC}.ShowTitle', autospec=True)
+    def test__show_title(t, show_title: Mock) -> None:
+        entry = Mock(spec=identity.Entry, title='s1', year=2002)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._year = 2001
+        t.identity._other_shows = ['s1.2011']
+
+        ret = t.identity._show_title
+
+        t.assertIs(ret, show_title.return_value)
+        show_title.assert_called_once_with('s1', 2002, 2001, ['s1.2011'])
 
     def test__other_shows(t) -> None:
         t.identity._show_folders = {'own': True, 'other': False, 'plain': None}

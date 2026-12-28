@@ -598,12 +598,7 @@ class Identity:
             return ''
         if self._kind.key == 'movie':
             return self._hand_name or self._film_name
-        return ShowTitle(
-            self._answer.entry.title,
-            self._answer.entry.year,
-            self._year,
-            self._other_shows,
-        ).name
+        return self._show_title.name
 
     @cached_property
     def _film_name(self) -> str:
@@ -633,6 +628,16 @@ class Identity:
             for path, holds in self._film_folders.items()
                 if holds
         }  # fmt: skip
+
+    @cached_property
+    def _show_title(self) -> ShowTitle:
+        """The title of the show of the cache entry."""
+        return ShowTitle(
+            self._answer.entry.title,
+            self._answer.entry.year,
+            self._year,
+            self._other_shows,
+        )
 
     @cached_property
     def _other_shows(self) -> list[str]:
