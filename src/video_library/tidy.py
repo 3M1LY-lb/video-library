@@ -306,6 +306,17 @@ _MOVIE_NFO = 'movie.nfo'
 # plan target only in letter case.
 _CASE_NAME = 'differs from the target only in case'
 
+# The words after the held files of `extras/` in the question of a folder
+# with a new name: for a file that a new name can place, and for a subtitle
+# or an `.nfo` file without its video.
+_HELD_WAY = (
+    'cannot move along into the new folder: give the file, or its sub folder '
+    'when that name is at fault, another name (a subtitle or an .nfo file '
+    'takes the stem of a video beside it), or move the file out of the show '
+    'or film folder'
+)
+_LONE_WAY = 'has no video of its own: move it out of the show or film folder'
+
 # The way out of a folder name whose year is not the year of a film.
 _YEAR_WAY = 'correct the year of the folder name'
 
@@ -505,47 +516,44 @@ class _Tidy:
 
     @property
     def _extra_question(self) -> str:
-        """The question of a file of `extras/` that cannot move along into a
-        folder with a new name, or ''. The plan would leave the file in the
+        """The question of each file of `extras/` that cannot move along into
+        a folder with a new name, or ''. The plan would leave the file in the
         old folder. The catalog that keeps each file (`_info_kept`) splits
         no folder. Raises as `_entry` does."""
-        if not self._held_extra or self._stays or self._info_kept:
+        if not self._held_clauses or self._stays or self._info_kept:
             return ''
         return (
-            f'question: {escaped(self._held_extra)} cannot move along into '
-            'the new folder: give the file another name (a subtitle or an '
-            '.nfo file takes the stem of a video beside it), or another sub '
-            'folder when it is no video, or move it out of extras/, then run '
+            f'question: {"; ".join(self._held_clauses)}; then run '
             "'inspect scan' and 'tidy' again"
         )
-
-    @property
-    def _held_extra(self) -> str:
-        """The first file of `extras/` that the plan cannot place, a
-        video before each other file, or ''. A new name for a file that
-        follows a video does not place it."""
-        return min(
-            (
-                path
-                for path, step in self._placed_steps.items()
-                    if step.case == 'held-extra'
-            ),
-            key=lambda path: not is_video(path),
-            default='',
-        )  # fmt: skip
 
     @property
     def _held_clauses(self) -> list[str]:
         """The part of `_extra_question` for each way out that 1 or more
         files of `_held_extras` have: these files, then the way."""
-        raise NotImplementedError
+        return [
+            f'{", ".join(paths)} {way}'
+            for way, lone in ((_HELD_WAY, False), (_LONE_WAY, True))
+                if (paths := [
+                    escaped(path)
+                    for path in self._held_extras
+                        if self._is_lone(path) == lone
+                ])
+        ]  # fmt: skip
 
     @property
     def _held_extras(self) -> list[str]:
         """Each file of `extras/` that the plan cannot place, the videos
         before the other files. A new name for a file that follows a video
         does not place it."""
-        raise NotImplementedError
+        return sorted(
+            (
+                path
+                for path, step in self._placed_steps.items()
+                    if step.case == 'held-extra'
+            ),
+            key=lambda path: not is_video(path),
+        )  # fmt: skip
 
     @property
     def _pin_question(self) -> str:
@@ -1405,7 +1413,13 @@ class _Tidy:
     def _is_lone(self, path: str) -> bool:
         """Return whether the file `path` of `extras/` is a subtitle or an
         `.nfo` file without its video."""
-        raise NotImplementedError
+        if path.lower().endswith('.nfo'):
+            # The `tvshow.nfo` of a show has a kind of its own and follows no
+            # video.
+            nfo = Placement(path, self._extras_rule, movie_nfo=True)
+            return nfo.kind == 'nfo' and not self._stem_video(path)
+        subtitle = self._extra_placement(path).kind == 'subtitle'
+        return subtitle and not self._subtitle_video(path)
 
     @cached_property
     def _named_extras(self) -> frozenset[str]:

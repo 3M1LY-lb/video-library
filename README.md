@@ -4913,14 +4913,19 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     beside the subtitle. Then run `inspect scan` and `tidy` again.
   - In a folder that gets a new name, `keep` would leave the file in the old
     folder and split the folder. So the command prints 1 `question:` line and
-    writes no catalog. The line names 1 file, and the first such video comes
-    before each other file:
+    writes no catalog. The line names each such file, the videos before the
+    other files. A subtitle or an `.nfo` file without its video stands in the
+    second part of the line, which names only the move out of the show or film
+    folder: in another place of a show folder, such a subtitle stops `plan`.
+    The line leaves out a part without a file:
 
     ```text
-    question: <path> cannot move along into the new folder: give the file
-      another name (a subtitle or an .nfo file takes the stem of a video beside
-      it), or another sub folder when it is no video, or move it out of
-      extras/, then run 'inspect scan' and 'tidy' again
+    question: <path>, <path> cannot move along into the new folder: give the
+      file, or its sub folder when that name is at fault, another name (a
+      subtitle or an .nfo file takes the stem of a video beside it), or move
+      the file out of the show or film folder; <path>, <path> has no video of
+      its own: move it out of the show or film folder; then run 'inspect scan'
+      and 'tidy' again
     ```
 
     When the old `INFO.yaml` holds an entry of the video, give its key there
