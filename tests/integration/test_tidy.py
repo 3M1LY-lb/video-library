@@ -3586,6 +3586,13 @@ class TidyFilmPlanTests(TestCase):
                 [f'{stem}.mkv'],
             ),
             (
+                'a 3D film of a year that Kodi reads as a word',
+                'movies/Film One (1895)',
+                ['Film.One.1895.3D.HSBS.mkv'],
+                {'title': 'Film One', 'year': 1895},
+                ['movies/film.one.1895/film.one.1895.3d.hsbs.mkv'],
+            ),
+            (
                 'a film with a 3D part in its title takes no label',
                 'movies/3D Tab Story (2001)',
                 ['3D.Tab.Story.2001.1080p-GRP.mkv'],
@@ -3627,13 +3634,16 @@ class TidyFilmPlanTests(TestCase):
                 'a 3D film without a year',
                 'film.x',
                 {'title': 'Film X'},
-                'the cache holds no year of the film',
+                'the cache holds no year of the film; look up the film with ',
             ),
             (
                 'a 3D film with a 3D part in its title',
                 '3d.tab.2001',
                 {'title': '3D Tab', 'year': 2001},
-                'the name 3d.tab.2001 holds a 3D part',
+                (
+                    'check refuses its label 3d.hsbs: the name 3d.tab.2001 '
+                    'holds a 3D part; '
+                ),
             ),
         ):
             with t.subTest(label):
@@ -3650,9 +3660,7 @@ class TidyFilmPlanTests(TestCase):
 
                 t.assertEqual(run.codes, [0, 0], run.printed)
                 t.assertIn(
-                    f'question: {path} is a 3D copy, and check refuses its '
-                    f'label 3d.hsbs: {fault}; ',
-                    run.printed,
+                    f'question: {path} is a 3D copy, and {fault}', run.printed
                 )
 
 

@@ -5649,7 +5649,6 @@ class FilmTidyTests(TestCase):
         with (
             t.subTest('asks for the way out of a 3D label with a fault'),
             patch.object(tidy.FilmTidy, '_copies', ['movies/x/a.mkv']),
-            patch.object(tidy.FilmTidy, '_label', '3d.tab'),
         ):
             _name_owner.return_value = ''
             _label_fault.return_value = 'a fault; a way out'
@@ -5658,8 +5657,8 @@ class FilmTidyTests(TestCase):
 
             t.assertEqual(
                 ret,
-                'question: movies/x/a.mkv is a 3D copy, and check refuses '
-                'its label 3d.tab: a fault; a way out',
+                'question: movies/x/a.mkv is a 3D copy, and a fault; a way '
+                'out',
             )
 
         with (
@@ -6247,18 +6246,22 @@ class FilmTidyTests(TestCase):
             _entry.return_value, ['x.3d.hsbs.mkv']
         )
 
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._movie', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._label', new_callable=PropertyMock)
     def test__label_fault(
-        t, _label: PropertyMock, _movie: PropertyMock
+        t, _label: PropertyMock, _movie: PropertyMock, _entry: PropertyMock
     ) -> None:
-        for label, name_label, movie, fault in (
-            ('no fault without a label', '', '3d.tab.x', ''),
-            ('no fault of a 3D copy', '3d.hsbs', 'film.x.2001', ''),
+        for label, name_label, movie, year, fault in (
+            ('no fault without a label', '', '3d.tab.x', None, ''),
+            ('no fault of a 3D copy', '3d.hsbs', 'film.x.2001', 2001, ''),
+            ('no fault of a film of 1895', '3d.hsbs', 'x.1895', 1895, ''),
+            ('no fault of a year word', '3d.hsbs', 'film.2001', None, ''),
             (
                 'a film without a year',
                 '3d.hsbs',
                 'film.x',
+                None,
                 (
                     'the cache holds no year of the film; look up the film '
                     "with its year and hand over the answer with 'lookup "
@@ -6269,17 +6272,20 @@ class FilmTidyTests(TestCase):
                 'a film name with a 3D part',
                 '3d.hsbs',
                 '3d.tab.x.2001',
+                2001,
                 (
-                    'the name 3d.tab.x.2001 holds a 3D part; write the rule '
-                    'of the film by hand, with the key label, such as '
-                    '3d.hsbs, and a movie name that holds the year and no 3D '
-                    'part, for the video name <folder>.<label>'
+                    'check refuses its label 3d.hsbs: the name 3d.tab.x.2001 '
+                    'holds a 3D part; write the rule of the film by hand, '
+                    'with the key label, such as 3d.hsbs, and a movie name '
+                    'that holds the year and no 3D part, for the video name '
+                    '<folder>.<label>'
                 ),
             ),
         ):
             with t.subTest(label):
                 _label.return_value = name_label
                 _movie.return_value = movie
+                _entry.return_value = Mock(spec=['year'], year=year)
 
                 ret = t.tidy._label_fault
 

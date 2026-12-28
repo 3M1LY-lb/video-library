@@ -2638,6 +2638,22 @@ class WaysOutTests(TestCase):
                 t.assertIn('movie = "film.one.2001"', ret)
                 t.assertNotIn('holds more words', ret)
 
+    def test_tidy_film_3d_without_a_year(t) -> None:
+        for year in (1895, 2001):
+            with t.subTest(year=year):
+                store(t.base / 'cache', film_document({'title': 'Film One'}))
+                facts = {'title': 'Film One', 'year': year}
+                stem = f'film.one.{year}.3d.hsbs'
+
+                # Two cycles, because the answer changes the cache.
+                _, asked = t.tidy_3d('Film One', 'Film.One.3D.HSBS')
+                store(t.base / 'cache', film_document(facts))
+                out, printed = t.tidy_3d('Film One', 'Film.One.3D.HSBS')
+
+                t.assertIn('look up the film with its year', asked)
+                t.assertNotIn('question:', printed)
+                t.assert_planned(out, f'movies/film.one.{year}/{stem}.mkv')
+
     def test_tidy_film_3d_title(t) -> None:
         facts = {'title': '3D Tab Tale', 'year': 2001}
         store(t.base / 'cache', film_document(facts))
