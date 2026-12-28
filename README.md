@@ -1514,12 +1514,13 @@ changes no mode and no owner.
   rows in a plan that a hand
   edits, with `new path used <n> times: <new path>; rows of <old path>
   and <old path>`.
-- The key `part` marks a video as one file of a film in 2 or more files.
-  It takes a whole number from 1 to 9 and needs `movie`. The video takes the
-  path `movies/<movie>/<movie>.cd<part>.<ext>`, and its artwork takes the
-  name `<movie>.cd<part>-<kind>.<ext>`. Another value stops the catalog with
+- The key `part` marks a video as one file of a film or an episode in 2 or
+  more files. It takes a whole number from 1 to 9 and needs `movie` or `show`.
+  A film takes the path `movies/<movie>/<movie>.cd<part>.<ext>`, and its
+  artwork takes the name `<movie>.cd<part>-<kind>.<ext>`. An episode takes the
+  word `cd<part>` after its title. Another value stops the catalog with
   `bad part in the rule '^New/': 0; a whole number from 1 to 9`. See "A film
-  in parts".
+  in parts" and "An episode in parts".
 - The key `label` names one copy of a film or of an episode: an audio
   language code such as `ja`, an edition word such as `extended`, or a
   resolution tag such as `1080p`. A label holds one word or more of
@@ -2174,7 +2175,8 @@ changes no mode and no owner.
   episode, or with action = 'keep' or 'remove', above each rule that fits
   it`. When the
   key names no stem and fits 2 or more
-  copies of 1 film, or of 1 episode with a ruled copies case or with copies
+  copies of 1 film, 2 or more parts of 1 episode, or 2 or more copies of 1
+  episode with a ruled copies case or with copies
   that settle it (see "The copies case"), the subtitle
   joins the copy with the `label` or the `part` of its rule. Without them,
   only a copy whose name starts with the key counts: the subtitle joins the
@@ -2186,7 +2188,8 @@ changes no mode and no owner.
   `cannot choose a copy for the subtitle: <old path>; <old paths>; give the
   subtitle alone a rule with the label or the part of its copy, or with action
   = 'keep' or 'remove', above each rule that fits it, or give the case of the
-  copies an outcome`. A key without an episode can fit the copies of a film
+  copies an outcome`. For parts, the line ends at `fits it`.
+  A key without an episode can fit the copies of a film
   only. When the key starts the name of a video that can take the subtitle,
   only a video with such a name takes it, and no extra with another name. With
   2 or more copies, a `label` in the rule of the subtitle goes before the key.
@@ -3103,8 +3106,8 @@ The parts have these limits:
 - Two files with one number and one extension stop `plan` with
   `files of one name in movies/film.2001/INFO.yaml: <old paths>`. Give each
   file its own number.
-- An open ruling can hold back one part alone, and `apply` then places the
-  other parts. Decide the ruling before `apply`.
+- An open ruling on one part stops `apply` whole, so no part moves. Decide the
+  ruling before `apply`.
 - The key `part` in a rule for a subtitle alone selects no video when the
   subtitle lies beside the parts, such as `staging/Film.2001.en.srt`, or in a
   folder `Subs/` without a folder `<key>/`. `plan` then stops with
@@ -3112,7 +3115,7 @@ The parts have these limits:
   subtitle a rule with `action = 'keep'` or `action = 'remove'`.
 - `check` does not know the count of the parts, so it passes a film whose last
   part is missing when 2 or more parts stay.
-- `tidy`, `identify` and `add` write no `part`, and an episode takes none.
+- `identify` and `add` write no `part`, and `tidy` writes none for a film.
 
 ## A film in a collection
 
@@ -3684,7 +3687,8 @@ the show folder, but a kept file does not belong to a case and stays as
 it is. A file of two episodes thus belongs to one case only.
 `<code>` takes the width of the widest new folder among the files
 of the case, so a ruling whose id holds another width does not
-decide the case.
+decide the case. An episode with a part opens no case (see "An episode in
+parts").
 
 The names of the copies settle the case when each copy of the episodes of its
 files keeps its path, and no 2 of them have the same stem, letter case
@@ -3749,7 +3753,8 @@ a copy that breaks this rule:
   <old path>`: a placed copy takes the label that a kept copy of one of
   its episodes holds. The line names each such kept copy.
 - `copies whose names differ only in letter case: <old path> and <old path>;
-  give each of them a rule with a label that changes its name`: the new path of
+  give each of them a rule with a label that changes its name`, or for a part
+  `with another title, the same for each part`: the new path of
   1 of the 2 placed copies is the old path of the other, letter case ignored.
   `check` refuses that new path, because the other file holds it in another
   letter case. This stop applies also when the case is open. 2 copies that
@@ -3946,6 +3951,120 @@ outcome = 'b: keep all copies'
 
 The new copy becomes `x.s01e01.pilot.fr.mkv`, and the kept copies stay
 as they are.
+
+### An episode in parts
+
+An old release can hold one episode in 2 or more files. The files are no copies:
+each of them holds another part of the episode. The rule of each file gives its
+number by the key `part`:
+
+```toml
+[[rule]]
+match = '^staging/Show\.X\.S01E01\.CD1\.'
+show = 'show.x'
+title = 'Tale'
+part = 1
+
+[[rule]]
+match = '^staging/Show\.X\.S01E01\.CD2\.'
+show = 'show.x'
+title = 'Tale'
+part = 2
+```
+
+With these rules, the files take these new names in `shows/show.x/`:
+
+```text
+old path                         new name
+staging/Show.X.S01E01.CD1.mkv    show.x.s01e01.tale.cd1.mkv
+staging/Show.X.S01E01.CD2.mkv    show.x.s01e01.tale.cd2.mkv
+```
+
+The parts open no copies case, and they need no ruling. Kodi lists each part as
+a row of its own with the same episode number, and it does not join them. So the
+parts of an episode can have 2 or more extensions. The `INFO.yaml` holds one
+entry for each part.
+
+A subtitle, an `.nfo` file, or a thumb whose name starts with the name of its
+video takes the name of that part. A subtitle in a folder `Subs/<key>/` whose
+key names no part needs a rule for it alone with `show` and `part` when `plan`
+finds 2 or more parts for it. The parts that the library holds count too. A key
+with a part word in a release name, such as `Show.X.S01E01.CD1`, can name only a
+new part: for a part in the library, the subtitle also needs such a rule. When
+each part is new and lies in a staging folder of its own, a subtitle in a key
+folder without the key `part` joins the part in its own staging folder.
+
+A subtitle that arrives later than its video needs a rule with `show` and
+`part` too. In a folder `Subs/<key>/`, that rule also needs `season` and
+`episode`.
+
+A file whose rule holds `part` joins only that part. `plan` stops when the video
+of the file is another part or no part: `file whose rule names another part than
+its video: <old path> with part = 1 beside <old path>, which is part 2; give
+each file a rule with the part of its video, or without the key part when the
+video is no part, or with action = 'remove', above each rule that fits it, or
+move the file beside the video of its part, then scan again`. The move helps
+only when the parts lie in folders of their own. A rule with `part` for a
+subtitle that the library holds beside its video gives the subtitle the part of
+the rule, also when the name of the video holds another part.
+
+An episode with a part holds the parts 1 to n, with n of 2 or more, with one
+title, and no other video. `plan` stops at each other set of parts, and `check`
+refuses it, with one of these lines:
+
+- `parts of an episode without part 2 in shows/show.x: <names>; add the missing
+  part, or, only when a file is that part, give it the number of that part by
+  the key part of its rule; <end>`
+- `only 1 part of an episode in shows/show.x: <name>; add its other parts;
+  <end>`
+- `2 files of part 1 of an episode in shows/show.x: <names>; give each file
+  but 1 a rule with action = 'remove', or, only when the file is another part,
+  the number of that part by the key part of its rule; <end>`
+- `part of an episode beside a file without a part in shows/show.x: <name>
+  beside <name>; give the other file or each of the parts a rule with action =
+  'remove', or, only when the other file is a part, give it the key part and the
+  same title; <end>`
+
+The `<end>` of each line is `a file that is no part needs a rule with show,
+without the key part, and with a title and a label that do not end in cd1 to
+cd9`. When the file without a part lies in another folder of the show than the
+parts, such as a season folder, the line of `plan` names the folder of the show.
+
+`plan` also stops at a rule with `part` and without `title` when the old name
+holds a part word: `episode name that holds a part word beside the key part:
+<old path>: set the key title in the rule`.
+
+The parts have these limits:
+
+- A rule with `part` takes no `label` and no `extra = true`, so an episode in
+  parts has no labelled copy and no 3D copy.
+- The names alone mark a part for `plan` and `check`. A title that ends in `cd1`
+  to `cd9` reads as a part, also in an old name without a key `title`. A new
+  video with such a title stops, alone or beside another copy. A new copy beside
+  a held video with such a title stops too, and so does that held video when its
+  episode number takes more digits. Give the video of the title another `title`.
+- A label `cd1` to `cd9` reads as a part too, also with a ruling. It stops
+  without a full set of such labels: give the copy another label. A held video
+  with such a word at its end needs a new name by a rule with `show`.
+- Parts whose rules give different values of `episode_count` stop with the line
+  of a file without a part. Give each part the same `episode_count`.
+- The key `part` in a rule for a subtitle alone selects no video when the
+  subtitle lies beside the new parts, such as `staging/Show.X.S01E01.en.srt`.
+  `plan` then stops with `subtitle without a video: <old path>; no video matches
+  it`. Give the subtitle the name of its video before the scan, or a rule with
+  `action = 'keep'` or `action = 'remove'`.
+- Beside 1 part that the library holds and 1 new part, a file without the key
+  `part` can join the held part without a stop. Such a file is a late subtitle,
+  or an `.nfo` file or a thumb whose name does not start with the name of the
+  new video, letter case included. Give it a rule with `part`.
+- An open ruling on one part stops `apply` whole, so no part moves. Decide the
+  ruling before `apply`.
+- `check` tests the parts of each folder alone. `plan` also tests the parts of
+  an episode across the folders of its show.
+- `check` does not know the count of the parts, so it passes an episode whose
+  last part is missing when 2 or more parts stay.
+- `identify` and `add` write no `part` (see "The parts of an episode" for
+  `tidy`).
 
 ### INFO.yaml of the copies
 
@@ -6000,6 +6119,81 @@ stays as a word of a held title.
 `season2`, passes as a label. An extra word in another form, such as `trailers`
 or `trailer2`, and a part with a number word after `four` pass too. `excerpt.2`
 and `pt.1080p` do not pass, because `tidy` reads a part in them.
+
+#### The parts of an episode
+
+`tidy` reads the videos of an episode as its parts when these conditions hold:
+
+- The episode has 2 or more videos, and each of them holds the same episodes.
+- The words of each old name end in a part word: `cd`, `pt`, or `part`, and a
+  number from 1 to 9, such as `CD1` or `Part 2`. A copy label, such as `copy1`,
+  can follow it, and so can release words in a name that is no library name. A
+  name with an episode code and only lower-case letters, digits, dots, and
+  hyphens counts as a library name, also a release name such as
+  `show.x.s01e01.cd1.1080p.web-grp`. Files with such words after the part word
+  are copies: give each rule the key `part` by hand.
+- The numbers are 1 to n, 1 file each.
+- The words before the part word are the same, and they hold no word `3d`. Letter
+  case does not count, and neither do the dots, the spaces, the underscores, and
+  the round and square brackets between the words. Each other sign in a word
+  counts, such as an apostrophe or a `+`.
+- The words before the episode code are the same, letter case ignored.
+- No old name holds the word `sample`, in any letter case.
+- A new name can hold each letter and each symbol of the words after the code.
+  For this condition, a `+` is no symbol.
+- When the title of the cache holds a part number of its own, the words before
+  the last part word are that title. Such a title holds a part word, such as
+  `Tale Part 1`, or ends in a number in brackets or in `Part` with a number word
+  or a Roman number, such as `Tale (1)`, `Tale, Part One`, or only `Part One`.
+  Without this condition, 2 episodes under 1 wrong code look like 2 parts.
+  `tidy` reads no part number in the titles `Tale [1]` and `Tale, Part One of
+  Two`.
+
+The rule of each video then holds the keys `title` and `part`, without a
+question and without a key `label`. So
+`show.x.s01e01.tale.part1.mkv` takes the name `show.x.s01e01.<title>.cd1.mkv`.
+With held titles, the parts take the title of the cache when the name of 1 of
+them holds no title in the library form. 1 `note:` line gives the count of these
+episodes, and each of them after a tab. A video under another ruling, such
+as `missing-code`, does not count there. Wrapped here, the line reads:
+
+```text
+note: 1 episode is in parts, and each of its rules holds the keys title and
+part:<tab>show.x.s01e01
+```
+
+A video whose name differs from its new name only in letter case keeps its name
+by a `keep` rule, and a set of only such videos gets no note. When another part
+of its episode moves, `plan` stops, because a name in capital letters, such as
+`CD2`, is no name of a part. Rename that file to lower-case letters by hand,
+then run `inspect scan` and `tidy` again.
+
+Look at the rows of such an episode before `apply`: when the files are 2
+different episodes under 1 code, only these rows show the error.
+
+A part number without a full set, such as a lone `CD2` or a gap, gives no key
+`part`. The videos take the names that they take without the number, and 1
+`note:` line gives their count and the first path:
+
+```text
+note: 1 video holds a part number, but its episode has no full set of
+parts:<tab>shows/show.x/show.x.s01e01.tale.cd2.mkv
+```
+
+The note leaves out a number that the title of the cache also holds after `cd`,
+`pt`, or `part`, such as the 1 of `Tale Part 1`. For a code that the cache
+lacks, the title comes from the old name and keeps the word, and the plan of the
+catalog can stop at a lone part. A show that keeps its held
+titles keeps the word as a part of the title. When that title ends in `cd1` to
+`cd9` and the video takes a new path, a lone part stops the plan of the catalog.
+The line of each such stop names the ways out.
+
+`tidy` does not read other forms as parts: `a` and `b`, `(1)` and `(2)`,
+`disc1`, or `dvd1`. Give each rule the key `part` by hand.
+
+A subtitle in a folder `Subs/<key>/` whose key names no part stops the plan of
+the catalog when `plan` finds 2 or more parts for it. Give it a rule for it
+alone with `show` and `part`.
 
 #### The 3D label of a held name
 

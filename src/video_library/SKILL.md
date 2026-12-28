@@ -185,8 +185,8 @@ Rule keys:
   A 3D label ends in `3d.` and `hsbs`, `htab`, `sbs`, or `tab`. On a keep
   rule, it states the label that the kept name holds. The artwork of a
   film takes the label of its video if its rule fits the video.
-- `part`: 1 to 9 for a file of a film in parts, with `movie`, no `label`,
-  no `extra`. It gives `<movie>.cd<part>.<ext>`.
+- `part`: 1 to 9 for a file of a film or an episode in parts, with `movie`
+  or `show`, no `label`, no `extra`. The name ends in `.cd<part>.<ext>`.
 - `collection`: the library name of a folder `movies/<collection>/` that
   holds films. It needs `movie`, apart from a rule with `extra = true`
   and without `order`, `show`, `action`, and `other`.
