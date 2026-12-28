@@ -11,6 +11,13 @@ from .kodi import stacks
 # of the part.
 _PART_NAME = re.compile(r'(.+)\.cd([1-9])\.[^.]+')
 
+# A part word in an old name, with the signs before it. No letter and no digit
+# follows the number. The lookbehind starts a match only at the first sign of a
+# run, so the search stays linear in the words.
+_PART_MARK = re.compile(
+    r'(?:^|(?<![\W_])[\W_]+)(?:cd|pt|part)[\W_]?([1-9])(?![^\W_])',
+    re.ASCII | re.IGNORECASE,
+)
 # The end of each fault of the parts of an episode. A title, a label or a rule
 # can give the part word to a file that is no part.
 _NO_PART = (
@@ -67,7 +74,12 @@ class PartMark:
     @property
     def number(self) -> int:
         """The number of the part, or 0 without a part word."""
-        raise NotImplementedError
+        return int(self._found[1]) if self._found else 0
+
+    @cached_property
+    def _found(self) -> re.Match[str] | None:
+        """The last part word, or None."""
+        return next(reversed([*_PART_MARK.finditer(self._words)]), None)
 
 
 class PartSet:

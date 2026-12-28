@@ -2372,6 +2372,11 @@ class Library:
                     'episode name that holds the label of its rule: '
                     f'{escaped(path)}: set the key title in the rule'
                 )
+            if placement.title_holds_part:
+                raise ValueError(
+                    'episode name that holds a part word beside the key part: '
+                    f'{escaped(path)}: set the key title in the rule'
+                )
             if placement.title_holds_code:
                 raise ValueError(
                     'episode title that holds an episode code: '

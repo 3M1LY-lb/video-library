@@ -13,7 +13,7 @@ from .copy_label import COPY_WORD
 from .episode_name import CODE, EpisodeName, episode_words
 from .kodi import PART_WORDS, STACK_EXPRESSIONS
 from .names import NAME, is_dot_name, padded, slug
-from .parts import PartName
+from .parts import PartMark, PartName
 from .paths import (
     SHOW_NFO,
     VIDEOS,
@@ -443,7 +443,9 @@ class Placement:
     def title_holds_part(self) -> bool:
         """Whether the title of the old name holds a part word (`PartMark`)
         beside the key `part`, so that the new name would hold 2."""
-        raise NotImplementedError
+        if self.part is None or not self._title_from_name:
+            return False
+        return PartMark(self._name.title).number > 0
 
     @property
     def _code_text(self) -> str:
