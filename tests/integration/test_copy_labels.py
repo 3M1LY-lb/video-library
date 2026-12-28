@@ -1,6 +1,8 @@
 """Integration tests for the labels of the copies of 1 episode, from tidy to
 plan and check."""
 
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -8,11 +10,15 @@ from unittest import TestCase
 from tests.integration.test_tidy import (
     SHOW,
     info_run,
+    plan_check,
     proof_document,
+    proof_run,
 )
 
 CODE = 'show.x.s01e01'
 CASE = f'copies-{CODE}'
+RULING = f"[[ruling]]\nid = '{CASE}'\nquestion = 'q'\n"
+RULED = f"{RULING}outcome = 'both'\n"
 PAIR = [f'{SHOW}/{CODE}.tale.copy1.mkv', f'{SHOW}/{CODE}.tale.copy2.mkv']
 
 
@@ -39,6 +45,33 @@ class CopyLabelTests(TestCase):
             flags=('--titles', 'held'),
         )
 
+    def ruled(
+        t, name: str, old: list[str], lines: tuple[str, ...], end: str
+    ) -> tuple[list[int], str, list[list[str]]]:
+        """Return the exit codes and the text of plan and check, and the
+        old path, the new path and the case of each copy of `old`. The
+        catalog holds a rule for each copy, with its line of `lines`, and
+        the text `end` at its end."""
+        show = old[0].rpartition('/')[0]
+        base = t.base / name
+        base.mkdir()
+        proof_run(base, show, show != SHOW, old, proof_document())
+        catalog = base / 'tidy/catalog.toml'
+        head, rule, rest = catalog.read_text().partition('[[rule]]')
+        rules = ''.join(
+            f"[[rule]]\nmatch = '^{path}$'\nshow = 'show.x'\ntitle = 'Tale'\n"
+            f'regular_seasons = 1\n{line}'
+            for path, line in zip(old, lines, strict=True)
+        )
+        catalog.write_text(f'{head}{rules}{rule}{rest}\n{end}')
+        with redirect_stdout(StringIO()) as printed:
+            codes = plan_check(base, base / 'ruled')
+        table = base / 'ruled/plan.tsv'
+        text = table.read_text() if table.exists() else ''
+        rows = [line.split('\t')[1:4] for line in text.splitlines()]
+        found = [row for row in rows if row[0] in old]
+        return codes, printed.getvalue(), found
+
     def test_settled_pair(t) -> None:
         for name, pair in (
             ('copy labels', PAIR),
@@ -55,3 +88,47 @@ class CopyLabelTests(TestCase):
                     sorted(['keep', path, path, ''] for path in pair),
                 )
                 t.assertNotIn(CASE, rulings.read_text())
+
+    def test_letter_case(t) -> None:
+        twins = [f'{SHOW}/{CODE}.Tale.mkv', f'{SHOW}/{CODE}.tale.mkv']
+        arrivals = [
+            f'shows/Show X/{name}.mkv' for name in ('Show.X.S01E01', CODE)
+        ]
+        one, two = "label = 'extended'\n", "label = 'two'\n"
+        stop = (
+            'plan stopped: copies whose names differ only in letter case: '
+            f'{twins[0]} and {twins[1]}; give each of them a rule with a '
+            'label that changes its name\n'
+        )
+        for name, lines, end in (
+            ('label on the first', (one, ''), RULED),
+            ('label on the second', ('', one), RULED),
+            ('open case', (one, ''), ''),
+        ):
+            with t.subTest('stops at 2 names with 1 label', name=name):
+                codes, printed, rows = t.ruled(name, twins, lines, end)
+
+                t.assertEqual((codes[0], rows), (1, []))
+                t.assertIn(stop, printed)
+
+        for name, old, lines, end, words in (
+            ('no label', twins, ('', ''), '', ('copy1', 'copy2')),
+            ('2 labels', twins, (one, two), '', ('extended', 'two')),
+            ('2 labels and a ruling', twins, (one, two), RULED,
+             ('extended', 'two')),
+            ('2 arrivals with 1 label', arrivals, (one, ''), RULED,
+             ('extended', '')),
+        ):  # fmt: skip
+            with t.subTest('passes', name=name):
+                codes, printed, rows = t.ruled(name, old, lines, end)
+
+                case = '' if end else CASE
+                t.assertEqual(codes, [0, 0], printed)
+                t.assertCountEqual(
+                    rows,
+                    [
+                        [path, f'{SHOW}/{CODE}.tale{word and "."}{word}.mkv',
+                         case]
+                        for path, word in zip(old, words, strict=True)
+                    ],
+                )  # fmt: skip

@@ -2374,6 +2374,13 @@ class Library:
         }  # fmt: skip
         return ', '.join(sorted(holders))
 
+    def _case_twin(self, path: str, new: str) -> str:
+        """Return the other placed copy whose old path differs from `path`
+        only in letter case, when `new` is that path too, letter case
+        ignored, or ''. `check` refuses `new` then, because the other file
+        holds that name in another letter case."""
+        raise NotImplementedError
+
     @cached_property
     def _unlabelled_copies(self) -> frozenset[str]:
         """The old paths of the unlabelled copies of the ruled cases.

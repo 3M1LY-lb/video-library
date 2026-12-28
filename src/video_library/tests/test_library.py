@@ -3285,8 +3285,13 @@ class LibraryTests(TestCase):
     @patch(f'{SRC}.Film', autospec=True)
     @patch.object(Library, '_kept_target', autospec=True)
     @patch(f'{SRC}.extra_path', autospec=True)
+    @patch.object(Library, '_case_twin', autospec=True)
     def test__target(
-        t, extra_path: Mock, kept_target: Mock, film_class: Mock
+        t,
+        case_twin: Mock,
+        extra_path: Mock,
+        kept_target: Mock,
+        film_class: Mock,
     ) -> None:
         film_class.of.return_value = film_class.return_value
         t.library._rules = {
@@ -3356,6 +3361,28 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 film_class.mock_calls, [call.of(film), call().path('mkv')]
             )
+
+        with t.subTest('stops at 2 names that differ in letter case'):
+            path = 'x/T\t.mkv'
+            t.library._rules[path] = rule(show='x')
+            t.library._provisional_labels = {}
+            t.library._shows = {'x': Mock(spec=library.Show)}
+            new = 'x/t.mkv'
+            t.library._shows['x'].path.return_value = new
+            case_twin.return_value = 'x/A\t.mkv'
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._target(
+                    path, placement('episode', season=1, episode=1)
+                )
+
+            t.assertEqual(
+                str(caught.exception),
+                'copies whose names differ only in letter case: x/A\\t.mkv '
+                'and x/T\\t.mkv; give each of them a rule with a label that '
+                'changes its name',
+            )
+            case_twin.assert_called_once_with(t.library, path, new)
 
         with t.subTest('stops at a film label that reads as a part'):
             t.library._rules['x/f2.mkv'] = rule(movie='f2', label='cd1')
@@ -3451,6 +3478,35 @@ class LibraryTests(TestCase):
             media.kept_holders.mock_calls,
             [call(code, 'en') for code in codes],
         )
+
+    def test__case_twin(t) -> None:
+        copies = [
+            staged('x/A.mkv', 'x', ['s01e01']),
+            staged('x/a.mkv', 'x', ['s01e01']),
+            staged('x/b.mkv', 'x', ['s01e01']),
+            staged('x/C.mkv', 'x', ['s01e02']),
+            staged('x/c.mkv', 'x', ['s01e02'], kept=True),
+        ]
+        t.library._copies = {copy.source: copy for copy in copies}
+        t.library._media = staged_media(t.library._copies)
+        t.library._copy_cases = {
+            copy.source: 'case' for copy in copies if not copy.kept
+        }
+
+        for label, path, new, expected in (
+            ('a move to the name of the other', 'x/A.mkv', 'x/a.mkv',
+             'x/a.mkv'),
+            ('a kept name', 'x/a.mkv', 'x/a.mkv', 'x/A.mkv'),
+            ('none for another new name', 'x/A.mkv', 'x/a.one.mkv', ''),
+            ('none for the new name of another copy', 'x/A.mkv', 'x/b.mkv',
+             ''),
+            ('none without a second name', 'x/b.mkv', 'x/B.mkv', ''),
+            ('none for a kept copy', 'x/C.mkv', 'x/c.mkv', ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                ret = t.library._case_twin(path, new)
+
+                t.assertEqual(ret, expected)
 
     @patch.object(Library, '_beside_labelled_copies', autospec=True)
     def test__unlabelled_copies(t, beside_labelled_copies: Mock) -> None:
