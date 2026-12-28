@@ -747,6 +747,78 @@ class IdentityShowTests(TestCase):
             )
 
 
+class CheckShowTests(TestCase):
+    """Integration tests for the show names of
+    video_library.check.PlanCheck."""
+
+    def setUp(t) -> None:
+        t.base = scratch(t)
+        t.listing = t.base / 'listing.tsv'
+        t.plan = t.base / 'plan.tsv'
+
+    def checked(t, *flags: str) -> str:
+        """Return the printed text of check on the plan."""
+        with redirect_stdout(StringIO()) as printed:
+            main(
+                ['check', '--listing', str(t.listing), '--plan', str(t.plan),
+                 *flags]
+            )  # fmt: skip
+        return printed.getvalue()
+
+    def test__show_name_problems(t) -> None:
+        t.listing.write_text('f\t1\tin/x.mkv\n')
+        for name, reading in (
+            ('some.show.1080p', "'some show'"),
+            ('show.3d.2001', "'show' 2001"),
+            ('some.show', ''),
+            ('some.show.2021', ''),
+        ):
+            with t.subTest(name):
+                path = f'shows/{name}/{name}.s01e01.mkv'
+                t.plan.write_text(f'move\tin/x.mkv\t{path}\t\n')
+
+                ret = t.checked()
+
+                if reading:
+                    line = f'Kodi reads {reading} from shows/{name}\n'
+                    t.assertEqual(ret.count(line), 1, ret)
+                else:
+                    t.assertNotIn('Kodi reads', ret)
+
+        with t.subTest('refuses a long name by its size alone'):
+            path = f'shows/{"x" * 252}.1080p/x.s01e01.mkv'
+            t.plan.write_text(f'move\tin/x.mkv\t{path}\t\n')
+
+            ret = t.checked()
+
+            line = f'new path holds a name of 258 bytes: {path}; '
+            t.assertEqual(ret.count(line), 1, ret)
+            t.assertNotIn('Kodi reads', ret)
+
+        name = 'some.show.1080p'
+        held = f'shows/{name}/{name}.s01e01.mkv'
+        t.plan.write_text(
+            f'move\tin/x.mkv\tshows/{name}/{name}.s01e02.mkv\t\n'
+        )
+        with t.subTest('passes a folder of the library'):
+            write_save_file(
+                t.base / 'lib.json',
+                t.base / 'drive',
+                [('d', f'shows/{name}'), ('f', held)],
+            )
+
+            ret = t.checked('--library', f'{t.base}/lib.json')
+
+            t.assertNotIn('Kodi reads', ret)
+
+        with t.subTest('passes a folder of the listing'):
+            t.listing.write_text(f'f\t1\tin/x.mkv\nf\t1\t{held}\n')
+
+            ret = t.checked()
+
+            t.assertNotIn('Kodi reads', ret)
+
+
 class TidyShowTests(TestCase):
     """Integration tests for the show name of video_library.tidy.Tidy."""
 

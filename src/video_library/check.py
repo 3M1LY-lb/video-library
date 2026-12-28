@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Container
+from collections.abc import Container, Iterable
 from errno import ENAMETOOLONG
 from functools import cached_property, partial
 from json import dumps
@@ -523,6 +523,19 @@ class PlanCheck:
             ):
                 problems.extend(_movie_problems(path))
         return problems
+
+    @property
+    def _show_name_problems(self) -> list[str]:
+        """The folders of `_new_shows` from whose names Kodi reads another
+        title, without a name past `NAME_LIMIT`, which `_long_name_problems`
+        refuses."""
+        raise NotImplementedError
+
+    @property
+    def _new_shows(self) -> set[str]:
+        """The name of each folder of `shows/` that gets a new path and that
+        holds no file of the listing or of the library."""
+        raise NotImplementedError
 
     @cached_property
     def _collection_extras(self) -> set[str]:
@@ -1723,6 +1736,12 @@ def _image_key(path: str) -> str:
     """Return the path of an image without its extension, with case
     folded."""
     return path.rpartition('.')[0].casefold()
+
+
+def _show_names(paths: Iterable[str]) -> set[str]:
+    """Return the name of each folder of `shows/` that holds a file of
+    `paths`."""
+    raise NotImplementedError
 
 
 def _episode_problems(path: str) -> list[str]:

@@ -27,6 +27,7 @@ from video_library.check import (
     _read_movie,
     _reading_line,
     _reading_problems,
+    _show_names,
     _videos_by_folder,
     _widths_by_folder,
     resolve_preview,
@@ -2195,6 +2196,45 @@ class PlanCheckTests(TestCase):
 
             t.assertEqual(ret, [])
             reading_problems.assert_not_called()
+
+    @patch(f'{SRC}.clean_title', autospec=True, return_value=('show', ''))
+    @patch(f'{SRC}.FolderName', autospec=True)
+    @patch.object(
+        PlanCheck, '_new_shows', {'show.y', 'show.b', 'show.a', 'x' * 256}
+    )
+    def test__show_name_problems(
+        t, folder_name: Mock, clean_title: Mock
+    ) -> None:
+        folder_name.side_effect = lambda name: Mock(
+            spec=['misread_title'],
+            misread_title='' if name == 'show.y' else 'show',
+        )
+
+        ret = t.plan_check._show_name_problems
+
+        t.assertEqual(
+            ret,
+            [
+                "Kodi reads 'show' from shows/show.a",
+                "Kodi reads 'show' from shows/show.b",
+            ],
+        )
+        t.assertEqual(clean_title.mock_calls, [call('show.a'), call('show.b')])
+
+    @patch.object(
+        PlanCheck, '_standing_paths', ['shows/show.library/INFO.yaml']
+    )
+    @patch.object(PlanRows, 'library_paths', new_callable=PropertyMock)
+    def test__new_shows(t, library_paths: PropertyMock) -> None:
+        t.listing.files = [Mock(spec=['path'], path='shows/show.listed/x.mkv')]
+        library_paths.return_value = [
+            f'shows/{name}/INFO.yaml'
+            for name in ('show.library', 'show.listed', 'show.new')
+        ]
+
+        ret = t.plan_check._new_shows
+
+        t.assertEqual(ret, {'show.new'})
 
     def test__movie_info_paths(t) -> None:
         with t.subTest('keeps a create row of an INFO.yaml in movies/'):
@@ -4440,6 +4480,24 @@ class IsRegularEpisodeTests(TestCase):
             with t.subTest(name):
                 ret = _is_regular_episode(name)
                 t.assertIs(ret, expected)
+
+
+class ShowNamesTests(TestCase):
+    """Unit tests for video_library.check._show_names."""
+
+    def test_names(t) -> None:
+        ret = _show_names(
+            [
+                'shows/a/s01/a.s01e01.mkv',
+                'shows/a/INFO.yaml',
+                'shows/b/INFO.yaml',
+                'shows/loose.mkv',
+                'movies/c/c.mkv',
+                '_removed/shows/d/d.mkv',
+            ]
+        )
+
+        t.assertEqual(ret, {'a', 'b'})
 
 
 class MovieProblemsTests(TestCase):
