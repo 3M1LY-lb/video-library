@@ -3569,7 +3569,8 @@ class WritePlanTests(TestCase):
             stop = (
                 f'cannot choose a copy for the subtitle: {subtitle}; '
                 f'{", ".join(videos)}; give the subtitle alone a rule with '
-                "the label of its copy, or with action = 'keep' or 'remove', "
+                'the label or the part of its copy, or with action = '
+                "'keep' or 'remove', "
                 'above each rule that fits it'
             )
 

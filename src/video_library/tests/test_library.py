@@ -4388,6 +4388,22 @@ class LibraryTests(TestCase):
                 'movies/x/010.0.f/k.mkv, s/f\\t.mkv',
             )
 
+        with t.subTest('takes the film with the part of its rule'):
+            path = 'in/movie.nfo'
+            t.library._rules[path] = rule(movie='f', part=2)
+            t.library._film_media = film_media(
+                {
+                    'movies/f': {
+                        'in/1.avi': 'movies/f/f.cd1.avi',
+                        'in/2.avi': 'movies/f/f.cd2.avi',
+                    },
+                }
+            )
+
+            ret = t.library._nfo_video(path)
+
+            t.assertEqual(ret, 'in/2.avi')
+
         with t.subTest('raises ValueError for a film folder without a video'):
             t.library._film_media = film_media(
                 {
@@ -5716,11 +5732,21 @@ class LibraryTests(TestCase):
                     'cannot choose a copy for the subtitle: '
                     'F/Subs/X\\t/a.srt; '
                     f'{", ".join(copies)}; give the subtitle alone a rule '
-                    "with the label of its copy, or with action = 'keep' or "
-                    "'remove', above each rule that fits it".replace(
+                    'with the label or the part of its copy, or with action '
+                    "= 'keep' or 'remove', above each rule that fits it".replace(
                         '\t', '\\t'
                     ),
                 )
+
+        with t.subTest('returns the copy with the part of the rule'):
+            t.library._rules[one] = rule(movie='x', part=1)
+            t.library._rules[two] = rule(movie='x', part=2)
+            t.library._rules[path] = rule(movie='x', part=2)
+            key_copies.return_value = [one, two]
+
+            ret = t.library._key_copy(path, 'X\t', [one, two])
+
+            t.assertEqual(ret, two)
 
     def test__key_copies(t) -> None:
         one, two, three = 'F/X.S01E02.a.mkv', 'F/X.S01E02.b.mkv', 'F/X.mkv'
@@ -6352,6 +6378,21 @@ class LibraryTests(TestCase):
             ret = t.library._rule_videos('a.srt', True)
 
             t.assertEqual(ret, ['staging/en.mkv'])
+
+        with t.subTest('returns only the video with the part of the rule'):
+            t.library._rules = {'a.srt': rule(movie='one', part=2)}
+            t.library._film_media = film_media(
+                {
+                    'movies/one': {
+                        'staging/1.avi': 'movies/one/one.cd1.avi',
+                        'staging/2.avi': 'movies/one/one.cd2.avi',
+                    }
+                }
+            )
+
+            ret = t.library._rule_videos('a.srt', True)
+
+            t.assertEqual(ret, ['staging/2.avi'])
 
         with t.subTest('leaves out the extras of the film'):
             t.library._rules = {'a.srt': rule(movie='one')}
