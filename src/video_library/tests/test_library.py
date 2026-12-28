@@ -7630,7 +7630,7 @@ class LossyNoteTests(TestCase):
     """Unit tests for video_library.library._lossy_note."""
 
     def test_note(t) -> None:
-        titles = {'^a\u200b': 'A\u200b', '^b': 'B', '^c': 'C', '^d': 'D'}
+        titles = {'^a\u200b': 'A\u200b', '^b': 'B\\', '^c': 'C', '^d': 'D'}
 
         ret = library._lossy_note(titles)
 
@@ -7638,7 +7638,7 @@ class LossyNoteTests(TestCase):
             ret,
             'note: the titles of 4 rules lose a letter, a digit or a symbol '
             "in their names: 'A\\u200b' of the rule '^a\\u200b', "
-            "'B' of the rule '^b', 'C' of the rule '^c' and 1 more: "
+            "'B\\\\' of the rule '^b', 'C' of the rule '^c' and 1 more: "
             'to set the words by hand, change the key title of each such rule '
             'in catalog.toml',
         )

@@ -9246,6 +9246,20 @@ collection = 'film.x.collection'
                 ],
             ),
             (
+                '3 lost letters and a backslash',
+                ['A\\\u0436', 'B\u0436', 'C\u0436'],
+                [
+                    (
+                        'note: the titles of 3 rules lose a letter, a digit '
+                        'or a symbol in their names: '
+                        f"'A\\\\\u0436' of the rule '{stem}1', "
+                        f"'B\u0436' of the rule '{stem}2', "
+                        f"'C\u0436' of the rule '{stem}3': "
+                        f'{way} each such rule in catalog.toml'
+                    )
+                ],
+            ),
+            (
                 '4 lost letters',
                 ['A\u0436', 'B\u0436', 'C\u0436', 'D\u0436'],
                 [
