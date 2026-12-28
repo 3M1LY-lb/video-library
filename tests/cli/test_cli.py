@@ -4760,6 +4760,71 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertEqual(tree_bytes(t.root), before)
 
+    def test_check_refuses_a_missing_file_behind_a_folder_link(t) -> None:
+        t.link_show_folder_outside()
+
+        ret = run('check', *t.common[:4])
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            'preview path leaves the preview folder: '
+            'shows/show.one/INFO.yaml\n'
+            'check failed: 1 problem\n',
+        )
+
+    def test_check_refuses_a_missing_file_behind_a_second_folder_link(
+        t,
+    ) -> None:
+        drop_create_rows(t.out / 'plan.tsv', 'shows/')
+        (t.out / 'preview/shows/show.one/INFO.yaml').unlink()
+        second = t.out.parent / 'second'
+        outside = t.out.parent / 'outside'
+        outside.mkdir()
+        (second / 'shows').mkdir(parents=True)
+        (second / 'shows/show.one').symlink_to(outside)
+
+        ret = run('check', *t.common[:4], '--preview', str(second))
+
+        t.assertEqual(ret.returncode, 1, ret.stdout)
+        t.assertEqual(ret.stderr, '')
+        t.assertEqual(
+            ret.stdout,
+            'note: no planned INFO.yaml: shows/show.one\n'
+            '--preview path leaves its folder: shows/show.one/INFO.yaml\n'
+            'check failed: 1 problem\n',
+        )
+
+    def test_verify_and_undo_refuse_a_missing_file_behind_a_folder_link(
+        t,
+    ) -> None:
+        run('apply', *t.common, *t.scope, '--real')
+        t.link_show_folder_outside()
+        before = tree_bytes(t.root)
+
+        for command, options in (('verify', ()), ('undo', ('--real',))):
+            with t.subTest(command):
+                ret = run(command, *t.common, *options)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(
+                    ret.stdout,
+                    'run stopped: preview path leaves the preview folder: '
+                    'shows/show.one/INFO.yaml\n',
+                )
+                t.assertEqual(tree_bytes(t.root), before)
+
+    def link_show_folder_outside(t) -> None:
+        """Put a link to an empty folder outside the preview folder in place
+        of its show folder."""
+        folder = t.out / 'preview/shows/show.one'
+        outside = t.out.parent / 'outside'
+        outside.mkdir()
+        folder.rename(t.out.parent / 'beside')
+        folder.symlink_to(outside)
+
     def test_check_refuses_a_path_too_long_for_the_file_system(t) -> None:
         plan = t.out / 'plan.tsv'
         table = plan.read_text()

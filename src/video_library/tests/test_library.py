@@ -6956,16 +6956,32 @@ class LeavesFolderTests(TestCase):
                 folder.__truediv__.assert_called_with('a/f')
                 resolves_inside.assert_called_with(folder, 'a/f')
 
-        for name, number, expected in (
-            ('returns False for a path without an entry', ENOENT, False),
-            ('returns True for a link loop', ELOOP, True),
-        ):
+        folder.name = 'preview'
+        folder.parent.resolve.return_value = Path('/plan')
+        entry.lstat.side_effect = OSError(ENOENT, 'no entry')
+        inside = Path('/plan/preview/a/f')
+        for name, resolved, expected in (
+            ('returns False for no entry inside', inside, False),
+            ('returns True for no entry outside', Path('/outside/f'), True),
+            ('returns True for no entry behind a link loop',
+             RuntimeError('link loop'), True),
+        ):  # fmt: skip
             with t.subTest(name):
-                entry.lstat.side_effect = OSError(number, name)
+                entry.resolve.reset_mock()
+                entry.resolve.side_effect = [resolved]
 
                 ret = library.leaves_folder(folder, 'a/f')
 
                 t.assertIs(ret, expected)
+                entry.resolve.assert_called_once_with(strict=False)
+
+        with t.subTest('returns True for a link loop'):
+            entry.lstat.side_effect = OSError(ELOOP, 'link loop')
+            entry.resolve.side_effect = [inside]
+
+            ret = library.leaves_folder(folder, 'a/f')
+
+            t.assertIs(ret, True)
 
 
 class ResolvesInsideTests(TestCase):
