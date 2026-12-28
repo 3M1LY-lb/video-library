@@ -276,8 +276,9 @@ class Library:
         Raises
         ------
         ValueError
-            More than one row takes one new path, or a `keep` rule holds a
-            file whose video takes a new name.
+            More than one row takes one new path, a `keep` rule holds a
+            file whose video takes a new name, or the new name of an
+            episode copy starts the new name of another copy.
         """
         if self._shared_problems:
             raise ValueError('; '.join(self._shared_problems))
@@ -287,6 +288,13 @@ class Library:
                 f'{first_of(self._split_names, KEY_COUNT)}; take each of '
                 'these rules out of the catalog, so that the file follows '
                 'its video, or give the video a rule that keeps its name'
+            )
+        if self._prefix_copies:
+            raise ValueError(
+                'copy whose new name starts the new name of another copy of '
+                f'its episode: {first_of(self._prefix_copies, KEY_COUNT)}; '
+                'give the first file of each pair a rule that sets the keys '
+                'show and label'
             )
         return self._rows
 
@@ -503,14 +511,43 @@ class Library:
         """Each episode copy whose new name starts the new name of another
         copy of its episodes (`_starts_name`), and that copy, as a stop line
         shows them."""
-        raise NotImplementedError
+        return [
+            f'{quoted_if_needed(path)} beside {quoted_if_needed(other)}'
+            for path, copy in self._copies.items()
+            for other in self._code_sharers(copy)
+                if self._starts_name(path, other)
+        ]  # fmt: skip
+
+    def _code_sharers(self, copy: StagedCopy) -> list[str]:
+        """Return the old path of each copy of an episode of `copy`, with
+        `copy` itself."""
+        by_code = self._media[copy.show].by_code
+        return list(
+            dict.fromkeys(
+                other.source
+                for code in copy.codes
+                for other in by_code[code]
+            )
+        )  # fmt: skip
 
     def _starts_name(self, first: str, second: str) -> bool:
         """Return whether `check` refuses the new names of two videos as a
         stem and a longer stem of one folder: `stands_beside_plain` does not
-        pass the rest of the longer stem, and one of the two is a new video
-        that no open case holds back."""
-        raise NotImplementedError
+        pass the rest of the longer stem, and one of the two takes a new
+        name and no open case holds it back."""
+        stem = self._targets[first].rsplit('.', 1)[0]
+        longer = self._targets[second].rsplit('.', 1)[0]
+        rest = longer.removeprefix(stem)
+        moves = any(
+            self._targets[path] != path and path not in self._rulings_of
+            for path in (first, second)
+        )
+        return (
+            moves
+            and rest != ''
+            and '/' not in rest
+            and not stands_beside_plain(rest)
+        )
 
     @cached_property
     def _kept_stems(self) -> set[str]:

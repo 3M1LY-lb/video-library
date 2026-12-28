@@ -3181,7 +3181,8 @@ label that passes the test, as for a film. So `plan` and `check` pass
 `x.s01e01.pilot.mkv` beside `x.s01e01.pilot.3d.hsbs.mkv`, and `check`
 passes `x.s01e01.mkv` beside `x.s01e01.extended.mkv`. `check` refuses
 `x.s01e01.pilot.mkv` beside `x.s01e01.pilot.ja.mkv`, and `x.s01e01.mkv`
-beside `x.s01e01e02.pilot.mkv`. In an `extras/` folder, `check` passes
+beside `x.s01e01e02.pilot.mkv`. `plan` stops at such a pair (see
+"Labels"). In an `extras/` folder, `check` passes
 each longer stem (see Commands). The name of the plain copy starts
 the name of the labelled copy, so Kodi offers the subtitles of the
 labelled copy on the plain copy too. An episode without a title in its
@@ -3299,6 +3300,19 @@ a copy that breaks this rule:
 - `copy with the label of a kept copy: <old path>; kept copy
   <old path>`: a placed copy takes the label that a kept copy of one of
   its episodes holds. The line names each such kept copy.
+- `copy whose new name starts the new name of another copy of its
+  episode: <old path> beside <old path>; give the first file of each pair
+  a rule that sets the keys show and label`: `check` refuses the two
+  names. Three examples are a copy of one episode beside a copy that holds
+  more episodes, such as `x.s01e01.mkv` beside
+  `x.s01e01e02.pilot.3d.hsbs.mkv`, a copy beside a title whose first
+  word reads as a tag of a subtitle name, such as `x.s01e01.mkv` beside
+  `x.s01e01.the.pilot.extended.mkv`, and a copy with the label `long`
+  beside a copy with the label `long.ja`. The pair passes when the first
+  copy takes a label that does not start the name of the other copy, such
+  as `flat` in `x.s01e01.flat.mkv`. A `keep` rule
+  does not change a name, so a kept first copy also needs a rule with
+  `show`.
 
 `plan` also stops at a placed episode whose rule holds a label and no
 `title`, when the pattern of the rule finds no group `title` and the

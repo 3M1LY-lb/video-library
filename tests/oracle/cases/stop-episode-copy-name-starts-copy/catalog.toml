@@ -1,0 +1,20 @@
+[[ruling]]
+id = 'copies-x.s01e01'
+outcome = 'b: keep all files.'
+
+[[rule]]
+match = '^in/x[.]s01e01[.]mkv$'
+show = 'x'
+regular_seasons = 1
+season = 1
+episode = 1
+
+[[rule]]
+match = '^in/x[.]s01e01e02[.]mkv$'
+show = 'x'
+regular_seasons = 1
+season = 1
+episode = 1
+episode_count = 2
+title = 'pilot'
+label = '3d.hsbs'
