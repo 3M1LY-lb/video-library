@@ -440,6 +440,12 @@ class Placement:
         return EpisodeName(f'.{self._code_text}.').code is not None
 
     @property
+    def title_holds_part(self) -> bool:
+        """Whether the title of the old name holds a part word (`PartMark`)
+        beside the key `part`, so that the new name would hold 2."""
+        raise NotImplementedError
+
+    @property
     def _code_text(self) -> str:
         """The title of the old name, read for an episode code: a title that
         starts with `e` takes the season word `s0` before it, so that

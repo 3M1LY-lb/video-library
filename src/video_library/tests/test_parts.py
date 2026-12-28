@@ -3,7 +3,7 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from video_library.parts import PartName, PartSet
+from video_library.parts import PartMark, PartName, PartSet
 
 SRC = 'video_library.parts'
 # The end of each line on the parts of an episode.
@@ -35,6 +35,31 @@ class PartNameTests(TestCase):
             with t.subTest(number=number):
                 part = PartName(number)
                 ret = part.word
+                t.assertEqual(ret, expected)
+
+
+class PartMarkTests(TestCase):
+    """Unit tests for video_library.parts.PartMark."""
+
+    def test_number(t) -> None:
+        for words, expected in (
+            ('Tale.CD1', 1),
+            ('Tale Pt.2', 2),
+            ('Tale (Part 3)', 3),
+            ('cd9', 9),
+            ('tale-cd1', 1),
+            ('tale.cd1.copy1', 1),
+            ('tale.part1.cd2', 2),
+            ('tale.cd0', 0),
+            ('tale.part10', 0),
+            ('tale.cd1st', 0),
+            ('apart1', 0),
+            ('tale.disc1', 0),
+            ('', 0),
+        ):
+            with t.subTest(words):
+                mark = PartMark(words)
+                ret = mark.number
                 t.assertEqual(ret, expected)
 
 

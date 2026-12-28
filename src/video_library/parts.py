@@ -56,6 +56,20 @@ class PartName:
         return f'cd{self.number}' if self.number else ''
 
 
+class PartMark:
+    """The last part word in the words of an old name: `cd`, `pt` or `part`
+    and a number from 1 to 9, in any letter case, such as `CD1` or `Part 2`.
+    """
+
+    def __init__(self, words: str) -> None:
+        self._words = words
+
+    @property
+    def number(self) -> int:
+        """The number of the part, or 0 without a part word."""
+        raise NotImplementedError
+
+
 class PartSet:
     """The video names of 1 film folder or of 1 episode, read as parts.
     `plan` and `check` both apply the test `problem`.

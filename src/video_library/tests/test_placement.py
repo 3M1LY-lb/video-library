@@ -580,6 +580,24 @@ class PlacementTests(TestCase):
                 ret = t.placement.label_reads_as_part
                 t.assertIs(ret, expected)
 
+    def test_title_holds_part(t) -> None:
+        for path, fields, expected in (
+            ('Show/Show.S01E01.Tale.CD1.mkv', {'part': 1}, True),
+            ('Show/Show.S01E01.CD1.mkv', {'part': 1}, True),
+            ('Show/Show.S01E01.Part.2.Tale.mkv', {'part': 1}, True),
+            ('Show/Show.S01E01.Tale.mkv', {'part': 1}, False),
+            ('Show/Show.S01E01.Tale.CD1.mkv', {'part': 1, 'title': 'Tale'},
+             False),
+            ('Show/Show.S01E01.Tale.CD1.mkv', {}, False),
+        ):  # fmt: skip
+            with t.subTest(path, **fields):
+                t.placement._path = path
+                t.placement._rule = rule(show='x', **fields)
+
+                ret = t.placement.title_holds_part
+
+                t.assertIs(ret, expected)
+
     def test_title_holds_code(t) -> None:
         for path, fields, expected in (
             ('Show/Show.S01E01E03.Pilot.mkv', {}, True),

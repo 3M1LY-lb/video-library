@@ -94,6 +94,19 @@ class EpisodePartsTests(TestCase):
 
                 t.assertEqual(code, 0, text)
 
+    def test_plan_stops_at_an_old_title_with_the_part(t) -> None:
+        names = ['in/Show.X.S01E01.Tale.CD1.mkv', 'in/Show.X.S01E01.CD2.mkv']
+        catalog = PARTS.replace("title = 'tale'\n", '')
+
+        code, text = planned(t.work('no title'), names, catalog)
+
+        t.assertEqual(code, 1, text)
+        t.assertEqual(
+            text,
+            'plan stopped: episode name that holds a part word beside the key '
+            f'part: {names[0]}: set the key title in the rule\n',
+        )
+
     def test_parts_whose_names_differ_in_letter_case(t) -> None:
         old = [f'{TALE}.CD1.mkv', f'{TALE}.cd1.mkv']
         for title, code, end in (

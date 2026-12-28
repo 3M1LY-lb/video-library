@@ -25,6 +25,7 @@ PLACEMENT_FACTS = [
     'follows_video', 'image_owner', 'image_tail', 'subtitle_extension',
     'title_holds_label',
     'title_holds_code',
+    'title_holds_part',
     'label_reads_as_part',
     'film_folder',
     'part',
@@ -39,7 +40,7 @@ def placement(kind: str, **facts: object) -> Mock:
         'season': None, 'episode': None, 'extension': 'mkv',
         'role': '', 'region': '', 'track': 0, 'number': 0,
         'title_holds_label': False, 'title_holds_code': False,
-        'label_reads_as_part': False,
+        'title_holds_part': False, 'label_reads_as_part': False,
         'film_folder': '', 'part': None, 'in_actors': False,
         'subtitle_extension': facts.get('extension', 'mkv'),
     } | facts  # fmt: skip
@@ -3478,6 +3479,21 @@ class LibraryTests(TestCase):
                 'copies whose names differ only in letter case: x/A\\t.mkv '
                 'and x/T\\t.mkv; give each of them a rule with another title, '
                 'the same for each part',
+            )
+
+        with t.subTest('stops at a title with a part word'):
+            case_twin.return_value = ''
+            named = placement(
+                'episode', season=1, episode=1, title_holds_part=True
+            )
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._target(path, named)
+
+            t.assertEqual(
+                str(caught.exception),
+                'episode name that holds a part word beside the key part: '
+                'x/T\\t.mkv: set the key title in the rule',
             )
 
         with t.subTest('stops at a film label that reads as a part'):
