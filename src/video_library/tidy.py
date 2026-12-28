@@ -151,8 +151,8 @@ _CASES = {
         (
             (
                 'place it by its code, with the title of its old name; the '
-                'new name can lose the words from the first release word on, '
-                'such as web'
+                'new name can lose words of the old name, such as those from '
+                'the first release word on'
             ),
             'remove',
         ),
