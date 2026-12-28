@@ -133,6 +133,11 @@ class ScanTable:
             )
         return lines[1:]
 
+    def _check_file(self, status: os.stat_result) -> None:
+        """Raise ValueError when another account owns the open table or can
+        write it, else keep its state for the next save."""
+        raise NotImplementedError
+
     @property
     def time_ns(self) -> int:
         """The time of the last change of the file at the load or at the last

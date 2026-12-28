@@ -35,6 +35,7 @@ def table_lines(
     path: Path,
     limit: int = TABLE_LIMIT,
     check: Callable[[os.stat_result], None] | None = None,
+    folder: int | None = None,
 ) -> list[str]:
     """Return the lines of a table file that a command reads.
 
@@ -47,6 +48,9 @@ def table_lines(
     check
         The function that takes the status of the open file before the
         read, and raises for a file that the caller refuses.
+    folder
+        The descriptor of the open folder that holds the file. The read then
+        opens the last name of `path` in it. By default it opens `path`.
 
     Returns
     -------
@@ -101,6 +105,7 @@ def read_whole(
     noun: str,
     flags: int = 0,
     check: Callable[[os.stat_result], None] | None = None,
+    folder: int | None = None,
 ) -> bytes:
     """Return the bytes of the regular file at `path`, read without a
     block. A stat refuses a file that is not regular before the open,
@@ -109,7 +114,7 @@ def read_whole(
     Parameters
     ----------
     path
-        The file to read.
+        The file to read. A relative path starts at `folder`.
     most
         The largest size of the file in bytes.
     noun
@@ -119,6 +124,8 @@ def read_whole(
     check
         The function that takes the status of the open file before the
         read, and raises for a file that the caller refuses.
+    folder
+        The descriptor of an open folder, or None for the current folder.
 
     Raises
     ------

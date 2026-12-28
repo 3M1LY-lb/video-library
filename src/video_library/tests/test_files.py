@@ -134,7 +134,7 @@ class TableLinesTests(TestCase):
 
             t.assertEqual(ret, ['a\tb\r', 'c'])
             read_whole.assert_called_once_with(
-                path, 33_554_432, 'table', O_NOFOLLOW, None
+                path, 33_554_432, 'table', O_NOFOLLOW, None, None
             )
 
         with t.subTest('reads up to the limit'):
@@ -144,7 +144,17 @@ class TableLinesTests(TestCase):
 
             t.assertEqual(ret, ['a\tb\r', 'c'])
             read_whole.assert_called_once_with(
-                path, 7, 'table', O_NOFOLLOW, sentinel.check
+                path, 7, 'table', O_NOFOLLOW, sentinel.check, None
+            )
+
+        with t.subTest('reads the last name of the path in an open folder'):
+            read_whole.reset_mock()
+
+            ret = table_lines(path, folder=3)
+
+            t.assertEqual(ret, ['a\tb\r', 'c'])
+            read_whole.assert_called_once_with(
+                Path('listing.tsv'), 33_554_432, 'table', O_NOFOLLOW, None, 3
             )
 
         with t.subTest('refuses the file that read_whole refuses'):
@@ -157,6 +167,14 @@ class TableLinesTests(TestCase):
                 str(caught.exception),
                 f'bad table {escaped.return_value}: not a regular file',
             )
+            escaped.assert_called_once_with('x/listing.tsv')
+
+        with t.subTest('names the whole path of a file in an open folder'):
+            escaped.reset_mock()
+
+            with t.assertRaises(BadFile):
+                table_lines(path, folder=3)
+
             escaped.assert_called_once_with('x/listing.tsv')
 
         with t.subTest('refuses a table that is not UTF-8, by its line'):
@@ -229,16 +247,18 @@ class ReadWholeTests(TestCase):
         file = os.fdopen.return_value.__enter__.return_value
         file.read.return_value = b'data'
 
-        ret = read_whole(Path('batch.json'), 9, 'save file', flags=O_NOFOLLOW)
+        ret = read_whole(
+            Path('batch.json'), 9, 'save file', flags=O_NOFOLLOW, folder=3
+        )
 
         t.assertEqual(ret, b'data')
         os.stat.assert_called_once_with(
-            Path('batch.json'), dir_fd=None, follow_symlinks=False
+            Path('batch.json'), dir_fd=3, follow_symlinks=False
         )
         os.open.assert_called_once_with(
             Path('batch.json'),
             O_RDONLY | O_NOCTTY | O_NONBLOCK | O_NOFOLLOW,
-            dir_fd=None,
+            dir_fd=3,
         )
 
     @patch(f'{SRC}.os', autospec=True)
@@ -350,7 +370,7 @@ class CatalogTextTests(TestCase):
 
             t.assertEqual(ret, 'a = 1\nb = 2\nc = 3\n')
             read_whole.assert_called_once_with(
-                path, 33_554_432, 'catalog', O_NOFOLLOW, None
+                path, 33_554_432, 'catalog', O_NOFOLLOW, None, None
             )
 
         with t.subTest('refuses the file that read_whole refuses'):

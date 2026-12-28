@@ -133,32 +133,44 @@ class ScanTableTests(TestCase):
             )
             is_dir.assert_called_with(Path('above'))
 
-    @patch(f'{SRC}.trusted_lines', autospec=True)
-    def test_load(t, trusted_lines: Mock) -> None:
+    @patch(f'{SRC}.table_lines', autospec=True)
+    def test_load(t, table_lines: Mock) -> None:
+        t.scan_table._path = Path('above/out.tsv')
         with t.subTest('gives no row without a file'):
+            t.scan_table._last_state = (1, 2, 3)
+            table_lines.side_effect = FileNotFoundError(ENOENT, 'gone')
+
             ret = t.scan_table.load()
+
             t.assertEqual(ret, [])
-        t.state.return_value = (1, 2, 3)
+            t.assertIsNone(t.scan_table._last_state)
+        with t.subTest('names the file in an error of the read'):
+            table_lines.reset_mock()
+            table_lines.side_effect = PermissionError(13, 'no', 'out.tsv')
+
+            with t.assertRaises(PermissionError) as caught:
+                t.scan_table.load()
+
+            t.assertEqual(caught.exception.filename, 'above/out.tsv')
+        table_lines.side_effect = None
         with t.subTest('gives the lines below the header'):
-            trusted_lines.return_value = [HEADER, 'a.mkv\t5', 'a']
+            table_lines.reset_mock()
+            table_lines.return_value = [HEADER, 'a.mkv\t5', 'a']
 
             ret = t.scan_table.load()
 
             t.assertEqual(ret, ['a.mkv\t5', 'a'])
-            trusted_lines.assert_called_once_with(
-                Path('out.tsv'),
-                stop='another account can write the word file, so its rows '
-                'can be false; give a new --out in a folder that only your '
-                'account can write, on a drive that holds modes, or, when no '
-                'other account wrote the file, take the write access of group '
-                'and others away with chmod go-w',
+            table_lines.assert_called_once_with(
+                Path('above/out.tsv'),
+                check=t.scan_table._check_file,
+                folder=3,
             )
         for label, lines in (
             ('an empty file', []),
             ('another header', [HEADER.rpartition('\t')[0]]),
         ):
             with t.subTest('raises ValueError', file=label):
-                trusted_lines.return_value = lines
+                table_lines.return_value = lines
 
                 with t.assertRaises(ValueError) as caught:
                     t.scan_table.load()
@@ -166,15 +178,15 @@ class ScanTableTests(TestCase):
                 t.assertEqual(
                     str(caught.exception),
                     'the file at --out is not a table of inspect word: '
-                    'out.tsv; give another --out, or remove the file',
+                    'above/out.tsv; give another --out, or remove the file',
                 )
 
-    @patch(f'{SRC}.trusted_lines', autospec=True, return_value=[])
+    @patch(f'{SRC}.table_lines', autospec=True, return_value=[])
     def test_each_stop_cuts_a_long_path(t, *_: Mock) -> None:
         t.scan_table._path = Path(f'/{"x" * 200}')
         for label, state, stopped in (
-            ('not a table', (1, 2, 3), t.scan_table.load),
-            ('another file', (4, 5, 6), lambda: t.scan_table.save([])),
+            ('not a table', None, t.scan_table.load),
+            ('a new file', (4, 5, 6), lambda: t.scan_table.save([])),
         ):
             with t.subTest(label):
                 t.state.return_value = state
@@ -330,6 +342,39 @@ class InterruptHeldTests(TestCase):
             pass
 
         sigmask.assert_called_with(SIG_SETMASK, sentinel.mask)
+
+
+class ScanTableCheckFileTests(TestCase):
+    """Unit tests for video_library.scan_table.ScanTable._check_file."""
+
+    @patch(f'{SRC}.check_writers', autospec=True)
+    def test__check_file(t, check_writers: Mock) -> None:
+        table = ScanTable(Path('out.tsv'), 'word', HEADER)
+        status = Mock(
+            spec=['st_ino', 'st_size', 'st_mtime_ns'],
+            st_ino=1, st_size=2, st_mtime_ns=3,
+        )  # fmt: skip
+        with t.subTest('raises ValueError at a file of another writer'):
+            check_writers.side_effect = ValueError('the cause')
+
+            with t.assertRaisesRegex(ValueError, '^the cause$'):
+                table._check_file(status)
+
+            t.assertIsNone(table._last_state)
+            check_writers.assert_called_once_with(
+                Path('out.tsv'),
+                'another account can write the word file, so its rows can be '
+                'false; give a new --out in a folder that only your account '
+                'can write, on a drive that holds modes, or, when no other '
+                'account wrote the file, take the write access of group and '
+                'others away with chmod go-w',
+                status,
+            )
+        with t.subTest('keeps the state of the file'):
+            check_writers.reset_mock()
+            check_writers.side_effect = None
+            table._check_file(status)
+            t.assertEqual(table._last_state, (1, 2, 3))
 
 
 class ScanTableCheckOpenFolderTests(TestCase):
