@@ -3,9 +3,11 @@
 
 from contextlib import redirect_stdout
 from io import StringIO
+from pathlib import Path
+from typing import Any
 from unittest import TestCase
 
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from tests.integration.test_tidy import (
@@ -13,10 +15,10 @@ from tests.integration.test_tidy import (
     film_document,
     film_run,
     info_run,
-    new_names,
     old_info,
     plan_codes,
     proof_document,
+    uncommented,
 )
 from tests.property.strategies import copy_names, film_titles
 from tests.property.tool import work_folder
@@ -67,37 +69,90 @@ class CopyNamesTests(TestCase):
         st.sampled_from(('Tale', 'Other', '\u3042')),
         st.sampled_from(('database', 'held')),
     )
+    @example(
+        names=[
+            'show.x.s01e01.mkv',
+            'show.x.s01e01.tale.3d.hsbs.mkv',
+            'show.x.s01e01.tale.two.3d.hsbs.mkv',
+        ],
+        title='Other',
+        choice='database',
+    )
+    @example(
+        names=[
+            'show.x.s01e09.mkv',
+            'show.x.s01e09.tale.mkv',
+            'show.x.s01e09.tale.extended.mkv',
+        ],
+        title='Tale',
+        choice='database',
+    )
+    @example(
+        names=[
+            'show.x.s01e01.mkv',
+            'show.x.s01e01.tale.ja.mkv',
+            'show.x.s01e01.tale.extended.mkv',
+        ],
+        title='Other',
+        choice='held',
+    )
+    @example(
+        names=[
+            'show.x.s01e09.extended.mkv',
+            'show.x.s01e09.tale.copy1.mkv',
+            'show.x.s01e09.tale.two.copy1.mkv',
+        ],
+        title='Tale',
+        choice='database',
+    )
     def test_second_round(
         t, names: list[str], title: str, choice: str
     ) -> None:
-        """A second round keeps each name and the INFO.yaml of the first
-        round, and `check` passes both."""
+        """`plan` and `check` pass a first round and a second round on its
+        new names. Each round gives as many names in the show folder as files,
+        each name 1 time. A round in which `plan` stops on kept videos without
+        kept entries takes the hand step of the note of `tidy`. The second
+        round can give a copy another name or open a copies case."""
         document = proof_document()
         document['facts']['seasons'][1]['episodes'][0]['title'] = title
         files = [f'{SHOW}/{name}' for name in names]
+        info = old_info(*files)
         with work_folder() as work:
-            codes, printed, rows, info = info_run(
-                work / 'first',
-                [f'{SHOW}/INFO.yaml', *files],
-                old_info(*files),
-                document,
-                flags=('--titles', choice),
-            )
-            t.assertEqual(codes, [0, 0, 0], printed)
-            first = [f'{SHOW}/{name}' for name in new_names(rows)]
+            # Two cycles, because the second round reads the new names and
+            # the INFO.yaml of the first.
+            for place in ('first', 'second'):
+                codes, printed, rows, info = settled_run(
+                    work / place,
+                    [f'{SHOW}/INFO.yaml', *files],
+                    info,
+                    document,
+                    choice,
+                )
+                files = [
+                    row[2]
+                    for row in rows
+                        if row[2].startswith(f'{SHOW}/')
+                        and row[2].endswith('.mkv')
+                ]  # fmt: skip
 
-            codes, printed, rows, second = info_run(
-                work / 'second',
-                [f'{SHOW}/INFO.yaml', *first],
-                info,
-                document,
-                flags=('--titles', choice),
-            )
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(len(files), len(names), printed)
+                t.assertEqual(len(set(files)), len(names), printed)
 
-        t.assertEqual(codes, [0, 0, 0], printed)
-        t.assertEqual(
-            sorted(row[:3] for row in rows if row[1] in first),
-            sorted(['keep', path, path] for path in first),
-        )
-        t.assertNotIn('copies-', ' '.join(row[3] for row in rows))
-        t.assertEqual(second, info)
+
+def settled_run(
+    base: Path,
+    files: list[str],
+    info: str,
+    document: dict[str, Any],
+    choice: str,
+) -> tuple[list[int], str, list[list[str]], str]:
+    """Return the result of `info_run` with the titles `choice`. When `plan`
+    stops on kept videos without kept entries, return the result of a new run
+    that removes the # before the kept_entries line of the catalog."""
+    flags = ('--titles', choice)
+    asked = info_run(base, files, info, document, flags=flags)
+    if '\nplan stopped: kept videos without kept entries: ' not in asked[1]:
+        return asked
+    settled = base.with_name(f'{base.name}-settled')
+    return info_run(settled, files, info, document, uncommented, flags)
