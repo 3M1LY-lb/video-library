@@ -308,8 +308,8 @@ two times or more, with one line per key, such as
 `INFO.yaml key used 2 times: x.s01e01.mkv in shows/x/INFO.yaml`. It
 reads each planned `INFO.yaml` that the test below reads, and the
 planned file of each `create` row of an `INFO.yaml` from the `preview`
-folder, under the same path tests, also without `--catalog`. A missing
-planned file does not add a problem or a note. `check` stops at a key of
+folder, under the same path tests, also without `--catalog`. This test
+passes a missing planned file. `check` stops at a key of
 such a file with a number that `plan` refuses in an old key (see Inputs):
 `key s01-s10000 of shows/x/INFO.yaml holds a number outside 0 to 9999 or of
 over 255 digits: correct the key, or put the file name of each of its videos
@@ -365,14 +365,28 @@ tests that video at its new path. The owner of a key is the old path
 name below the folder. `check` reads the planned file as the cover
 test reads one: from the `preview` folder or from the folder of
 `--preview`, under the same path tests. A missing planned file gets
-the note below, and no refusal. Without `--catalog`, the test does not
-run, and it adds no problem and no note.
+the note below, and this test does not refuse it. Without `--catalog`,
+the test does not run, and it adds no problem and no note.
 
 Before `check` reads a planned `INFO.yaml`, it tests that the path
 resolves inside the `preview` folder, after each link resolves. A path
 that leaves the folder, such as through a link, is a problem:
 `preview path leaves the preview folder: <path>`, and `check` does not
 read the file. To clear it, remove the link, or run `plan` again.
+
+`check` refuses each `create` row whose file is not in the `preview`
+folder of the plan, also a row of a `README.md` or a `.nomedia` file:
+`create row without its file in the preview folder of the plan: <path>;
+put the file there, or run plan again with the listing and the catalog of
+this plan`. After a run, a plan from another listing or catalog does not
+match the journal, and `delete`, `verify` and `undo` then stop. `apply`
+copies each new file from the `preview` folder alone, so a file in the
+folder of `--preview` does not replace it, and a link to a file outside
+the folder does not either.
+`preflight`, `apply` and `delete` make the same refusal for each `create`
+row of the plan, also for a row outside `--scope`. `verify` and `undo`
+need the `preview` folder too. So keep it until `delete`, `verify` and
+`undo` are done.
 
 In each library folder whose planned `INFO.yaml` it reads, `check` also
 tests the copy rule (see INFO.yaml of the copies): at most one video of

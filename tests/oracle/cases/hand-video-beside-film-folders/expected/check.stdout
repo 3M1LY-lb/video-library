@@ -1,4 +1,5 @@
 note: no preview folder: INFO.yaml cover not tested
 note: no catalog: INFO.yaml entry of kept videos not tested
+create row without its file in the preview folder of the plan: movies/c/f.2001/INFO.yaml; put the file there, or run plan again with the listing and the catalog of this plan
 Kodi reads 'z' from movies/c/z.mkv
-check failed: 1 problem
+check failed: 2 problems

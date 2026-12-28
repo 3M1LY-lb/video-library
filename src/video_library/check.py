@@ -118,6 +118,7 @@ class PlanCheck:
             *self._path_problems,
             *self._long_name_problems,
             *self._preview_path_problems,
+            *self._missing_file_problems,
             *self._second_path_problems,
             *self._file_problems,
             *self._shared_problems,
@@ -261,20 +262,34 @@ class PlanCheck:
     def _missing_file_problems(self) -> list[str]:
         """Create rows whose file is not in the preview folder of the plan.
         `apply` copies each new file from that folder alone."""
-        raise NotImplementedError
+        return [
+            (
+                'create row without its file in the preview folder of the '
+                f'plan: {path}; put the file there, or run plan again with '
+                'the listing and the catalog of this plan'
+            )
+            for path in self._created_folder.missing_paths
+        ]
 
     @cached_property
     def _created_folder(self) -> '_PreviewFolder':
         """The preview folder of the plan, with the paths of
         `_created_file_paths`."""
-        raise NotImplementedError
+        return _PreviewFolder(self._preview, self._created_file_paths)
 
     @property
     def _created_file_paths(self) -> list[str]:
         """The paths of `_created_paths` that pass the path tests, sorted.
         A path of `_long_name_sizes` or of the `leaving_paths` of
         `_preview_folder` is left out, because it has a line of its own."""
-        raise NotImplementedError
+        return sorted(
+            path
+            for path in self._created_paths
+                if path
+                and not path_problem(path)
+                and path not in self._long_name_sizes
+                and path not in self._preview_folder.leaving_paths
+        )  # fmt: skip
 
     @property
     def _second_path_problems(self) -> list[str]:
@@ -1586,14 +1601,19 @@ class _PreviewFolder:
     def missing_paths(self) -> list[str]:
         """The paths without a file in the folder. A file outside the
         folder, such as through a link, does not count. A path without a
-        file is not resolved, because a link loop can raise an error.
+        file is not resolved, because it is missing wherever it resolves.
 
         Raises
         ------
         ValueError
             The tool cannot enter a folder on the path of a file.
         """
-        raise NotImplementedError
+        return [
+            path
+            for path in self._paths
+                if not self._holds_file(path)
+                or not resolves_inside(self._folder, path)
+        ]  # fmt: skip
 
     def _holds_file(self, path: str) -> bool:
         """Return whether the folder holds a file at `path`.

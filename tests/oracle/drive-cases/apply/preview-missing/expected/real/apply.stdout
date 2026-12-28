@@ -1,3 +1,3 @@
 note: no planned INFO.yaml: movies/film.x.2001
-preview file missing: <work>/preview/movies/film.x.2001/INFO.yaml
-run not started: 1 problem
+create row without its file in the preview folder of the plan: movies/film.x.2001/INFO.yaml; put the file there, or run plan again with the listing and the catalog of this plan
+check failed: 1 problem
