@@ -166,12 +166,13 @@ def write_new(
         The open, a write, or the flush fails. A failed write or flush
         removes the file.
     """
-    if flush:
-        raise NotImplementedError
     descriptor = os.open(name, _NEW_FLAGS, mode, dir_fd=folder)
     try:
         with os.fdopen(descriptor, 'wb') as file:
             file.write(data)
+            if flush:
+                file.flush()
+                os.fsync(descriptor)
     except BaseException:
         with suppress(FileNotFoundError):
             os.unlink(name, dir_fd=folder)
