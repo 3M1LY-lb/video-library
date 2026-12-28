@@ -59,6 +59,7 @@ from .names import (
     slug,
     symbol_note,
 )
+from .nfo import NFO_LIMIT, NfoText
 from .paths import SHOW_NFO, SUBTITLE_FOLDERS, SubtitlePath, is_video
 from .placement import (
     ACTOR_IMAGES,
@@ -1573,7 +1574,8 @@ class _Tidy:
 class Tidy(_Tidy):
     """The tidy of 1 show folder of a library, such as `shows/x`, from the
     save file of the library and the TMDb cache. `read_text` reads a text
-    copy, by its old path, the most bytes that the read takes, and its size.
+    copy, by its old path, the most bytes that the read takes, and its size
+    or None for any size.
     `titles` is the choice of the episode titles, `held` or `database`, or
     None. `codes` is the choice of the videos of 2 or more episodes that keep
     their codes: `held`, `first`, or `all` (`_kept_count`)."""
@@ -1584,7 +1586,7 @@ class Tidy(_Tidy):
         batch: SaveFile,
         cache: Cache,
         *,
-        read_text: Callable[[str, int, int], str] | None = None,
+        read_text: Callable[[str, int, int | None], str] | None = None,
         titles: str | None = None,
         codes: str = 'held',
     ) -> None:
@@ -2341,12 +2343,15 @@ class Tidy(_Tidy):
         video that does not stand in its folder: a subtitle or a thumb
         without a saved video of its episode, or an `.nfo` file without a
         saved video of its stem, or with one of `_removed_stems`, that is
-        neither `tvshow.nfo` nor the `.nfo` file of a season."""
+        neither `tvshow.nfo` nor the `.nfo` file of a season. The `.nfo` file
+        of a season counts too when it `_holds_episode`."""
         if path.lower().endswith('.nfo'):
             stem = path.rpartition('.')[0]
-            return not _FOLDER_NFO.fullmatch(path.rpartition('/')[2]) and (
-                stem not in self._videos or stem in self._removed_stems
-            )
+            if _FOLDER_NFO.fullmatch(
+                path.rpartition('/')[2]
+            ) and not self._holds_episode(path):
+                return False
+            return stem not in self._videos or stem in self._removed_stems
         code = _code(path, placement)
         return (
             placement.kind in _FOLLOWERS
@@ -2358,7 +2363,15 @@ class Tidy(_Tidy):
         """Return whether the text copy of the `.nfo` file `path` of a season
         holds an episode: False for a run without a reader, for `tvshow.nfo`,
         and for a copy that `plan` cannot read."""
-        raise NotImplementedError
+        name = path.rpartition('/')[2].lower()
+        if self._read_text is None or name == SHOW_NFO:
+            return False
+        try:
+            text = self._read_text(path, NFO_LIMIT, None)
+            root = NfoText(text, path).values.root
+        except (OSError, ValueError):
+            return False
+        return root == 'episodedetails'
 
     @cached_property
     def _removed_stems(self) -> frozenset[str]:

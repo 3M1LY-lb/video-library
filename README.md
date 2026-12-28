@@ -4865,9 +4865,16 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     folder above that subtitle folder. An `.nfo` file gets the same
     ruling when no video of its stem stands in its folder, or when that
     video gets `remove`, except `tvshow.nfo` and the `.nfo` file of a
-    season (`season.nfo`, `season01.nfo`). The ruling offers to
+    season (`season.nfo`, `season01.nfo`). With `--texts`, the `.nfo` file
+    of a season also gets it when the root element of its text copy is
+    `episodedetails`, the text of an episode. Without `--texts`, the command
+    cannot know that text, and `plan` stops at such a file with `.nfo file
+    without a video`: give the file the rule that the stop names. A missing
+    copy or a copy with a fault gives no ruling, and `plan` stops with the
+    fault of the copy. The ruling offers to
     remove the file, or to keep it in place because its video comes to
-    that folder.
+    that folder. In a folder that gets a new name, `keep` for the `.nfo` file
+    of a season splits the folder, because the file stays in the old folder.
   - A video of a code that the cache lacks gets the show keys and a
     ruling. A held title of a show that keeps them comes before the
     next rules. A video of 2 or more episodes gets the title that its
