@@ -1243,6 +1243,22 @@ changes no mode and no owner.
   (see the held extras below). `plan` stops at another word, such as with
   `unknown rest: 'keep'; rule '^New/'; one of remove`. `add --plan`
   writes `rest = "remove"` in the rule of each new folder.
+  `rest` does not remove an image of a form that `plan` places, so each
+  stop of such an image also holds under `rest`. 2 images of one new path,
+  such as the `fanart1.jpg` of 2 season folders, stop `plan` with
+  `new path used 2 times`, apart from 2 actor images of equal listed size.
+  An episode thumb, with `-thumb` in any case, stops `plan` with
+  `thumb without a video` when it finds no video, and with
+  `cannot choose a copy for the thumb` beside 2 videos of its stem. The
+  way out of each stop is a rule with `action = 'remove'` for the image,
+  above each rule that fits it. With a kept `Fanart1.jpg` and a new
+  `fanart1.jpg` of one show, `plan` passes and `check` refuses the two
+  paths: rename the old file by hand. `check` also refuses a new
+  `fanart1.jpg` beside a kept `fanart1.png`: give 1 of the 2 a rule with
+  `action = 'remove'`, above each rule that fits it. It also refuses 2
+  `.tbn` actor images whose names differ only in letter case, such as
+  `A.tbn` and `a.tbn`: give such a rule to 1 of 2 new images, or to the new
+  image beside a kept one.
 - A rule with `other` places its files outside the Kodi libraries. The
   new path is the value of `other`, then the folders and the file name
   after the match, each in the form that `slug` in
@@ -1281,7 +1297,8 @@ changes no mode and no owner.
   because the player reads some extensions there as videos, such as
   `.iso`. Two files with one new path stop the plan with
   `new path used 2 times`, as two videos do.
-- `plan` moves each `.txt`, `.jpg` and `.png` file whose name holds
+- `plan` moves each `.txt`, `.jpg` and `.png` file, and each `.tbn` image
+  in `.actors/`, whose name holds
   `www.` at the start of a word (`ADVERT` in
   `video_library/placement.py`), such as `www.x.example.txt`, to
   `_removed/`, before the artwork test and after a rule with `action`
@@ -1310,7 +1327,8 @@ changes no mode and no owner.
   rule above each rule that fits it` when it places no video for the thumb
   of an episode, such as a video under a rule with `action`. An action rule
   above each rule that fits the thumb ends the stop, such as one rule for
-  the video and its thumb.
+  the video and its thumb. The image of an episode whose own name ends in
+  `-thumb`, in lower case, stops in the same way.
 - `plan` stops with `cannot choose a copy for the thumb: <old path>;
   <old path>, <old path>` when two placed videos have the stem of the
   thumb, such as `a.mkv` and `a.mp4`, and names each video. A rule with
@@ -1361,13 +1379,19 @@ changes no mode and no owner.
   video, such as a rule for the image alone, names the image by its own
   keys. So a late image beside a kept `film.2001.extended.mkv`, under a
   rule for its own folder without `label`, takes the plain name, and a
-  late `.nfo` file there takes the name of the kept copy.
+  late `.nfo` file there takes the name of the kept copy. A further fanart
+  image holds a number after the word, such as `film.ext-fanart1.jpg`, and
+  keeps it: `<movie>-fanart1.jpg`. No other artwork word takes a number.
 - Under a rule with `show`, the thumb of an episode,
   `<video stem>-thumb.<ext>` beside its video, takes the new stem of its
   video: `<new video stem>-thumb.<ext>`, such as
   `shows/some.show/some.show.s01e01.pilot-thumb.jpg`. The thumb of a copy
   takes the label of its copy, and the thumb takes the case of its video,
-  as a subtitle without an open case of its own does.
+  as a subtitle without an open case of its own does. The old name can
+  hold `-thumb` in any case, such as `-Thumb`: the new name holds
+  `-thumb`. Such a thumb gets a `keep` row when its new path differs from
+  its old path only in case, because `check` refuses that move. Kodi can
+  miss that name: rename the file by hand.
 - Under a rule, an image that follows its video moves with the video. Its
   file name without the extension is the stem of a listed video of its
   folder, alone or followed by words of ASCII letters and digits, each
@@ -1388,7 +1412,7 @@ changes no mode and no owner.
   - an image whose name holds an artwork word after a `.`, `-` or `_`,
     in any case, such as `-Poster`, `.poster` or `_thumb`, apart from a
     lower-case `-<word>`, such as `-poster`, of an extra of a film (see the
-    held extras below);
+    held extras below), and from the `-thumb` of an episode in any case;
   - an image whose name holds a word that the tool reads as a tag, such as
     `en`, `2` or `copy1`, or the word `sample`;
   - an image whose name holds a part of a Kodi stack, such as `cd2`;
@@ -1418,6 +1442,9 @@ changes no mode and no owner.
   of a library folder under a rule with `extra = true` stays there (see
   the held extras below). The word is an artwork word of
   `ARTWORK`, and a show image can also take the name `folder.<ext>`. A
+  further fanart image keeps the number after its word, such as
+  `fanart1.jpg` or `season01-fanart2.jpg`. It gets a `keep` row when its
+  new path differs from its old path only in case, as a thumb does. A
   season image takes the name `season<number>-<word>.<ext>` with two
   digits or more, such as `shows/some.show/season01-poster.jpg` for
   `Season1-Poster.JPG`, `season-all-<word>.<ext>` for all seasons, and
@@ -1431,7 +1458,8 @@ changes no mode and no owner.
 - Under a rule with `show`, an image in a folder `.actors/` takes the path
   `shows/<show>/.actors/<name>`, with its name unchanged, such as
   `shows/some.show/.actors/Some_Actor.jpg`, also when its folder stands
-  in a season folder of the release. Kodi reads the actor images of a
+  in a season folder of the release. An actor image of a show or of a film
+  can also have the extension `.tbn`. Kodi reads the actor images of a
   show only from `.actors/` of the show folder, and it compares the name
   with the name of the actor with case.
   Two images of one new path merge as in a film folder (see the actor
@@ -5372,7 +5400,9 @@ The rules of the other files:
     name and no video stem, alone or with subtitle tags such as `.en`
     or `_en`;
   - outside a subtitle folder and outside `.actors/`, artwork whose
-    stem without its artwork word is no video stem.
+    stem without its artwork word is no video stem, such as
+    `Old.Name-poster.jpg` or the further fanart image
+    `Old.Name-fanart1.jpg`.
 - A subtitle in a folder below a subtitle folder gets the same ruling
   when that folder name is no video stem of the folder above the
   subtitle folder and that folder holds a video, because `plan` matches

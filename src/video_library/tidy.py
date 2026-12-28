@@ -60,6 +60,7 @@ from .names import (
 )
 from .paths import SHOW_NFO, SUBTITLE_FOLDERS, SubtitlePath, is_video
 from .placement import (
+    ACTOR_IMAGES,
     ARTWORK,
     IMAGES,
     LANGUAGE_NAME,
@@ -2864,7 +2865,7 @@ class FilmTidy(_Tidy):
         images: dict[str, list[str]] = {}
         for path in sorted(self._files):
             placement = self._placement(path)
-            if placement.in_actors and placement.extension in IMAGES:
+            if placement.in_actors and placement.extension in ACTOR_IMAGES:
                 name = path.rpartition('/')[2].rpartition('.')[0]
                 images.setdefault(name.casefold(), []).append(path)
         return images

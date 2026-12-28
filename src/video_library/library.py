@@ -62,6 +62,11 @@ from .tree import LibraryTree
 VIDEO_KINDS = frozenset(('episode', 'extra', 'movie', 'other'))
 # The kinds of an image that takes the new stem of its video.
 IMAGE_FOLLOWERS = frozenset(('thumb', 'image'))
+# The end of the path of an image that keeps its letter case at its new path:
+# a further fanart image, or a thumb with a capital letter in `-thumb`.
+_KEPT_CASE = re.compile(
+    r'(?:(?i:fanart[0-9]+)|-(?!thumb\.)(?i:thumb))\.[^./]+$'
+)
 # The stop of the listed files that no rule plans, with their paths.
 _UNPLANNED_STOP = (
     'unplanned files: {}; give each an action rule above each rule that '
@@ -597,7 +602,8 @@ class Library:
     def _follows(self, path: str, video: str) -> bool:
         """Return whether the file at `path` would follow `video` under the
         rule of `video`. The `.nfo` file of an episode has exactly the stem
-        of its video."""
+        of its video. A thumb with a capital letter in `-thumb` does not
+        follow, so a keep rule can part it from its video."""
         rule = self._rules[video]
         placement = Placement(
             path,
@@ -607,6 +613,8 @@ class Library:
             listed_videos=self._listed_videos,
         )
         name, stem = path.rsplit('.', 1)[0], video.rsplit('.', 1)[0]
+        if placement.kind == 'thumb' and not name.endswith('-thumb'):
+            return False
         if placement.kind in IMAGE_FOLLOWERS:
             return placement.image_owner == stem
         if placement.kind == 'nfo' and rule.show:
@@ -1148,9 +1156,8 @@ class Library:
                 continue
             placement = self._placements[path]
             stem = self._video_targets[video].rsplit('.', 1)[0]
-            targets[path] = (
-                f'{stem}{placement.image_tail}.{placement.extension}'
-            )
+            new = f'{stem}{placement.image_tail}.{placement.extension}'
+            targets[path] = _image_target(path, new)
         return targets
 
     @cached_property
@@ -2111,9 +2118,11 @@ class Library:
         if kind == 'folder_readme':
             return _readme_path(rule_folder(rule))
         if kind == 'artwork' and rule.show and placement.show_artwork_path:
-            return f'{rule_folder(rule)}/{placement.show_artwork_path}'
+            new = f'{rule_folder(rule)}/{placement.show_artwork_path}'
+            return _image_target(path, new)
         if kind == 'artwork':
-            return _artwork_target(path, rule, placement.extension)
+            new = _artwork_target(path, rule, placement.extension)
+            return _image_target(path, new)
         return other_target(path, rule, placement.extension)
 
     @cached_property
@@ -2917,7 +2926,8 @@ def _image_target(path: str, new: str) -> str:
     """Return `new`, the new path of the image at `path`, or `path` when the
     two differ only in case and `path` fits `_KEPT_CASE`, because `check`
     refuses a move that changes only the case."""
-    raise NotImplementedError
+    case_only = new != path and new.casefold() == path.casefold()
+    return path if case_only and _KEPT_CASE.search(path) else new
 
 
 def _holds_film_name(path: str, folder: str) -> bool:

@@ -27,20 +27,29 @@ SUBTITLES = frozenset(('srt', 'ass', 'ssa', 'sub', 'idx', 'smi'))
 # The subtitle extensions of a text format other than ASS and SSA.
 TEXT_SUBTITLES = frozenset(('srt', 'sub', 'smi'))
 IMAGES = frozenset(('jpg', 'png'))
+# Kodi also reads an actor image with the extension `tbn`.
+ACTOR_IMAGES = IMAGES | {'tbn'}
 ALWAYS_REMOVED = frozenset(('nfo', 'sfv'))
 ADVERT_KINDS = frozenset(('txt', *IMAGES))
 # An advert file names a web address: `www.` that does not follow a
 # letter or a digit of any script.
 ADVERT = re.compile(r'(?<![^\W_])www\.', re.IGNORECASE)
 ARTWORK_WORDS = 'poster|fanart|banner|clearlogo|landscape|thumb'
-ARTWORK = re.compile(rf'-({ARTWORK_WORDS})$')
+# The word of a further fanart image, such as `fanart1`.
+FURTHER_FANART = 'fanart[0-9]+'
+ARTWORK = re.compile(rf'-({ARTWORK_WORDS}|{FURTHER_FANART})$')
+# The end of an image name after the stem of its video. A thumb of an
+# episode takes `-thumb` in any case.
+_ARTWORK_END = re.compile(rf'{ARTWORK.pattern}|(?i:-thumb)$')
+# The words of `_ARTWORK_END` that no image tail holds (`_TAG_WORD`).
+_NO_TAIL = re.compile(rf'-(?:{ARTWORK_WORDS})$')
 # A show image or a season image in a name that Kodi reads, in any case:
 # `<word>` or `folder`, `season<number>-<word>`, `season-all-<word>` or
 # `season-specials-<word>`. Kodi maps `folder.<ext>` without a prefix to a
 # thumb, a poster or a banner, so a season image does not take `folder`.
 SHOW_ARTWORK = re.compile(
     r'(?:season(?:(?P<number>[0-9]+)|-(?P<group>all|specials))-(?!folder))?'
-    rf'(?P<word>{ARTWORK_WORDS}|folder)',
+    rf'(?P<word>{ARTWORK_WORDS}|{FURTHER_FANART}|folder)',
     re.IGNORECASE | re.ASCII,
 )
 # A role word can hold a dot, such as `singalong.sdh`, so the pattern
@@ -683,12 +692,12 @@ class Placement:
             or self.extension in ALWAYS_REMOVED
             or '_meta.' in name
             or (
-                self.extension in ADVERT_KINDS
+                (self.extension in ADVERT_KINDS or self._image)
                 and bool(ADVERT.search(name))
                 and not (
                     self._episode_thumb
                     or self._extra_artwork
-                    or (self._video_artwork and self._artwork)
+                    or (self._video_artwork and self._film_artwork)
                 )
             )
         )
@@ -713,18 +722,29 @@ class Placement:
     def _episode_thumb(self) -> bool:
         """Whether the file is the thumb of a listed video of its folder
         under a rule with `show`. Its stem is the stem of the video, then
-        `-thumb`."""
-        return (
-            bool(self._rule and self._rule.show)
-            and self._video_artwork
-            and self._stem.endswith('-thumb')
-        )
+        `-thumb` in any case."""
+        return self._show_thumb and self._artwork_owner in self._listed_videos
 
     @property
     def _show_thumb(self) -> bool:
         """Whether the file is an image outside `.actors/` under a rule with
         `show` whose stem ends in `-thumb`, in any case."""
-        raise NotImplementedError
+        return (
+            bool(self._rule and self._rule.show)
+            and self.extension in IMAGES
+            and not self.in_actors
+            and self._ends_in_thumb
+        )
+
+    @property
+    def _ends_in_thumb(self) -> bool:
+        """Whether the stem ends in `-thumb`, in any case. With a capital
+        letter there, the stem is not the stem of a listed video of its
+        folder: such an image follows that video."""
+        return self._stem.endswith('-thumb') or (
+            self._stem.lower().endswith('-thumb')
+            and self._path_stem not in self._listed_videos
+        )
 
     @property
     def _video_artwork(self) -> bool:
@@ -755,40 +775,49 @@ class Placement:
     @property
     def _artwork_owner(self) -> str:
         """The path without its extension and its artwork word."""
-        return ARTWORK.sub('', self._path_stem)
+        return _ARTWORK_END.sub('', self._path_stem)
 
     @property
     def _artwork(self) -> bool:
         """Whether the file is artwork of a movie or of a show that Kodi
         reads. A rule of the extras of a film places only the actor
-        images."""
-        if self.extension not in IMAGES or not self._rule:
+        images. A further fanart image that follows a video is no
+        artwork."""
+        if not self._image or not self._rule:
             return False
         if self.in_actors:
             return bool(self._rule.movie or self._rule.show)
         if self._rule.movie and self._rule.extra:
             return False
-        if self._rule.show:
-            return bool(self.show_artwork_path)
-        return bool(self._rule.movie) and bool(ARTWORK.search(self._stem))
+        if self._further_fanart and self.follows_video:
+            return False
+        return self._film_artwork or (
+            bool(self._rule.show) and bool(self.show_artwork_path)
+        )
 
     @property
     def _image(self) -> bool:
         """Whether the file has the extension of an image: one of
         `ACTOR_IMAGES` in `.actors/`, else one of `IMAGES`."""
-        raise NotImplementedError
+        return self.extension in (ACTOR_IMAGES if self.in_actors else IMAGES)
 
     @property
     def _further_fanart(self) -> bool:
         """Whether the stem ends in the word of a further fanart image, such
         as `fanart1`, in any case."""
-        raise NotImplementedError
+        return bool(re.search(f'{FURTHER_FANART}$', self._stem, re.IGNORECASE))
 
     @property
     def _film_artwork(self) -> bool:
         """Whether the stem ends in an artwork word under a rule with `movie`
         and without `show`."""
-        raise NotImplementedError
+        rule = self._rule
+        return bool(
+            rule
+            and rule.movie
+            and not rule.show
+            and ARTWORK.search(self._stem)
+        )
 
     @property
     def _show_artwork(self) -> re.Match[str] | None:
@@ -828,13 +857,10 @@ class Placement:
     def _late_thumb(self) -> bool:
         """Whether the file is a late thumb under a rule with `show`: an
         image outside `.actors/` that is no show image. Its stem ends in
-        `-thumb`, and no listed video of its folder has the stem without
-        `-thumb`."""
+        `-thumb` in any case, and no listed video of its folder has the stem
+        without `-thumb`."""
         return (
-            bool(self._rule and self._rule.show)
-            and self.extension in IMAGES
-            and not self.in_actors
-            and self._stem.endswith('-thumb')
+            self._show_thumb
             and not self.show_artwork_path
             and self._artwork_owner not in self._listed_videos
         )
@@ -859,7 +885,7 @@ class Placement:
         follows: the longest of `_image_owners`. An image with an artwork
         word, such as a thumb, and an image without such a video take the
         path without extension and artwork word."""
-        if ARTWORK.search(self._stem):
+        if _NO_TAIL.search(self._stem) or self._ends_in_thumb:
             return self._artwork_owner
         return max(self._image_owners, key=len, default=self._artwork_owner)
 

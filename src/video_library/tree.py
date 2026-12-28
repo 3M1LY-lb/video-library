@@ -33,6 +33,7 @@ from .paths import (
 )
 from .placement import (
     ARTWORK_WORDS,
+    FURTHER_FANART,
 )
 from .records import (
     record_fields,
@@ -52,7 +53,7 @@ _FILM_KINDS = frozenset(('film', 'collection-film'))
 # `s<NN>.` or `s<NN>.<k>.`, as `catalog.FILM_FOLDER` gives them.
 _SHOW_FILM = re.compile(r'(?:s[0-9]{2}[.](?:[0-9]+[.])?)?(.*)')
 # The Kodi artwork word of a file of a video, before the extension.
-_ARTWORK = re.compile(rf'-(?:{ARTWORK_WORDS})(?=\.[^./]*$)')
+_ARTWORK = re.compile(rf'-(?:{ARTWORK_WORDS}|{FURTHER_FANART})(?=\.[^./]*$)')
 
 
 class LibraryTree:
