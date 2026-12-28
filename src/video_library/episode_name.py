@@ -108,6 +108,11 @@ class EpisodeName:
         return self._video_code[0]
 
     @property
+    def video_codes(self) -> list[str]:
+        """Each code of the name that a dot follows, in name order."""
+        raise NotImplementedError
+
+    @property
     def words(self) -> str | None:
         """The words of the name after the video code, without the
         extension, or None."""

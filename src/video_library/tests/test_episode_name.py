@@ -130,6 +130,16 @@ class EpisodeNameTests(TestCase):
                 ret = EpisodeName(name).code
                 t.assertEqual(ret, expected)
 
+    def test_video_codes(t) -> None:
+        for name, expected in (
+            ('x.s01e02.b/x.s01e03e04.s02e05.mkv',
+             ['s01e02', 's01e03e04', 's02e05']),
+            ('x.s01e02-thumb.jpg', []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = EpisodeName(name).video_codes
+                t.assertEqual(ret, expected)
+
     def test_words(t) -> None:
         for name, expected in (
             ('x.s01e02e03.the.title.mkv', 'the.title'),

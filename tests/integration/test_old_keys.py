@@ -166,6 +166,55 @@ class KeyNumberTests(TestCase):
         t.assertEqual(problems, [])
 
 
+class PlannedKeyTests(TestCase):
+    """Integration tests for video_library.lib.check_plan: a long number in a
+    planned key with the line `episodes`."""
+
+    def setUp(t) -> None:
+        _, _, preview, t.check = Plans(t).write(
+            f'files:\n{block(NAME_ONE)}',
+            removed() + placed('shows/x/'),
+            (INFO, ONE, TWO),
+        )
+        t.planned = preview / INFO
+
+    def test_number_behind_another_code(t) -> None:
+        key = f'a.s01e01.b/x.s01e{LONG}.mkv'
+        t.planned.write_text(f'files:\n{block(key)}    episodes: {RANGE}\n')
+
+        with t.assertRaises(ValueError) as caught:
+            _ = t.check().problems
+
+        t.assertEqual(
+            str(caught.exception),
+            f'key {key[:300]}... of shows/x/INFO.yaml holds a number outside '
+            '0 to 9999 or of over 255 digits: correct the key, or put the '
+            'file name of each of its videos in its place, in the planned '
+            'file',
+        )
+
+    def test_digits_outside_ascii(t) -> None:
+        key = f'x.s01e{"\u0663" * 5000}.mkv'
+        t.planned.write_text(
+            f'files:\n{block(NAME_ONE)}{block(NAME_TWO)}{block(repr(key))}'
+            f'    episodes: {RANGE}\n'
+        )
+
+        problems = t.check().problems
+
+        t.assertEqual(
+            problems,
+            [
+                (
+                    f'the line episodes s01e01-s01e02 of {key[:300]}... in '
+                    'shows/x/INFO.yaml does not start at the first code of '
+                    'the new name: correct the line, or take it out, in the '
+                    'old file and its copy, then scan the drive again'
+                )
+            ],
+        )
+
+
 class KeptRangeTests(TestCase):
     """Integration tests for video_library.lib.write_plan: a copy of an
     episode under a kept range key."""

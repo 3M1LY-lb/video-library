@@ -4420,6 +4420,11 @@ class InfoItemTests(TestCase):
         ret = _info_item('movies/f.2001/f.2001.mkv', 'movies/f.2001')
         t.assertEqual(ret, InfoItem('f.2001.mkv', None, {}, '', False, ''))
 
+    def test_holds_no_code_of_digits_outside_ascii(t) -> None:
+        name = 'a.s01e0\u0663.mkv'
+        ret = _info_item(f'shows/a/{name}', 'shows/a')
+        t.assertEqual(ret, InfoItem(name, None, {}, '', False, ''))
+
     def test_reads_the_path_below_a_film_folder_of_a_collection(t) -> None:
         folder = 'movies/c/f.2001'
 

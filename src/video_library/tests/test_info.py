@@ -2550,6 +2550,7 @@ class HasWideNumberTests(TestCase):
             (f's01-s{nines}', True),
             ('x.s01e10000.mkv', False),
             (f'x.s01e{nines}.mkv', True),
+            (f'x.s01e02.b/x.s01e{nines}.mkv', True),
             (f'x.{nines}.mkv', False),
             ('s10000', False),
             ('movie.10000.mkv', False),
