@@ -134,9 +134,7 @@ _PART_STACKS = STACK_EXPRESSIONS[:2]
 # `_PART_STACKS` reads it. A letter `a` to `d` counts only where it ends a
 # word, because `pt.br` names a language and `dvd.commentary` an edition. The
 # `3` of a 3D part, as in `pt.3d.hsbs`, does not count.
-_PART_LABEL = re.compile(
-    rf'{PART_WORDS}\.?(?:(?!3d\.)[0-9]|[a-d](?![a-z0-9]))'
-)
+PART_LABEL = re.compile(rf'{PART_WORDS}\.?(?:(?!3d\.)[0-9]|[a-d](?![a-z0-9]))')
 # The tags of a subtitle name with a number beside a label, a region or a
 # role. A label takes the place of a number, so `check` refuses such a
 # settled name.
@@ -391,7 +389,7 @@ class Placement:
     def label_reads_as_part(self) -> bool:
         """Whether Kodi reads a part of a stack in the label of the rule,
         such as `cd1`."""
-        return bool(_PART_LABEL.search(self._label))
+        return bool(PART_LABEL.search(self._label))
 
     @property
     def _label(self) -> str:

@@ -1,6 +1,7 @@
 """The titles and the labels that the library names of the copies of 1
 episode hold."""
 
+import re
 from collections import Counter
 from functools import cached_property
 from itertools import takewhile
@@ -8,9 +9,21 @@ from typing import NamedTuple
 
 from .catalog import LABEL
 from .copy_label import CopyLabel
+from .episode_name import EpisodeName
+from .kodi import PART_WORDS
 from .library import label_3d
 from .names import holds_sample, slug
+from .placement import PART_LABEL
 from .release_name import ReleaseName
+
+# The words of an extra, which name no copy of the episode.
+_EXTRA_WORDS = ('trailer', 'samples', 'behind.the.scenes')
+# The spellings of a part and of an episode that the other tests of
+# `_names_no_copy` do not read, such as `part.ii`, `part.two` or `ep02`.
+_WRITTEN_NUMBER = re.compile(
+    rf'(?:^|\.)(?:{PART_WORDS}\.?(?:[ivx]+|one|two|three|four)'
+    r'|ep(?:isode)?\.?[0-9]+|e[0-9]+[a-i])(?=\.|$)'
+)
 
 
 class HeldName(NamedTuple):
@@ -142,10 +155,19 @@ def _is_label(label: str) -> bool:
         LABEL.fullmatch(label) is not None
         and '3d' not in label.split('.')
         and not holds_sample(label)
+        and not _names_no_copy(label)
     )
 
 
 def _names_no_copy(label: str) -> bool:
     """Return whether `label` holds the words of a part, of an extra or of an
     episode, such as `cd2`, `trailer` or `e02`."""
-    raise NotImplementedError
+    # The season `s0` makes a code of a bare word such as `e02`.
+    episodes = [EpisodeName(f'.s0{word}.').code for word in label.split('.')]
+    return (
+        any(episodes)
+        or ReleaseName(label).episode is not None
+        or PART_LABEL.search(label) is not None
+        or _WRITTEN_NUMBER.search(label) is not None
+        or any(f'.{words}.' in f'.{label}.' for words in _EXTRA_WORDS)
+    )
