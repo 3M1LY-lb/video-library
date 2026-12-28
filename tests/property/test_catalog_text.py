@@ -7,7 +7,12 @@ from unittest import TestCase
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from video_library.catalog_text import entries_line, match_line
+from video_library.catalog_text import (
+    entries_line,
+    key_lines,
+    match_line,
+    rule_table,
+)
 from video_library.controls import escaped
 
 # A text of a file name or a key. TOML holds no lone surrogate.
@@ -42,3 +47,18 @@ class CatalogTextTests(TestCase):
             before == after == '',
         )
         t.assertEqual(line.splitlines(), [line])
+
+    @given(path=TEXTS, title=TEXTS)
+    @example(path='a', title='"\n[[rule]]\n')
+    def test_rule_table(t, path: str, title: str) -> None:
+        """TOML reads the table back as 1 rule with its path and its title,
+        and the escape form of each line is the line."""
+        table = rule_table(path, key_lines({'title': title}), '')
+        lines = table.splitlines()
+
+        ret = tomllib.loads(table)
+
+        match = f'^{re.escape(path)}\\Z'
+        t.assertEqual(ret, {'rule': [{'match': match, 'title': title}]})
+        t.assertEqual(len(lines), 3)
+        t.assertEqual([*map(escaped, lines)], lines)
