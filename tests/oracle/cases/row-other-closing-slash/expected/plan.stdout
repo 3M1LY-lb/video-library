@@ -1,6 +1,1 @@
-plan written to <work>/out
-rows: 6
-move: 2
-create: 2
-rmdir: 2
-rulings: 0
+plan stopped: bad other in the rule '^in/clips/': 'movies/'; write a relative path, such as other/kit, without a / at its end and without an empty, . or .. part

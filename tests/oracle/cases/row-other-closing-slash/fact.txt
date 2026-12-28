@@ -1,1 +1,1 @@
-An other rule with a closing slash gives paths with an empty part. The catalog does not check the path form of other, so a later fix can change this output.
+The catalog stops at an other value that ends with a slash, before plan writes a plan.

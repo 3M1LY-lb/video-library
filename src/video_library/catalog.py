@@ -245,6 +245,8 @@ class Catalog:
             A rule holds an episode and an episode_offset whose sum is
             outside the range of episode.
             A rule holds a show that is not a library name.
+            A rule holds an other that is an absolute path, ends with a
+            slash, or has an empty, `.` or `..` part.
             A rule holds a key of `_TRUTH_KEYS` with a value other than
             true or false.
             A collection table holds a name that no rule holds as its
@@ -672,6 +674,15 @@ class Catalog:
             raise ValueError(
                 f'bad show in the rule {rule}: {quoted(show)}; give the '
                 f'library name, such as show.x: {_NAME_FORM}'
+            )
+        other = table.get('other', '')
+        # `check` refuses each path with one of these parts. The part
+        # before a leading / and the part after a closing / are empty.
+        if other and {'', '.', '..'} & set(other.split('/')):
+            raise ValueError(
+                f'bad other in the rule {rule}: {quoted(other)}; write a '
+                'relative path, such as other/kit, without a / at its end '
+                'and without an empty, . or .. part'
             )
         return Rule(**(table | compiled))
 

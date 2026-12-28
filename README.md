@@ -1221,7 +1221,14 @@ changes no mode and no owner.
   a library name, such as `show = 'Show X'`, stops it with
   `bad show in the rule '^New/': 'Show X'; give the library name, such as
   show.x: a text of words of a-z and 0-9, with one dot or hyphen between
-  words`. A value other than
+  words`. An `other` that is an absolute path, ends with a `/`, or has
+  an empty, `.` or `..` part stops it, such as `other = 'other/kit/'`
+  with `bad other in the rule '^New/': 'other/kit/'; write a relative
+  path, such as other/kit, without a / at its end and without an empty,
+  . or .. part`. The stop also covers a rule in which `other` has no
+  effect, such as a rule with `action = 'keep'` or `action = 'remove'`, or
+  a rule that fits no file, as the stop at a bad `show` does. A value other
+  than
   `true` or `false` in `extra`, `tagless`, `subtitle_folder`, `readme` or
   `held_titles` stops it, such as `tagless = 'no'` with
   `bad tagless in the rule '^New/': 'no'; true or false`.
@@ -1262,7 +1269,15 @@ changes no mode and no owner.
 - A rule with `other` places its files outside the Kodi libraries. The
   new path is the value of `other`, then the folders and the file name
   after the match, each in the form that `slug` in
-  `video_library/names.py` gives. `plan` stops at a new name without a
+  `video_library/names.py` gives. `plan` does not test the words of the
+  value. A part outside the name form, such as `Other/Kit`, or a part
+  `sample` gives a video a row that `check` refuses. A value in `movies/`
+  or `shows/` that gives no library path, such as `movies`, does the
+  same. A value whose first part is `_removed`, such as `_removed/Kit`, is
+  an exception: `check` passes it, because the tests of a library name do
+  not apply in the folder of the removed files. A person who empties
+  `_removed/` by hand also removes that file. `plan` stops at a new name
+  without a
   stem, such as when the match takes the whole file name. The rule
   `match = '^staging/kit/Talk\.avi$'` with `other = 'other/kit'` stops
   with `new name without a stem in the rule '^staging/kit/Talk\\.avi$':
