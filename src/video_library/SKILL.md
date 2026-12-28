@@ -51,9 +51,8 @@ description: Read this guide before the first video-library command of a run.
   folder; `add --replace` moves the held film folder to `_removed/`.
   A question's remedy ends its first field. `add --dryrun` plans the arrivals
   and prints the `check`, `preflight`, and dry `apply` lines. Without
-  `--streams` it notes a plan without stream facts: make the table with
-  `inspect streams --path <listed arrival>`, and `--root <folder>` for an
-  import, then run `add` again with `--streams <file>` and a new `--out`.
+  `--streams`, a note names the steps that make the table. For the arrivals,
+  `add` takes `--damage`, `--crc32` with `--verified-on`, and `--catalog` too.
   When the save file lacks the arrival folder, run `inspect scan` to
   a new save file first.
 - `tidy shows/<x>` writes `listing.tsv`, `catalog.toml`, `no-streams.tsv`,
