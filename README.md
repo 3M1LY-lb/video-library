@@ -1999,10 +1999,17 @@ changes no mode and no owner.
   that is not such a range of 1 season, that does not start at the first code
   of the new name, or that ends before its last code, such as with `the line
   episodes s01e03-s01e04 of show.x.s01e01.tale.avi in shows/show.x/INFO.yaml
-  does not start at the first code of the new name: correct the line, or take
-  it out, in the old file and its copy, then scan the drive again`. `check`
+  does not start at the first code of the new name: correct the line in the
+  old file and its copy, then scan the drive again`. `check`
   reports such a line of a planned `INFO.yaml` with the same text, but not in
-  an entry of `kept_entries`. These limits apply:
+  an entry of `kept_entries`. `plan` also stops when a rule gives another
+  number to a video with the line, such as by `episode` or `episode_offset`,
+  because the tool cannot know which episodes the video holds under that number.
+  Write the range of the new number, such as `episodes: s01e05-s01e06` for
+  `s01e05`. When `tidy --texts` reads the line under the old name, the stop
+  ends with `; tidy tests the line by the old name: until the video has its new
+  name, run tidy without --texts, and with --titles held or --titles database`.
+  These limits apply:
   - The numbers of the copies of an episode and the largest episode number
     of a season come from the names, and `inspect node` shows the codes of
     the name.
@@ -2015,9 +2022,8 @@ changes no mode and no owner.
   - An `.nfo` file with a block for each episode keeps its blocks. Remove the
     blocks of the later episodes by hand.
   - `plan` sees no copy when a second video holds only a later episode.
-  - `plan` also stops at a line that fitted the old name when a rule sets
-    `episode_offset`, or when it makes the video an extra or a film. Take the
-    line out then.
+  - `plan` also stops at a line that fitted the old name when a rule makes the
+    video an extra or a film. Take the line out then.
   - A version of the tool that does not know the key `episodes` stops at it.
 - A name with more than one episode code in any other form states one
   episode, the first, such as `x.s01e01e03.title.mkv`,

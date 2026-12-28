@@ -868,20 +868,24 @@ def episodes_stop(
     """Return the stop of the line `episodes` with `value` in the entry `key`
     of the `INFO.yaml` at `path`, or '' for a line that fits a new name of
     the codes `codes`: a range (`held_codes`) that starts at the first code
-    and holds each of them."""
+    and holds each of them. For a new name with a code, the way out of a range
+    from another code keeps the record of the episodes."""
     held = held_codes(value)
+    way = 'correct the line, or take it out,'
     if not held:
         fault = 'is not a range of 1 season, such as s01e01-s01e02'
     elif held[0] not in codes[:1]:
         fault = 'does not start at the first code of the new name'
+        if codes:
+            way = 'correct the line'
     elif held[-1] < codes[-1]:
         fault = 'ends before the last code of the new name'
     else:
         return ''
     return (
         f'the line episodes {shown_key(value, quoted_if_needed)} of '
-        f'{shown_key(key, escaped)} in {escaped(path)} {fault}: correct the '
-        f'line, or take it out, in {OLD_FILES}'
+        f'{shown_key(key, escaped)} in {escaped(path)} {fault}: {way} in '
+        f'{OLD_FILES}'
     )
 
 

@@ -610,13 +610,24 @@ class Carryover:
     def _refuse_episodes(self, path: str, key: str, value: str) -> None:
         """Raise the stop at the line `episodes` with `value` of the old entry
         `key` of one video when it does not fit the new name
-        (`episodes_stop`)."""
+        (`episodes_stop`). `tidy` refuses a line that it reads under the old
+        name and that fits only a new number, so the stop then names the run
+        of `tidy` that does not read the line."""
         placement = self._placements[path]
         codes = episode_codes(placement) if placement.kind == 'episode' else []
         info_path = Layout.of(self._tree.place(path).folder).info
         stop = episodes_stop(value, codes, key, info_path)
-        if stop:
-            raise ValueError(stop)
+        if not stop:
+            return
+        old = placement.old_codes
+        named = key == path.rpartition('/')[2]
+        if named and old and codes and codes[0] != old[0]:
+            stop += (
+                '; tidy tests the line by the old name: until the video has '
+                'its new name, run tidy without --texts, and with --titles '
+                'held or --titles database'
+            )
+        raise ValueError(stop)
 
     @cached_property
     def _kept_entries(self) -> dict[str, dict[str, str]]:
