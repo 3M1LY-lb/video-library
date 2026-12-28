@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, Mock, PropertyMock, patch
 
 from tests.integration.test_files import other_device
 from tests.integration.test_journal import journal_changed, journal_missing
+from tests.integration.test_wholefile import most_file_bytes
 from video_library.apply import DriveRun, Row, RunStopped
 from video_library.drive import Drive, DriveRefusal
 from video_library.journal import Journal, JournalError
@@ -1556,6 +1557,82 @@ class DriveRunTests(TestCase):
                 _, stop = t.lines_and_stop(t.make(ROWS[:1]).undo(real=True))
 
             t.assertEqual(stop, f"{text}: '{new}' -> '{old}'")
+
+    def test_failed_new_file(t) -> None:
+        new = t.root / 'shows/x/INFO.yaml'
+        scratch = new.with_name('.INFO.yaml.video-library-partial')
+        for name, fault, expected, left in (
+            ('a write that the system ends', lambda: most_file_bytes(1000),
+             '[Errno 27] File too large', [scratch.name]),
+            ('a flush', lambda: failed_flush(scratch),
+             '[Errno 22] Invalid argument', [scratch.name]),
+            ('a rename', lambda: renames_by(busy(scratch.name)),
+             ('[Errno 16] Device or resource busy: '
+              f"'{scratch}' -> '{new}'"), [scratch.name]),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                new.parent.mkdir(parents=True)
+                (t.paths['preview'] / ROWS[4].new).write_bytes(b'x' * 2000)
+                run = t.make([ROWS[4]])
+
+                with fault():
+                    ret = t.lines_and_stop(run.apply(real=True))
+
+                t.assertEqual(ret, ([], expected))
+                t.assertEqual(tree(new.parent), left)
+                t.assertEqual(
+                    t.paths['journal'].read_text(),
+                    entry_line('start', ROWS[4]),
+                )
+
+                # A second cycle, because a rerun must make the file.
+                again = list(t.make([ROWS[4]]).apply(real=True))
+                t.assertEqual(again, ['create: shows/x/INFO.yaml'])
+                t.assertEqual(tree(new.parent), ['INFO.yaml'])
+
+        with t.subTest('a folder without write permission'):
+            t.reset()
+            new.parent.mkdir(parents=True)
+            new.parent.chmod(0o555)
+            t.addCleanup(new.parent.chmod, 0o755)
+
+            ret = t.lines_and_stop(t.make([ROWS[4]]).apply(real=True))
+
+            new.parent.chmod(0o755)
+            t.assertEqual(
+                ret, ([], f"[Errno 13] Permission denied: '{scratch}'")
+            )
+
+        with t.subTest('a preview file that is gone'):
+            t.reset()
+            preview = t.paths['preview'] / ROWS[4].new
+            late = call_after('start', ROWS[4], preview.unlink)
+
+            with patch.object(
+                Journal, 'record', autospec=True, side_effect=late
+            ):
+                _, stop = t.lines_and_stop(t.make([ROWS[4]]).apply(real=True))
+
+            t.assertEqual(
+                stop, f"[Errno 2] No such file or directory: '{preview}'"
+            )
+
+    def test_new_file_mode(t) -> None:
+        for umask, expected in ((0o002, 0o664), (0o027, 0o640)):
+            with t.subTest(umask=oct(umask)):
+                t.reset()
+                (t.root / 'shows/x').mkdir(parents=True)
+                run = t.make([ROWS[4]])
+                before = os.umask(umask)
+
+                try:
+                    list(run.apply(real=True))
+                finally:
+                    os.umask(before)
+
+                mode = (t.root / 'shows/x/INFO.yaml').stat().st_mode
+                t.assertEqual(oct(mode & 0o777), oct(expected))
 
     def test_apply_moved_file_another_size(t) -> None:
         run = t.make(ROWS[:1])
@@ -3768,6 +3845,32 @@ class DriveRunTests(TestCase):
         t.assertEqual(ret, [])
         journal = t.paths['journal'].read_text()
         t.assertTrue(journal.endswith(entry_line('done', row)))
+
+    def test_delete_started(t) -> None:
+        row, path = ROWS[3], t.root / 'Bad/bad.mkv'
+        with t.subTest('stops at a file that is gone after the start line'):
+            late = call_after('start', row, path.unlink)
+
+            with patch.object(
+                Journal, 'record', autospec=True, side_effect=late
+            ):
+                ret = t.lines_and_stop(t.make([row]).delete())
+
+            t.assertEqual(
+                ret, ([], f"[Errno 2] No such file or directory: '{path}'")
+            )
+
+        with t.subTest('counts a file that is gone with its folder as done'):
+            t.reset()
+            path.unlink()
+            path.parent.rmdir()
+            t.paths['journal'].write_text(entry_line('start', row))
+
+            deletions = t.make([row]).deletions
+            ret = t.lines_and_stop(t.make([row]).delete())
+
+            t.assertEqual(deletions, ['done before: Bad/bad.mkv'])
+            t.assertEqual(ret, ([], ''))
 
     def test_delete_refilled(t) -> None:
         list(t.drive_run.apply(real=True))
