@@ -20,6 +20,8 @@ _PART_MARK = re.compile(
     r'(?:^|(?<![\W_])[\W_]+)(?:cd|pt|part)[\W_]?([1-9])(?![^\W_])',
     re.ASCII | re.IGNORECASE,
 )
+# The signs between the words of an old name.
+_SEPARATORS = re.compile(r'[\s._()\[\]-]+')
 # The end of each fault of the parts of an episode. A title, a label or a rule
 # can give the part word to a file that is no part.
 _NO_PART = (
@@ -131,6 +133,7 @@ class HeldParts:
             self._counts_up
             and self._ends_names
             and self._keeps_words
+            and self._fits_starts
             and self._fits_title
         )
 
@@ -163,6 +166,11 @@ class HeldParts:
         )
 
     @property
+    def _fits_starts(self) -> bool:
+        """Whether the names have the same words before the code."""
+        return len(self._start_forms) == 1
+
+    @property
     def _fits_title(self) -> bool:
         """Whether the names have the same words before the part word, and
         no word `3d`. Beside a database title with a part word of its own,
@@ -182,6 +190,12 @@ class HeldParts:
         return [*range(1, len(self._marks) + 1)]
 
     @property
+    def _start_forms(self) -> set[tuple[str, ...]]:
+        """The words before the code of each name, letter case ignored. A
+        word here keeps each letter, because no new name holds it."""
+        return {_folded_words(start) for start in self._starts}
+
+    @property
     def _befores(self) -> set[str]:
         """The words before the part word of each name, as a new name writes
         them."""
@@ -191,6 +205,12 @@ class HeldParts:
     def _known_title(self) -> str:
         """The database title, or an empty text."""
         return self._title or ''
+
+
+def _folded_words(text: str) -> tuple[str, ...]:
+    """Return the words of `text` between `_SEPARATORS`, each with its other
+    signs, letter case ignored."""
+    return tuple(filter(None, _SEPARATORS.split(text.casefold())))
 
 
 class PartSet:

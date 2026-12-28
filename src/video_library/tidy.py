@@ -2265,7 +2265,7 @@ class Tidy(_Tidy):
         title = self._rule_title(paths[0], placements[paths[0]])
         return HeldParts(
             {path: _other_words(path) for path in paths},
-            (),
+            [*map(_start_words, paths)],
             title,
         ).numbers
 
@@ -3878,7 +3878,7 @@ def _other_words(path: str) -> str:
 
 def _start_words(path: str) -> str:
     """Return the `ReleaseName.start_words` of the file name of `path`."""
-    raise NotImplementedError
+    return ReleaseName(path.rpartition('/')[2]).start_words
 
 
 def _given_words(placement: Placement, title: str | None) -> str:

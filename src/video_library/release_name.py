@@ -355,7 +355,9 @@ class ReleaseName:
     def start_words(self) -> str:
         """The text before the episode marker, or an empty text without a
         marker."""
-        raise NotImplementedError
+        if not self._marker:
+            return ''
+        return self._bare.partition(self._marker_text)[0]
 
     @property
     def _marked_text(self) -> str:
@@ -363,8 +365,12 @@ class ReleaseName:
         empty text."""
         if not self._marker:
             return ''
-        marker = self._framed[self._marker.start() : self._marker_end]
-        return self._bare.partition(marker)[2]
+        return self._bare.partition(self._marker_text)[2]
+
+    @property
+    def _marker_text(self) -> str:
+        """The text of the episode marker of a name that holds one."""
+        return self._framed[self._marker.start() : self._marker_end]
 
     @property
     def _stem(self) -> str:
