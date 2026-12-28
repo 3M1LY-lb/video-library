@@ -2756,8 +2756,9 @@ class Library:
 
         The `label` or the `part` of the rule of the subtitle names the
         copy. Without them, only a copy whose stem starts with the key
-        counts: the plain copy beside labelled copies (`_plain_copy`), or
-        else the one copy of that kind.
+        counts: the plain copy beside labelled copies (`_plain_copy`),
+        unless `_settled_cases` holds its case, or else the one copy of that
+        kind.
 
         Raises
         ------
@@ -2780,13 +2781,15 @@ class Library:
             named = _named_videos(copies, key)
             title = self._rules[copies[0]]._replace(label='')
             plain = self._plain_copy(title, copies)
-            found = [plain] if plain in named else named
+            settled = self._copy_cases.get(plain) in self._settled_cases
+            found = [plain] if plain in named and not settled else named
         if len(found) != 1:
             raise ValueError(
                 f'cannot choose a copy for the subtitle: {escaped(path)}; '
                 f'{escaped(", ".join(copies))}; give the subtitle alone a '
                 'rule with the label or the part of its copy, or with action '
-                "= 'keep' or 'remove', above each rule that fits it"
+                "= 'keep' or 'remove', above each rule that fits it, or "
+                'give the case of the copies an outcome'
             )
         return found[0]
 
