@@ -68,6 +68,16 @@ class DriveRunTests(TestCase):
                 ret = t.drive_run._step(row)
                 t.assertEqual(ret, expected)
 
+    def test__run_rows(t) -> None:
+        deleted = Row('delete', 'old/deleted.mkv', '', '')
+        t.drive_run._rows = [
+            MOVE, deleted, REMOVE, KEEP, CREATED, MADE_AGAIN,
+        ]  # fmt: skip
+
+        ret = t.drive_run._run_rows
+
+        t.assertEqual(ret, [MOVE, REMOVE, CREATED])
+
     def test__kept_rows(t) -> None:
         for name, scope, expected in (
             ('takes each keep row of a run without a scope', '',

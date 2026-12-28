@@ -1,4 +1,4 @@
-"""The journal of the runs against a drive.
+"""The journal of the runs of one plan.
 
 Each line holds a state, an action, an old path and a new path, separated
 by tabs. A run appends a line before a step and a line after it, and
@@ -44,7 +44,7 @@ class Entry(NamedTuple):
 
 
 class Journal:
-    """The journal file of the runs against one drive.
+    """The journal file of the runs of one plan.
 
     The first use of `entries` reads the file. `record` then extends both,
     so that a run reads the file 1 time. `record` refuses a file that

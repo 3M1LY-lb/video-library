@@ -236,11 +236,14 @@ class DriveRun:
         Raises
         ------
         RunStopped
-            The journal cannot serve the run.
+            The journal cannot serve the run, or the plan has a move,
+            remove or create row and the journal shows none of these rows
+            done.
         DriveRefusal
             The drive refuses a path of a row.
         """
         self._check_journal()
+        self._check_applied()
         return [self._deletion(row) for row in self._delete_rows]
 
     @property
@@ -266,13 +269,15 @@ class DriveRun:
         Raises
         ------
         RunStopped
-            The journal cannot serve the run, or a delete row fails the
-            check.
+            The journal cannot serve the run, the plan has a move, remove
+            or create row and the journal shows none of these rows done, or
+            a delete row fails the check.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
         """
         self._check_journal()
+        self._check_applied()
         failures = self.delete_failures
         if failures:
             raise RunStopped(
@@ -520,11 +525,12 @@ class DriveRun:
                 for row in self._rows
                     if row.action in RUN_ACTIONS or row.action == 'rmdir'
             ]  # fmt: skip
-        return [
-            row
-            for row in self._rows
-                if row.action in RUN_ACTIONS and self._in_scope(row)
-        ]  # fmt: skip
+        return [row for row in self._run_rows if self._in_scope(row)]
+
+    @property
+    def _run_rows(self) -> list[Row]:
+        """The move, remove and create rows of the plan."""
+        return [row for row in self._rows if row.action in RUN_ACTIONS]
 
     @property
     def _kept_rows(self) -> list[Row]:
@@ -653,7 +659,12 @@ class DriveRun:
     def _check_applied(self) -> None:
         """Raise RunStopped when the plan has a move, remove or create row
         and the journal shows none of these rows done."""
-        raise NotImplementedError
+        if self._run_rows and set(self._run_rows).isdisjoint(self._done_rows):
+            raise RunStopped(
+                f'journal shows no done step of the plan: {self._journal.path}'
+                '; give the journal of the apply run, or run apply --real '
+                'first'
+            )
 
     def _begin(self, state: str, row: Row) -> None:
         """Write the journal entry that goes before a change of the drive
