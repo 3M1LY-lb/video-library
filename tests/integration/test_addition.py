@@ -32,8 +32,12 @@ STREAMS_HEADER = (
     'path\tcontainer\tvideo_format\twidth\theight\tbit_depth\t'
     'hdr_format\taudio\n'
 )
+EMPTY = '\t' * 6
 CRC32_HEADER = 'path\tsize\texpected\tactual\tresult\n'
 CRC32_ROW = f'{VIDEO}\t1\t1234ABCD\t1234ABCD\tok\n'
+README_RULE = (
+    "[[rule]]\nmatch = 'notes'\nmovie = 'film.x.2001'\nreadme = true\n"
+)
 
 
 def identity_of(
@@ -428,6 +432,11 @@ class AddInputsTests(TestCase):
             '--verified-on': '2001-02-03',
             '--texts': f'{t.base}/root',
         }
+        streams = {
+            '--streams': t.file(
+                'streams.tsv', f'{STREAMS_HEADER}{VIDEO}\tMatroska{EMPTY}\n'
+            )
+        }
         damage = {
             '--damage': t.file('damage.tsv', f'{VIDEO}\t1\tpath\tTRUNCATED\n')
         }
@@ -435,12 +444,20 @@ class AddInputsTests(TestCase):
             '--crc32': t.file('crc32.tsv', f'{CRC32_HEADER}{CRC32_ROW}'),
             '--verified-on': '2001-02-03',
         }
+        catalog = {'--catalog': t.file('own.toml', README_RULE)}
         info = 'preview/movies/film.x.2001/INFO.yaml'
         damaged = (info, 'damaged: truncated')
         verified = (info, 'crc32_verified: 2001-02-03')
+        readme = ('plan.tsv', 'create\t\tmovies/film.x.2001/README.md\t')
         for name, options, facts in (
             ('damage', damage, [damaged]),
             ('crc32', crc32, [verified]),
+            ('catalog', catalog, [readme]),
+            (
+                'all',
+                {**streams, **damage, **crc32, **catalog},
+                [damaged, verified, readme],
+            ),
         ):
             with t.subTest(name):
                 added = t.base / f'{name}-add'
@@ -468,6 +485,7 @@ class AddInputsTests(TestCase):
 
     def test_stops(t) -> None:
         crc32 = f'{CRC32_HEADER}{CRC32_ROW}'
+        rule = "[[rule]]\nmatch = 'notes'\n"
         for label, options, expected in (
             (
                 'a damage row of a library file',
@@ -487,6 +505,57 @@ class AddInputsTests(TestCase):
                 (
                     '--crc32 stands without --verified-on; add --verified-on '
                     '<date of the CRC32 test>'
+                ),
+            ),
+            (
+                'a key above the tables of the catalog',
+                {'--catalog': t.file('key.toml', 'rest = "remove"\n')},
+                (
+                    "unknown top-level key in the catalog: 'rest'; the top "
+                    'level takes only [[rule]], [[ruling]] and [[collection]] '
+                    'tables'
+                ),
+            ),
+            (
+                'a rule for another film folder',
+                {
+                    '--catalog': t.file(
+                        'other.toml',
+                        f"{rule}movie = 'film.one.2001'\nreadme = true\n",
+                    )
+                },
+                (
+                    'the plan makes a file outside the film folders of the '
+                    'arrivals: movies/film.one.2001/README.md; give its rule '
+                    'in the --catalog file the movie and any collection and '
+                    'order of its arrival'
+                ),
+            ),
+            (
+                'a rule without the collection of an ordered film',
+                {
+                    '--custom-collection': 'coll.x',
+                    '--order': '020.0',
+                    '--catalog': t.file('plain.toml', README_RULE),
+                },
+                (
+                    'the plan makes a file outside the film folders of the '
+                    'arrivals: movies/film.x.2001/README.md; give its rule in '
+                    'the --catalog file the movie and any collection and '
+                    'order of its arrival'
+                ),
+            ),
+            (
+                'a rule that deletes',
+                {
+                    '--catalog': t.file(
+                        'delete.toml', f"{rule}action = 'delete'\n"
+                    )
+                },
+                (
+                    'add deletes nothing, and the plan deletes '
+                    'in/f1/notes.txt; give its rule in the --catalog file the '
+                    'action remove'
                 ),
             ),
         ):

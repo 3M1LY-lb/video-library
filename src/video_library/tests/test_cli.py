@@ -1834,7 +1834,7 @@ class MainAddTests(TestCase):
                     'add', flag, 'in/a', 'in/b', '--batch', 'lib.json',
                     '--out', 'p', '--root', 'r', '--streams', 's.tsv',
                     '--damage', 'd.tsv', '--crc32', 'c.tsv',
-                    '--verified-on', '2001-02-03',
+                    '--verified-on', '2001-02-03', '--catalog', 'c.toml',
                 ])  # fmt: skip
 
                 arguments = add.call_args.args[0]
@@ -1850,6 +1850,7 @@ class MainAddTests(TestCase):
                         arguments.damage,
                         arguments.crc32,
                         arguments.verified_on,
+                        arguments.catalog,
                     ],
                     [
                         True,
@@ -1861,6 +1862,7 @@ class MainAddTests(TestCase):
                         cli.Path('d.tsv'),
                         cli.Path('c.tsv'),
                         '2001-02-03',
+                        cli.Path('c.toml'),
                     ],
                 )
 
@@ -1999,6 +2001,7 @@ class AddPlanTests(TestCase):
             streams=sentinel.streams,
             damage=sentinel.damage,
             crc32=sentinel.crc32,
+            catalog=sentinel.catalog,
             verified_on=sentinel.verified_on,
         )
         t.found = [
@@ -2032,6 +2035,7 @@ class AddPlanTests(TestCase):
                     streams=sentinel.streams,
                     damage=sentinel.damage,
                     crc32=sentinel.crc32,
+                    catalog=sentinel.catalog,
                     verified_on=sentinel.verified_on,
                 ),
             )
