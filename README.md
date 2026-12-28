@@ -729,10 +729,7 @@ python3 -I bin/video-library <command> \
   the rows that it checked. A `keep` row has no journal line, so `verify`
   does not check or count it.
 - `undo` reverses the done rows of the journal, newest first. It does not
-  change a kept file. It first tests each `create` row of the journal,
-  also without `--real`: a preview file that resolves outside
-  `preview/`, such as through a link, stops it before any change with
-  `run stopped: preview path leaves the preview folder: <new path>`.
+  change a kept file.
   Directly before each step, also without `--real`, it tests the paths
   of the step again, as a real `apply` does. A path that the drive refuses
   (see "Stops and refusals"), such as through a link that took the place of
@@ -773,6 +770,12 @@ python3 -I bin/video-library <command> \
   path later. The folders that the deletes empty stay until `apply --real`
   runs again, and that run takes only the folder steps that remain.
   `delete` does not list or count a `keep` row.
+
+Each drive command first tests the preview file of each `create` row that the
+journal holds, also without `--real` and outside the scope of the run. A file
+that does not resolve inside `preview/` stops the command before any change
+(see "Commands"). `preflight`, `apply` and `delete` run the plan check before
+that test. To clear either stop, do what the item `preflight` says above.
 
 ### The probe
 

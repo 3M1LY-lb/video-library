@@ -97,7 +97,7 @@ class DriveRun:
         RunStopped
             The preview file of a journal step leaves the preview folder.
         """
-        raise NotImplementedError
+        self._check_previews()
 
     def apply(self, real: bool) -> Iterator[str]:
         """Take the steps of this run, or only list them in a dry run.
@@ -307,18 +307,16 @@ class DriveRun:
         Raises
         ------
         RunStopped
-            The journal cannot serve the run, the preview file of a
-            journal step leaves the preview folder, the root folder is
-            empty, the probe fails, the drive refuses a path of a step, an
-            old path exists, an old or a made folder is a file, a moved
-            file is missing at its new path, a created file is missing
-            with its folder, or a dry run finds a problem.
+            The journal cannot serve the run, the root folder is empty,
+            the probe fails, the drive refuses a path of a step, an old
+            path exists, an old or a made folder is a file, a moved file
+            is missing at its new path, a created file is missing with its
+            folder, or a dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
         """
         self._check_journal()
-        self._check_previews()
         self._check_root()
         if real:
             self._check_undo()
@@ -351,8 +349,11 @@ class DriveRun:
 
     def _check_previews(self) -> None:
         """Raise RunStopped when the preview file of a journal step leaves
-        the preview folder."""
+        the preview folder. The journal check of a command refuses a step
+        that is not in the plan."""
         for entry in self._journal.entries:
+            if not self._known(entry.row):
+                continue
             if refusal := self._preview_refusal(entry.row):
                 raise RunStopped(refusal)
 
@@ -412,13 +413,11 @@ class DriveRun:
         Raises
         ------
         RunStopped
-            The journal cannot serve the run, or a preview file leaves the
-            preview folder.
+            The journal cannot serve the run.
         DriveRefusal
             The drive refuses a path of a row.
         """
         self._check_journal()
-        self._check_previews()
         return self._problems
 
     @property

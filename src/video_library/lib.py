@@ -415,13 +415,15 @@ def drive_run(
         The root does not open.
     OSError
         The listing or the plan table cannot be read.
+    RunStopped
+        `DriveRun.check_start` refuses the run.
     ValueError
         The listing reader or the plan reader refuses its table.
     """
     files = Listing(table_lines(listing)).files
     rows = rows_of(table_lines(plan))
     with Drive(root) as drive:
-        yield DriveRun(
+        run = DriveRun(
             drive,
             rows,
             {listed.path: listed.size for listed in files},
@@ -429,6 +431,8 @@ def drive_run(
             journal,
             scope=scope,
         )
+        run.check_start()
+        yield run
 
 
 def read_guide() -> str:
