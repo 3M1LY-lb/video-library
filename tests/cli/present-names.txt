@@ -69,6 +69,12 @@ season	number=1	name=Season 1	episodes=2
 new	path=shows/show.x.2001	free=no
 
 [[rule]]
+match = "^in/Show\\.X\\.2001\\.S02/x\\.s02e01\\.mkv\\Z"
+show = "show.x.2001"
+regular_seasons = 1
+tmdb = 7
+
+[[rule]]
 match = "^in/Show\\.X\\.2001\\.S02/"
 show = "show.x.2001"
 regular_seasons = 1
@@ -84,6 +90,12 @@ season	number=1	name=Season 1	episodes=2
 new	path=shows/show.x.2011	free=no
 
 [[rule]]
+match = "^in/Show\\.X\\.2011\\.S02/x\\.s02e01\\.mkv\\Z"
+show = "show.x.2011"
+regular_seasons = 1
+tmdb = 8
+
+[[rule]]
 match = "^in/Show\\.X\\.2011\\.S02/"
 show = "show.x.2011"
 regular_seasons = 1
@@ -97,6 +109,12 @@ title	id=9	title=Word Word	year=2001
 season	number=0	name=Specials	episodes=1
 season	number=1	name=Season 1	episodes=2
 new	path=shows/word.word	free=no
+
+[[rule]]
+match = "^in/Word\\.Word\\.S02/x\\.s02e01\\.mkv\\Z"
+show = "word.word"
+regular_seasons = 1
+tmdb = 9
 
 [[rule]]
 match = "^in/Word\\.Word\\.S02/"

@@ -7328,7 +7328,7 @@ class IdentifyCommandTests(TestCase):
 
         t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
         t.assertIn(
-            '\tshows/show.x/show.x.s01e01.mkv\t',
+            '\tshows/show.x/show.x.s01e01.x.one.mkv\t',
             (out / 'plan.tsv').read_text(),
         )
 

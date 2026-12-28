@@ -17,6 +17,7 @@ from .batch import SaveFile
 from .catalog import Catalog, Rule
 from .catalog_text import key_lines
 from .controls import quoted
+from .episode_rules import EpisodeRules
 from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .film_title import FilmTitle, misread_question, year_words
@@ -33,7 +34,7 @@ from .names import (
     symbol_note,
 )
 from .paths import Layout, is_video
-from .placement import IMAGES, SUBTITLES
+from .placement import IMAGES, SUBTITLES, Placement
 from .reading import DriveScan
 from .records import record_fields
 from .release_name import ReleaseName
@@ -1781,6 +1782,43 @@ class Identity:
         if self.questions:
             return ''
         return self._table
+
+    @cached_property
+    def _episode_tables(self) -> list[str]:
+        """The `[[rule]]` table of each of `_episode_videos` as TOML text."""
+        raise NotImplementedError
+
+    def _episode_keys(self, path: str) -> str:
+        """Return the `EpisodeRules.keys` of the video `path`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _episode_rules(self) -> EpisodeRules:
+        """The rules of `_episode_videos` under the rule of the show."""
+        raise NotImplementedError
+
+    @cached_property
+    def _episode_videos(self) -> list[str]:
+        """The path below the root of each video of a show that states an
+        episode code, outside a sample folder and `extras/`; none for a film.
+        A video with the word `sample` in its name gets no rule of its
+        own."""
+        raise NotImplementedError
+
+    def _codes(self, path: str) -> list[tuple[int | None, int | None]]:
+        """Return the season and the number of each episode that the name of
+        the video `path` states."""
+        raise NotImplementedError
+
+    def _has_sample_name(self, path: str) -> bool:
+        """Return whether the file name of the video `path` holds the word
+        `sample`, or the title that `plan` reads in that name does."""
+        raise NotImplementedError
+
+    def _placement(self, path: str) -> Placement:
+        """Return the placement of the video `path` under the rule of the
+        show."""
+        raise NotImplementedError
 
     @property
     def hand_note(self) -> str:

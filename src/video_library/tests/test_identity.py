@@ -3,7 +3,7 @@ import tomllib
 from inspect import Parameter, signature
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import Mock, PropertyMock, call, patch, sentinel
+from unittest.mock import ANY, Mock, PropertyMock, call, patch, sentinel
 
 from video_library import identity
 
@@ -3315,18 +3315,154 @@ class IdentityTests(TestCase):
         t.assertEqual(ret, [['question: q']])
 
     def test_table(t) -> None:
-        t.identity._table = '[[rule]]\n'
-        for label, questions, expected in (
-            ('returns the table without a question', [], '[[rule]]\n'),
-            ('returns no table with a question', [['question: q']], ''),
+        t.identity._table = 'show\n'
+        question = [['question: q']]
+        for label, questions, tables, expected in (
+            ('returns the show rule of 0 videos', [], [], 'show\n'),
+            ('returns 1 video rule first', [], ['a\n'], 'a\n\nshow\n'),
+            (
+                'returns 2 video rules first',
+                [],
+                ['a\n', 'b\n'],
+                'a\n\nb\n\nshow\n',
+            ),
+            ('returns no table with a question', question, ['a\n'], ''),
         ):
             with t.subTest(label):
                 vars(t.identity).pop('table', None)
                 t.identity.questions = questions
+                t.identity._episode_tables = tables
 
                 ret = t.identity.table
 
                 t.assertEqual(ret, expected)
+
+    @patch.object(identity.Identity, '_episode_keys', autospec=True)
+    @patch(f'{SRC}.rule_table', autospec=True, side_effect=['a', 'b'])
+    def test__episode_tables(t, rule_table: Mock, _episode_keys: Mock) -> None:
+        t.identity._episode_videos = ['a.mkv', 'b.mkv']
+        _episode_keys.side_effect = ['keys a', 'keys b']
+
+        ret = t.identity._episode_tables
+
+        t.assertEqual(ret, ['a', 'b'])
+        t.assertEqual(
+            rule_table.mock_calls,
+            [call('a.mkv', 'keys a', ''), call('b.mkv', 'keys b', '')],
+        )
+        t.assertEqual(
+            _episode_keys.mock_calls,
+            [call(t.identity, 'a.mkv'), call(t.identity, 'b.mkv')],
+        )
+
+    def test__episode_keys(t) -> None:
+        rules = Mock(spec=identity.EpisodeRules)
+        t.identity._episode_rules = rules
+
+        ret = t.identity._episode_keys('a.mkv')
+
+        t.assertEqual(ret, rules.keys.return_value)
+        rules.title.assert_called_once_with('a.mkv')
+        rules.label.assert_called_once_with('a.mkv', rules.title.return_value)
+        rules.keys.assert_called_once_with(
+            'a.mkv', rules.title.return_value, rules.label.return_value
+        )
+
+    @patch(f'{SRC}.key_lines', autospec=True)
+    @patch(f'{SRC}.EpisodeRules', autospec=True)
+    def test__episode_rules(t, EpisodeRules: Mock, key_lines: Mock) -> None:
+        t.identity._answer = Mock(spec=['entry'])
+        t.identity._rule = Mock(spec=['show'], show='show.x')
+        t.identity._title_keys = {'show': 'show.x'}
+        t.identity._episode_videos = ['a.mkv']
+        rules = EpisodeRules.return_value
+
+        ret = t.identity._episode_rules
+
+        t.assertEqual(ret, rules)
+        EpisodeRules.assert_called_once_with(
+            t.identity._answer.entry,
+            show='show.x',
+            show_keys=key_lines.return_value,
+            videos=['a.mkv'],
+            placement=t.identity._placement,
+            codes=t.identity._codes,
+            new_title=ANY,
+        )
+        key_lines.assert_called_once_with({'show': 'show.x'})
+
+        # The title of the new name is a call of the object itself.
+        title = EpisodeRules.call_args.kwargs['new_title']('a.mkv')
+
+        t.assertEqual(title, rules.title.return_value)
+        rules.title.assert_called_once_with('a.mkv')
+
+    @patch.object(identity.Identity, '_codes', autospec=True)
+    @patch.object(identity.Identity, '_has_sample_name', autospec=True)
+    @patch(f'{SRC}.film_videos', autospec=True)
+    def test__episode_videos(
+        t, film_videos: Mock, _has_sample_name: Mock, _codes: Mock
+    ) -> None:
+        t.identity.place = 'in/a'
+        t.identity.paths = ['in/a/', 'in/a/v.mkv']
+        film_videos.return_value = ['v.mkv', 'sample.mkv', 'no.code.mkv']
+        _has_sample_name.side_effect = lambda _, path: path == 'sample.mkv'
+        _codes.side_effect = lambda _, path: {'no.code.mkv': []}.get(
+            path, [(1, 1)]
+        )
+        for label, kind, expected in (
+            ('a show', SERIES, ['v.mkv']),
+            ('a film', FILM, []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_episode_videos', None)
+                t.identity._kind = kind
+
+                ret = t.identity._episode_videos
+
+                t.assertEqual(ret, expected)
+        film_videos.assert_called_once_with('in/a', ['in/a/', 'in/a/v.mkv'])
+
+    @patch.object(identity.Identity, '_placement', autospec=True)
+    def test__codes(t, _placement: Mock) -> None:
+        _placement.return_value = Mock(spec=['old_codes'], old_codes=[(1, 1)])
+
+        ret = t.identity._codes('a.mkv')
+
+        t.assertEqual(ret, [(1, 1)])
+        _placement.assert_called_once_with(t.identity, 'a.mkv')
+
+    @patch.object(identity.Identity, '_placement', autospec=True)
+    @patch(f'{SRC}.holds_sample', autospec=True)
+    @patch(f'{SRC}.untitled', autospec=True)
+    def test__has_sample_name(
+        t, untitled: Mock, holds_sample: Mock, _placement: Mock
+    ) -> None:
+        holds_sample.side_effect = 'a.sample'.__eq__
+        for label, words, title, expected in (
+            ('the word in the file name', 'a.sample', 'b', True),
+            ('the word in the title', 'b', 'a.sample', True),
+            ('no such word', 'b', 'b', False),
+        ):
+            with t.subTest(label):
+                untitled.reset_mock()
+                untitled.return_value = words
+                _placement.return_value = Mock(spec=['title'], title=title)
+
+                ret = t.identity._has_sample_name('a.mkv')
+
+                t.assertIs(ret, expected)
+                untitled.assert_called_once_with('a.mkv', ())
+        _placement.assert_called_with(t.identity, 'a.mkv')
+
+    @patch(f'{SRC}.Placement', autospec=True)
+    def test__placement(t, Placement: Mock) -> None:
+        t.identity._rule = sentinel.rule
+
+        ret = t.identity._placement('a.mkv')
+
+        t.assertEqual(ret, Placement.return_value)
+        Placement.assert_called_once_with('a.mkv', sentinel.rule)
 
     @patch(f'{SRC}.Identity._drops_undated_words', new_callable=PropertyMock)
     def test_cut_note(t, _drops_undated_words: PropertyMock) -> None:
