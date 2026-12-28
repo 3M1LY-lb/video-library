@@ -430,7 +430,16 @@ def copy_texts(
         entry. A write fails, or an interrupt from the keyboard comes during
         the copies.
     """
-    raise NotImplementedError
+    saved = listing.root if isinstance(listing, SaveFile) else None
+    known = known_root(saved, root)
+    with Drive(known) as drive:
+        listed = _listed(listing)
+        # The work on a long listing comes before the tests of `out`.
+        _ = listed.files
+        text_copy = TextCopy(listed, drive, out, say)
+        text_copy.check_space()
+        _check_new_folder(out, known, 'folder')
+        return text_copy.run()
 
 
 @contextmanager

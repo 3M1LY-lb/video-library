@@ -668,7 +668,20 @@ def _streams(arguments: Namespace) -> int:
 def _texts(arguments: Namespace) -> int:
     """Copy the text files and print each line of the run as it comes, or
     report a stop without a traceback. Return 1 when a file got no copy."""
-    raise NotImplementedError
+    try:
+        refused = copy_texts(
+            arguments.listing, arguments.root, arguments.out, _print
+        )
+    except KeyboardInterrupt:
+        _print(
+            'inspect stopped: an interrupt from the keyboard; run the command '
+            'again, with another --out when the folder exists'
+        )
+        return 1
+    except (*CHECK_STOPS, DriveRefusal) as stop:
+        _print(f'inspect stopped: {stop}')
+        return 1
+    return 1 if refused else 0
 
 
 def _inspect_lines(arguments: Namespace) -> list[str]:
