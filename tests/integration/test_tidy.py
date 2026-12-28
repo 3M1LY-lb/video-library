@@ -199,7 +199,7 @@ class TidyTests(TestCase):
             )
             t.assertEqual(
                 [(out / name).stat().st_mode & 0o777 for name in NO_ROWS],
-                [0o644, 0o664, 0o664],
+                [0o644, 0o664, 0o644],
             )
 
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import MagicMock, Mock, call, patch, sentinel
+from unittest.mock import ANY, MagicMock, Mock, call, patch, sentinel
 
 from video_library import addition
 from video_library.reading import RootFolder
@@ -607,9 +607,9 @@ class AdditionTests(TestCase):
             ret = t.addition.crc32
             t.assertIs(ret, table)
 
-    @patch(f'{SRC}.table_lines', autospec=True)
+    @patch(f'{SRC}.trusted_lines', autospec=True)
     @patch(f'{SRC}.Crc32Table', autospec=True)
-    def test__crc32_table(t, crc32_table: Mock, table_lines: Mock) -> None:
+    def test__crc32_table(t, crc32_table: Mock, trusted_lines: Mock) -> None:
         with t.subTest('gives the header line alone without a CRC32 file'):
             ret = t.addition._crc32_table
 
@@ -627,9 +627,13 @@ class AdditionTests(TestCase):
 
             t.assertIs(ret, crc32_table.return_value)
             crc32_table.assert_called_once_with(
-                table_lines.return_value, Path('c.tsv')
+                trusted_lines.return_value, Path('c.tsv')
             )
-            table_lines.assert_called_once_with(Path('c.tsv'))
+            trusted_lines.assert_called_once_with(Path('c.tsv'), stop=ANY)
+            t.assertRegex(
+                trusted_lines.call_args.kwargs['stop'],
+                'of the crc32 file lets',
+            )
 
     @patch(f'{SRC}.date', autospec=True)
     def test_verified_on(t, date: Mock) -> None:

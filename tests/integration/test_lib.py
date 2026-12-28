@@ -1540,9 +1540,9 @@ def replacement_inputs(base: Path) -> dict[str, Path]:
     return paths
 
 
-class StreamsFileTests(TestCase):
-    """Integration tests for the owner and the mode of the streams file of
-    video_library.lib.write_plan."""
+class TrustedTableTests(TestCase):
+    """Integration tests for the owner and the mode of the streams file and
+    of the CRC32 file of video_library.lib.write_plan."""
 
     @patch('video_library.streams.os.geteuid', autospec=True)
     def test_takes_a_file_of_the_account_alone(t, geteuid: Mock) -> None:
@@ -1551,29 +1551,35 @@ class StreamsFileTests(TestCase):
         inputs = replacement_inputs(Path(folder.name))
         old_info_copy(inputs['texts'], 'shows/x/INFO.yaml')
         account = os.getuid()
-        for label, mode, owner in (
-            ('the group can write', 0o620, account),
-            ('others can write', 0o602, account),
-            ('another account owns', 0o600, account + 1),
+        for name, label, mode, owners in (
+            ('streams', 'the group can write', 0o620, [account]),
+            ('streams', 'others can write', 0o602, [account]),
+            ('streams', 'another account owns', 0o600, [account + 1]),
+            # The test of the streams file comes first.
+            ('crc32', 'the group can write', 0o620, [account]),
+            ('crc32', 'others can write', 0o602, [account]),
+            ('crc32', 'another account owns', 0o600, [account, account + 1]),
         ):
-            with t.subTest('stops', file=label):
-                out = Path(folder.name) / label
-                inputs['streams'].chmod(mode)
-                geteuid.return_value = owner
+            with t.subTest('stops', file=name, mode=label):
+                out = Path(folder.name) / f'{name} {label}'
+                inputs['streams'].chmod(0o600)
+                inputs[name].chmod(mode)
+                geteuid.side_effect = owners
 
                 with t.assertRaisesRegex(
                     ValueError,
-                    '^the owner or the mode of the streams file lets .* '
-                    'chmod go-w, else .* streams; the file is: '
-                    f'{inputs["streams"]}$',
+                    f'^the owner or the mode of the {name} file lets .* '
+                    f'chmod go-w, else .* inspect {name}; the file is: '
+                    f'{inputs[name]}$',
                 ):
                     write_plan(**inputs, verified_on='2001-02-03', out=out)
 
                 t.assertFalse(out.exists())
-        with t.subTest('takes a file that others can read'):
+        with t.subTest('takes files that others can read'):
             out = Path(folder.name) / 'plan'
             inputs['streams'].chmod(0o644)
-            geteuid.return_value = account
+            inputs['crc32'].chmod(0o644)
+            geteuid.side_effect = [account, account]
 
             write_plan(**inputs, verified_on='2001-02-03', out=out)
 

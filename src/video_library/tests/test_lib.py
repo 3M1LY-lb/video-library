@@ -178,8 +178,10 @@ class WritePlanTests(TestCase):
         t.table_lines.side_effect = {
             sentinel.listing: sentinel.listing_lines,
             sentinel.damage: sentinel.damage_lines,
-            sentinel.crc32: sentinel.crc32_lines,
         }.get
+        trusted_lines.side_effect = [
+            sentinel.stream_lines, sentinel.crc32_lines
+        ]  # fmt: skip
 
         ret = write_plan(
             listing=sentinel.listing,
@@ -203,8 +205,14 @@ class WritePlanTests(TestCase):
             '2001-02-03',
         )
         t.Listing.assert_called_once_with(sentinel.listing_lines)
-        t.StreamTable.assert_called_once_with(trusted_lines.return_value)
-        trusted_lines.assert_called_once_with(sentinel.streams)
+        t.StreamTable.assert_called_once_with(sentinel.stream_lines)
+        t.assertEqual(
+            [found.args for found in trusted_lines.mock_calls],
+            [(sentinel.streams,), (sentinel.crc32,)],
+        )
+        t.assertRegex(
+            trusted_lines.call_args.kwargs['stop'], 'of the crc32 file lets'
+        )
         t.DamageRecord.assert_called_once_with(sentinel.damage_lines)
         t.Crc32Table.assert_called_once_with(
             sentinel.crc32_lines, sentinel.crc32
