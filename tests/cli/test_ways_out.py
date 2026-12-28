@@ -2516,6 +2516,42 @@ class WaysOutTests(TestCase):
         rows = (out / 'plan' / 'plan.tsv').read_text().splitlines()
         t.assertIn(target, [row.split('\t')[2] for row in rows])
 
+    def test_tidy_film_layout_note(t) -> None:
+        store(t.base / 'cache', film_document())
+
+        # Two cycles, because the way out of the note changes the name.
+        out, noted = t.tidy_3d('Film X (2001)', 'Film.X.2001.SBS.1080p-GRP')
+        [label] = re.findall('such as (label = "[a-z0-9.]+"), then', noted)
+        catalog = (out / 'catalog.toml').read_text()
+        rule = 'movie = "film.x.2001"\n'
+        (out / 'catalog.toml').write_text(
+            catalog.replace(rule, f'{rule}{label}\n')
+        )
+
+        t.assertEqual(noted.count('a layout word that stands without 3D'), 1)
+        t.assertIn(
+            'set the key label of the rule of the film folder in', noted
+        )
+        t.assert_planned(out, 'movies/film.x.2001/film.x.2001.3d.sbs.mkv')
+
+        out, printed = t.tidy_3d('film.x.2001', 'film.x.2001.3d.sbs')
+
+        t.assertNotIn('layout word', printed)
+        t.assert_planned(out, 'movies/film.x.2001/film.x.2001.3d.sbs.mkv')
+
+    def test_tidy_film_layout_note_of_a_folder_title(t) -> None:
+        store(t.base / 'cache', film_document())
+        t.enter('lookup pin --kind film --name tale.tab.2001 --id 1001')
+        for stem, words in (
+            ('Tale.Tab.2001', []),
+            ('Tale.Tab.2001.SBS.1080p-GRP', ['sbs']),
+        ):
+            with t.subTest(stem):
+                _, printed = t.tidy_3d('Tale Tab (2001)', stem)
+
+                found = re.findall(r'\.mkv \(([a-z.]+)\); to keep', printed)
+                t.assertEqual(found, words, printed)
+
     def test_tidy_film_3d_title(t) -> None:
         facts = {'title': '3D Tab Tale', 'year': 2001}
         store(t.base / 'cache', film_document(facts))

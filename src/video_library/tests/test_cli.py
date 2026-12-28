@@ -2286,6 +2286,7 @@ class TidyTests(TestCase):
             tidy.title_notes = ['note: t']
             tidy.long_name_notes = ['note: f', 'note: g']
             tidy.symbol_notes = ['note: h']
+            tidy.layout_notes = ['note: l']
             tidy.whole_title_notes = ['note: i']
             tidy.code_notes = ['note: j']
             tidy.actor_notes = ['note: k']
@@ -2306,6 +2307,7 @@ class TidyTests(TestCase):
                     call('note: f'),
                     call('note: g'),
                     call('note: h'),
+                    call('note: l'),
                     call('note: i'),
                     call('note: j'),
                     call('note: k'),
@@ -2335,6 +2337,7 @@ class TidyTests(TestCase):
                     call('note: f'),
                     call('note: g'),
                     call('note: h'),
+                    call('note: l'),
                     call('note: i'),
                     call('note: j'),
                     call('note: k'),

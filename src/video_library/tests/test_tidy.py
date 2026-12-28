@@ -4192,6 +4192,104 @@ class TidyTests(TestCase):
             symbol_note.mock_calls, [call('a', '<key>'), call('b', '<key>')]
         )
 
+    @patch(f'{SRC}.Tidy._loose_layouts', new_callable=PropertyMock)
+    def test_layout_notes(t, _loose_layouts: PropertyMock) -> None:
+        text = 'a layout word that stands without 3D in the old name: '
+        way = (
+            '; to keep such a word as a 3D label, set the key label of the rule '
+            'of the video in catalog.toml, such as label = "3d.tab", then run '
+            'plan'
+        )
+        for label, words, notes in (
+            ('no word', {}, []),
+            (
+                '1 word',
+                {'a\t.mkv': 'ou'},
+                [f'note: 1 new name lacks {text}a\\t.mkv (ou){way}'],
+            ),
+            (
+                '2 words',
+                {'a.mkv': 'tab', 'b.mkv': 'sbs'},
+                [
+                    f'note: 2 new names lack {text}a.mkv (tab), b.mkv (sbs){way}'
+                ],
+            ),
+        ):
+            with t.subTest(label):
+                _loose_layouts.return_value = words
+
+                ret = t.tidy.layout_notes
+
+                t.assertEqual(ret, notes)
+
+    @patch(f'{SRC}.Tidy._episode_videos', ['a.mkv', 'b.mkv'])
+    @patch(f'{SRC}.Tidy._renamed', frozenset(('a.mkv',)))
+    @patch(f'{SRC}.Tidy.note', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    @patch.object(tidy.Tidy, '_lost_layout', autospec=True)
+    def test__loose_layouts(
+        t, _lost_layout: Mock, _steps: PropertyMock, note: PropertyMock
+    ) -> None:
+        placed = tidy._Step('title', KEYS, title='A')
+        kept = tidy._Step('ruling', KEEP, 'sub-episode')
+        for label, step, word, stop, expected in (
+            ('a video of a new name', placed, 'sbs', '', {'a.mkv': 'sbs'}),
+            ('no layout word', placed, '', '', {}),
+            ('a video that keeps its name', kept, 'sbs', '', {}),
+            (
+                'each video when the plan stops',
+                placed,
+                'ou',
+                'note: n',
+                {'a.mkv': 'ou', 'b.mkv': 'ou'},
+            ),
+        ):
+            with t.subTest(label):
+                _steps.return_value = {'a.mkv': step, 'b.mkv': step}
+                _lost_layout.return_value = word
+                note.return_value = stop
+
+                ret = t.tidy._loose_layouts
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    @patch.object(tidy.Tidy, '_held_title', autospec=True)
+    @patch(f'{SRC}._loose_layout', autospec=True)
+    def test__lost_layout(
+        t,
+        _loose_layout: Mock,
+        _held_title: Mock,
+        _placement: Mock,
+        _steps: PropertyMock,
+        _entry: PropertyMock,
+    ) -> None:
+        _entry.return_value = Mock(spec=['title'], title='Show X')
+        _placement.return_value = Mock(spec=['title'], title='old.words')
+        _held_title.return_value = 'held.words'
+        for label, title, given in (
+            ('the title of the step', 'The Tab', 'the.tab'),
+            ('the old words without a title', '', 'old.words'),
+        ):
+            with t.subTest(label):
+                _held_title.reset_mock()
+                _loose_layout.reset_mock()
+                _steps.return_value = {
+                    'a.mkv': tidy._Step('title', KEYS, title=title)
+                }
+
+                ret = t.tidy._lost_layout('a.mkv')
+
+                t.assertIs(ret, _loose_layout.return_value)
+                _loose_layout.assert_called_with(
+                    'a.mkv', (given, 'held.words'), _entry.return_value
+                )
+                _held_title.assert_called_with(
+                    t.tidy, 'a.mkv', _placement.return_value
+                )
+
     @patch(f'{SRC}.Tidy.note', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._renamed', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
@@ -5954,6 +6052,28 @@ class FilmTidyTests(TestCase):
                 t.assertEqual(ret, notes)
         film_folder.library_name.assert_called_with(_entry.return_value)
 
+    @patch(f'{SRC}.FilmTidy._movie', 'film.x.2001')
+    @patch(f'{SRC}.FilmTidy._copies', ['movies/x/a.mkv'])
+    @patch(f'{SRC}.FilmTidy._read_title', 'Tale Tab')
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    @patch(f'{SRC}._loose_layout', autospec=True)
+    def test__loose_layouts(
+        t, _loose_layout: Mock, _entry: PropertyMock
+    ) -> None:
+        _entry.return_value = entry_of('Film X', 2001)
+        for word, expected in (('sbs', {'movies/x/a.mkv': 'sbs'}), ('', {})):
+            with t.subTest(word=word):
+                _loose_layout.return_value = word
+
+                ret = t.tidy._loose_layouts
+
+                t.assertEqual(ret, expected)
+                _loose_layout.assert_called_with(
+                    'movies/x/a.mkv',
+                    ('film.x.2001', 'Tale Tab'),
+                    _entry.return_value,
+                )
+
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
     @patch(f'{SRC}.FilmTidy._movie', 'tale.2001')
     @patch(f'{SRC}._untitled', autospec=True)
@@ -7047,6 +7167,72 @@ class LabelBesideTests(TestCase):
         ):
             with t.subTest(label):
                 ret = tidy._label_beside(f'shows/3d.ou/{name}.mkv', titles)
+                t.assertEqual(ret, expected)
+
+
+class LooseLayoutTests(TestCase):
+    """Unit tests for video_library.tidy._loose_layout."""
+
+    def test__loose_layout(t) -> None:
+        for label, name, titles, title, other, expected in (
+            ('a word alone', 'X.S01E01.SBS.1080p', ('a',), 'X', 'x', 'sbs'),
+            (
+                'the first of 2 words',
+                'X.S01E01.OU.TAB',
+                ('a',),
+                'X',
+                'x',
+                'ou',
+            ),
+            ('a half word', 'X.S01E01.Half-TAB', ('a',), 'X', 'x', 'half.tab'),
+            (
+                'a word behind a title',
+                'Tab.S01E01.Tab',
+                ('a',),
+                'Tab',
+                'x',
+                'tab',
+            ),
+            ('a word of title 1', 'X.The.Tab', ('the.tab', ''), 'X', 'x', ''),
+            ('a word of title 2', 'X.The.Tab', ('a', 'The Tab'), 'X', 'x', ''),
+            (
+                'a word of a title',
+                'The.Tab.S01E01',
+                ('a',),
+                'The Tab',
+                'x',
+                '',
+            ),
+            (
+                'a word of another title',
+                'Ou.Now.S01E01',
+                ('a',),
+                'X',
+                'ou.now',
+                '',
+            ),
+            ('a word of a 3D label', 'X.S01E01.3D.SBS', ('a',), 'X', 'x', ''),
+            (
+                'a word that gives a label',
+                'X.S01E01.HSBS',
+                ('a',),
+                'X',
+                'x',
+                '',
+            ),
+            ('no layout word', 'X.S01E01.Tabs', ('a',), 'X', 'x', ''),
+        ):
+            with t.subTest(label):
+                entry = Mock(
+                    spec=['title', 'names'],
+                    title=title,
+                    names={title.lower().replace(' ', '.'), other},
+                )
+
+                ret = tidy._loose_layout(
+                    f'shows/3d.ou/{name}.mkv', titles, entry
+                )
+
                 t.assertEqual(ret, expected)
 
 

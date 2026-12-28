@@ -5361,6 +5361,129 @@ class SymbolNotePlanTests(TestCase):
             )
 
 
+class LayoutNotePlanTests(TestCase):
+    """Integration tests for the note of video_library.tidy on a layout word
+    that a new name lacks, with video_library.cli.main."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_layout_notes(t) -> None:
+        head = 'a layout word that stands without 3D in the old name: '
+        way = (
+            '; to keep such a word as a 3D label, set the key label of the rule '
+            'of the video in catalog.toml, such as label = "3d.{}", then run plan'
+        )
+        for label, title, names, stems, notes in (
+            (
+                '1 word',
+                'Pilot',
+                ['Show.X.S01E01.SBS.1080p-GRP'],
+                ['show.x.s01e01.pilot'],
+                [
+                    (
+                        f'note: 1 new name lacks {head}{SHOW}/'
+                        'Show.X.S01E01.SBS.1080p-GRP.mkv (sbs)'
+                        f'{way.format("sbs")}'
+                    )
+                ],
+            ),
+            (
+                '2 words',
+                'Pilot',
+                ['Show.X.S01E01.TAB-GRP', 'Show.X.S01E02.OU-GRP'],
+                ['show.x.s01e01.pilot', 'show.x.s01e02.second'],
+                [
+                    (
+                        f'note: 2 new names lack {head}{SHOW}/'
+                        f'Show.X.S01E01.TAB-GRP.mkv (tab), {SHOW}/'
+                        f'Show.X.S01E02.OU-GRP.mkv (ou){way.format("tab")}'
+                    )
+                ],
+            ),
+            (
+                'a word behind the word half',
+                'Pilot',
+                ['Show.X.S01E01.Half-OU.1080p-GRP'],
+                ['show.x.s01e01.pilot'],
+                [
+                    (
+                        f'note: 1 new name lacks {head}{SHOW}/'
+                        'Show.X.S01E01.Half-OU.1080p-GRP.mkv (half.ou)'
+                        f'{way.format("htab")}'
+                    )
+                ],
+            ),
+            (
+                'a word of the title',
+                'The Tab',
+                ['Show.X.S01E01.The.Tab.1080p-GRP'],
+                ['show.x.s01e01.the.tab'],
+                [],
+            ),
+            (
+                'a word of the title that the old library name holds',
+                'Pilot',
+                ['show.x.s01e01.the.tab'],
+                ['show.x.s01e01.pilot'],
+                [],
+            ),
+            (
+                'a half word gives the label',
+                'Pilot',
+                ['Show.X.S01E01.HSBS.1080p-GRP'],
+                ['show.x.s01e01.pilot.3d.hsbs'],
+                [],
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label
+                base.mkdir()
+                videos = [f'{SHOW}/{name}.mkv' for name in names]
+
+                codes, printed, rows, _ = proof_run(
+                    base, SHOW, False, videos, long_document(title)
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(
+                    [row[2] for row in rows if row[1] in videos],
+                    [f'{SHOW}/{stem}.mkv' for stem in stems],
+                )
+                t.assertEqual(
+                    [
+                        line
+                        for line in printed.splitlines()
+                            if 'layout word' in line
+                    ],
+                    notes,
+                )  # fmt: skip
+
+    def test_provisional_copy(t) -> None:
+        names = ['Show.X.S01E01.1080p-GRP', 'Show.X.S01E01.3D.1080p-GRP']
+
+        codes, printed, rows, tables = proof_run(
+            t.base,
+            SHOW,
+            False,
+            [f'{SHOW}/{name}.mkv' for name in names],
+            long_document('Pilot'),
+        )
+
+        t.assertEqual(codes, [0, 0, 0], printed)
+        t.assertIn(
+            f'{SHOW}/show.x.s01e01.pilot.copy1.mkv', [row[2] for row in rows]
+        )
+        [ruling] = tables['ruling']
+        t.assertIn(
+            'a plain copy beside it, if any, takes the provisional label '
+            'copy1 until this copy has its label',
+            ruling['case'],
+        )
+
+
 class ActorNotePlanTests(TestCase):
     """Integration tests for the note on the actor images of 1 name of
     video_library.tidy, with video_library.cli.main."""

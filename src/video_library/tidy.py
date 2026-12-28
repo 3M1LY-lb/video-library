@@ -1343,6 +1343,12 @@ class _Tidy:
         ]  # fmt: skip
 
     @property
+    def layout_notes(self) -> list[str]:
+        """The note of the videos of `_loose_layouts`, or no note. Raises as
+        `records` does."""
+        raise NotImplementedError
+
+    @property
     def whole_title_notes(self) -> list[str]:
         """The note of each video of `_renamed` whose title leaves out the
         part markers of its episodes, or of each such video of `_steps`
@@ -2571,6 +2577,18 @@ class Tidy(_Tidy):
         )
 
     @property
+    def _loose_layouts(self) -> dict[str, str]:
+        """The `_loose_layout` of each video of `_episode_videos` that gets a
+        new name without that word, by its path; without a plan (`note`), of
+        each video that a show rule places."""
+        raise NotImplementedError
+
+    def _lost_layout(self, path: str) -> str:
+        """Return the `_loose_layout` of the video `path` outside the title
+        of its new name and its `_held_title`."""
+        raise NotImplementedError
+
+    @property
     def code_notes(self) -> list[str]:
         """The note of the videos that lose codes, and the note of those
         that keep them by their name. Raises as `records` does."""
@@ -2940,6 +2958,12 @@ class FilmTidy(_Tidy):
                 f"'{visible(self._entry.title)}' whole"
             )
         ]
+
+    @property
+    def _loose_layouts(self) -> dict[str, str]:
+        """The `_loose_layout` of the video of the film by its path, or an
+        empty dict. Raises as `_entry` does."""
+        raise NotImplementedError
 
     @property
     def actor_notes(self) -> list[str]:
@@ -3499,6 +3523,13 @@ def _without_title(words: str, title: str) -> str:
     return '.'.join(
         'x' if word in layouts else word for word in words.split('.')
     )
+
+
+def _loose_layout(path: str, titles: tuple[str, ...], entry: Entry) -> str:
+    """Return the first layout word of the name of the file `path`, with a
+    word `half` before it, or '' for a name with a 3D label. A word of a
+    title of `titles` or of `entry` does not count (`_untitled`)."""
+    raise NotImplementedError
 
 
 def _hides_label(path: str, titles: tuple[str, ...]) -> bool:
