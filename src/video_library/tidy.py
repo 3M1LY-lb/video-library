@@ -2885,7 +2885,7 @@ class FilmTidy(_Tidy):
                 'question: the cache holds no single film for the folder: '
                 f"look up the film '{slug(self._read_title)}'{self._of_year} "
                 "and hand over the answer with 'lookup take', or pin 1 film "
-                f"with '{_film_pin(self._film_folder.pin_name)}'",
+                f"with '{self._folder_pin}'",
                 path=self._folder,
             )
             return printed(fields)
@@ -2929,12 +2929,13 @@ class FilmTidy(_Tidy):
     @property
     def _folder_pin(self) -> str:
         """The `_film_pin` of the name that tells the film of the folder."""
-        raise NotImplementedError
+        return self._film_pin(self._film_folder.pin_name)
 
     def _film_pin(self, name: str) -> str:
         """Return the command that pins the film name `name`, where `<id>`
         stands for the TMDb id to give. It replaces a pin of that name."""
-        raise NotImplementedError
+        is_pinned = self._cache.is_pinned('movie', name)
+        return pin_command(name, kind='film', replace=is_pinned)
 
     @property
     def _cut_question(self) -> str:
@@ -3080,7 +3081,7 @@ class FilmTidy(_Tidy):
                 f'title of the film {film}, which tidy takes for the folder: '
                 'for another film, look up that film and hand over the answer '
                 "with 'lookup take', then pin the whole name with "
-                f"'{_film_pin(self._name)}', then run tidy again"
+                f"'{self._film_pin(self._name)}', then run tidy again"
             )
         ]
 
@@ -3124,7 +3125,7 @@ class FilmTidy(_Tidy):
         )
         question = (
             f'question: the folder can hold {films}: pin the film that it '
-            f"holds with '{_film_pin(self._name)}'"
+            f"holds with '{self._film_pin(self._name)}'"
         )
         return printed(record_fields(question, path=self._folder))
 
@@ -3276,7 +3277,7 @@ class FilmTidy(_Tidy):
         folder."""
         return _shared_way(
             'film',
-            (_film_pin(self._name), _film_pin(self._movie)),
+            (self._film_pin(self._name), self._film_pin(self._movie)),
             self._owner_film.holds(self._entry),
             is_certain=self._is_one_film,
         )
@@ -3792,12 +3793,6 @@ def _quoted(path: str) -> str:
 def _is_year(year: int | None, entry: Entry) -> bool:
     """Return whether `year` is a year, and the year of `entry`."""
     return year is not None and year == entry.year
-
-
-def _film_pin(title: str) -> str:
-    """Return the `lookup pin` command of the film title `title`, where
-    `<id>` stands for the TMDb id to give."""
-    return pin_command(title, kind='film')
 
 
 def _rename_question(folder: str) -> str:
