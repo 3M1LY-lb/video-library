@@ -145,6 +145,26 @@ def read_path(path: str, collections: Collection[str] = ()) -> 'LibraryPath':
     return LibraryPath(folder, path[len(folder) + 1 :], parts[0], top)
 
 
+def lies_in_extras(folder: str, collections: Collection[str]) -> bool:
+    """Return whether a library folder is an extras folder or lies below one.
+
+    Parameters
+    ----------
+    folder
+        The path of the folder.
+    collections
+        The names of the collection folders.
+
+    Returns
+    -------
+    bool
+        True for the `extras/` folder of a show, a film, or a collection, and
+        for a folder below it.
+    """
+    place = read_path(f'{folder}/', collections)
+    return bool(place.side) and place.in_extras
+
+
 class LibraryPath(NamedTuple):
     """The place of a relative path in the library.
 

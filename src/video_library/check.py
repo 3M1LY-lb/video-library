@@ -31,7 +31,7 @@ from .library import (
     count_3d_parts,
     emptied_folders,
     resolves_inside,
-    stands_beside_plain,
+    stems_collide,
 )
 from .listing import DriveListing, path_problem
 from .names import (
@@ -51,6 +51,7 @@ from .paths import (
     collections_of,
     in_removed,
     is_video,
+    lies_in_extras,
     nomedia_extras,
     read_path,
     single_film_folders,
@@ -1126,9 +1127,7 @@ class PlanCheck:
         """Video stems that start another video stem in their folder, where
         a new path holds at least one of the two. Two kept stems do not
         meet, because a library folder can hold them from before this
-        rule. A plain stem does not meet the stem of a labelled copy beside
-        it (`_labelled_beside_plain`). Kodi does not scan `extras/`, so a
-        pair there passes."""
+        rule. `stems_collide` holds the test."""
         return [
             (
                 f'stem {self._shown_name(folder, first)} is a prefix of '
@@ -1137,10 +1136,9 @@ class PlanCheck:
             for folder, names in self._new_stems.items()
             for first in self._present_stems[folder]
             for second in self._present_stems[folder]
-                if first != second and second.startswith(first)
-                and (first in names or second in names)
-                and not self._in_extras(folder)
-                and not _labelled_beside_plain(folder, first, second)
+                if stems_collide(
+                    folder, first, second, names, self._all_collection_names
+                )
         ]  # fmt: skip
 
     @property
@@ -1179,8 +1177,7 @@ class PlanCheck:
     def _in_extras(self, folder: str) -> bool:
         """Return whether `folder` is the `extras/` folder of a show, a film,
         or a collection, or a folder below it."""
-        place = read_path(f'{folder}/', self._all_collection_names)
-        return bool(place.side) and place.in_extras
+        return lies_in_extras(folder, self._all_collection_names)
 
     @cached_property
     def _all_collection_names(self) -> set[str]:
@@ -1821,18 +1818,6 @@ def _read_movie(stem: str) -> str:
     of a folder name: dotted words, and no year word without a year."""
     title, year = clean_title(stem)
     return '.'.join(f'{title} {year}'.split())
-
-
-def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:
-    """Return whether the stem `second` is a labelled copy beside the
-    plain stem `first`: `stands_beside_plain` must pass the label, and
-    outside `shows/`, Kodi must read one film from both stems: the same
-    title and the same year."""
-    place = read_path(f'{folder}/{second}')
-    return stands_beside_plain(second[len(first) :]) and (
-        (place.side == 'shows' and bool(place.inner))
-        or clean_title(first) == clean_title(second)
-    )
 
 
 def _stems_by_folder(paths: list[str]) -> dict[str, list[str]]:

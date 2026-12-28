@@ -13,7 +13,7 @@ from video_library.library import (
     count_3d_parts,
     is_3d_label,
     label_3d,
-    stands_beside_plain,
+    stems_collide,
 )
 
 SRC = 'video_library.library'
@@ -72,6 +72,19 @@ def film_media(videos: dict[str, dict[str, str]]) -> dict[str, Mock]:
         )
         for folder, targets in videos.items()
     }
+
+
+def film_copies(stems: list[str], folder: str = 'movies/f') -> list[Mock]:
+    """Return a staged copy double of a film video for each new stem."""
+    return [
+        Mock(
+            spec=['source', 'folder', 'new'],
+            source=f'{stem}.old',
+            folder=folder,
+            new=f'{folder}/{stem}.mkv',
+        )
+        for stem in stems
+    ]
 
 
 def staged(
@@ -228,83 +241,80 @@ class LibraryTests(TestCase):
             ],
         )
 
+    @patch(f'{SRC}._stands_beside_plain', autospec=True)
+    def test__tag_labels(t, stands_beside: Mock) -> None:
+        plain, tag, longer = film_copies(['f', 'f.ja.b\t', 'f.extended'])
+        both = film_copies(['f.ja.b\t.en'])[0]
+        t.library._film_pairs = [(plain, tag), (plain, longer), (tag, both)]
+        stands_beside.side_effect = lambda label: label == '.extended'
+
+        ret = t.library._tag_labels
+
+        t.assertEqual(
+            ret, ["'f.ja.b\\t.old' with the label 'ja.b\\t' beside f.old"]
+        )
+
     @patch.object(Library, '_starts_name', autospec=True)
-    def test__tag_labels(t, starts_name: Mock) -> None:
+    def test__film_pairs(t, starts_name: Mock) -> None:
         folder = 'movies/c/010.0.f'
         t.library._film_media = film_media(
             {
                 folder: {
-                    'plain\t.mkv': f'{folder}/f.mkv',
-                    'ja\t.mkv': f'{folder}/f.ja.b\t.mkv',
+                    'plain.mkv': f'{folder}/f.mkv',
+                    'ja.mkv': f'{folder}/f.ja.mkv',
                     'joined.mkv': f'{folder}/fb.mkv',
                     'extra.mkv': f'{folder}/extras/f.ja.mkv',
+                    'folder.mkv': f'{folder}/extras/extras.mkv',
                 }
             }
         )
-        for case, starts, expected in (
-            ('names the label and the plain copy', True,
-             ["'ja\\t.mkv' with the label 'ja.b\\t' beside 'plain\\t.mkv'"]),
-            ('no line for a label that passes', False, []),
+        starts_name.side_effect = lambda _, first, second: first == 'plain.mkv'
+
+        ret = t.library._film_pairs
+
+        t.assertEqual(
+            [(first.source, second.source) for first, second in ret],
+            [('plain.mkv', 'ja.mkv')],
+        )
+        t.assertEqual(
+            starts_name.mock_calls,
+            [
+                call(t.library, 'plain.mkv', 'ja.mkv'),
+                call(t.library, 'ja.mkv', 'plain.mkv'),
+            ],
+        )
+
+    @patch(f'{SRC}.stems_collide', autospec=True)
+    def test__starts_name(t, stems_collide: Mock) -> None:
+        t.library._tree = Mock(spec=['collections'], collections={'c'})
+        stems_collide.return_value = sentinel.collide
+        for case, old, held, new_stems in (
+            ('two new names', ('one', 'two'), [], ['a.b', 'a.b.c']),
+            ('a video at its present name', ('x/y/a.b.mkv', 'two'), [],
+             ['a.b.c']),
+            ('a held video', ('one', 'two'), ['two'], ['a.b']),
+            ('no new name', ('x/y/a.b.mkv', 'two'), ['two'], []),
         ):  # fmt: skip
             with t.subTest(case):
-                t.library.__dict__.pop('_tag_labels', None)
-                starts_name.reset_mock()
-                starts_name.return_value = starts
-
-                ret = t.library._tag_labels
-
-                t.assertEqual(ret, expected)
-                starts_name.assert_called_once_with(
-                    t.library, 'plain\t.mkv', 'ja\t.mkv'
-                )
-
-        with t.subTest('no line for two labelled copies'):
-            t.library.__dict__.pop('_tag_labels', None)
-            starts_name.return_value = True
-            t.library._film_media = film_media(
-                {
-                    folder: {
-                        'ja.mkv': f'{folder}/f.ja.mkv',
-                        'both.mkv': f'{folder}/f.ja.en.mkv',
-                    }
-                }
-            )
-
-            ret = t.library._tag_labels
-
-            t.assertEqual(ret, [])
-
-    @patch(f'{SRC}.stands_beside_plain', autospec=True)
-    def test__starts_name(t, stands_beside: Mock) -> None:
-        new = ('one', 'two')
-        for case, old, second, passes, held, expected in (
-            ('true for a longer stem', new, 'x/a.b.mkv', False, [], True),
-            ('false for a rest that passes', new, 'x/a.b.mkv', True, [],
-             False),
-            ('false for one stem', new, 'x/a.mp4', False, [], False),
-            ('false for another stem', new, 'x/b.mkv', False, [], False),
-            ('false for a file of a subfolder', new, 'x/a.b/c.mkv', False,
-             [], False),
-            ('true beside a video at its present name', ('one', 'x/a.b.mkv'),
-             'x/a.b.mkv', False, [], True),
-            ('true beside a held video', new, 'x/a.b.mkv', False, ['one'],
-             True),
-            ('false for two videos at their present names',
-             ('x/a.mkv', 'x/a.b.mkv'), 'x/a.b.mkv', False, [], False),
-            ('false for a video at its present name and a held video',
-             ('x/a.mkv', 'two'), 'x/a.b.mkv', False, ['two'], False),
-        ):  # fmt: skip
-            with t.subTest(case):
+                stems_collide.reset_mock()
                 t.library._targets = dict(
-                    zip(old, ('x/a.mkv', second), strict=True)
+                    zip(old, ('x/y/a.b.mkv', 'x/y/a.b.c.mkv'), strict=True)
                 )
                 t.library._rulings_of = dict.fromkeys(held, 'open')
-                stands_beside.return_value = passes
 
                 ret = t.library._starts_name(*old)
 
-                t.assertEqual(ret, expected)
-        stands_beside.assert_called_with('.b')
+                t.assertIs(ret, sentinel.collide)
+                stems_collide.assert_called_once_with(
+                    'x/y', 'a.b', 'a.b.c', new_stems, {'c'}
+                )
+
+        with t.subTest('false for a file of a subfolder'):
+            t.library._targets = {'one': 'x/a.mkv', 'two': 'x/a.b/c.mkv'}
+
+            ret = t.library._starts_name('one', 'two')
+
+            t.assertIs(ret, False)
 
     def test__split_names(t) -> None:
         t.library._split_files = {
@@ -6911,39 +6921,44 @@ class ArtworkTargetTests(TestCase):
             )
 
 
-class HoldsFilmNameTests(TestCase):
-    """Unit tests for video_library.library._holds_film_name."""
+class LabelledBesideTests(TestCase):
+    """Unit tests for video_library.library._labelled_beside."""
 
-    def test__holds_film_name(t) -> None:
-        for name, path, folder, expected in (
-            ('returns True for the folder name',
-             'movies/ab.2001/ab.2001.mkv', 'movies/ab.2001', True),
-            ('returns True for the folder name without its order tag',
-             'movies/c/010.0.ab.2001/ab.2001.mkv', 'movies/c/010.0.ab.2001',
-             True),
-            ('returns False for the folder name and a label',
-             'movies/ab.2001/ab.2001.ja.mkv', 'movies/ab.2001', False),
-            ('returns False for a stem that starts inside a word',
-             'movies/ab.2001/b.2001.mkv', 'movies/ab.2001', False),
-        ):  # fmt: skip
-            with t.subTest(name):
-                ret = library._holds_film_name(path, folder)
-                t.assertIs(ret, expected)
+    def test_names_the_two_copies_and_the_label(t) -> None:
+        plain, labelled = film_copies(['f', 'f.b\t'])
+
+        ret = library._labelled_beside(labelled, plain)
+
+        t.assertEqual(ret, "'f.b\\t.old' with the label 'b\\t' beside f.old")
 
 
-class LabelAfterTests(TestCase):
-    """Unit tests for video_library.library._label_after."""
+class FilmLabelTests(TestCase):
+    """Unit tests for video_library.library._film_label."""
 
-    def test__label_after(t) -> None:
-        for name, labelled, expected in (
-            ('returns the words after the plain stem', 'x/a.ja.en.mkv',
-             'ja.en'),
-            ('returns no label for the plain stem', 'x/a.mp4', ''),
-            ('returns no label for a longer word', 'x/ab.ja.mkv', ''),
-        ):  # fmt: skip
-            with t.subTest(name):
-                ret = library._label_after('x/a.mkv', labelled)
+    def test_reads_the_words_after_the_film(t) -> None:
+        for case, folder, stem, expected in (
+            ('the plain copy', 'movies/f.one', 'f.one', ''),
+            ('a label', 'movies/f.one', 'f.one.ja.en', 'ja.en'),
+            ('an order tag', 'movies/c/010.0.f', 'f.ja', 'ja'),
+            ('a title of one word twice', 'movies/f.f', 'f.f', ''),
+            ('a shorter name', 'movies/f.one', 'f', None),
+            ('a longer word', 'movies/f.one', 'f.ones', None),
+        ):
+            with t.subTest(case):
+                [copy] = film_copies([stem], folder)
+
+                ret = library._film_label(copy)
+
                 t.assertEqual(ret, expected)
+
+
+class RestTests(TestCase):
+    """Unit tests for video_library.library._rest."""
+
+    def test_returns_the_end_of_the_longer_stem(t) -> None:
+        first, second = film_copies(['f.ja', 'f.japanese.b'])
+        ret = library._rest(first, second)
+        t.assertEqual(ret, 'panese.b')
 
 
 class HoldsLabelTests(TestCase):
@@ -7600,8 +7615,137 @@ class ValuelessNoteTests(TestCase):
                 )
 
 
+class StemsCollideTests(TestCase):
+    """Unit tests for video_library.library.stems_collide."""
+
+    @patch(f'{SRC}._labelled_beside_plain', autospec=True)
+    @patch(f'{SRC}.lies_in_extras', autospec=True)
+    def test_refuses_a_new_pair_that_kodi_mixes(
+        t, lies_in_extras: Mock, labelled_beside_plain: Mock
+    ) -> None:
+        for case, stems, new, in_extras, labelled, expected in (
+            ('a new first stem', ('a', 'a.b'), ['a'], False, False, True),
+            ('a new longer stem', ('a', 'a.b'), ['a.b'], False, False, True),
+            ('a joined word', ('a', 'ab'), ['a'], False, False, True),
+            ('two old stems', ('a', 'a.b'), ['c'], False, False, False),
+            ('one stem', ('a', 'a'), ['a'], False, False, False),
+            ('another stem', ('a', 'b'), ['a'], False, False, False),
+            ('the shorter stem second', ('a.b', 'a'), ['a'], False, False,
+             False),
+            ('a pair in extras', ('a', 'a.b'), ['a'], True, False, False),
+            ('a labelled copy', ('a', 'a.b'), ['a'], False, True, False),
+        ):  # fmt: skip
+            with t.subTest(case):
+                lies_in_extras.return_value = in_extras
+                labelled_beside_plain.return_value = labelled
+
+                ret = stems_collide('x', *stems, new, {'c'})
+
+                t.assertIs(ret, expected)
+        lies_in_extras.assert_called_with('x', {'c'})
+        labelled_beside_plain.assert_called_with('x', 'a', 'a.b')
+
+
+class LabelledBesidePlainTests(TestCase):
+    """Unit tests for video_library.library._labelled_beside_plain."""
+
+    clean_title: MagicMock
+    _stands_beside_plain: MagicMock
+
+    def setUp(t) -> None:
+        for target in ('clean_title', '_stands_beside_plain'):
+            patcher = patch(f'{SRC}.{target}', autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+
+    def test_passes_a_3d_copy_that_kodi_reads_as_the_plain_film(t) -> None:
+        t._stands_beside_plain.return_value = True
+        t.clean_title.return_value = ('plain', '2001')
+
+        ret = library._labelled_beside_plain(
+            'movies/film', 'plain', 'plain.hsbs.3d'
+        )
+
+        t.assertIs(ret, True)
+        t._stands_beside_plain.assert_called_once_with('.hsbs.3d')
+        t.assertEqual(
+            t.clean_title.mock_calls,
+            [call('plain'), call('plain.hsbs.3d')],
+        )
+
+    def test_refuses_a_3d_copy_that_kodi_reads_as_another_film(t) -> None:
+        t._stands_beside_plain.return_value = True
+        for name, readings in (
+            ('another title', [('plain', ''), ('plain hsbs', '')]),
+            ('another year', [('plain', '2001'), ('plain', '2003')]),
+        ):
+            with t.subTest(name):
+                t.clean_title.side_effect = readings
+
+                ret = library._labelled_beside_plain(
+                    'movies/film', 'plain', 'plain.hsbs.3d'
+                )
+
+                t.assertIs(ret, False)
+
+    def test_takes_the_film_rule_directly_in_shows(t) -> None:
+        t._stands_beside_plain.return_value = True
+        t.clean_title.side_effect = [('plain', ''), ('plain hsbs', '')]
+
+        ret = library._labelled_beside_plain('shows', 'plain', 'plain.hsbs.3d')
+
+        t.assertIs(ret, False)
+
+    def test_passes_an_edition_copy_of_the_plain_film(t) -> None:
+        t._stands_beside_plain.return_value = True
+        t.clean_title.return_value = ('plain', '2001')
+
+        ret = library._labelled_beside_plain(
+            'movies/film', 'plain', 'plain.extended'
+        )
+
+        t.assertIs(ret, True)
+        t._stands_beside_plain.assert_called_once_with('.extended')
+        t.assertEqual(
+            t.clean_title.mock_calls,
+            [call('plain'), call('plain.extended')],
+        )
+
+    def test_refuses_a_label_whose_first_word_is_a_tag(t) -> None:
+        t._stands_beside_plain.return_value = False
+        t.clean_title.return_value = ('plain', '2001')
+
+        ret = library._labelled_beside_plain(
+            'movies/film', 'plain', 'plain.ja'
+        )
+
+        t.assertIs(ret, False)
+        t._stands_beside_plain.assert_called_once_with('.ja')
+
+    def test_passes_a_label_that_stands_beside_plain_in_shows(t) -> None:
+        t._stands_beside_plain.return_value = True
+        t.clean_title.side_effect = [('plain', ''), ('plain extended', '')]
+
+        ret = library._labelled_beside_plain(
+            'shows/show', 'plain', 'plain.extended'
+        )
+
+        t.assertIs(ret, True)
+        t._stands_beside_plain.assert_called_once_with('.extended')
+
+    def test_refuses_a_label_that_fails_the_test_in_shows(t) -> None:
+        t._stands_beside_plain.return_value = False
+
+        ret = library._labelled_beside_plain(
+            'shows/show/s01', 'plain', 'plain.ja'
+        )
+
+        t.assertIs(ret, False)
+        t._stands_beside_plain.assert_called_once_with('.ja')
+
+
 class StandsBesidePlainTests(TestCase):
-    """Unit tests for video_library.library.stands_beside_plain."""
+    """Unit tests for video_library.library._stands_beside_plain."""
 
     is_3d_label: MagicMock
 
@@ -7616,7 +7760,7 @@ class StandsBesidePlainTests(TestCase):
             with t.subTest(label):
                 t.is_3d_label.reset_mock()
 
-                ret = stands_beside_plain(label)
+                ret = library._stands_beside_plain(label)
 
                 t.assertIs(ret, True)
                 t.is_3d_label.assert_called_once_with(label)
@@ -7624,7 +7768,7 @@ class StandsBesidePlainTests(TestCase):
     def test_passes_a_3d_label(t) -> None:
         t.is_3d_label.return_value = True
 
-        ret = stands_beside_plain('.a.3d_label')
+        ret = library._stands_beside_plain('.a.3d_label')
 
         t.assertIs(ret, True)
         t.is_3d_label.assert_called_once_with('.a.3d_label')
@@ -7634,7 +7778,7 @@ class StandsBesidePlainTests(TestCase):
             with t.subTest(label):
                 t.is_3d_label.reset_mock()
 
-                ret = stands_beside_plain(label)
+                ret = library._stands_beside_plain(label)
 
                 t.assertIs(ret, False)
                 t.is_3d_label.assert_called_once_with(label)
@@ -7644,7 +7788,7 @@ class StandsBesidePlainTests(TestCase):
             with t.subTest(repr(end)):
                 t.is_3d_label.reset_mock()
 
-                ret = stands_beside_plain(end)
+                ret = library._stands_beside_plain(end)
 
                 t.assertIs(ret, False)
                 t.is_3d_label.assert_called_once_with(end)
@@ -7654,7 +7798,7 @@ class StandsBesidePlainTests(TestCase):
             with t.subTest(label):
                 t.is_3d_label.reset_mock()
 
-                ret = stands_beside_plain(label)
+                ret = library._stands_beside_plain(label)
 
                 t.assertIs(ret, False)
                 t.is_3d_label.assert_called_once_with(label)

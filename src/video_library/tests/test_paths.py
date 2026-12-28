@@ -139,6 +139,28 @@ class ReadPathTests(TestCase):
                 t.assertEqual(ret, LibraryPath(*expected))
 
 
+class LiesInExtrasTests(TestCase):
+    """Unit tests for video_library.paths.lies_in_extras."""
+
+    def test_names_the_extras_folders(t) -> None:
+        for folder, expected in (
+            ('shows/x/extras', True),
+            ('shows/x/extras/more', True),
+            ('movies/x.2001/extras', True),
+            ('movies/c/extras', True),
+            ('movies/c/f.2001/extras', True),
+            ('shows/x', False),
+            ('shows/extras', False),
+            ('movies/x.2001', False),
+            ('movies/extras', False),
+            ('movies/x.2001/f.2001/extras', False),
+            ('extras', False),
+        ):
+            with t.subTest(folder):
+                ret = paths.lies_in_extras(folder, {'c'})
+                t.assertIs(ret, expected)
+
+
 class LibraryPathTests(TestCase):
     """Unit tests for video_library.paths.LibraryPath."""
 

@@ -18,7 +18,6 @@ from video_library.check import (
     Row,
     _info_item,
     _is_regular_episode,
-    _labelled_beside_plain,
     _movie_problems,
     _names_by_folder,
     _order_tag,
@@ -1493,58 +1492,37 @@ class PlanCheckTests(TestCase):
             },
         )
 
-    @patch(f'{SRC}._labelled_beside_plain', autospec=True)
+    @patch(f'{SRC}.stems_collide', autospec=True)
     @patch.object(PlanCheck, '_listed_collections', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_new_stems', new_callable=PropertyMock)
     def test__prefix_problems(
         t,
         new_stems: PropertyMock,
         listed_collections: PropertyMock,
-        labelled_beside_plain: Mock,
+        stems_collide: Mock,
     ) -> None:
         t.plan_check._collections = {'movies/c'}
         listed_collections.return_value = {'movies/d'}
-        labelled_beside_plain.return_value = False
-        for folder in (
-            'shows/x/extras',
-            'shows/x/extras/more',
-            'movies/x.2001/extras',
-            'movies/c/extras',
-            'movies/c/f.2001/extras',
-            'movies/d/f.2001/extras',
-        ):
-            with t.subTest('accepts a pair in extras', folder=folder):
-                stems = {folder: ['x.trailer', 'x.trailer.2']}
-                new_stems.return_value = stems
-                t.plan_check._present_stems = stems
+        new_stems.return_value = {'movies/f': ['f.2']}
+        t.plan_check._present_stems = {
+            'movies/f': ['f', 'f.2'],
+            'movies/kept': ['kept', 'kept.2'],
+        }
+        stems_collide.side_effect = lambda _, first, second, *names: (
+            (first, second) == ('f', 'f.2')
+        )
 
-                ret = t.plan_check._prefix_problems
+        ret = t.plan_check._prefix_problems
 
-                t.assertEqual(ret, [])
-
-        for folder in (
-            'shows/x',
-            'shows/extras',
-            'movies/x.2001',
-            'movies/extras',
-            'movies/x.2001/f.2001/extras',
-            'extras',
-        ):
-            with t.subTest('refuses a pair elsewhere', folder=folder):
-                labelled_beside_plain.reset_mock()
-                stems = {folder: ['x.trailer', 'x.trailer.2']}
-                new_stems.return_value = stems
-                t.plan_check._present_stems = stems
-
-                ret = t.plan_check._prefix_problems
-
-                t.assertEqual(
-                    ret,
-                    [f'stem x.trailer is a prefix of x.trailer.2 in {folder}'],
-                )
-                labelled_beside_plain.assert_called_once_with(
-                    folder, 'x.trailer', 'x.trailer.2'
-                )
+        t.assertEqual(ret, ['stem f is a prefix of f.2 in movies/f'])
+        t.assertEqual(
+            stems_collide.mock_calls,
+            [
+                call('movies/f', first, second, ['f.2'], {'c', 'd'})
+                for first in ('f', 'f.2')
+                for second in ('f', 'f.2')
+            ],
+        )
 
     @patch.object(PlanCheck, '_listed_collections', new_callable=PropertyMock)
     @patch.object(PlanCheck, '_new_stems', new_callable=PropertyMock)
@@ -4195,94 +4173,6 @@ class PreviewFolderTests(TestCase):
                 'let the tool enter each folder of the path',
             )
             escaped.assert_called_once_with('shows/held/INFO.yaml')
-
-
-class LabelledBesidePlainTests(TestCase):
-    """Unit tests for video_library.check._labelled_beside_plain."""
-
-    clean_title: MagicMock
-    stands_beside_plain: MagicMock
-
-    def setUp(t) -> None:
-        for target in ('clean_title', 'stands_beside_plain'):
-            patcher = patch(f'{SRC}.{target}', autospec=True)
-            setattr(t, target, patcher.start())
-            t.addCleanup(patcher.stop)
-
-    def test_passes_a_3d_copy_that_kodi_reads_as_the_plain_film(t) -> None:
-        t.stands_beside_plain.return_value = True
-        t.clean_title.return_value = ('plain', '2001')
-
-        ret = _labelled_beside_plain('movies/film', 'plain', 'plain.hsbs.3d')
-
-        t.assertIs(ret, True)
-        t.stands_beside_plain.assert_called_once_with('.hsbs.3d')
-        t.assertEqual(
-            t.clean_title.mock_calls,
-            [call('plain'), call('plain.hsbs.3d')],
-        )
-
-    def test_refuses_a_3d_copy_that_kodi_reads_as_another_film(t) -> None:
-        t.stands_beside_plain.return_value = True
-        for name, readings in (
-            ('another title', [('plain', ''), ('plain hsbs', '')]),
-            ('another year', [('plain', '2001'), ('plain', '2003')]),
-        ):
-            with t.subTest(name):
-                t.clean_title.side_effect = readings
-
-                ret = _labelled_beside_plain(
-                    'movies/film', 'plain', 'plain.hsbs.3d'
-                )
-
-                t.assertIs(ret, False)
-
-    def test_takes_the_film_rule_directly_in_shows(t) -> None:
-        t.stands_beside_plain.return_value = True
-        t.clean_title.side_effect = [('plain', ''), ('plain hsbs', '')]
-
-        ret = _labelled_beside_plain('shows', 'plain', 'plain.hsbs.3d')
-
-        t.assertIs(ret, False)
-
-    def test_passes_an_edition_copy_of_the_plain_film(t) -> None:
-        t.stands_beside_plain.return_value = True
-        t.clean_title.return_value = ('plain', '2001')
-
-        ret = _labelled_beside_plain('movies/film', 'plain', 'plain.extended')
-
-        t.assertIs(ret, True)
-        t.stands_beside_plain.assert_called_once_with('.extended')
-        t.assertEqual(
-            t.clean_title.mock_calls,
-            [call('plain'), call('plain.extended')],
-        )
-
-    def test_refuses_a_label_whose_first_word_is_a_tag(t) -> None:
-        t.stands_beside_plain.return_value = False
-        t.clean_title.return_value = ('plain', '2001')
-
-        ret = _labelled_beside_plain('movies/film', 'plain', 'plain.ja')
-
-        t.assertIs(ret, False)
-        t.stands_beside_plain.assert_called_once_with('.ja')
-
-    def test_passes_a_label_that_stands_beside_plain_in_shows(t) -> None:
-        t.stands_beside_plain.return_value = True
-        t.clean_title.side_effect = [('plain', ''), ('plain extended', '')]
-
-        ret = _labelled_beside_plain('shows/show', 'plain', 'plain.extended')
-
-        t.assertIs(ret, True)
-        t.stands_beside_plain.assert_called_once_with('.extended')
-
-    def test_refuses_a_label_that_fails_the_test_in_shows(t) -> None:
-        t.stands_beside_plain.return_value = False
-
-        ret = _labelled_beside_plain('shows/show/s01', 'plain', 'plain.ja')
-
-        t.assertIs(ret, False)
-        t.stands_beside_plain.assert_called_once_with('.ja')
 
 
 class NamesByFolderTests(TestCase):

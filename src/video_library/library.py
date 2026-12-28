@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from functools import cached_property
 from itertools import count, permutations
 from operator import attrgetter
@@ -26,7 +26,7 @@ from .files import BYTE_ORDER_MARKS, decoded, missing_copy
 from .film import Film
 from .health import Crc32Table, DamageRecord
 from .info import KEY_COUNT, OLD_FILES, first_of, shown_key
-from .kodi import holds_sub_episode
+from .kodi import clean_title, holds_sub_episode
 from .listing import DriveListing, ListedFile
 from .names import NAME, symbol_note
 from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
@@ -38,6 +38,7 @@ from .paths import (
     SubtitlePath,
     in_removed,
     is_video,
+    lies_in_extras,
     read_path,
 )
 from .placement import (
@@ -561,33 +562,46 @@ class Library:
         can start with, beside the plain copy of its film folder, as a stop
         line shows them."""
         return [
-            f"{quoted_if_needed(labelled.source)} with the label {label!r} "
-            f'beside {quoted_if_needed(plain.source)}'
+            _labelled_beside(labelled, plain)
+            for plain, labelled in self._film_pairs
+                if _film_label(plain) == ''
+                and not _stands_beside_plain(_rest(plain, labelled))
+        ]  # fmt: skip
+
+    @cached_property
+    def _film_pairs(self) -> list[tuple[StagedCopy, StagedCopy]]:
+        """Each two copies of one film whose new names `check` refuses
+        (`_starts_name`), the copy with the shorter name first. A kept video
+        is not here when its name is neither the name of the film nor that
+        name with a dot and a label."""
+        return [
+            (first, second)
             for folder, media in self._film_media.items()
-            for plain, labelled in permutations(media.videos, 2)
-                if plain.folder == labelled.folder == folder
-                and _holds_film_name(plain.new, folder)
-                and (label := _label_after(plain.new, labelled.new))
-                and self._starts_name(plain.source, labelled.source)
+            for first, second in permutations(media.videos, 2)
+                if first.folder == second.folder == folder
+                and None not in (_film_label(first), _film_label(second))
+                and self._starts_name(first.source, second.source)
         ]  # fmt: skip
 
     def _starts_name(self, first: str, second: str) -> bool:
         """Return whether `check` refuses the new names of two videos as a
-        stem and a longer stem of one folder: `stands_beside_plain` does not
-        pass the rest of the longer stem, and one of the two takes a new
-        name and no open case holds it back."""
-        stem = self._targets[first].rsplit('.', 1)[0]
-        longer = self._targets[second].rsplit('.', 1)[0]
-        rest = longer.removeprefix(stem)
-        moves = any(
-            self._targets[path] != path and path not in self._rulings_of
-            for path in (first, second)
+        stem and a longer stem of one folder (`stems_collide`). A stem is new
+        when its video takes a new name and no open case holds it back."""
+        one, other = (
+            PurePosixPath(self._targets[path]) for path in (first, second)
         )
-        return (
-            moves
-            and rest != ''
-            and '/' not in rest
-            and not stands_beside_plain(rest)
+        new_stems = [
+            PurePosixPath(self._targets[path]).stem
+            for path in (first, second)
+                if self._targets[path] != path
+                and path not in self._rulings_of
+        ]  # fmt: skip
+        return one.parent == other.parent and stems_collide(
+            str(one.parent),
+            one.stem,
+            other.stem,
+            new_stems,
+            self._tree.collections,
         )
 
     @cached_property
@@ -2223,7 +2237,7 @@ class Library:
         kept copy counts as one without a label unless its rule declares
         the label, because a label and a title word have the same form. A
         copy does not count when each other copy of its episodes has a
-        label that `stands_beside_plain` passes.
+        label that `_stands_beside_plain` passes.
         """
         return frozenset(
             path
@@ -2238,7 +2252,7 @@ class Library:
 
     def _beside_labelled_copies(self, path: str) -> bool:
         """Return whether each other copy of the episodes of an episode
-        file has a label that `stands_beside_plain` passes. The caller
+        file has a label that `_stands_beside_plain` passes. The caller
         passes a copy of a case, so another copy exists."""
         copy = self._copies[path]
         by_code = self._media[copy.show].by_code
@@ -2248,7 +2262,7 @@ class Library:
             for other in by_code[code]
                 if other.source != path
         ]  # fmt: skip
-        return all(stands_beside_plain(f'.{label}') for label in labels)
+        return all(_stands_beside_plain(f'.{label}') for label in labels)
 
     def _removed_path(self, path: str) -> str:
         """Return the new path of a file that moves to `_removed`: its old
@@ -2627,7 +2641,7 @@ class Library:
 
     def _plain_copy(self, rule: Rule, copies: list[str]) -> str:
         """Return the one copy of `copies` without a label, when the label of
-        each other copy passes `stands_beside_plain`, or ''.
+        each other copy passes `_stands_beside_plain`, or ''.
 
         A copy of a film takes the end of its new stem after the movie as
         its label. A kept copy of an episode takes the label of its rule.
@@ -2651,7 +2665,7 @@ class Library:
             for stem, label in zip(stems, labels, strict=True)
         )
         beside = all(
-            stands_beside_plain(f'.{label}')
+            _stands_beside_plain(f'.{label}')
             for label in labels
                 if label
         )  # fmt: skip
@@ -3009,20 +3023,32 @@ def _image_target(path: str, new: str) -> str:
     return path if case_only and _KEPT_CASE.search(path) else new
 
 
-def _holds_film_name(path: str, folder: str) -> bool:
-    """Return whether the stem of the video `path` is the name of its film
-    folder, without the order tag of a film of a collection."""
-    return f'.{PurePosixPath(folder).name}'.endswith(
-        f'.{PurePosixPath(path).stem}'
+def _labelled_beside(labelled: StagedCopy, other: StagedCopy) -> str:
+    """Return a labelled film copy with its label and another copy, as a stop
+    line shows them."""
+    return (
+        f'{quoted_if_needed(labelled.source)} with the label '
+        f'{_film_label(labelled)!r} beside {quoted_if_needed(other.source)}'
     )
 
 
-def _label_after(plain: str, labelled: str) -> str:
-    """Return the words that the stem of the path `labelled` holds after
-    the stem of the path `plain` and a dot, or ''."""
-    lead = f'{PurePosixPath(plain).stem}.'
-    stem = PurePosixPath(labelled).stem
-    return stem.removeprefix(lead) if stem.startswith(lead) else ''
+def _film_label(copy: StagedCopy) -> str | None:
+    """Return the words of the new stem of a film copy after the name of its
+    film folder, without the order tag of a film of a collection: '' for the
+    plain copy, and None when the stem does not start with that name."""
+    folder = f'.{PurePosixPath(copy.folder).name}'
+    words = PurePosixPath(copy.new).stem.split('.')
+    for end in range(len(words), 0, -1):
+        if folder.endswith(f'.{".".join(words[:end])}'):
+            return '.'.join(words[end:])
+    return None
+
+
+def _rest(first: StagedCopy, second: StagedCopy) -> str:
+    """Return the end of the new stem of `second` after the new stem of
+    `first`."""
+    stem = PurePosixPath(second.new).stem
+    return stem.removeprefix(PurePosixPath(first.new).stem)
 
 
 def _holds_label(path: str, label: str) -> bool:
@@ -3115,7 +3141,61 @@ def _layout_word(form: re.Match[str]) -> str:
     return f'{half}{form[2].replace("ou", "tab")}'
 
 
-def stands_beside_plain(label: str) -> bool:
+def stems_collide(
+    folder: str,
+    first: str,
+    second: str,
+    new_stems: Collection[str],
+    collections: Collection[str],
+) -> bool:
+    """Return whether one video stem starts a longer stem of its folder, and
+    the two must not stand together.
+
+    `plan` and `check` both apply this rule. Two stems that the library
+    already holds pass. Kodi does not scan `extras/`, so a pair there passes.
+
+    Parameters
+    ----------
+    folder
+        The library folder of the two videos.
+    first
+        The stem that can start the other stem.
+    second
+        The other stem.
+    new_stems
+        The stems that the plan writes.
+    collections
+        The names of the collection folders.
+
+    Returns
+    -------
+    bool
+        True when `second` is `first` with more text after it, at least one
+        of the two is new, and `second` is not a labelled copy that can stand
+        beside `first`.
+    """
+    return (
+        first != second
+        and second.startswith(first)
+        and (first in new_stems or second in new_stems)
+        and not lies_in_extras(folder, collections)
+        and not _labelled_beside_plain(folder, first, second)
+    )
+
+
+def _labelled_beside_plain(folder: str, first: str, second: str) -> bool:
+    """Return whether the stem `second` is a labelled copy beside the
+    plain stem `first`: `_stands_beside_plain` must pass the label, and
+    outside `shows/`, Kodi must read one film from both stems: the same
+    title and the same year."""
+    place = read_path(f'{folder}/{second}')
+    return _stands_beside_plain(second[len(first) :]) and (
+        (place.side == 'shows' and bool(place.inner))
+        or clean_title(first) == clean_title(second)
+    )
+
+
+def _stands_beside_plain(label: str) -> bool:
     """Return whether a labelled copy may stand beside the plain copy.
 
     A 3D label passes. Kodi pairs a subtitle with each video whose stem
