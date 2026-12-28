@@ -44,6 +44,7 @@ from .paths import (
 )
 from .placement import (
     ACTOR_IMAGES,
+    ADVERT,
     LANGUAGE_NAME,
     TEXT_SUBTITLES,
     TOOL_TAGS,
@@ -449,13 +450,21 @@ class Library:
     def web_text_note(self) -> str:
         """The note of the files of `_web_texts` with their count and the
         first of them, or an empty text without such a file."""
-        raise NotImplementedError
+        if not self._web_texts:
+            return ''
+        return _web_text_note(len(self._web_texts), self._web_texts[0])
 
     @cached_property
     def _web_texts(self) -> list[str]:
         """The old path of each `.txt` file with a web address in its name
         that the plan removes, in the order of the rows."""
-        raise NotImplementedError
+        return [
+            row.old
+            for row in self.rows
+                if row.action == 'remove'
+                and row.old.lower().endswith('.txt')
+                and ADVERT.search(row.old.rpartition('/')[2])
+        ]  # fmt: skip
 
     @cached_property
     def actor_namesakes(self) -> frozenset[str]:
@@ -3001,7 +3010,13 @@ def _late_note(count: int, path: str, video: str) -> str:
 def _web_text_note(count: int, path: str) -> str:
     """Return the note of the `count` text files with a web address in
     their names that the plan removes, such as the file at `path`."""
-    raise NotImplementedError
+    files = 'text files with a web address in their names'
+    if count == 1:
+        files = 'text file with a web address in its name'
+    return (
+        f'note: plan removes {count} {files}, such as {escaped(path)}; '
+        'plan.tsv holds the full list'
+    )
 
 
 def _lossy_note(titles: dict[str, str]) -> str:

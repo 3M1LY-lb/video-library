@@ -4644,6 +4644,16 @@ of the plan, each option with its value as 1 word quoted for a shell. When
 replaces the 3 lines. Give the journal of the plan in place of
 `<journal>`. Each line shows each control character in its escape form.
 
+When the plan removes a `.txt` file with a web address in its name, 1
+`note:` line after the notes of `plan` gives the count of these files and the
+first of them. The command finds a web address only by `www.` at the start of
+a word. The note changes no row. `plan` does not print this note:
+
+```text
+note: plan removes <count> text files with a web address in their names, such
+  as <old path>; plan.tsv holds the full list
+```
+
 Before the note on `--streams`, the command prints the `note:` line of
 `identify` for each film title that loses a symbol in its name. The rule
 that the line names stands in `catalog.toml` of the plan folder.
