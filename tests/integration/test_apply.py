@@ -1948,6 +1948,44 @@ class DriveRunTests(TestCase):
                 [path for path in tree(t.root) if 'probe' in path], []
             )
 
+    def test_apply_file_at_old_folder(t) -> None:
+        # Each sub-test starts from the drive that the one before left.
+        rows = [ROWS[0], Row('rmdir', 'Gone', '', '')]
+        entry = t.root / 'Gone'
+        line = (
+            'old folder is a file: Gone; move the file away, then run the '
+            'command again'
+        )
+        move = 'move: Old/a.mkv -> shows/x/x.s01e01.mkv'
+        folders = ['make folder: shows', 'make folder: shows/x']
+        entry.write_bytes(b'file')
+        before = snapshot(t.base)
+
+        with t.subTest('the preflight and the dry run give the line'):
+            failures = t.make(rows).failures
+            dry = t.dry_apply(rows)
+
+            t.assertEqual(failures, [line])
+            problems = 'dry run found 1 problem, nothing changed'
+            t.assertEqual(dry, ([*folders, move, line], problems))
+            t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('a run stops at a file that comes after the preflight'):
+            ret = t.lines_and_stop(t.make(rows).apply(real=True))
+
+            t.assertEqual(ret, ([*folders, move], line))
+            t.assertEqual(entry.read_bytes(), b'file')
+
+        with t.subTest('the same command ends once the file is away'):
+            entry.rename(t.base / 'aside')
+
+            failures = t.make(rows).failures
+            ret = t.lines_and_stop(t.make(rows).apply(real=True))
+
+            t.assertEqual(failures, [])
+            done = ['done before: Old/a.mkv', 'done before: Gone']
+            t.assertEqual(ret, (done, ''))
+
     def test_apply_rmdir_error(t) -> None:
         (t.root / 'Locked/Empty').mkdir(parents=True)
         (t.root / 'Locked').chmod(0o555)

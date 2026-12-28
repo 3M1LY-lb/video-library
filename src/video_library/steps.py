@@ -305,6 +305,12 @@ def _taken_text(path: str, view: DriveView) -> str:
     return '' if view.entry(path) is None else f'new path exists: {path}'
 
 
+def _file_text(folder: str) -> str:
+    """Return the line of an old folder that is not a folder on the
+    drive."""
+    raise NotImplementedError
+
+
 def _old_folder_text(path: str, view: DriveView) -> str:
     """Return the line of the first folder of an old path that is not a
     folder on the drive, or ''."""

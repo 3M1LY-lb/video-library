@@ -221,26 +221,26 @@ class RemoveFolderTests(TestCase):
             ret = REMOVE_MADE.reversal
             t.assertIsNone(ret)
 
-    def test_refusal(t) -> None:
+    def test_source_refusal(t) -> None:
         made_line = (
             'new folder is a file: new; move the file away, then run the '
             'command again'
         )
-        for name, step, entry, names, expected in (
-            ('an empty old folder', REMOVE_OLD, FOLDER, [], ''),
-            ('an old folder that holds an entry', REMOVE_OLD, FOLDER, ['a'],
-             'not empty: old'),
-            ('an empty made folder', REMOVE_MADE, FOLDER, [], ''),
-            ('a made folder that holds an entry', REMOVE_MADE, FOLDER, ['a'],
-             'not empty, kept: new'),
-            ('a made folder that is missing', REMOVE_MADE, None, [], ''),
-            ('a file in place of a made folder', REMOVE_MADE, FILE, [],
-             made_line),
+        folder_line = (
+            'old folder is a file: old; move the file away, then run the '
+            'command again'
+        )
+        for name, step, entry, expected in (
+            ('an old folder', REMOVE_OLD, FOLDER, ''),
+            ('an old folder that is gone', REMOVE_OLD, None, ''),
+            ('a file in place of an old folder', REMOVE_OLD, FILE,
+             folder_line),
+            ('a made folder', REMOVE_MADE, FOLDER, ''),
+            ('a made folder that is missing', REMOVE_MADE, None, ''),
+            ('a file in place of a made folder', REMOVE_MADE, FILE, made_line),
         ):  # fmt: skip
             with t.subTest(name):
-                drive = view({step.path: entry})
-                drive.names.side_effect = {step.path: names}.get
-                ret = step.refusal(drive)
+                ret = step.source_refusal(view({step.path: entry}))
                 t.assertEqual(ret, expected)
 
     def test_names_refusal(t) -> None:

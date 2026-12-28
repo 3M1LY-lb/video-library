@@ -41,7 +41,7 @@ APPLY_REFUSED = {
         'target taken', 'target folder', 'target link', 'file at new folder',
         'scratch taken', 'scratch folder', 'preview missing',
     ),
-    'rmdir': ('source link',),
+    'rmdir': ('source link', 'file at old folder'),
     'refill': (
         'target taken', 'source missing', 'other size', 'refill missing',
         'refill other size',
@@ -195,6 +195,8 @@ class Work:
         """Write the drive of a removed folder."""
         if state == 'source link':
             self.spoil(old, state)
+        elif state == 'file at old folder':
+            self.write(old)
         elif state != 'stopped after':
             (self.root / old).mkdir()
         if state == 'holds a file':
