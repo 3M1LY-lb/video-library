@@ -1907,6 +1907,13 @@ class Tidy(_Tidy):
             raise ValueError(stop)
         return held_codes(line)
 
+    @property
+    def _key_lines(self) -> dict[str, str]:
+        """The value of each line `episodes` in the text copy of the old
+        INFO.yaml, by the key of its entry: none for a run without a reader,
+        or without a saved INFO.yaml."""
+        raise NotImplementedError
+
     @cached_property
     def _episode_lines(self) -> dict[str, str]:
         """The value of each line `episodes` in the text copy of the old
@@ -2663,6 +2670,16 @@ class Tidy(_Tidy):
             'file from its video'
         )
 
+    @property
+    def _unread_line_note(self) -> str:
+        """The note of the entries of `_key_lines` under a key with 1 code
+        (`key_codes`) that is one of `_old_codes`, or ''. `_episode_lines`
+        finds no video for such a key. The note leaves out a key that is
+        longer than a file name, because `plan` refuses its number. Without
+        `_old_codes`, the note does not read `_key_lines`, which can stop
+        the run."""
+        raise NotImplementedError
+
     @cached_property
     def _coded_videos(self) -> dict[str, int]:
         """The `episode_count` of each video that a show rule places and whose
@@ -2678,6 +2695,12 @@ class Tidy(_Tidy):
             for path, placement in placements.items()
                 if len(placement.old_codes) > 1
         }  # fmt: skip
+
+    @cached_property
+    def _old_codes(self) -> set[_Code]:
+        """Each code that the old name of a video of `_episode_videos`
+        states."""
+        raise NotImplementedError
 
     @property
     def _titles(self) -> list[tuple[str, str]]:

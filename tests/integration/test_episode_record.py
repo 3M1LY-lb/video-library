@@ -188,6 +188,23 @@ class SecondTidyTests(TestCase):
             ret,
         )
 
+    def test_note_of_a_code_key(t) -> None:
+        t.store_titles('Tale (1)', 'Tale (2)')
+        (t.folder / f'{NEW}.avi').write_text('x')
+        (t.folder / 'INFO.yaml').write_text(f'files:\n  s01e01:\n{LINE}')
+
+        ret = t.tidied('note', '--texts', str(t.drive), '--codes', 'all')
+
+        t.assertIn(
+            'note: a line episodes stands under a key with 1 code, so tidy '
+            'does not read it: s01e01 in shows/show.x/INFO.yaml; to count the '
+            'episodes of the line, put the file name of the video in place of '
+            'the key, or move the line into the entry of that file name when '
+            'the INFO.yaml holds one, in the old file and its copy, then scan '
+            'the drive again\n',
+            ret,
+        )
+
     def test_code_key_without_a_video(t) -> None:
         """No video of the folder states the code of the key."""
         t.store_titles('Tale (1)', 'Tale (2)', 'Other')

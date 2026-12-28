@@ -3753,29 +3753,43 @@ class TidyTests(TestCase):
         autospec=True,
         side_effect=lambda paths, folder, key: f'{len(paths)} {folder} {key}',
     )
-    @patch(f'{SRC}.Tidy._old_info', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._key_lines', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._files', new_callable=PropertyMock)
     def test__episode_lines(
-        t, _files: PropertyMock, _old_info: PropertyMock, key_owner: Mock
+        t, _files: PropertyMock, _key_lines: PropertyMock, key_owner: Mock
     ) -> None:
-        folder, info = t.tidy._folder, t.tidy._info_path
+        folder = t.tidy._folder
+        _files.return_value = ['a', 'b']
+        _key_lines.return_value = {'a.mkv': 'line', 's01e02': 'other'}
+
+        ret = t.tidy._episode_lines
+
+        t.assertEqual(
+            ret,
+            {f'2 {folder} a.mkv': 'line', f'2 {folder} s01e02': 'other'},
+        )
+
+    @patch(f'{SRC}.Tidy._old_info', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._files', new_callable=PropertyMock)
+    def test__key_lines(
+        t, _files: PropertyMock, _old_info: PropertyMock
+    ) -> None:
+        info = t.tidy._info_path
         lines = {'a.mkv': 'line', 's01e02': 'other'}
         _old_info.return_value = Mock(
             spec=['episode_lines'], episode_lines=lines
         )
-        files = [info, f'{folder}/s01/a.mkv']
+        files = [info, 'shows/x/s01/a.mkv']
         for name, read_text, saved, expected in (
             ('no reader', None, files, {}),
             ('no saved INFO.yaml', sentinel.read_text, files[1:], {}),
-            ('the owner of each key', sentinel.read_text, files,
-             {f'2 {folder} a.mkv': 'line', f'2 {folder} s01e02': 'other'}),
+            ('the line of each key', sentinel.read_text, files, lines),
         ):  # fmt: skip
             with t.subTest(name):
-                t.tidy.__dict__.pop('_episode_lines', None)
                 t.tidy._read_text = read_text
                 _files.return_value = saved
 
-                ret = t.tidy._episode_lines
+                ret = t.tidy._key_lines
 
                 t.assertEqual(ret, expected)
 
@@ -4093,12 +4107,13 @@ class TidyTests(TestCase):
 
                 t.assertEqual(ret, add.replace('shows/x', name))
 
+    @patch(f'{SRC}.Tidy._unread_line_note', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._kept_codes_note', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._first_code_note', new_callable=PropertyMock)
     def test_code_notes(t, *members: PropertyMock) -> None:
-        for notes in (['note: f', 'note: k'], []):
+        for notes in (['note: f', 'note: k', 'note: u'], []):
             with t.subTest(notes):
-                for member, note in zip(members, notes or [''] * 2):
+                for member, note in zip(members, notes or [''] * 3):
                     member.return_value = note
 
                 ret = t.tidy.code_notes
@@ -4130,6 +4145,54 @@ class TidyTests(TestCase):
                 ret = t.tidy._first_code_note
 
                 t.assertEqual(ret, note)
+
+    @patch(f'{SRC}.Tidy._old_codes', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._info_path', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._key_lines', new_callable=PropertyMock)
+    def test__unread_line_note(
+        t,
+        _key_lines: PropertyMock,
+        _info_path: PropertyMock,
+        _old_codes: PropertyMock,
+    ) -> None:
+        _old_codes.return_value = {(1, number) for number in range(1, 31)}
+        _info_path.return_value = 'shows/x\ty/INFO.yaml'
+        start = (
+            'note: a line episodes stands under a key with 1 code, so tidy '
+            'does not read it: '
+        )
+        end = (
+            ' in shows/x\\ty/INFO.yaml; to count the episodes of the line, '
+            'put the file name of the video in place of the key, or move the '
+            'line into the entry of that file name when the INFO.yaml holds '
+            'one, in the old file and its copy, then scan the drive again'
+        )
+        many = [f's01e{number}' for number in range(10, 31)]
+        for name, keys, note in (
+            ('1 key', ['s01e01'], f'{start}s01e01{end}'),
+            ('2 keys', ['S01E01', 's01e02'], f'{start}S01E01, s01e02{end}'),
+            ('more than 20 keys', many,
+             f'{start}{", ".join(many[:20])} and 1 more{end}'),
+            ('a key of an episode without a video', ['s01e01', 's01e31'],
+             f'{start}s01e01{end}'),
+            ('keys of other forms',
+             ['x.s01e01.mkv', 's01e01e02', 's01e01-s01e02', 's01'], ''),
+            ('a number of 5000 digits', [f's01e{"1" * 5000}'], ''),
+        ):  # fmt: skip
+            with t.subTest(name):
+                _key_lines.return_value = dict.fromkeys(keys, 's01e01-s01e02')
+
+                ret = t.tidy._unread_line_note
+
+                t.assertEqual(ret, note)
+
+        with t.subTest('videos without a code'):
+            _old_codes.return_value = set()
+            _key_lines.side_effect = ValueError('no text copy')
+
+            ret = t.tidy._unread_line_note
+
+            t.assertEqual(ret, '')
 
     @patch(f'{SRC}.Tidy._coded_videos', new_callable=PropertyMock)
     def test__kept_codes_note(t, _coded_videos: PropertyMock) -> None:
@@ -4178,6 +4241,21 @@ class TidyTests(TestCase):
         ret = t.tidy._coded_videos
 
         t.assertEqual([*ret.items()], [('a.mkv', 2), ('b.mkv', 1)])
+
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    @patch(f'{SRC}.Tidy._episode_videos', new_callable=PropertyMock)
+    def test__old_codes(
+        t, _episode_videos: PropertyMock, _placement: Mock
+    ) -> None:
+        codes = {'a.mkv': [(1, 1), (1, 2)], 'b.mkv': [(1, 2)], 'c.mkv': []}
+        _episode_videos.return_value = [*codes]
+        _placement.side_effect = lambda _, path: Mock(
+            spec=['old_codes'], old_codes=codes[path]
+        )
+
+        ret = t.tidy._old_codes
+
+        t.assertEqual(ret, {(1, 1), (1, 2)})
 
     @patch(f'{SRC}.symbol_note', autospec=True)
     @patch(f'{SRC}.Tidy._titles', new_callable=PropertyMock)
