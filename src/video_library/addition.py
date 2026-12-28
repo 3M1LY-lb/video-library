@@ -19,6 +19,7 @@ from .controls import escaped
 from .files import catalog_text, table_lines
 from .health import CRC32_HEADER, Crc32Table, DamageRecord
 from .identity import SIDES, Identity
+from .library import Row
 from .listing import DriveListing, Listing
 from .nfo import NFO_LIMIT
 from .reading import DriveScan, RootFolder
@@ -429,6 +430,28 @@ class Addition:
                 '<date of the CRC32 test>'
             )
         return date.today().isoformat()
+
+    def check_rows(self, rows: list[Row]) -> None:
+        """Check that the plan makes each new file in the film folder of an
+        arrival, and deletes no file.
+
+        Parameters
+        ----------
+        rows
+            The rows of the plan.
+
+        Raises
+        ------
+        ValueError
+            A row deletes a file, or a `move` or `create` row has its new
+            path outside the film folders of the arrivals.
+        """
+        raise NotImplementedError
+
+    @cached_property
+    def _film_starts(self) -> tuple[str, ...]:
+        """The film folder of each arrival, with a closing slash."""
+        raise NotImplementedError
 
     def read_text(
         self,

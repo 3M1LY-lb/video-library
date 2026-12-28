@@ -37,7 +37,7 @@ class PlanAdditionTests(TestCase):
         t.addition = Mock(
             spec=[
                 'listing', 'catalog', 'read_text', 'root', 'streams',
-                'damage', 'crc32', 'verified_on',
+                'damage', 'crc32', 'verified_on', 'check_rows',
             ]
         )  # fmt: skip
         t.addition.listing = ['d\t0\tin/f1', 'f\t10\tin/f1/f1.mkv']
@@ -65,6 +65,9 @@ class PlanAdditionTests(TestCase):
                 t.addition.verified_on,
             )
             t.Catalog.assert_called_once_with('k')
+            t.addition.check_rows.assert_called_once_with(
+                t.Library.return_value.rows
+            )
             t._write_plan.assert_called_once_with(
                 t.Library.return_value,
                 Path('out'),
@@ -113,6 +116,14 @@ class PlanAdditionTests(TestCase):
             t.escaped.assert_called_once_with('out')
             t.Library.assert_not_called()
             t._write_plan.assert_not_called()
+
+    def test_writes_no_plan_with_a_refused_row(t) -> None:
+        t.addition.check_rows.side_effect = ValueError('row')
+
+        with t.assertRaisesRegex(ValueError, '^row$'):
+            plan_addition(t.addition, Path('out'))
+
+        t._write_plan.assert_not_called()
 
     def test_refuses_a_plan_folder_below_another_name_of_the_root(t) -> None:
         t.realpath.side_effect = lambda path: f'/real/{path}'

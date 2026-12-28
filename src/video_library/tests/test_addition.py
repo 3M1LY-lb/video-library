@@ -605,6 +605,69 @@ class AdditionTests(TestCase):
                 '<date of the CRC32 test>',
             )
 
+    def test_check_rows(t) -> None:
+        t.addition._film_starts = ('movies/x/', 'movies/c/y/')
+        with t.subTest('passes the rows of the film folders'):
+            rows = [
+                addition.Row('move', 'in/a/a.mkv', 'movies/x/x.mkv', ''),
+                addition.Row('create', '', 'movies/c/y/INFO.yaml', ''),
+                addition.Row('keep', 'movies/z/z.mkv', 'movies/z/z.mkv', ''),
+                addition.Row(
+                    'remove', 'in/a/n.txt', '_removed/in/a/n.txt', ''
+                ),
+            ]
+
+            ret = t.addition.check_rows(rows)
+
+            t.assertIsNone(ret)
+
+        for label, row, expected in (
+            (
+                'stops at a move into another folder of the collection',
+                addition.Row('move', 'in/a/a.mkv', 'movies/c/z/z\xa0', ''),
+                (
+                    'the plan makes a file outside the film folders of the '
+                    'arrivals: movies/c/z/z\\xa0; give its rule in the '
+                    '--catalog file the movie and any collection and order '
+                    'of its arrival'
+                ),
+            ),
+            (
+                'stops at a new file outside, and cuts its path',
+                addition.Row('create', '', 'z' * 201, ''),
+                (
+                    'the plan makes a file outside the film folders of the '
+                    f'arrivals: {"z" * 200}...; give its rule in the '
+                    '--catalog file the movie and any collection and order '
+                    'of its arrival'
+                ),
+            ),
+            (
+                'stops at a delete row',
+                addition.Row('delete', 'in/a/n\x1b.txt', '', ''),
+                (
+                    'add deletes nothing, and the plan deletes '
+                    'in/a/n\\x1b.txt; give its rule in the --catalog file '
+                    'the action remove'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                with t.assertRaises(ValueError) as caught:
+                    t.addition.check_rows([row])
+
+                t.assertEqual(str(caught.exception), expected)
+
+    def test__film_starts(t) -> None:
+        t.addition._identities = [
+            identity_of('in/a', [], 'movies/a'),
+            identity_of('in/b', [], 'movies/c/b'),
+        ]
+
+        ret = t.addition._film_starts
+
+        t.assertEqual(ret, ('movies/a/', 'movies/c/b/'))
+
     @patch(f'{SRC}.RootFolder', autospec=True)
     def test_read_text(t, root_folder: MagicMock) -> None:
         t.addition._readable = ('in/a/', 'm/x/')
