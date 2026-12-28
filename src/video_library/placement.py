@@ -5,6 +5,7 @@ from collections.abc import Iterable, Sequence
 from functools import cached_property
 from itertools import accumulate
 from typing import NamedTuple, Protocol
+from unicodedata import normalize
 
 from .catalog import LANGUAGE_CODE, LANGUAGES, REGIONS, ROLES, Rule
 from .controls import escaped
@@ -1668,8 +1669,10 @@ def subtitle_tags(tail: str) -> dict[str, str]:
 
 
 def _words(text: str) -> set[str]:
-    """Return each run of letters and digits of `text`, in lower case."""
-    return set(re.findall(r'[^\W_]+', text.lower()))
+    """Return each run of letters and digits of `text`, with the case and
+    the compatibility forms of each letter folded."""
+    folded = normalize('NFKC', text).casefold()
+    return set(re.findall(r'[^\W_]+', folded))
 
 
 def is_text_subtitle(path: str) -> bool:
