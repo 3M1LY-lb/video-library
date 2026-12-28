@@ -1,0 +1,6 @@
+done before: in/film.x.mkv
+done before: in/film.x.sample.mkv
+done before: movies/film.x.2001/INFO.yaml
+old folder is a file: bad; move the file away, then run the command again
+done before: in
+run stopped: dry run found 1 problem, nothing changed

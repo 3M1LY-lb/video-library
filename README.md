@@ -665,7 +665,10 @@ python3 -I bin/video-library <command> \
   renames the files, creates the new files from `preview/`, and removes
   each emptied old folder. Then it verifies the done rows. An old folder
   that still holds an entry stays, and gives `not empty: <old folder>`,
-  also in the dry run. Each new folder that the run makes gives the line
+  also in the dry run. A file at the path of an old folder that the plan
+  removes refuses the run before a change, also the dry run:
+  `old folder is a file: <old folder>; move the file away, then run the
+  command again`. Each new folder that the run makes gives the line
   `make folder: <new folder>` before the line of its row, also in the dry
   run, and counts as a step of the last line. `preflight` counts only the
   rows. A `keep` row gets no step, no journal line and no count.

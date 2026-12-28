@@ -103,8 +103,9 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run, the probe fails, or a step
             meets an open ruling, a path that the drive refuses, a preview
-            file outside the preview folder, an existing new path, or an
-            old file that has left its path. A dry run finds a problem.
+            file outside the preview folder, an existing new path, an old
+            file that has left its path, or a file in place of an old
+            folder. A dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
@@ -182,9 +183,9 @@ class DriveRun:
         a real run, and return its lines."""
         if self._done(row):
             return [_done_text(row)]
+        self._check_step(row)
         if line := self._kept_folder(row):
             return [line]
-        self._check_step(row)
         if row.action == 'create':
             # A preview file that does not open stops the real run.
             self._preview_data(row)
@@ -699,7 +700,10 @@ class DriveRun:
             return [refusal]
         if row.action == 'keep':
             return self._old_failures(row)
-        if row.action == 'rmdir' or self._done(row):
+        if row.action == 'rmdir':
+            refusal = self._step(row).source_refusal(self._drive)
+            return [refusal] if refusal else []
+        if self._done(row):
             return []
         if row.action == 'create':
             failures = self._create_failures(row)
@@ -860,10 +864,10 @@ class DriveRun:
     def _take(self, row: Row) -> Iterator[str]:
         """Take one step of a real run, and give the line of each folder and
         of the step after its write."""
+        self._check_step(row)
         if line := self._kept_folder(row):
             yield line
             return
-        self._check_step(row)
         if row.action == 'rmdir':
             self._begin('start', row)
             try:
@@ -895,14 +899,14 @@ class DriveRun:
         because it holds an entry, or ''."""
         if row.action != 'rmdir':
             return ''
-        return RemoveFolder(row.old).refusal(self._drive)
+        return RemoveFolder(row.old).names_refusal(self._drive)
 
     def _check_step(self, row: Row) -> None:
         """Raise RunStopped when the test of a step that is not done refuses
         it. The size of a moved file is a test of preflight only."""
         if row.action == 'rmdir':
-            return
-        if row.action == 'create':
+            refusal = self._step(row).source_refusal(self._drive)
+        elif row.action == 'create':
             refusal = self._new_file(row).refusal(self._drive)
         else:
             refusal = self._move(row, listed=False).refusal(self._view(row))

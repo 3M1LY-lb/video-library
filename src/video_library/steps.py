@@ -193,23 +193,18 @@ class RemoveFolder(DriveStep):
             return None
         return MakeFolder(self.path, undoes=self.row)
 
-    def refusal(self, view: 'DriveView') -> str:
-        """Return the line that refuses this step on a view of the drive,
-        or ''. A folder that holds an entry stays."""
-        return super().refusal(view) or self.names_refusal(view)
-
     def source_refusal(self, view: 'DriveView') -> str:
-        """Return why a reversal finds another entry in place of the
-        folder that the run made, or ''. A folder that is gone passes."""
-        if not self.undoes:
-            return ''
+        """Return why another entry in place of the folder refuses this
+        step, or ''. A folder that is gone passes."""
         found = view.entry(self.path)
         if found is None or found.is_folder:
             return ''
-        return (
-            f'new folder is a file: {self.path}; move the file away, then run '
-            'the command again'
-        )
+        if self.undoes:
+            return (
+                f'new folder is a file: {self.path}; move the file away, then '
+                'run the command again'
+            )
+        return _file_text(self.path)
 
     def names_refusal(self, view: 'DriveView') -> str:
         """Return why a folder that holds an entry stays, or ''. The read
@@ -308,7 +303,10 @@ def _taken_text(path: str, view: DriveView) -> str:
 def _file_text(folder: str) -> str:
     """Return the line of an old folder that is not a folder on the
     drive."""
-    raise NotImplementedError
+    return (
+        f'old folder is a file: {folder}; move the file away, then run the '
+        'command again'
+    )
 
 
 def _old_folder_text(path: str, view: DriveView) -> str:
@@ -317,8 +315,5 @@ def _old_folder_text(path: str, view: DriveView) -> str:
     for folder in folders_of(path):
         found = view.entry(folder)
         if found is not None and not found.is_folder:
-            return (
-                f'old folder is a file: {folder}; move the file away, then '
-                'run the command again'
-            )
+            return _file_text(folder)
     return ''
