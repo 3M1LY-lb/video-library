@@ -11,6 +11,7 @@ from unittest.mock import (
 
 from video_library import apply
 from video_library.apply import Row
+from video_library.journal import JournalError
 
 REMOVE = Row('remove', 'shows/x/a.mkv', '_removed/shows/x/a.mkv', '')
 FILL = Row('move', 'New/a.mkv', 'shows/x/a.mkv', '')
@@ -357,6 +358,16 @@ class DriveRunTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 t.assertEqual(steps.mock_calls, calls)
+
+    def test_journal_unchanged(t) -> None:
+        t.drive_run._journal = create_autospec(apply.Journal, instance=True)
+        with t.subTest('the check of the journal passes'):
+            t.assertIs(t.drive_run.journal_unchanged, True)
+
+        with t.subTest('the check of the journal fails'):
+            t.drive_run._journal.check.side_effect = JournalError('changed')
+
+            t.assertIs(t.drive_run.journal_unchanged, False)
 
     def test__begin(t) -> None:
         t.drive_run._journal = Mock(spec=apply.Journal)

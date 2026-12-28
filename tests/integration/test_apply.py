@@ -3111,6 +3111,31 @@ class DriveRunTests(TestCase):
             )
             t.assertEqual(snapshot(t.base), changed)
 
+    def test_journal_unchanged(t) -> None:
+        journal = t.paths['journal']
+
+        def replace() -> None:
+            copy = t.base / 'copy'
+            copy.write_bytes(journal.read_bytes())
+            copy.rename(journal)
+
+        def tear() -> None:
+            with journal.open('a') as file:
+                file.write('start\tmo')
+
+        for name, change, expected in (
+            ('the file of the run', lambda: None, True),
+            ('another file with the same lines', replace, False),
+            ('a last line that is not complete', tear, False),
+            ('no file', journal.unlink, False),
+        ):
+            with t.subTest(name):
+                t.reset()
+                list(t.drive_run.apply(real=True))
+                change()
+
+                t.assertIs(t.drive_run.journal_unchanged, expected)
+
     def test_journal_changed_by_second_run(t) -> None:
         before = snapshot(t.root)
         second_runs = [t.make(ROWS)]

@@ -211,6 +211,12 @@ class DriveRun:
         return self._move(row, listed)
 
     @property
+    def journal_unchanged(self) -> bool:
+        """Whether the journal is still the file that this run read and
+        extended."""
+        raise NotImplementedError
+
+    @property
     def deletions(self) -> list[str]:
         """One line per delete row: its size on the drive, or its failure.
 

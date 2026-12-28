@@ -17,6 +17,7 @@ from video_library import cli
 from video_library.apply import RunStopped
 from video_library.cli import main
 from video_library.drive import DriveRefusal
+from video_library.journal import JournalError
 
 SRC = 'video_library.cli'
 PLAN_ARGUMENTS = [
@@ -261,6 +262,7 @@ class MainTests(TestCase):
         drive = ['--listing', 'l.tsv', '--plan', 'p.tsv', '--root', 'r',
                  '--journal', 'j 1.tsv']  # fmt: skip
         run = drive_run.return_value.__enter__.return_value
+        run.journal_unchanged = True
         for arguments, setup, expected_code, expected_text in (
             (['preflight', *drive, '--scope', 's'],
              {'failures': [], 'step_count': 4}, 0,
@@ -292,6 +294,18 @@ class MainTests(TestCase):
               '<to reverse the steps in the journal, run undo with '
               "'--journal=j 1.tsv'>\n"
               '<gone>\n<verify failed: [1 problem]>\n')),
+            (['apply', *drive, '--real'],
+             {'failures': [], 'journal_unchanged': False,
+              'apply': stopping(['move: a -> b'], JournalError('missing')),
+              'verify_problems': [], 'done_count': 1}, 1,
+             ('<move: a -> b>\n<run stopped: missing>\n'
+              '<verify passed: [1 row]>\n')),
+            (['apply', *drive, '--real'],
+             {'failures': [], 'journal_unchanged': False,
+              'apply': stopping(['move: a -> b'], OSError(13, 'no', 'j')),
+              'verify_problems': [], 'done_count': 1}, 1,
+             ("<move: a -> b>\n<run stopped: [Errno 13] no: 'j'>\n"
+              '<verify passed: [1 row]>\n')),
             (['undo', *drive, '--real'],
              {'undo': stopping(['move back: b -> a'], RunStopped('x'))},
              1, '<move back: b -> a>\n<run stopped: x>\n'),
