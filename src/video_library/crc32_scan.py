@@ -104,6 +104,12 @@ class Crc32Scan:
                 f'note: rows of an earlier run: {len(kept)}; --verified-on '
                 'gives them the date of this run; a new --out tests each video'
             )
+        if self._unchecked:
+            self._say(
+                f'note: rows without a check: {len(self._unchecked)}; the '
+                'drive does not open these videos; a run without --path tests '
+                'them'
+            )
         return self._missing
 
     @cached_property
