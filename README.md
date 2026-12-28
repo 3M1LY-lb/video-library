@@ -273,11 +273,13 @@ In a movie folder, such as `movies/film.2001/`, it also refuses video
 names that Kodi stacks into one entry, such as `film.2001.ca.mkv` and
 `film.2001.da.mkv`, with
 `Kodi stacks film.2001.ca.mkv and film.2001.da.mkv in movies/film.2001`.
+The files of a film in parts are the one stack that passes: the fourth
+test, of the parts, decides about them (see "A film in parts").
 The stack test replays the stack walk of Kodi 21.3. It tests a movie
 folder and the film folder of a collection only. Kodi stacks files only
 when it scans a movie folder. Kodi scans the film folder of a collection
 as a movie folder (see "Names and order tags").
-Each of the three tests refuses a set of videos only when a new path of a
+Each of the four tests refuses a set of videos only when a new path of a
 row without an open ruling holds at least one of them, because `apply`
 holds back a row with an open ruling, and its new path is provisional.
 The two stem tests skip the `extras/` folder of a show, of a film or of a
@@ -516,7 +518,7 @@ subtitle names, because the plan leaves that file as it is. A kept path
 stays taken, so `check` refuses a row that puts another file there, with
 case ignored. `check` also refuses an `rmdir` row for a folder that holds
 a kept file. A kept video counts as a video of its folder for the
-subtitle names and for the three tests of video stems and stacks. `check`
+subtitle names and for the four tests of video stems and stacks. `check`
 does not test two kept videos against each other, or two kept paths
 against each other for case, because a library folder can already hold
 such files.
@@ -585,7 +587,7 @@ unless the plan has a row for each library video of the folder.
 
 In each library folder that gets a new path, a library video then counts
 as a kept video does: for the digit counts, the subtitle names, and the
-three tests of video stems and stacks. It gets no row. A library file
+four tests of video stems and stacks. It gets no row. A library file
 that a row names counts by its row, and at its old path when the row has
 an open ruling, because `apply` holds such a row back. A library file at
 the new path of such a row counts too. So a save file from before or
@@ -1450,6 +1452,12 @@ changes no mode and no owner.
   rows in a plan that a hand
   edits, with `new path used <n> times: <new path>; rows of <old path>
   and <old path>`.
+- The key `part` marks a video as one file of a film in 2 or more files.
+  It takes a whole number from 1 to 9 and needs `movie`. The video takes the
+  path `movies/<movie>/<movie>.cd<part>.<ext>`, and its artwork takes the
+  name `<movie>.cd<part>-<kind>.<ext>`. Another value stops the catalog with
+  `bad part in the rule '^New/': 0; a whole number from 1 to 9`. See "A film
+  in parts".
 - The key `label` names one copy of a film or of an episode: an audio
   language code such as `ja`, an edition word such as `extended`, or a
   resolution tag such as `1080p`. A label holds one word or more of
@@ -2105,13 +2113,14 @@ changes no mode and no owner.
   it`. When the
   key names no stem and fits 2 or more
   copies of 1 film, or of 1 episode with a ruled copies case, the subtitle
-  joins the copy with the `label` of its rule. Without `label` in its rule,
+  joins the copy with the `label` or the `part` of its rule. Without them,
   only a copy whose name starts with the key counts: the subtitle joins the
   plain copy beside labelled copies (see "A plain copy beside a labelled
   copy"), or else the one copy of that kind. When the `label` is not the
   label of exactly 1 copy, or the key gives no copy, `plan` stops with
   `cannot choose a copy for the subtitle: <old path>; <old paths>; give the
-  subtitle alone a rule with the label of its copy, or with action = 'keep'
+  subtitle alone a rule with the label or the part of its copy, or with
+  action = 'keep'
   or 'remove', above each rule that fits it`. A key without an episode can
   fit the copies of a film only. When the key starts the name of a video
   that can take the subtitle, only a video with such a name takes it, and
@@ -2915,11 +2924,94 @@ The labels have these limits:
   kept file of the library folder, such as `extras/film.2001.mp4`, has the
   same file name. That kept file then has no entry.
 - The catalog accepts a label that `check` then refuses: a year, such as
-  `1999`, which Kodi reads as the year of the film, `cd1` beside `cd2`,
+  `1999`, which Kodi reads as the year of the film, `a` beside `b`,
   which Kodi stacks, or, beside a plain copy, a label whose first word
   is a subtitle tag or has one character, such as `ja` or `b`, unless it is
   a 3D label, such as `ja.3d.hsbs` (see "A plain copy beside a labelled
   copy"). Beside a plain copy, `plan` stops first at such a year or tag.
+- `plan` stops at a film label that holds `cd`, `dvd`, `pt`, `part`, `disc`, or
+  `disk` before a number, or before a letter `a` to `d` that ends a word.
+  Kodi reads such a word as a part of a stack, also at the end of a longer word.
+  So `cd1`, `dvd.1080p`, `part.b`, and `concept.2` stop, and `pt.br` and
+  `dvd.commentary` pass. The `3` of a 3D part does not count, so `pt.3d.hsbs`
+  passes. The line is
+  `film label that Kodi reads as a part: 'cd1' in the rule '^New/'; give
+  each file of a film in parts the key part in place of label, or give a copy
+  of the film another label`.
+
+### A film in parts
+
+An old release can hold one film in 2 or more files. Kodi joins the files
+`film.2001.cd1.avi` and `film.2001.cd2.avi` of one folder into one entry
+and plays them in order. The rule of each file gives its number by the key
+`part`:
+
+```toml
+[[rule]]
+match = '^staging/Film\.2001\.CD1\.'
+movie = 'film.2001'
+part = 1
+
+[[rule]]
+match = '^staging/Film\.2001\.CD2\.'
+movie = 'film.2001'
+part = 2
+```
+
+With these rules, the files take these new names in `movies/film.2001/`:
+
+```text
+old path                        new name
+staging/Film.2001.CD1.avi       film.2001.cd1.avi
+staging/Film.2001.CD1.en.srt    film.2001.cd1.en.srt
+staging/Film.2001.CD2.avi       film.2001.cd2.avi
+```
+
+A subtitle whose name starts with the name of its video takes the name of that
+part. A subtitle in a folder `Subs/<key>/` whose key names no part, such as
+`Subs/Film.2001/2_English.srt`, needs a rule for it alone with `movie` and
+`part`. A `movie.nfo` needs such a rule too. The `INFO.yaml` holds one entry
+for each part.
+
+A film folder with a part holds the parts 1 to n of one film, with one
+extension and with n of 2 or more, and no other video. `plan` stops at each
+other set of parts, and `check` refuses it, with one of these lines:
+
+- `parts of a film without part 2 in movies/film.2001: film.2001.cd1.avi,
+  film.2001.cd3.avi; number the parts from 1 without a gap by the key part of
+  their rules`
+- `only 1 part of a film in movies/film.2001: film.2001.cd1.avi; add its other
+  parts, take the key part out of its rule, or give the film another name`
+- `2 files of part 1 of a film in movies/film.2001: film.2001.cd1.avi,
+  film.2001.cd1.mkv; give each file a number of its own by the key part of its
+  rule, or a rule with action = 'remove'; Kodi joins only parts with 1
+  extension`
+- `part of a film beside a file without a part in movies/film.2001:
+  film.2001.cd1.avi beside film.2001.mkv; give the other file the key part, or
+  a rule with action = 'remove'`
+- `parts of a film with more than 1 extension in movies/film.2001:
+  film.2001.cd1.avi, film.2001.cd2.mkv; Kodi joins only parts with 1
+  extension, so convert the parts to 1 extension outside the tool, or take the
+  key part out of their rules and give each file a label`
+
+The parts have these limits:
+
+- A rule with `part` takes no `label`, so a film in parts has no labelled copy.
+- A rule with `part` takes no `extra = true`, because an extra is no part of the
+  film.
+- Two files with one number and one extension stop `plan` with
+  `files of one name in movies/film.2001/INFO.yaml: <old paths>`. Give each
+  file its own number.
+- An open ruling can hold back one part alone, and `apply` then places the
+  other parts. Decide the ruling before `apply`.
+- The key `part` in a rule for a subtitle alone selects no video when the
+  subtitle lies beside the parts, such as `staging/Film.2001.en.srt`, or in a
+  folder `Subs/` without a folder `<key>/`. `plan` then stops with
+  `subtitle without a video: <old path>; no video matches it`. Give the
+  subtitle a rule with `action = 'keep'` or `action = 'remove'`.
+- `check` does not know the count of the parts, so it passes a film whose last
+  part is missing when 2 or more parts stay.
+- `tidy`, `identify` and `add` write no `part`, and an episode takes none.
 
 ## A film in a collection
 
