@@ -3686,6 +3686,7 @@ class LibraryTests(TestCase):
             's/e': ['s/e\t.mkv', 's/e.mp4'],
         }
         t.library._listed_videos = frozenset({'s/a', 's/b', 's/c', 's/e'})
+        t.library._video_folders = frozenset({'s'})
         rule_video.return_value = 'shows/x/x.s01e01.mkv'
         with t.subTest('finds the video of each episode thumb'):
             t.library._placements = {
@@ -3767,7 +3768,7 @@ class LibraryTests(TestCase):
                 's/e\\t.mkv, s/e.mp4',
             )
 
-        with t.subTest('takes the kept video of a late thumb'):
+        with t.subTest('takes the kept or placed video of a late thumb'):
             t.library.__dict__.pop('_thumb_videos', None)
             t.library._placements = {
                 'late/d-thumb.jpg': placement('thumb', image_owner='late/d'),
@@ -3777,7 +3778,21 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, {'late/d-thumb.jpg': 'shows/x/x.s01e01.mkv'})
             rule_video.assert_called_once_with(
-                t.library, 'late/d-thumb.jpg', False
+                t.library, 'late/d-thumb.jpg', True
+            )
+
+        with t.subTest('takes the kept video in a folder with a video'):
+            rule_video.reset_mock()
+            t.library.__dict__.pop('_thumb_videos', None)
+            t.library._placements = {
+                's/d-thumb.jpg': placement('thumb', image_owner='s/d'),
+            }
+
+            ret = t.library._thumb_videos
+
+            t.assertEqual(ret, {'s/d-thumb.jpg': 'shows/x/x.s01e01.mkv'})
+            rule_video.assert_called_once_with(
+                t.library, 's/d-thumb.jpg', False
             )
 
         with t.subTest('raises ValueError for a late thumb without a video'):

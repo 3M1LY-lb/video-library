@@ -2725,6 +2725,13 @@ class WritePlanTests(TestCase):
              'S01E01.Extended.nfo', 'x.s01e01.extended.nfo'),
             ('a plain subtitle of a labelled video', labelled,
              'S01E01.en.srt', 'x.s01e01.extended.en.srt'),
+            ('a thumb', one, 'S01E01-thumb.jpg', 'x.s01e01-thumb.jpg'),
+            ('a thumb in another case', one, 'S01E01-Thumb.jpg',
+             'x.s01e01-thumb.jpg'),
+            ('a thumb with each code', both, 'S01E01E02-thumb.jpg',
+             'x.s01e01-thumb.jpg'),
+            ('a labelled thumb of a labelled video', labelled,
+             'S01E01.Extended-thumb.jpg', 'x.s01e01.extended-thumb.jpg'),
         ):  # fmt: skip
             with t.subTest(name):
                 late = f'late/Show.X.{late}'
@@ -2749,6 +2756,10 @@ class WritePlanTests(TestCase):
             "(it stays at its path) or 'remove' (it moves under _removed/) "
             'above each rule that fits it'
         )
+        thumb_stop = (
+            'thumb without a video: {}; give it an action rule above each '
+            'rule that fits it'
+        )
         t.write_late_rules()
 
         for name, videos, late, stop in (
@@ -2766,6 +2777,14 @@ class WritePlanTests(TestCase):
              'late/Show.X.S01E01.Extended.en.srt', subtitle_stop),
             ('a labelled .nfo file beside a plain video', [one],
              'late/Show.X.S01E01.Extended.nfo', nfo_stop),
+            ('a thumb beside 2 videos', [one, copy],
+             'late/Show.X.S01E01-thumb.jpg', thumb_stop),
+            ('a thumb of the second code', [both],
+             'late/Show.X.S01E02-thumb.jpg', thumb_stop),
+            ('a thumb in the folder of the video', [one],
+             'staging/Other.S01E01-thumb.jpg', thumb_stop),
+            ('a labelled thumb beside a plain video', [one],
+             'late/Show.X.S01E01.Extended-thumb.jpg', thumb_stop),
         ):  # fmt: skip
             with t.subTest(name):
                 t.write_late(late, videos)
