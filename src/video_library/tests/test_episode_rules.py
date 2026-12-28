@@ -222,6 +222,21 @@ class EpisodeRulesTests(TestCase):
                 label.assert_called_once_with(t.rules, path, title)
         _labelled_code.assert_called_with(t.rules, path)
 
+    def test_title_case(t) -> None:
+        for name, show, title, case in (
+            ('a title of words', 'x', 'A B', ''),
+            ('no title', 'x', '', 'label-title'),
+            ('a title of no word', 'x', '\u7b2c', 'label-title'),
+            ('a 3D part in the title', 'x', '3D Tab', 'label-part'),
+            ('a 3D part in the show', '3d.tab', 'A', 'label-part'),
+        ):
+            with t.subTest(name):
+                t.rules._show = show
+
+                ret = t.rules.title_case(title)
+
+                t.assertEqual(ret, case)
+
     @patch.object(episode_rules.EpisodeRules, '_labelled_code', autospec=True)
     def test__label_counts(t, _labelled_code: Mock) -> None:
         code = (1, 1, 1, 'a', '3d.tab')

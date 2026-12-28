@@ -137,14 +137,22 @@ class EpisodeRules:
         words = untitled(path, titles).split('.')
         if not label and '3d' not in words and not _hides_label(path, titles):
             return ''
-        if not slug(title):
-            return 'label-title'
-        if count_3d_parts(f'{self._show}.-.{slug(title)}'):
-            return 'label-part'
+        if case := self.title_case(title):
+            return case
         if not label:
             return 'label-form'
         if self._label_counts[self._labelled_code(path)] > 1:
             return 'label-twice'
+        return ''
+
+    def title_case(self, title: str) -> str:
+        """Return the case of the ruling of `title` that `plan` or `check`
+        refuses beside a 3D label: a title without a word, or a 3D part in
+        the show name or in the title; or ''."""
+        if not slug(title):
+            return 'label-title'
+        if count_3d_parts(f'{self._show}.-.{slug(title)}'):
+            return 'label-part'
         return ''
 
     @cached_property
