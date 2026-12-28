@@ -148,23 +148,7 @@ def plan_addition(addition: Addition, out: Path) -> Library:
         `out` exists, lies in the root, or holds it, or a walk, a read, a
         listing line, the catalog or the plan refuses.
     """
-    plan, root = Path(realpath(out)), Path(realpath(addition.root))
-    if plan.is_relative_to(root) or root.is_relative_to(plan):
-        raise ValueError(
-            f'--out lies in the root or holds it: {escaped(str(out))}; give '
-            'a plan folder outside the root'
-        )
-    with RootFolder(str(root)) as folder:
-        if folder.holds(plan):
-            raise ValueError(
-                '--out lies in the root by another name: '
-                f'{shown(str(out), SHOWN_PATH)}; give a plan folder outside '
-                'the library'
-            )
-    if lexists(out):
-        raise ValueError(
-            f'--out exists: {escaped(str(out))}; give a new folder'
-        )
+    _check_new_folder(out, addition.root, 'plan folder')
     listing = Listing(addition.listing)
     # A line that a joined name forges stops here, before any use.
     _ = listing.rows
@@ -185,6 +169,28 @@ def plan_addition(addition: Addition, out: Path) -> Library:
     }
     _write_plan(library, out, inputs, new=True)
     return library
+
+
+def _check_new_folder(out: Path, root: Path, noun: str) -> None:
+    """Refuse an `--out` that exists, lies in the root folder `root`, also
+    by another name, or holds it. `noun` names the folder in the way out."""
+    folder, real_root = Path(realpath(out)), Path(realpath(root))
+    if folder.is_relative_to(real_root) or real_root.is_relative_to(folder):
+        raise ValueError(
+            f'--out lies in the root or holds it: {escaped(str(out))}; give '
+            f'a {noun} outside the root'
+        )
+    with RootFolder(str(real_root)) as opened:
+        if opened.holds(folder):
+            raise ValueError(
+                '--out lies in the root by another name: '
+                f'{shown(str(out), SHOWN_PATH)}; give a {noun} outside '
+                'the library'
+            )
+    if lexists(out):
+        raise ValueError(
+            f'--out exists: {escaped(str(out))}; give a new folder'
+        )
 
 
 def check_plan(
