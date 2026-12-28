@@ -407,7 +407,7 @@ class MainTests(TestCase):
                 '<a note>\n<bad row: x>\n<check failed: [1 problem]>\n',
             )
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None, None
+                Path('l.tsv'), Path('p.tsv'), None, None, None
             )
             drive_run.assert_not_called()
 
@@ -422,7 +422,7 @@ class MainTests(TestCase):
 
                 t.assertEqual(ret, 1)
                 check_plan.assert_called_once_with(
-                    Path('l.tsv'), Path('p.tsv'), None, Path('c.toml')
+                    Path('l.tsv'), Path('p.tsv'), None, Path('c.toml'), None
                 )
 
         with t.subTest('delete runs the plan check first'):
@@ -440,7 +440,7 @@ class MainTests(TestCase):
                 '<a note>\n<bad row: x>\n<check failed: [1 problem]>\n',
             )
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None, None
+                Path('l.tsv'), Path('p.tsv'), None, None, None
             )
             drive_run.assert_not_called()
 
@@ -459,7 +459,7 @@ class MainTests(TestCase):
                 '<a note>\n<bad row: x>\n<check failed: [1 problem]>\n',
             )
             check_plan.assert_called_once_with(
-                Path('l.tsv'), Path('p.tsv'), None, None
+                Path('l.tsv'), Path('p.tsv'), None, None, None
             )
             drive_run.assert_not_called()
 
@@ -548,11 +548,11 @@ class MainTests(TestCase):
             with t.assertRaises(TypeError):
                 main(['verify', *drive])
 
-        for command, inputs, library in (
-            ('check', ['--listing', 'l.tsv', '--plan', 'p.tsv'], [None]),
-            ('preflight', drive, []),
-            ('apply', drive, []),
-            ('delete', drive, []),
+        for command, inputs in (
+            ('check', ['--listing', 'l.tsv', '--plan', 'p.tsv']),
+            ('preflight', drive),
+            ('apply', drive),
+            ('delete', drive),
         ):
             with t.subTest(
                 'passes --preview to the plan check', command=command
@@ -565,11 +565,14 @@ class MainTests(TestCase):
 
                 t.assertEqual(ret, 1)
                 check_plan.assert_called_once_with(
-                    Path('l.tsv'), Path('p.tsv'), Path('o'), None, *library
+                    Path('l.tsv'), Path('p.tsv'), Path('o'), None, None
                 )
 
         for command, inputs in (
             ('check', ['--listing', 'l.tsv', '--plan', 'p.tsv']),
+            ('preflight', drive),
+            ('apply', drive),
+            ('delete', drive),
         ):
             with t.subTest(
                 'passes --library to the plan check', command=command

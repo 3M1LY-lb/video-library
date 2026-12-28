@@ -1,4 +1,4 @@
-"""CLI tests for the option `--library` of `check`."""
+"""CLI tests for the option `--library`."""
 
 from json import dumps
 from os import mkfifo
@@ -30,7 +30,7 @@ def document(*paths: str, **more: object) -> str:
 
 
 class CheckLibraryTests(TestCase):
-    """CLI tests for video-library check --library."""
+    """CLI tests for --library of check and of the drive commands."""
 
     def setUp(t) -> None:
         folder = TemporaryDirectory()
@@ -44,6 +44,8 @@ class CheckLibraryTests(TestCase):
             'shows/show.x/show.x.s01e002.b.mkv\t\n'
         )
         t.library = t.base / 'library.json'
+        t.root = t.base / 'drive'
+        t.journal = t.base / 'journal.tsv'
 
     def check(t, *options: str) -> CompletedProcess[str]:
         """Run check on the listing and the plan with `options`."""
@@ -147,6 +149,62 @@ class CheckLibraryTests(TestCase):
             ret = t.check('--library', str(t.library))
 
             t.assert_refused(ret, 'not a regular file')
+
+    def test_a_drive_command_refuses_2_widths(t) -> None:
+        t.fill_drive('shows/show.x/show.x.s01e01.a.mkv')
+        before = sorted(t.root.rglob('*'))
+
+        for command in (
+            ['preflight'], ['apply', '--real'], ['delete', '--real'],
+        ):  # fmt: skip
+            with t.subTest(' '.join(command)):
+                ret = t.drive(*command)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertIn(
+                    'episode numbers of 2 and 3 digits in shows/show.x: ',
+                    ret.stdout,
+                )
+                t.assertIn('check failed: 1 problem\n', ret.stdout)
+                t.assertEqual(sorted(t.root.rglob('*')), before)
+                t.assertFalse(t.journal.exists())
+
+    def fill_drive(t, video: str) -> None:
+        """Put the new file and the library video `video` on the drive, and
+        write a save file that lists the video."""
+        for path in ('staging/Show.X.S01E02.B.mkv', video):
+            file = t.root / path
+            file.parent.mkdir(parents=True)
+            file.write_bytes(b'x' * 9)
+        t.library.write_text(document(video))
+
+    def drive(t, *command: str) -> CompletedProcess[str]:
+        """Run a drive command with the save file of the library."""
+        return run(
+            *command, '--listing', str(t.listing), '--plan', str(t.plan),
+            '--root', str(t.root), '--journal', str(t.journal),
+            '--library', str(t.library),
+        )  # fmt: skip
+
+    def test_preflight_passes_1_width(t) -> None:
+        t.fill_drive('shows/show.x/show.x.s01e001.a.mkv')
+
+        ret = t.drive('preflight')
+
+        t.assertEqual(ret.returncode, 0, ret.stderr)
+        t.assertIn('note: --library: 1 video read, 1 counted', ret.stdout)
+        t.assertIn('preflight passed: 1 step\n', ret.stdout)
+
+    def test_a_second_apply_passes_with_the_same_save_file(t) -> None:
+        t.fill_drive('shows/show.x/show.x.s01e001.a.mkv')
+
+        first = t.drive('apply', '--real')
+        second = t.drive('apply', '--real')
+
+        t.assertEqual(first.returncode, 0, first.stderr)
+        t.assertEqual(second.returncode, 0, second.stdout)
+        t.assertNotIn('done before', first.stdout)
+        t.assertIn('done before', second.stdout)
 
     def assert_refused(t, ret: CompletedProcess[str], reason: str) -> None:
         """Assert that check stops with 1 line that names the option, the
