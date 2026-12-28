@@ -20,6 +20,9 @@ class Film:
     order
         The order tag of the film in the collection, such as `001.0`, or
         an empty text.
+    part
+        The number of the file in a film in parts, or None for a film in
+        one file.
     """
 
     def __init__(
@@ -28,11 +31,13 @@ class Film:
         label: str = '',
         collection: str = '',
         order: str = '',
+        part: int | None = None,
     ) -> None:
         self._name = name
         self._label = label
         self._collection = collection
         self._order = order
+        self._part = part
 
     @classmethod
     def of(cls, rule: Rule) -> 'Film':
@@ -47,9 +52,11 @@ class Film:
         -------
         Film
             The film with the movie of `rule` as its name, and with its
-            label, its collection, and its order.
+            label, its collection, its order, and its part.
         """
-        return cls(rule.movie, rule.label, rule.collection, rule.order)
+        return cls(
+            rule.movie, rule.label, rule.collection, rule.order, rule.part
+        )
 
     @property
     def folder(self) -> str:
@@ -89,7 +96,10 @@ class Film:
     @property
     def stem(self) -> str:
         """The stem of a video of the film: the name, with the label of
-        the copy after it, if any."""
+        the copy or the word `cd<part>` after it, if any. Kodi joins the
+        files `cd1`, `cd2` and so on of one folder into one entry."""
+        if self._part:
+            return f'{self._name}.cd{self._part}'
         if self._label:
             return f'{self._name}.{self._label}'
         return self._name
