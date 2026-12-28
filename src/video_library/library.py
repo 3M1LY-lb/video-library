@@ -2803,8 +2803,8 @@ def folders_of(path: str) -> list[str]:
 
 
 def resolves_inside(folder: Path, path: str) -> bool:
-    """Return whether a relative path resolves under a folder, after each
-    link of both resolves.
+    """Return whether a relative path resolves under a folder. Each link
+    resolves, but a folder that is itself a link holds no path.
 
     Parameters
     ----------
@@ -2818,7 +2818,7 @@ def resolves_inside(folder: Path, path: str) -> bool:
     bool
         Whether `path` resolves to a path under `folder`.
     """
-    base = folder.resolve()
+    base = folder.parent.resolve() / folder.name
     return (folder / path).resolve().is_relative_to(base)
 
 

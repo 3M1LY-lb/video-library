@@ -834,6 +834,11 @@ class DriveRun:
         or ''."""
         if row.action != 'create' or resolves_inside(self._preview, row.new):
             return ''
+        if self._preview.is_symlink():
+            return (
+                f'preview folder of the plan is a link: {self._preview}; '
+                'make it a folder with the files of the plan'
+            )
         return f'preview path leaves the preview folder: {row.new}'
 
     def _done(self, row: Row) -> bool:

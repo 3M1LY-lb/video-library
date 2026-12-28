@@ -382,7 +382,11 @@ this plan`. After a run, a plan from another listing or catalog does not
 match the journal, and `delete`, `verify` and `undo` then stop. `apply`
 copies each new file from the `preview` folder alone, so a file in the
 folder of `--preview` does not replace it, and a link to a file outside
-the folder does not either.
+the folder does not either. A `preview` folder that is a link does not
+count as the folder of the plan: `check` refuses each `create` row, and
+`undo` stops with `run stopped: preview folder of the plan is a link:
+<folder>; make it a folder with the files of the plan`. To
+clear it, make `preview` a folder with the files of the plan.
 `preflight`, `apply` and `delete` make the same refusal for each `create`
 row of the plan, also for a row outside `--scope`. `verify` and `undo`
 need the `preview` folder too. So keep it until `delete`, `verify` and
