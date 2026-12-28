@@ -122,6 +122,33 @@ class KeyNumberTests(TestCase):
                     'drive again',
                 )
 
+    def test_wide_numbers_of_a_planned_file(t) -> None:
+        _, _, preview, check = Plans(t).write(
+            f'files:\n{block("x.s01e01.mkv")}',
+            removed() + placed('shows/x/'),
+            (INFO, ONE, TWO),
+        )
+        planned = preview / INFO
+        for name, key in (
+            ('the end of a range', 's01e01-s01e10000'),
+            ('a long end of a range', f's01e01-s01e{LONG}'),
+            ('a long end of a season range', f's01-s{LONG}'),
+        ):
+            with t.subTest(name):
+                planned.write_text(f'files:\n{block(key)}')
+
+                with t.assertRaises(ValueError) as caught:
+                    _ = check().problems
+
+                shown = f'{key[:300]}...' if len(key) > 300 else key
+                t.assertEqual(
+                    str(caught.exception),
+                    f'key {shown} of shows/x/INFO.yaml holds a number outside '
+                    '0 to 9999 or of over 255 digits: correct the key, or '
+                    'put the file name of each of its videos in its place, '
+                    'in the planned file',
+                )
+
 
 class KeptRangeTests(TestCase):
     """Integration tests for video_library.lib.write_plan: a copy of an

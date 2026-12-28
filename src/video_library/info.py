@@ -1204,9 +1204,14 @@ class InfoText:
                         f'{OLD_FILES}'
                     )
 
-    def refuse_wide_numbers(self) -> None:
+    def refuse_wide_numbers(self, place: str = OLD_FILES) -> None:
         """Raise the stop at a key with a season or an episode number that no
         rule can give (`_has_wide_number`).
+
+        Parameters
+        ----------
+        place
+            The words for the files that the way out corrects.
 
         Raises
         ------

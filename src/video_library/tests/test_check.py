@@ -4726,6 +4726,9 @@ class ReadInfoTests(TestCase):
 
                 t.assertIs(ret, info_text.return_value)
                 info_text.assert_called_once_with(text, 'a/INFO.yaml')
+                ret.refuse_wide_numbers.assert_called_once_with(
+                    'the planned file'
+                )
                 file.open.assert_called_once_with('rb')
                 file.open.return_value.read.assert_called_once_with(1048577)
 

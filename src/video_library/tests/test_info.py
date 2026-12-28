@@ -1782,6 +1782,21 @@ class InfoTextTests(TestCase):
                     'old file and its copy, then scan the drive again',
                 )
 
+        with t.subTest('names the files of the caller'):
+            crc32.return_value = {}
+            entries.return_value = {'w': ''}
+
+            with t.assertRaises(ValueError) as caught:
+                t.info_text.refuse_wide_numbers('the planned file')
+
+            t.assertEqual(
+                str(caught.exception),
+                'key w of shows/x/INFO.yaml holds a number outside 0 to 9999 '
+                'or of over 255 digits: correct the key, or put the file '
+                'name of each of its videos in its place, in the planned '
+                'file',
+            )
+
     def test_crc32(t) -> None:
         with t.subTest('reads the value of each file name'):
             ret = t.info_text.crc32
