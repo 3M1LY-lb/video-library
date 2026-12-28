@@ -2260,6 +2260,13 @@ class Library:
                 )
             return new
         if kind == 'movie':
+            if placement.label_reads_as_part:
+                raise ValueError(
+                    f"film label that Kodi reads as a part: '{rule.label}' in "
+                    f'the rule {escaped(repr(rule.match.pattern))}; give each '
+                    'file of a film in parts the key part in place of label, '
+                    'or give a copy of the film another label'
+                )
             return Film.of(rule).path(placement.extension)
         if kind == 'tvshow':
             return Layout.of(rule_folder(rule)).show_nfo
