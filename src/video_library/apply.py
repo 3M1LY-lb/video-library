@@ -89,6 +89,16 @@ class DriveRun:
         )  # fmt: skip
         return failures
 
+    def check_start(self) -> None:
+        """Test what each command needs before it reads or changes a step.
+
+        Raises
+        ------
+        RunStopped
+            The preview file of a journal step leaves the preview folder.
+        """
+        raise NotImplementedError
+
     def apply(self, real: bool) -> Iterator[str]:
         """Take the steps of this run, or only list them in a dry run.
 

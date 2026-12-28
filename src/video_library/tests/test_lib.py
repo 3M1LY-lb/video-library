@@ -451,6 +451,7 @@ class DriveRunTests(TestCase):
             scope='shows/x',
         ) as ret:
             drive.return_value.__exit__.assert_not_called()
+            run.return_value.check_start.assert_called_once_with()
 
         t.assertIs(ret, run.return_value)
         drive.assert_called_once_with(sentinel.root)

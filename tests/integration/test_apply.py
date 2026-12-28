@@ -2612,7 +2612,7 @@ class DriveRunTests(TestCase):
                 ret, (['make folder: Old', 'remove new folder: P'], '')
             )
 
-    def test_undo_preview_link(t) -> None:
+    def test_check_start_preview_link(t) -> None:
         create = Row('create', '', 'shows/x/INFO.yaml', '')
         line = 'preview path leaves the preview folder: shows/x/INFO.yaml'
         for name, stopped in (
@@ -2632,16 +2632,13 @@ class DriveRunTests(TestCase):
                 preview.symlink_to(outside)
                 before = snapshot(t.base)
 
-                # A dry run and a real run each stop before any change.
-                dry = t.dry_undo(ROWS)
-                t.assertEqual(dry, ([], line))
-
                 with t.assertRaises(RunStopped) as caught:
-                    list(t.make(ROWS).undo(real=True))
+                    t.make(ROWS).check_start()
+
                 t.assertEqual(str(caught.exception), line)
                 t.assertEqual(snapshot(t.base), before)
 
-    def test_undo_linked_preview_folder(t) -> None:
+    def test_check_start_linked_preview_folder(t) -> None:
         list(t.make(ROWS).apply(real=True))
         preview = t.paths['preview']
         beside = t.base / 'beside'
@@ -2650,7 +2647,7 @@ class DriveRunTests(TestCase):
         before = snapshot(t.base)
 
         with t.assertRaises(RunStopped) as caught:
-            list(t.make(ROWS).undo(real=True))
+            t.make(ROWS).check_start()
 
         t.assertEqual(
             str(caught.exception),

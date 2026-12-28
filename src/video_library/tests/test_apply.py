@@ -427,14 +427,12 @@ class DriveRunTests(TestCase):
     @patch.object(apply.DriveRun, '_probe', autospec=True)
     @patch.object(apply.DriveRun, '_undo_rows', new_callable=PropertyMock)
     @patch.object(apply.DriveRun, '_check_root', autospec=True)
-    @patch.object(apply.DriveRun, '_check_previews', autospec=True)
     @patch.object(apply.DriveRun, '_check_journal', autospec=True)
     @patch.object(apply.DriveRun, '_leftovers', new_callable=PropertyMock)
     def test_undo(
         t,
         leftovers: MagicMock,
         check_journal: MagicMock,
-        check_previews: MagicMock,
         check_root: MagicMock,
         undo_rows: MagicMock,
         probe: MagicMock,
@@ -453,7 +451,6 @@ class DriveRunTests(TestCase):
         t.drive_run._journal = Mock(spec=apply.Journal)
         doubles = {
             'check_journal': check_journal,
-            'check_previews': check_previews,
             'check_root': check_root,
             'probe': probe,
             'resume': resume,
@@ -492,7 +489,6 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
-                    call.check_previews(t.drive_run),
                     call.check_root(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, False),
@@ -523,7 +519,6 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
-                    call.check_previews(t.drive_run),
                     call.check_root(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, False),
@@ -559,7 +554,6 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
-                    call.check_previews(t.drive_run),
                     call.check_root(t.drive_run),
                     call.check_undo(t.drive_run),
                     call.probe(t.drive_run),
@@ -585,7 +579,6 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
-                    call.check_previews(t.drive_run),
                     call.check_root(t.drive_run),
                     call.check_undo(t.drive_run),
                     call.probe(t.drive_run),
@@ -608,7 +601,6 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
-                    call.check_previews(t.drive_run),
                     call.check_root(t.drive_run),
                     call.check_undo(t.drive_run),
                     call.probe(t.drive_run),
@@ -629,18 +621,38 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
-                    call.check_previews(t.drive_run),
                     call.check_root(t.drive_run),
                     call.check_undo(t.drive_run),
                 ],
             )
 
+    @patch.object(apply.DriveRun, '_check_previews', autospec=True)
+    def test_check_start(t, check_previews: MagicMock) -> None:
+        steps = _steps({'check_previews': check_previews})
+
+        ret = t.drive_run.check_start()
+
+        t.assertIsNone(ret)
+        t.assertEqual(
+            steps.mock_calls,
+            [
+                call.check_previews(t.drive_run),
+            ],
+        )
+
+    @patch.object(apply.DriveRun, '_known', autospec=True)
     @patch.object(apply.DriveRun, '_preview_refusal', autospec=True)
-    def test__check_previews(t, preview_refusal: MagicMock) -> None:
+    def test__check_previews(
+        t, preview_refusal: MagicMock, known: MagicMock
+    ) -> None:
+        # The journal check of a command refuses a row of another plan.
+        other = Row('create', '', 'other/INFO.yaml', '')
+        known.side_effect = lambda run, row: row is not other
         t.drive_run._journal = create_autospec(apply.Journal, instance=True)
         t.drive_run._journal.entries = [
-            apply.Entry(1, 'done', MOVE),
-            apply.Entry(2, 'start', CREATED),
+            apply.Entry(1, 'done', other),
+            apply.Entry(2, 'done', MOVE),
+            apply.Entry(3, 'start', CREATED),
         ]
 
         with t.subTest('passes a journal whose preview files stay inside'):
@@ -661,6 +673,16 @@ class DriveRunTests(TestCase):
                 t.drive_run._check_previews()
 
             t.assertEqual(str(caught.exception), 'preview refusal')
+
+        with t.subTest('passes over a row of another plan'):
+            preview_refusal.reset_mock()
+            preview_refusal.side_effect = None
+            t.drive_run._journal.entries = [apply.Entry(1, 'done', other)]
+
+            ret = t.drive_run._check_previews()
+
+            t.assertIsNone(ret)
+            preview_refusal.assert_not_called()
 
     def test__check_root(t) -> None:
         names = t.drive_run._drive.names
