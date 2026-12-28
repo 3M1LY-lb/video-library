@@ -5,7 +5,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 from errno import ELOOP
 from functools import cached_property
-from itertools import count, permutations
+from itertools import count, filterfalse, permutations
 from operator import attrgetter
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple, Protocol
@@ -23,6 +23,7 @@ from .catalog import (
     Ruling,
 )
 from .controls import escaped, quoted_if_needed, visible
+from .copy_label import CopyLabel
 from .files import BYTE_ORDER_MARKS, decoded, missing_copy
 from .film import Film, PartSet
 from .health import Crc32Table, DamageRecord
@@ -2407,14 +2408,18 @@ class Library:
     def _provisional_labels(self) -> dict[str, str]:
         """The provisional label of each copy of an open case whose rule
         does not hold a label and that `_beside_labelled_copies` does not
-        let stand plain: copy1, copy2, and so on, in old path order among
-        those copies of the case."""
+        let stand plain: copy1, copy2, and so on, in the order of
+        `_copy_order` among those copies of the case, without the numbers
+        of `_held_numbers`."""
         labels = {}
         numbers: Counter[str] = Counter()
-        for path, case in sorted(self._open_copies.items()):
+        for path in sorted(self._open_copies, key=_copy_order):
+            case = self._open_copies[path]
             label = self._rules[path].label
             if not label and not self._beside_labelled_copies(path):
-                numbers[case] += 1
+                held = self._held_numbers(path)
+                free = filterfalse(held.__contains__, count(numbers[case] + 1))
+                numbers[case] = next(free)
                 labels[path] = f'copy{numbers[case]}'
         return labels
 
@@ -2423,7 +2428,20 @@ class Library:
         episodes of the copy at `path`: at the end of the name of a kept
         copy or of a copy whose old path differs from `path` only in letter
         case, and at the end of the label of a placed copy."""
-        raise NotImplementedError
+        sharers = self._code_sharers(self._copies[path])
+        copies = [self._copies[other] for other in sharers]
+        twins = {
+            CopyLabel(PurePosixPath(copy.source).stem).number
+            for copy in copies
+                if copy.source != path
+                and copy.source.casefold() == path.casefold()
+        }  # fmt: skip
+        return twins | {
+            CopyLabel(
+                PurePosixPath(copy.source).stem if copy.kept else copy.label
+            ).number
+            for copy in copies
+        }
 
     @cached_property
     def _ruled_episodes(self) -> frozenset[tuple[str, str]]:
@@ -3255,7 +3273,8 @@ def _copy_order(path: str) -> tuple[bool, int, str]:
     """Return the sort key that puts the copies of an episode in the order
     of the number of the `CopyLabel` in their old names. A name without a
     number goes last."""
-    raise NotImplementedError
+    number = CopyLabel(PurePosixPath(path).stem).number
+    return not number, number, path
 
 
 def _split_3d(label: str) -> tuple[str, str]:
