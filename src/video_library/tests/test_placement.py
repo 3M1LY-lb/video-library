@@ -2808,6 +2808,12 @@ class SubtitleTagsTests(TestCase):
             '.it',
             '.it.2',
             '.sdh.forced',
+            '.forced.sdh.en',
+            '.sdh.en.forced',
+            '.sdh.2.en',
+            '.sdh.it',
+            # 250 characters, near the longest name of a file system.
+            '.forced' * 35 + '.2.en',
             '.sdh.2',
             '.en.sdh.2',
             '.en-singalong',
