@@ -1251,7 +1251,9 @@ changes no mode and no owner.
   with a-z or 0-9 first` for a rule.
   `plan` stops at a `[[ruling]]` table without `id`, such as with
   `ruling table 2 without id`, where the number counts the `[[ruling]]`
-  tables from 1.
+  tables from 1. It stops at `options` that is not a list of texts and at an
+  `outcome` that is not a text, such as with
+  `bad options in the ruling 'case': 5; a list of texts`.
   The keys of a rule are the fields of `video_library.catalog.Rule`.
   Each stop of this list item shows a text of the catalog in single
   quote signs, apart from the reason of a bad regular expression or of bad
@@ -1264,7 +1266,8 @@ changes no mode and no owner.
   `rule table 3 without match`, where the number counts the `[[rule]]`
   tables from 1. It stops at a `match` or a `pattern` that is not a text
   or not a regular expression, such as with `bad match in the rule
-  '(New': missing ), unterminated subpattern at position 0`, and at a key
+  '(New': missing ), unterminated subpattern at position 0`, at one with a
+  repetition number that is too large for Python, and at a key
   `rule`, `collection` or `ruling` that holds another value than an array
   of tables, such as with `bad rule: 5; use [[rule]] tables`. A list or a
   table in place of the text of `action`, `rest`, `role` or `region` stops

@@ -353,7 +353,8 @@ class Catalog:
         ------
         ValueError
             The key `ruling` holds another value than an array of tables.
-            A ruling table holds no id.
+            A ruling table holds no id, options other than a list of texts,
+            or an outcome that is not a text.
             A ruling holds an id that `RULING_ID` does not match in full.
         """
         rulings: list[Ruling] = []
@@ -364,13 +365,25 @@ class Catalog:
                 raise ValueError(
                     f'ruling table {number} without id'
                 ) from error
+            options = table.get('options', [])
+            if not _is_text_list(options):
+                raise ValueError(
+                    f'bad options in the ruling {typed(ruling_id)}: '
+                    f'{typed(options)}; a list of texts'
+                )
+            outcome = table.get('outcome', '')
+            if not isinstance(outcome, str):
+                raise ValueError(  # noqa: TRY004
+                    f'bad outcome in the ruling {typed(ruling_id)}: '
+                    f'{typed(outcome)}; a text'
+                )
             rulings.append(
                 Ruling(
                     id=ruling_id,
                     case=table.get('case', ''),
-                    options=tuple(table.get('options', ())),
+                    options=tuple(options),
                     recommendation=table.get('recommendation', ''),
-                    outcome=table.get('outcome', ''),
+                    outcome=outcome,
                 )
             )
         for ruling in rulings:
@@ -686,10 +699,7 @@ class Catalog:
                 'a show takes the key; take it out of the rule'
             )
         kept = table.get('kept_entries', [])
-        fits = isinstance(kept, list) and all(
-            isinstance(key, str) for key in kept
-        )
-        if not fits:
+        if not _is_text_list(kept):
             raise ValueError(
                 f'bad kept_entries in the rule {rule}: {typed(kept)}; '
                 'a list of entry keys'
@@ -813,6 +823,13 @@ def _is_array_of_tables(value: object) -> bool:
     )
 
 
+def _is_text_list(value: object) -> bool:
+    """Return whether `value` is a list of 0 or more texts."""
+    return isinstance(value, list) and all(
+        isinstance(item, str) for item in value
+    )
+
+
 def _is_ruling_id(value: object) -> bool:
     """Return whether `value` is a text that `RULING_ID` matches in full."""
     return isinstance(value, str) and bool(RULING_ID.fullmatch(value))
@@ -836,8 +853,8 @@ def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
     Raises
     ------
     ValueError
-        `value` is not a text or not a regular expression, or its groups
-        nest too deep for Python.
+        `value` is not a text or not a regular expression, its groups nest
+        too deep for Python, or it repeats a part too many times.
     """
     if isinstance(value, str):
         try:
@@ -845,6 +862,11 @@ def _expression(value: object, key: str, match: str) -> re.Pattern[str]:
         except (re.error, RecursionError) as error:
             raise ValueError(
                 f'bad {key} in the rule {quoted(match)}: {error}'
+            ) from error
+        except OverflowError as error:
+            raise ValueError(
+                f'bad {key} in the rule {quoted(match)}: {error}; write a '
+                'smaller number'
             ) from error
     raise ValueError(
         f'bad {key} in the rule {quoted(match)}: {typed(value)}; a regular '
