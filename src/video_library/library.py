@@ -1967,17 +1967,17 @@ class Library:
     def _cases_of(self) -> dict[str, str]:
         """The case of each file that a ruling decides, open or ruled.
 
-        A kept file has no case. An open copies case outranks each other
-        case of a copy, of its subtitles, of its thumb and of its image. A
-        subtitle takes its own open case before the case of its video. A
-        picture of a film takes the case of its video.
+        A kept file has no case. A case of `_asked_copies` outranks each
+        other case of a copy, of its subtitles, of its thumb and of its
+        image. A subtitle takes its own open case before the case of its
+        video. A picture of a film takes the case of its video.
         """
         rulings = {}
         for path in self._videos:
             rule = self._rules[path]
             stream = self._streams.row(path)
-            if path in self._open_copies:
-                rulings[path] = self._open_copies[path]
+            if path in self._asked_copies:
+                rulings[path] = self._asked_copies[path]
             elif rule and rule.ruling:
                 rulings[path] = rule.ruling
             elif stream is not None and not stream.container:
@@ -1987,8 +1987,8 @@ class Library:
             if placement.kind in VIDEO_KINDS or placement.kind == 'keep':
                 continue
             video = self._followed_videos.get(path, '')
-            if video in self._open_copies:
-                rulings[path] = self._open_copies[video]
+            if video in self._asked_copies:
+                rulings[path] = self._asked_copies[video]
             elif rule and rule.ruling:
                 rulings[path] = rule.ruling
             elif placement.kind == 'subtitle':
@@ -2032,26 +2032,40 @@ class Library:
     def _asked_copies(self) -> dict[str, str]:
         """The case of each copy of `_open_copies` whose case is not one
         of `_settled_cases`."""
-        raise NotImplementedError
+        return {
+            path: case
+            for path, case in self._open_copies.items()
+                if case not in self._settled_cases
+        }  # fmt: skip
 
     @cached_property
     def _settled_cases(self) -> frozenset[str]:
         """The cases of `_open_copies` that the names of the copies
         settle: no case of `_moved_cases`, and no case with a table of its
         own in the catalog."""
-        raise NotImplementedError
+        cases = frozenset(self._open_copies.values())
+        return cases - self._moved_cases - self._catalog.rulings.keys()
 
     @property
     def _moved_cases(self) -> frozenset[str]:
         """The cases of `_open_copies` with a placed copy for which
         `_keeps_names` does not hold."""
-        raise NotImplementedError
+        return frozenset(
+            case
+            for path, case in self._open_copies.items()
+                if not self._keeps_names(path)
+        )  # fmt: skip
 
     def _keeps_names(self, path: str) -> bool:
         """Return whether the placed copy at `path` and each other copy of
         its episodes keep their paths, and no other copy has its stem, letter
         case ignored."""
-        raise NotImplementedError
+        copies = self._code_sharers(self._copies[path])
+        stems = [copy.rpartition('.')[0].casefold() for copy in copies]
+        stem = path.rpartition('.')[0].casefold()
+        return stems.count(stem) == 1 and all(
+            self._video_targets[copy] == copy for copy in copies
+        )
 
     @cached_property
     def _copy_cases(self) -> dict[str, str]:
@@ -2744,19 +2758,21 @@ class Library:
 
     def _key_copies(self, key: str, videos: list[str]) -> list[str]:
         """Return the copies among `videos` that the folder `key` of a
-        subtitle can mean: the copies of its episode in a ruled case, or the
-        videos of 1 film with that episode. A key without an episode can
-        mean each video of 1 film."""
+        subtitle can mean: the copies of its episode in a ruled case or in
+        a case of `_settled_cases`, or the videos of 1 film with that
+        episode. A key without an episode can mean each video of 1
+        film."""
         wanted = ReleaseName(key)
         coded = wanted.episode is not None
         same = _coded_videos(videos, wanted) if coded else videos
         if len(same) < 2:
             return []
+        decided = self._ruled_ids | self._settled_cases
         copies = [
             video
             for video in same
                 if self._placements[video].kind == 'movie'
-                or (coded and self._copy_cases.get(video) in self._ruled_ids)
+                or (coded and self._copy_cases.get(video) in decided)
         ]  # fmt: skip
         rules = [self._rules[copy] for copy in copies]
         titles = {(rule.show, rule.movie) for rule in rules}
