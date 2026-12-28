@@ -4161,6 +4161,49 @@ class TidyTests(TestCase):
             ],
         )
 
+    @patch(f'{SRC}.NfoText', autospec=True)
+    def test__holds_episode(t, NfoText: Mock) -> None:
+        path = 'shows/x/season01.nfo'
+        read_text = Mock(spec=['__call__'], return_value='<text>')
+        t.tidy._read_text = read_text
+        for label, root, holds in (
+            ('finds the text of an episode', 'episodedetails', True),
+            ('passes another text', 'season', False),
+        ):
+            with t.subTest(label):
+                read_text.reset_mock()
+                NfoText.return_value.values = Mock(spec=['root'], root=root)
+
+                ret = t.tidy._holds_episode(path)
+
+                t.assertEqual(ret, holds)
+                read_text.assert_called_once_with(path, 1_048_576, None)
+                NfoText.assert_called_with('<text>', path)
+
+        NfoText.return_value.values = Mock(
+            spec=['root'], root='episodedetails'
+        )
+        with t.subTest('passes tvshow.nfo'):
+            ret = t.tidy._holds_episode('shows/x/TVShow.nfo')
+            t.assertEqual(ret, False)
+
+        for error in (OSError, ValueError):
+            with t.subTest('passes a copy that plan cannot read', error=error):
+                read_text.side_effect = error
+                ret = t.tidy._holds_episode(path)
+                t.assertEqual(ret, False)
+
+        with t.subTest('passes a run without a reader'):
+            t.tidy._read_text = None
+            ret = t.tidy._holds_episode(path)
+            t.assertEqual(ret, False)
+
+    @patch.object(
+        tidy.Tidy,
+        '_holds_episode',
+        autospec=True,
+        side_effect=lambda _, path: path.endswith('/season02.nfo'),
+    )
     @patch(
         f'{SRC}.Tidy._removed_stems',
         new_callable=PropertyMock,
@@ -4181,8 +4224,15 @@ class TidyTests(TestCase):
         _video_codes: PropertyMock,
         _videos: PropertyMock,
         _removed_stems: PropertyMock,
+        _holds_episode: Mock,
     ) -> None:
         for label, path, placement, orphan in (
+            (
+                'finds the .nfo file of a season that holds an episode',
+                'shows/x/s2/season02.nfo',
+                placement_of('file'),
+                True,
+            ),
             (
                 'finds a subtitle without the video of its episode',
                 'shows/x/a.srt',

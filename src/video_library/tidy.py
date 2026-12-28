@@ -2354,6 +2354,12 @@ class Tidy(_Tidy):
             and code not in self._video_codes
         )
 
+    def _holds_episode(self, path: str) -> bool:
+        """Return whether the text copy of the `.nfo` file `path` of a season
+        holds an episode: False for a run without a reader, for `tvshow.nfo`,
+        and for a copy that `plan` cannot read."""
+        raise NotImplementedError
+
     @cached_property
     def _removed_stems(self) -> frozenset[str]:
         """The path without extension of each video that its step removes,

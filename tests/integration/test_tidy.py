@@ -5584,6 +5584,30 @@ class SeasonNfoPlanTests(TestCase):
         t.assertNotIn('ruling\t', printed)
         t.assertIn(f'plan stopped: .nfo file without a video: {nfo}', printed)
 
+    def test_with_texts(t) -> None:
+        for name in ('season01.nfo', 's01/season.nfo'):
+            with t.subTest(name):
+                base = t.base / name.replace('/', ' ')
+                nfo = f'{SHOW}/{name}'
+
+                codes, printed, rows, _ = info_run(
+                    base,
+                    [*t.files, nfo],
+                    old_info('show.x.s01e02.second.mkv'),
+                    seasons_document(),
+                    flags=('--texts', f'{base}/texts'),
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertIn(
+                    f'ruling\tid=orphan.1\tpath={nfo}\tcase=orphan\t'
+                    'recommendation=remove it\n',
+                    printed,
+                )
+                t.assertIn(
+                    ['remove', nfo, f'_removed/{nfo}', 'orphan.1'], rows
+                )
+
 
 def noted(printed: str) -> list[str]:
     """Return each line of `printed` that is a note of a title."""
