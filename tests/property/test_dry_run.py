@@ -64,8 +64,7 @@ UNDO_TAKEN = {
     'move': MOVE_KEPT,
     'remove': MOVE_KEPT,
     'create': (
-        *MOVE_KEPT, 'new missing', 'new folder missing', 'changed',
-        'undone, folder missing',
+        *MOVE_KEPT, 'new missing', 'changed', 'undone, folder missing',
     ),
     'rmdir': ('ready', 'started', 'stopped after'),
     'refill': MOVE_KEPT,
@@ -73,7 +72,7 @@ UNDO_TAKEN = {
 UNDO_REFUSED = {
     'move': MOVE_PROBLEMS,
     'remove': MOVE_PROBLEMS,
-    'create': ('new link', 'file at new folder'),
+    'create': ('new link', 'new folder missing', 'file at new folder'),
     'rmdir': ('file at old folder', 'old link', 'old pipe'),
     'refill': MOVE_PROBLEMS,
 }

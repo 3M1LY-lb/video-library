@@ -2532,6 +2532,50 @@ class DriveRunTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    def test_undo_new_file_folder_missing(t) -> None:
+        # Each sub-test starts from the drive that the one before left.
+        rows = [Row('create', '', 'shows/x/INFO.yaml', '')]
+        drive = tree(t.root)
+        list(t.make(rows).apply(real=True))
+        (t.root / 'shows/x').rename(t.root / 'shows/y')
+
+        with t.subTest('stops before a change of the drive and the journal'):
+            line = (
+                'new file missing with its folder: shows/x/INFO.yaml; put the '
+                'folder back, or make it again, then run the command again'
+            )
+            before = snapshot(t.base)
+
+            dry = t.dry_undo(rows)
+            real = t.lines_and_stop(t.make(rows).undo(real=True))
+
+            t.assertEqual(
+                dry,
+                (
+                    [
+                        line,
+                        'new folder missing, counts as reversed: shows/x',
+                        'not empty, kept: shows',
+                    ],
+                    'dry run found 1 problem, nothing changed',
+                ),
+            )
+            t.assertEqual(real, ([], line))
+            t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('the same command goes on when the folder is back'):
+            (t.root / 'shows/y').rename(t.root / 'shows/x')
+
+            ret = t.lines_and_stop(t.make(rows).undo(real=True))
+
+            lines = [
+                'remove new file: shows/x/INFO.yaml',
+                'remove new folder: shows/x',
+                'remove new folder: shows',
+            ]
+            t.assertEqual(ret, (lines, ''))
+            t.assertEqual(tree(t.root), drive)
+
     def test_undo_empty_root(t) -> None:
         # Each sub-test starts from the drive that the one before left.
         rows = [
