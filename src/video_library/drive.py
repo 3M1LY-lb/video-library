@@ -347,6 +347,22 @@ class Drive:
         # On Python 3.12, Path.resolve raises RuntimeError at a link loop.
         return Path(realpath(path)).is_relative_to(realpath(self.root))
 
+    def holds_folder(self, folder: int) -> bool:
+        """Return whether an open folder is the root or lies below it. The
+        test walks up from the folder and reads no path.
+
+        Parameters
+        ----------
+        folder
+            The descriptor of the open folder. It stays open.
+
+        Raises
+        ------
+        OSError
+            A call of the system fails.
+        """
+        raise NotImplementedError
+
 
 class DriveRefusal(Exception):
     """The drive refuses its root or a path. The message names the path and

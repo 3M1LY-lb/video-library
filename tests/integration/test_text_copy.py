@@ -265,6 +265,21 @@ class TextCopyTests(TestCase):
         )
         t.assertEqual(tree_bytes(t.out), {})
 
+    def test_stops_at_a_new_folder_below_the_root(t) -> None:
+        for path in ('texts', 'shows/show.x/texts'):
+            with t.subTest(path):
+                t.out = t.root / path
+
+                with t.assertRaises(ValueError) as caught:
+                    t.run_copy()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'--out lies in the root or holds it: {t.out}; give a '
+                    'folder outside the root',
+                )
+                t.assertEqual(tree_bytes(t.out), {})
+
     def test_takes_its_own_folder_below_a_shared_folder(t) -> None:
         above = t.folder / 'above'
         above.mkdir()

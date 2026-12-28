@@ -1,5 +1,12 @@
 from errno import EACCES, EIO, ELOOP, ENOENT, ENOTDIR
-from os import O_DIRECTORY, O_NOFOLLOW, O_RDONLY, W_OK
+from os import (
+    O_CLOEXEC,
+    O_DIRECTORY,
+    O_NOFOLLOW,
+    O_PATH,
+    O_RDONLY,
+    W_OK,
+)
 from pathlib import Path, PurePosixPath
 from stat import S_IFDIR, S_IFIFO, S_IFLNK, S_IFREG
 from unittest import TestCase
@@ -494,3 +501,51 @@ class DriveTests(TestCase):
                 realpath.side_effect = {Path('root'): '/drive', path: real}.get
                 ret = t.drive.holds(path)
                 t.assertIs(ret, expected)
+
+    @patch(f'{SRC}.os.close', autospec=True)
+    @patch(f'{SRC}.os.open', autospec=True)
+    @patch(f'{SRC}.os.fstat', autospec=True)
+    @patch(f'{SRC}.os.dup', autospec=True, return_value=10)
+    def test_holds_folder(
+        t, dup: Mock, fstat: Mock, open_above: Mock, close: Mock
+    ) -> None:
+        # The descriptor 10 is the folder, 11 the folder above it, and 12 the
+        # folder above that. A folder is its own parent at the top.
+        for label, inodes, ret_expected, opened in (
+            ('the folder itself', {3: 1, 10: 1}, True, []),
+            ('a folder below the root', {3: 1, 10: 3, 11: 1}, True, [11]),
+            (
+                'a folder outside the root',
+                {3: 1, 10: 3, 11: 2, 12: 2},
+                False,
+                [11, 12],
+            ),
+        ):
+            with t.subTest(label):
+                close.reset_mock()
+                fstat.side_effect = lambda descriptor, inodes=inodes: Mock(
+                    spec=['st_dev', 'st_ino'],
+                    st_dev=5,
+                    st_ino=inodes[descriptor],
+                )
+                open_above.side_effect = opened
+
+                ret = t.drive.holds_folder(7)
+
+                t.assertIs(ret, ret_expected)
+                t.assertEqual(
+                    close.mock_calls,
+                    [call(number) for number in (10, *opened)],
+                )
+        dup.assert_called_with(7)
+        open_above.assert_called_with(
+            '..', O_PATH | O_DIRECTORY | O_CLOEXEC, dir_fd=11
+        )
+        with t.subTest('closes the folder after a failed open'):
+            close.reset_mock()
+            open_above.side_effect = PermissionError
+
+            with t.assertRaises(PermissionError):
+                t.drive.holds_folder(7)
+
+            close.assert_called_once_with(10)

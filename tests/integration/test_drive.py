@@ -338,3 +338,22 @@ class DriveTests(TestCase):
             with t.subTest(path):
                 ret = t.drive.holds(t.base / path)
                 t.assertIs(ret, expected)
+
+    def test_holds_folder(t) -> None:
+        for path, expected in (
+            ('root', True),
+            ('root/below/folder', True),
+            ('roots', False),
+            ('.', False),
+        ):
+            with t.subTest(path):
+                folder = t.base / path
+                folder.mkdir(parents=True, exist_ok=True)
+                descriptor = os.open(folder, os.O_RDONLY)
+                t.addCleanup(os.close, descriptor)
+
+                with t.drive:
+                    ret = t.drive.holds_folder(descriptor)
+
+                t.assertIs(ret, expected)
+                t.assertTrue(os.fstat(descriptor))

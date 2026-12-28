@@ -37,6 +37,7 @@ class TextCopyTests(TestCase):
     def setUp(t) -> None:
         t.listing = Mock(spec=['files'])
         t.drive = Mock(spec=text_copy.Drive, root=Path('drive'))
+        t.drive.holds_folder.return_value = False
         t.say = Mock(spec=print)
         t.text_copy = TextCopy(t.listing, t.drive, Path('texts'), t.say)
 
@@ -245,6 +246,20 @@ class TextCopyTests(TestCase):
 
                 t.assertEqual(str(caught.exception), line)
         geteuid.assert_called_with()
+        with t.subTest('stops at a folder below the root'):
+            fstat.return_value = status(7, 0o40700)
+            listdir.return_value = []
+            t.drive.holds_folder.return_value = True
+
+            with t.assertRaises(ValueError) as caught:
+                t.text_copy._check_opened(3)
+
+            t.assertEqual(
+                str(caught.exception),
+                '--out lies in the root or holds it: texts; give a folder '
+                'outside the root',
+            )
+            t.drive.holds_folder.assert_called_with(3)
 
     def test__unfinished(t) -> None:
         for stop, line in (
