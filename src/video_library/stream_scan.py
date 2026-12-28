@@ -14,7 +14,6 @@ from .apply import counted
 from .batch import SaveFile
 from .controls import CONTROLS, quoted_if_needed
 from .listing import ListedFile
-from .paths import in_removed, is_video
 from .reading import ReadRefusal, RootFolder
 from .scan_table import ScanTable
 from .stream_reader import (
@@ -24,6 +23,7 @@ from .stream_reader import (
     StreamReader,
 )
 from .streams import COLUMNS
+from .video_scope import VideoScope
 from .wholefile import SHOWN_PATH
 
 _HEADER = '\t'.join((*COLUMNS, 'size', 'mtime_ns'))
@@ -76,10 +76,9 @@ class StreamScan:
         program: str,
         say: Callable[[str], None],
     ) -> None:
-        self._save_file = save_file
         self._root = str(root)
         self._out = out
-        self._folders = folders
+        self._scope = VideoScope(save_file, 'save file', folders)
         self._program = program
         self._say = say
         self._outdated = False
@@ -102,8 +101,8 @@ class StreamScan:
         """
         self._check_root()
         self._table.check_outside(self._root)
-        # An unlisted folder stops the run also without a listed video.
-        _ = self._starts
+        # An unlisted folder stops the run before the reader starts.
+        _ = self._videos
         with (
             StreamReader(self._program) as reader,
             RootFolder(self._root) as root,
@@ -159,36 +158,7 @@ class StreamScan:
     @cached_property
     def _videos(self) -> list[ListedFile]:
         """The videos in scope."""
-        if not self._folders:
-            return self._listed
-        return [
-            video
-            for video in self._listed
-                if video.path.startswith(self._starts)
-        ]  # fmt: skip
-
-    @cached_property
-    def _listed(self) -> list[ListedFile]:
-        """The listed videos that `plan` gives a row."""
-        return [
-            file
-            for file in self._save_file.files
-                if is_video(file.path) and not in_removed(file.path)
-        ]  # fmt: skip
-
-    @cached_property
-    def _starts(self) -> tuple[str, ...]:
-        """The start of each path in scope. Raises ValueError for a folder
-        that is not listed."""
-        folders = [folder.rstrip('/') for folder in self._folders]
-        for folder in folders:
-            if folder not in self._save_file.folders:
-                name = quoted_if_needed(folder, SHOWN_PATH)
-                raise ValueError(
-                    f'no listed folder {name}; give --path as the save file '
-                    'lists it, such as shows/show.x'
-                )
-        return tuple(f'{folder}/' for folder in folders)
+        return self._scope.videos
 
     def _unread(self, root: RootFolder) -> list[ListedFile]:
         """Return the videos in scope that need a read."""
@@ -271,12 +241,11 @@ class StreamScan:
         """The rows of the table by path, at first the present row with a
         container of each listed video of an equal size. Each read changes
         them."""
-        listed = {(video.path, str(video.size)) for video in self._listed}
         return {
             row.path: row
             for row in map(_VideoRow.of, self._table.load())
                 if row
-                and (row.path, row.size) in listed
+                and (row.path, row.size) in self._scope.listed_cells
                 and row.cells.container
         }  # fmt: skip
 

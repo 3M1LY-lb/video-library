@@ -372,53 +372,9 @@ class StreamScanTests(TestCase):
             t.stream_scan._check_root()
 
     def test__videos(t) -> None:
-        t.stream_scan._listed = [
-            listed('shows/x/a.mkv'),
-            listed('movies/b.ts'),
-        ]
-        for label, folders, paths in (
-            ('each listed video', [], ['shows/x/a.mkv', 'movies/b.ts']),
-            ('the videos below a folder', ['shows/x'], ['shows/x/a.mkv']),
-        ):
-            with t.subTest(label):
-                t.stream_scan.__dict__.pop('_videos', None)
-                t.stream_scan._folders = folders
-                t.stream_scan._starts = ('shows/x/',)
-
-                ret = t.stream_scan._videos
-
-                t.assertEqual([video.path for video in ret], paths)
-
-    def test__listed(t) -> None:
-        video = listed('movies/a.MKV')
-        t.stream_scan._save_file.files = [
-            listed('movies/a.nfo'), video, listed('_removed/b.mkv'),
-        ]  # fmt: skip
-
-        ret = t.stream_scan._listed
-
-        t.assertEqual(ret, [video])
-
-    def test__starts(t) -> None:
-        t.stream_scan._save_file.folders = ['shows', 'shows/x']
-        with t.subTest('gives the start of a path below each folder'):
-            t.stream_scan._folders = ['shows/x/', 'shows']
-            ret = t.stream_scan._starts
-            t.assertEqual(ret, ('shows/x/', 'shows/'))
-        for folder in ('shows/y', '/'):
-            with t.subTest('raises ValueError', folder=folder):
-                t.stream_scan.__dict__.pop('_starts', None)
-                t.stream_scan._folders = [folder]
-                shown = folder.rstrip('/') or "''"
-
-                with t.assertRaises(ValueError) as caught:
-                    _ = t.stream_scan._starts
-
-                t.assertEqual(
-                    str(caught.exception),
-                    f'no listed folder {shown}; give --path as the save file '
-                    'lists it, such as shows/show.x',
-                )
+        t.stream_scan._scope = Mock(spec=['videos'], videos=sentinel.videos)
+        ret = t.stream_scan._videos
+        t.assertIs(ret, sentinel.videos)
 
     @patch.object(StreamScan, '_keeps', autospec=True)
     def test__unread(t, keeps: Mock) -> None:
@@ -514,9 +470,10 @@ class StreamScanTests(TestCase):
 
     def test__rows(t) -> None:
         kept = row('a.mkv')
-        t.stream_scan._listed = [
-            listed('a.mkv'), listed('b.mkv', 6), listed('d.mkv'),
-        ]  # fmt: skip
+        t.stream_scan._scope = Mock(
+            spec=['listed_cells'],
+            listed_cells={('a.mkv', '5'), ('b.mkv', '6'), ('d.mkv', '5')},
+        )
         t.table.load.return_value = [
             kept.line, row('b.mkv').line, row('c.mkv').line,
             row('d.mkv', container='').line, 'a\tb',
