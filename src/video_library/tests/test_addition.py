@@ -672,10 +672,24 @@ class AdditionTests(TestCase):
 
     def test_check_rows(t) -> None:
         t.addition._film_starts = ('movies/x/', 'movies/c/y/')
+        t.addition._info_paths = {'movies/x/INFO.yaml'}
         with t.subTest('passes the rows of the film folders'):
             rows = [
                 addition.Row('move', 'in/a/a.mkv', 'movies/x/x.mkv', ''),
                 addition.Row('create', '', 'movies/c/y/INFO.yaml', ''),
+                addition.Row(
+                    'remove',
+                    'movies/x/INFO.yaml',
+                    '_removed/movies/x/INFO.yaml',
+                    '',
+                ),
+                addition.Row(
+                    'remove',
+                    'movies/replaced/INFO.yaml',
+                    '_removed/movies/replaced/INFO.yaml',
+                    '',
+                ),
+                addition.Row('create', '', 'movies/x/INFO.yaml', ''),
                 addition.Row('keep', 'movies/z/z.mkv', 'movies/z/z.mkv', ''),
                 addition.Row(
                     'remove', 'in/a/n.txt', '_removed/in/a/n.txt', ''
@@ -732,6 +746,20 @@ class AdditionTests(TestCase):
                     'the plan removes a file to the place of another folder: '
                     '_removed/b/a\\xa0; give its rule in the --catalog file '
                     'the action remove in place of other'
+                ),
+            ),
+            (
+                'stops at a removed INFO.yaml without a new one',
+                addition.Row(
+                    'remove',
+                    'movies/x/INFO.yaml',
+                    '_removed/movies/x/INFO.yaml',
+                    '',
+                ),
+                (
+                    'the plan removes movies/x/INFO.yaml and makes no new '
+                    'INFO.yaml there; correct the rules of the --catalog '
+                    'file, so that they place a video in that folder'
                 ),
             ),
             (

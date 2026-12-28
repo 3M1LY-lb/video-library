@@ -406,6 +406,30 @@ class AddPlanTests(TestCase):
         )
         t.assertFalse((base / 'out').exists())
 
+    def test_info_without_entries(t) -> None:
+        for info in ('files:\n', 'collection: coll.x\n'):
+            with t.subTest(info):
+                base = scratch(t)
+                catalog = base / 'remove.toml'
+                catalog.write_text(
+                    "[[rule]]\nmatch = '^in/f1/'\naction = 'remove'\n"
+                )
+                catalog.chmod(0o600)
+
+                code, printed = add_copy(
+                    base, info, {'--catalog': str(catalog)}
+                )
+
+                t.assertEqual(code, 1, printed)
+                t.assertEqual(
+                    printed.splitlines()[-1],
+                    'plan stopped: the plan removes '
+                    'movies/film.x.2001/INFO.yaml and makes no new INFO.yaml '
+                    'there; correct the rules of the --catalog file, so that '
+                    'they place a video in that folder',
+                )
+                t.assertFalse((base / 'out').exists())
+
     def test_marked_row(t) -> None:
         base = scratch(t)
         arrival = base / 'root/in/f1'
