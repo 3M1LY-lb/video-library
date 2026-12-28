@@ -834,14 +834,16 @@ class DriveRun:
     def _preview_refusal(self, row: Row) -> str:
         """Return why the tool refuses the preview file of a create row,
         or ''."""
-        if row.action != 'create' or not leaves_folder(self._preview, row.new):
+        if row.action != 'create':
             return ''
         if self._preview.is_symlink():
             return (
                 f'preview folder of the plan is a link: {self._preview}; '
                 'make it a folder with the files of the plan'
             )
-        return f'preview path leaves the preview folder: {row.new}'
+        if leaves_folder(self._preview, row.new):
+            return f'preview path leaves the preview folder: {row.new}'
+        return ''
 
     def _done(self, row: Row) -> bool:
         """Return whether the drive already shows the result of a step."""
