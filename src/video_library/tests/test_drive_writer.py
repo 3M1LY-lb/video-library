@@ -300,6 +300,112 @@ class DriveWriterTests(TestCase):
                 t.assertEqual(str(caught.exception), expected)
                 t.journal.record.assert_called_once()
 
+    def make_file_step(t, kind: type, **facts: object) -> Mock:
+        """Return a double of a step of a new file that passes each test."""
+        step = create_autospec(
+            kind,
+            instance=True,
+            path='a/x.yaml',
+            row=sentinel.row,
+            **{'undoes': None, **facts},
+        )
+        step.refusal.return_value = ''
+        return step
+
+    @patch(f'{SRC}.preview_data', autospec=True, return_value=b'data')
+    @patch(f'{SRC}.write_new', autospec=True)
+    @patch(f'{SRC}.rename', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_take_new_file(
+        t,
+        os: Mock,
+        rename: MagicMock,
+        write_new: MagicMock,
+        preview_data: MagicMock,
+    ) -> None:
+        t.writer._is_proved = True
+        held = t.hold({'a/.x.part': (5, '.x.part'), 'a/x.yaml': (5, 'x.yaml')})
+        held.descriptors = [5]
+        step = t.make_file_step(
+            drive_writer.CreateFile, scratch='a/.x.part', preview=Path('p')
+        )
+        calls = Mock(spec=[])
+        for name, double in (
+            ('refusal', step.refusal), ('record', t.journal.record),
+            ('check', t.journal.check), ('preview_data', preview_data),
+            ('hold', t.drive.hold), ('write_new', write_new),
+            ('rename', rename), ('fsync', os.fsync),
+        ):  # fmt: skip
+            calls.attach_mock(double, name)
+        with t.subTest('writes the scratch file, then renames it'):
+            ret = t.writer.take(step)
+
+            t.assertIsNone(ret)
+            t.assertEqual(
+                calls.mock_calls,
+                [
+                    call.refusal(t.drive),
+                    call.record('start', sentinel.row),
+                    call.check(),
+                    call.preview_data(Path('p')),
+                    call.hold('a', 'a'),
+                    call.refusal(held),
+                    call.write_new('.x.part', b'data', 0o666, 5, flush=True),
+                    call.check(),
+                    call.rename('.x.part', 'x.yaml', 5, 5),
+                    call.fsync(5),
+                    call.record('done', sentinel.row),
+                ],
+            )
+
+        with t.subTest('renames no file after a change of the journal'):
+            t.hold({'a/.x.part': (5, '.x.part'), 'a/x.yaml': (5, 'x.yaml')})
+            rename.reset_mock()
+            t.journal.check.side_effect = [None, stop := Exception('changed')]
+
+            with t.assertRaises(Exception) as caught:
+                t.writer.take(step)
+
+            t.assertIs(caught.exception, stop)
+            rename.assert_not_called()
+
+        t.journal.check.side_effect = None
+        paths = "'/drive/a/.x.part' -> '/drive/a/x.yaml'"
+        for name, write, act, error, expected in (
+            ('stops at a taken new path', None, OSError(EEXIST, 'taken'),
+             drive_writer.RunStopped, 'new path exists: a/x.yaml'),
+            ('names both paths of a failed write', OSError(EBUSY, 'busy'),
+             None, OSError, f'[Errno 16] busy: {paths}'),
+            ('names both paths of a failed rename', None,
+             OSError(EBUSY, 'busy', '.x.part'), OSError,
+             f'[Errno 16] busy: {paths}'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.hold({'a/.x.part': (5, '.x.part'),
+                        'a/x.yaml': (5, 'x.yaml')})  # fmt: skip
+                write_new.side_effect, rename.side_effect = write, act
+
+                with t.assertRaises(error) as caught:
+                    t.writer.take(step)
+
+                t.assertEqual(str(caught.exception), expected)
+
+    @patch(f'{SRC}.preview_data', autospec=True)
+    def test_take_new_file_without_preview(t, preview_data: MagicMock) -> None:
+        t.writer._is_proved = True
+        stop = OSError(EACCES, 'denied', 'preview/x.yaml')
+        preview_data.side_effect = stop
+        step = t.make_file_step(
+            drive_writer.CreateFile, scratch='a/.x.part', preview=Path('p')
+        )
+
+        with t.assertRaises(PermissionError) as caught:
+            t.writer.take(step)
+
+        # The error keeps the path of the preview file.
+        t.assertIs(caught.exception, stop)
+        t.drive.hold.assert_not_called()
+
     @patch(f'{SRC}.rename', autospec=True)
     @patch(f'{SRC}.os', autospec=True)
     def test_take_missing_folders(t, os: Mock, rename: MagicMock) -> None:

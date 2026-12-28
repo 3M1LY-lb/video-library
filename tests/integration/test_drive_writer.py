@@ -20,6 +20,7 @@ from video_library.drive import Drive, DriveRefusal
 from video_library.drive_writer import DriveWriter
 from video_library.journal import Journal, JournalError
 from video_library.steps import (
+    CreateFile,
     MakeFolder,
     MoveFile,
     RemoveFolder,
@@ -97,6 +98,54 @@ class DriveWriterTests(TestCase):
                 t.writer.take(move)
 
             t.assertEqual(os.listdir(held), ['b.mkv'])
+            t.assertEqual(os.listdir(new.parent), [])
+
+    def test_take_new_file(t) -> None:
+        new = t.root / 'a/x.yaml'
+        scratch = new.with_name('.x.yaml.video-library-partial')
+        preview = t.base / 'preview.yaml'
+        preview.write_bytes(b'data')
+        step = CreateFile('a/x.yaml', preview)
+        words = 'create\t\ta/x.yaml'
+        new.parent.mkdir()
+        fsync = os.fsync
+        with t.subTest('flushes the file, then its folder'):
+            flushed: list[tuple[Path, int]] = []
+
+            def flush(descriptor: int) -> None:
+                fsync(descriptor)
+                path = Path(f'/proc/self/fd/{descriptor}').resolve()
+                if path.is_relative_to(new.parent):
+                    flushed.append((path, len(t.journal_lines())))
+
+            with patch.object(os, 'fsync', autospec=True, side_effect=flush):
+                ret = t.writer.take(step)
+
+            t.assertIsNone(ret)
+            t.assertEqual(new.read_bytes(), b'data')
+            t.assertEqual(os.listdir(new.parent), ['x.yaml'])
+            t.assertEqual(flushed, [(scratch, 1), (new.parent, 1)])
+            t.assertEqual(
+                t.journal_lines(), [f'start\t{words}', f'done\t{words}']
+            )
+
+        with t.subTest('acts in the folder that it tested'):
+            new.unlink(missing_ok=True)
+            held = t.base / 'held'
+
+            def flush_then_replace(descriptor: int) -> None:
+                fsync(descriptor)
+                path = Path(f'/proc/self/fd/{descriptor}').resolve()
+                if path == scratch:
+                    new.parent.rename(held)
+                    new.parent.mkdir()
+
+            with patch.object(
+                os, 'fsync', autospec=True, side_effect=flush_then_replace
+            ):
+                t.writer.take(step)
+
+            t.assertEqual(os.listdir(held), ['x.yaml'])
             t.assertEqual(os.listdir(new.parent), [])
 
     def test_take_folder_steps(t) -> None:

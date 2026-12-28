@@ -1692,6 +1692,26 @@ class DriveRunTests(TestCase):
                 again = list(t.make(ROWS[:1]).apply(real=True))
                 t.assertEqual(again, ['done before: Old/a.mkv'])
 
+        with t.subTest('the folder of a new file leaves its line open'):
+            t.reset()
+            (t.root / 'shows/x').mkdir(parents=True)
+
+            with failed_flush(t.root / 'shows/x'):
+                ret = t.lines_and_stop(t.make([ROWS[4]]).apply(real=True))
+
+            file_line = (
+                'the flush of a folder fails after the step of '
+                'shows/x/INFO.yaml: Invalid argument'
+            )
+            t.assertEqual(ret, ([], file_line))
+            t.assertEqual(
+                t.paths['journal'].read_text(), entry_line('start', ROWS[4])
+            )
+
+            # A second cycle, because a rerun must end the open line.
+            again = list(t.make([ROWS[4]]).apply(real=True))
+            t.assertEqual(again, ['done before: shows/x/INFO.yaml'])
+
     def test_nul_path(t) -> None:
         row = Row('move', 'Old/a.mkv', 'mov\0ies/a.mkv', '')
         line = (

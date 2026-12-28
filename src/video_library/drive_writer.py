@@ -13,17 +13,20 @@ from .journal import Journal
 from .library import folders_of
 from .noreplace import rename
 from .steps import (
+    CreateFile,
     DriveStep,
     DriveView,
     MakeFolder,
     MoveFile,
     RemoveFolder,
     RunStopped,
+    preview_data,
 )
+from .wholefile import write_new
 
 _PROBE_PREFIX = '.video-library-probe-'
 # Each kind of step that the writer takes.
-_KnownStep = MoveFile | MakeFolder | RemoveFolder
+_KnownStep = MoveFile | CreateFile | MakeFolder | RemoveFolder
 
 
 class DriveWriter:
@@ -149,6 +152,8 @@ class DriveWriter:
         """Test a step in the held folders of its paths, change the drive
         there, and flush each folder. A reversal first makes the missing
         folders of its old path."""
+        if isinstance(step, CreateFile):
+            raise NotImplementedError(preview_data, write_new)
         if step.undoes and not isinstance(step, RemoveFolder):
             _check(step, self._drive)
             self._make_folders(_paths(step)[-1])
