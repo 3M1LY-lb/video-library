@@ -7178,8 +7178,11 @@ collection = 'film.x.collection'
 
             t.assertEqual(
                 str(caught.exception),
-                f'unplanned files: {old}/README.md; give each an action rule '
-                'above each rule that fits it',
+                'README.md that does not follow its film, because its rule '
+                'has no collection, or because its folder is a sub folder of '
+                f'a single film: {old}/README.md; give each a rule with '
+                "action = 'remove', or a rule with the movie of its film and "
+                'readme = true, above each rule that fits it',
             )
 
     def test_readme_in_a_sub_folder_of_a_film(t) -> None:

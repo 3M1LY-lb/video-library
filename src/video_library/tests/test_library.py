@@ -1247,6 +1247,8 @@ class LibraryTests(TestCase):
             made[7].other_path = 'r/readme.md'
             made[8].other_path = 'q/c.pdf'
             made[9].other_path = 'M/c.pdf'
+            for item in made:
+                item.left_readme = False
             placement_class.side_effect = made
 
             with t.assertRaises(ValueError) as caught:
@@ -1269,7 +1271,9 @@ class LibraryTests(TestCase):
                 Mock(spec=['path'], path=name) for name in ('a', 'b')
             ]
             t.catalog.rule.side_effect = [sentinel.rule_a, sentinel.rule_b]
-            made = [placement('movie'), placement('unplanned')]
+            made = [
+                placement('movie'), placement('unplanned', left_readme=False),
+            ]  # fmt: skip
             placement_class.side_effect = made
 
             with t.assertRaises(ValueError) as caught:
@@ -7439,6 +7443,39 @@ class ImageWaysTests(TestCase):
             ret = library._image_ways(rows)
 
             t.assertEqual(ret, way)
+
+
+class UnplannedStopTests(TestCase):
+    """Unit tests for video_library.library._unplanned_stop."""
+
+    def test_text(t) -> None:
+        action = '; give each an action rule above each rule that fits it'
+        cause = (
+            'README.md that does not follow its film, because its rule has no '
+            'collection, or because its folder is a sub folder of a single '
+            'film: '
+        )
+        ways = (
+            "; give each a rule with action = 'remove', or a rule with the "
+            'movie of its film and readme = true, above each rule that fits it'
+        )
+        for name, files, expected in (
+            ('other files', {'a\t': False, 'b': False},
+             f'unplanned files: a\\t, b{action}'),
+            ('README.md files', {'c\t': True, 'd': True},
+             f'{cause}c\\t, d{ways}'),
+            ('both', {'c': True, 'a': False},
+             f'unplanned files: a{action}; {cause}c{ways}'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                placements = {
+                    path: placement('unplanned', left_readme=left)
+                    for path, left in files.items()
+                }
+
+                ret = library._unplanned_stop(placements)
+
+                t.assertEqual(ret, expected)
 
 
 class RefusedClauseTests(TestCase):

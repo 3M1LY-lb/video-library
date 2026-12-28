@@ -660,6 +660,14 @@ class Placement:
         return bool(rule.show) and place.side == 'shows'
 
     @property
+    def left_readme(self) -> bool:
+        """Whether the file is the `README.md` of a film folder of a
+        collection under a rule with `movie` and without `collection`. The
+        rule takes the film out of the collection, or the folder is a sub
+        folder of a single film."""
+        raise NotImplementedError
+
+    @property
     def _film_readme(self) -> bool:
         """Whether the file is the `README.md` directly in a film folder of
         a collection on the drive that holds a listed video."""

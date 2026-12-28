@@ -2657,6 +2657,12 @@ class Library:
         return AUTO_RULINGS[base]._replace(id=key)
 
 
+def _unplanned_stop(placements: dict[str, Placement]) -> str:
+    """Return the stop of the unplanned files of `placements`, with the
+    files of `Placement.left_readme` last."""
+    raise NotImplementedError
+
+
 def _deepest_first(folder: str) -> tuple[int, str]:
     """Return the sort key that puts inner folders first."""
     return -folder.count('/'), folder

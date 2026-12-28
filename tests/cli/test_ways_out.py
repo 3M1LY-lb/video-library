@@ -293,6 +293,32 @@ class WaysOutTests(TestCase):
                 "by rule '^(in|shows)/'\n",
             )
 
+    def test_plan_left_readme(t) -> None:
+        folder = 'movies/tale/film.one.2001'
+        readme = f'{folder}/README.md'
+        files = {f'{folder}/film.one.2001.mkv': '', readme: 'Old text\n'}
+        film = "movie = 'film.one.2001'\n"
+        catalog = rule('^movies/', film)
+
+        ret = t.plan('none', files, catalog)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'plan stopped: README.md that does not follow its film, because '
+            'its rule has no collection, or because its folder is a sub '
+            f'folder of a single film: {readme}; give each a rule with '
+            "action = 'remove', or a rule with the movie of its film and "
+            'readme = true, above each rule that fits it\n',
+        )
+        for name, keys in (
+            ('remove', "action = 'remove'\n"),
+            ('readme', f'{film}readme = true\n'),
+        ):
+            with t.subTest(name):
+                first = rule(f'^{readme}$', keys)
+                t.assert_plan_passes(name, files, first + catalog)
+
     def assert_plan_passes(
         t, name: str, files: dict[str, str], catalog: str
     ) -> None:

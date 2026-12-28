@@ -1320,6 +1320,23 @@ class PlacementTests(TestCase):
 
             t.assertEqual(ret, False)
 
+    @patch.object(Placement, '_film_readme', new_callable=PropertyMock)
+    def test_left_readme(t, film_readme: Mock) -> None:
+        for in_film, fields, expected in (
+            (True, {'movie': 'f'}, True),
+            (True, {'movie': 'f', 'collection': 'c'}, False),
+            (True, {'show': 'x'}, False),
+            (True, None, False),
+            (False, {'movie': 'f'}, False),
+        ):
+            with t.subTest(in_film=in_film, fields=fields):
+                film_readme.return_value = in_film
+                t.placement._rule = rule(**fields) if fields else None
+
+                ret = t.placement.left_readme
+
+                t.assertIs(ret, expected)
+
     def test__film_readme(t) -> None:
         t.placement._listed_videos = frozenset(
             {
