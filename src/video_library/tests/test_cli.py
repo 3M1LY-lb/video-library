@@ -1,4 +1,5 @@
 from argparse import (
+    ArgumentError,
     ArgumentParser,
     ArgumentTypeError,
     Namespace,
@@ -628,6 +629,35 @@ class CommandParserTests(TestCase):
 
         escaped.assert_called_once_with('raw message')
         error.assert_called_once_with(parser, escaped.return_value)
+
+
+class SingleUseTests(TestCase):
+    """Unit tests for video_library.cli._SingleUse."""
+
+    def setUp(t) -> None:
+        t.single_use = cli._SingleUse(['--preview'], 'preview')
+
+    def test___call__(t) -> None:
+        with t.subTest('default parameters'):
+            namespace = Namespace(preview=None)
+
+            t.single_use(sentinel.parser, namespace, Path('first'))
+
+            t.assertEqual(namespace, Namespace(preview=Path('first')))
+
+        with t.subTest('raises ArgumentError when the option comes again'):
+            namespace = Namespace(preview=Path('first'))
+
+            with t.assertRaises(ArgumentError) as caught:
+                t.single_use(
+                    sentinel.parser, namespace, Path('next'), '--preview'
+                )
+
+            t.assertEqual(
+                str(caught.exception),
+                'argument --preview: given more than once; give the option '
+                '1 time',
+            )
 
 
 class PrintTests(TestCase):

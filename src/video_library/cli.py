@@ -2,7 +2,7 @@
 `inspect`, `lookup` and `skill`."""
 
 import sys
-from argparse import ArgumentParser, ArgumentTypeError, Namespace
+from argparse import Action, ArgumentParser, ArgumentTypeError, Namespace
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import ExitStack
@@ -357,6 +357,26 @@ class _CommandParser(ArgumentParser):
         """Print the usage and `message` in its escape form, and exit
         with 2."""
         super().error(escaped(message))
+
+
+class _SingleUse(Action):
+    """An option that a command line gives at most 1 time."""
+
+    def __call__(
+        self,
+        parser: ArgumentParser,
+        namespace: Namespace,
+        values: Path,
+        option_string: str | None = None,
+    ) -> None:
+        """Store the value of the option.
+
+        Raises
+        ------
+        ArgumentError
+            The command line gives the option again.
+        """
+        raise NotImplementedError
 
 
 def _add_listing(command: ArgumentParser) -> None:

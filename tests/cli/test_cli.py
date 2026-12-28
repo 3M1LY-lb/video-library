@@ -5325,6 +5325,19 @@ class UsageErrorTests(TestCase):
                 t.assertEqual(ret.stdout, '')
                 t.assertEqual(ret.stderr.splitlines()[-1], line)
 
+    def test_a_repeated_preview_option(t) -> None:
+        for command in ('check', 'preflight', 'apply', 'delete'):
+            with t.subTest(command):
+                ret = run(command, '--preview', 'one', '--preview', 'two')
+
+                t.assertEqual(ret.returncode, 2, ret.stderr)
+                t.assertEqual(ret.stdout, '')
+                t.assertEqual(
+                    ret.stderr.splitlines()[-1],
+                    f'video-library {command}: error: argument --preview: '
+                    'given more than once; give the option 1 time',
+                )
+
 
 class SkillCommandTests(TestCase):
     """CLI tests for the video-library skill command."""
