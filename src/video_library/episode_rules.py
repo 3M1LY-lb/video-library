@@ -2,15 +2,22 @@
 its 3D label. The label functions read the name of a film too."""
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from functools import cached_property
 
 from .catalog_text import key_lines, toml_value
+from .episode_name import episode_words
+from .kodi import holds_sub_episode
 from .library import count_3d_parts, is_3d_label, label_3d
 from .names import slug
-from .placement import Placement
+from .placement import Placement, episode_codes
 from .tmdb import Entry
 from .whole_title import WholeTitle
+
+# The season, the episode, the count of the codes, the words of the new
+# title and the 3D label of a video.
+type _LabelledCode = tuple[int | None, int | None, int, str, str]
 
 # The stem of a library name of an episode with words after its code, which
 # group 1 holds.
@@ -26,26 +33,39 @@ class EpisodeRules:
     ----------
     entry
         The cache entry of the show.
+    show
+        The library name of the show.
     show_keys
         The keys of each rule of the show as TOML text, 1 line each.
+    videos
+        The path of each episode video of the folder.
     placement
         Returns the placement of a video under the rule of the show.
     codes
         Returns the season and the episode of each episode of a video.
+    new_title
+        Returns the title of the new name of a video, or None. It can
+        differ from `title`, such as a title that the show keeps.
     """
 
     def __init__(
         self,
         entry: Entry,
         *,
+        show: str,
         show_keys: str,
+        videos: list[str],
         placement: Callable[[str], Placement],
         codes: Callable[[str], list[tuple[int | None, int | None]]],
+        new_title: Callable[[str], str | None],
     ) -> None:
         self._entry = entry
+        self._show = show
         self._show_keys = show_keys
+        self._videos = videos
         self._placement = placement
         self._codes = codes
+        self._new_title = new_title
 
     def title(self, path: str) -> str | None:
         """Return the title of the rule of the video `path`: its
@@ -105,6 +125,57 @@ class EpisodeRules:
         lead = _label_lead(library_words(path), slug(title))
         return f'{lead}.{label}' if lead else label
 
+    def label_case(self, path: str, title: str | None) -> str:
+        """Return the case of the ruling of the video `path` whose 3D label
+        `plan` or `check` refuses with `title`, or whose name holds the word
+        `3d` without a `label`, or whose label a title hides
+        (`_hides_label`), or ''."""
+        if title is None:
+            return ''
+        label = self.label(path, title)
+        titles = (self._entry.title, title)
+        words = untitled(path, titles).split('.')
+        if not label and '3d' not in words and not _hides_label(path, titles):
+            return ''
+        if not slug(title):
+            return 'label-title'
+        if count_3d_parts(f'{self._show}.-.{slug(title)}'):
+            return 'label-part'
+        if not label:
+            return 'label-form'
+        if self._label_counts[self._labelled_code(path)] > 1:
+            return 'label-twice'
+        return ''
+
+    @cached_property
+    def _label_counts(self) -> Counter[_LabelledCode]:
+        """The count of the videos of each `_labelled_code`."""
+        return Counter(map(self._labelled_code, self._videos))
+
+    def _labelled_code(self, path: str) -> _LabelledCode:
+        """Return the season, the episode and the count of the codes of
+        the video `path`, then the words of its `_new_title` and its `label`
+        beside that title."""
+        placement = self._placement(path)
+        title = self._new_title(path)
+        return (
+            placement.season,
+            placement.episode,
+            placement.episode_count,
+            slug(title or ''),
+            self.label(path, title),
+        )
+
+    def is_sub_episode(self, path: str, title: str | None) -> bool:
+        """Return whether Kodi reads the new name of the video `path` with
+        `title` as a sub-episode, so that `plan` stops there. When `title` is
+        None, the new name holds the words of the old name."""
+        placement = self._placement(path)
+        words = given_words(placement, title)
+        numbers = [number for _, number in episode_codes(placement)]
+        code = f's{placement.season}{episode_words(map(str, numbers), 1)}'
+        return holds_sub_episode(f'{self._show}.{code}.{words}.mkv')
+
 
 def label_key(label: str) -> str:
     """Return the line of the key `label`, or '' for an empty label."""
@@ -161,6 +232,19 @@ def library_words(path: str) -> str:
     return found[1] if found else ''
 
 
+def _hides_label(path: str, titles: tuple[str, ...]) -> bool:
+    """Return whether `untitled` takes the label by hand of the video
+    `path` for a title of `titles`: the library name gives a hand title and
+    a label (`hand_keys`), and the label holds each word of a title of
+    `titles`."""
+    hand_title, label = hand_keys(library_words(path))
+    label_words = set(label.split('.'))
+    return bool(hand_title) and any(
+        label_words.issuperset(slug(title).replace('-', '.').split('.'))
+        for title in titles
+    )
+
+
 def hand_keys(words: str) -> tuple[str, str]:
     """Return the title and the label that a rule by hand gives for the
     `words` of a library name, or 2 empty texts. `plan` takes no 3D label
@@ -171,3 +255,9 @@ def hand_keys(words: str) -> tuple[str, str]:
         return '', ''
     title = '.'.join(words.split('.')[:-2])
     return (title, label_3d(words)) if title else ('', '')
+
+
+def given_words(placement: Placement, title: str | None) -> str:
+    """Return the words of a new name after its code: the form of `title`,
+    or for None the title of `placement`, which its old name gives."""
+    return placement.title if title is None else slug(title)
