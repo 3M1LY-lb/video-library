@@ -352,6 +352,11 @@ def _parser() -> ArgumentParser:
         type=Path,
         help='the stream table of the arrival files, in the form of plan',
     )
+    add.add_argument(
+        '--damage',
+        type=Path,
+        help='the damage record of the arrival files, in the form of plan',
+    )
     _add_arrivals(add)
     tidy = commands.add_parser('tidy', help=TIDY_HELP)
     tidy.add_argument(
@@ -879,6 +884,7 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     try:
         inputs = AdditionInputs(
             streams=arguments.streams,
+            damage=arguments.damage,
         )
         addition = Addition(arguments.batch, found, found[0].root, inputs)
         library = plan_addition(addition, arguments.out)

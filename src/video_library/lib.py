@@ -157,7 +157,7 @@ def plan_addition(addition: Addition, out: Path) -> Library:
         listing,
         Catalog(addition.catalog),
         addition.streams,
-        DamageRecord([]),
+        addition.damage,
         Crc32Table(
             ['path\tsize\texpected\tactual\tresult'], out / 'crc32.tsv'
         ),

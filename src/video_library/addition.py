@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 from .catalog_text import toml_value
 from .controls import escaped
+from .files import table_lines
 from .health import DamageRecord
 from .identity import SIDES, Identity
 from .listing import DriveListing, Listing
@@ -348,12 +349,15 @@ class Addition:
             The damage file is not UTF-8, is out of form, or names a path
             that is not a file of an arrival.
         """
-        raise NotImplementedError
+        self._check_paths(self._damage_record.reasons, 'damage')
+        return self._damage_record
 
     @cached_property
     def _damage_record(self) -> DamageRecord:
         """The record of the damage file, or an empty one."""
-        raise NotImplementedError
+        if self._inputs.damage is None:
+            return DamageRecord([])
+        return DamageRecord(table_lines(self._inputs.damage))
 
     def read_text(
         self,
