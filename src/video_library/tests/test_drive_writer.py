@@ -1,5 +1,5 @@
 from contextlib import nullcontext
-from errno import EBUSY, EEXIST, EINVAL, ENOENT, ENOTDIR
+from errno import EACCES, EBUSY, EEXIST, EINVAL, ENOENT, ENOTDIR
 from os import O_CREAT, O_EXCL, O_NOFOLLOW, O_WRONLY
 from pathlib import Path
 from unittest import TestCase
@@ -97,6 +97,8 @@ class DriveWriterTests(TestCase):
                         call.check_root(),
                         call.record(begun, sentinel.row),
                         call.check(),
+                        # A reversal tests the drive before it makes a folder.
+                        *([call.step.refusal(t.drive)] if undoes else []),
                         call.hold('old', 'new'),
                         call.step.refusal(held),
                         call.rename('a.mkv', 'b.mkv', 5, 6),
@@ -145,7 +147,7 @@ class DriveWriterTests(TestCase):
             ('at a taken new path', ['', ''], None, None,
              OSError(EEXIST, 'taken'), None, 'new path exists: new/b.mkv',
              True),
-            ('at a taken old path', ['', ''], sentinel.move, None,
+            ('at a taken old path', ['', '', ''], sentinel.move, None,
              OSError(EEXIST, 'taken'), None, 'old path exists: new/b.mkv',
              True),
             ('at a flush that fails', ['', ''], None, None, None,
@@ -183,6 +185,87 @@ class DriveWriterTests(TestCase):
                     t.writer.take(t.make_step())
 
                 t.assertEqual(str(caught.exception), expected)
+
+    @patch(f'{SRC}.rename', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_take_missing_folders(t, os: Mock, rename: MagicMock) -> None:
+        t.writer._is_proved = True
+        step = t.make_step(new='old/x/y/a.mkv', undoes=sentinel.move)
+        moved = t.hold({
+            'old/a.mkv': (5, 'a.mkv'), 'old/x/y/a.mkv': (9, 'a.mkv'),
+        })  # fmt: skip
+        x_parent = t.hold({'old/x': (7, 'x')})
+        y_parent = t.hold({'old/x/y': (8, 'y')})
+        t.drive.entry.side_effect = {'old': sentinel.folder}.get
+        calls = Mock(spec=[])
+        for name, double in (
+            ('hold', t.drive.hold), ('check', t.journal.check),
+            ('mkdir', os.mkdir), ('fsync', os.fsync), ('rename', rename),
+        ):  # fmt: skip
+            calls.attach_mock(double, name)
+        with t.subTest('makes each missing folder of an old path'):
+            blocks = map(nullcontext, (x_parent, y_parent, moved))
+            t.drive.hold.side_effect = blocks
+
+            ret = t.writer.take(step)
+
+            t.assertIsNone(ret)
+            t.assertEqual(
+                calls.mock_calls,
+                [
+                    call.check(),
+                    call.hold('old'),
+                    call.mkdir('x', dir_fd=7),
+                    call.fsync(7),
+                    call.check(),
+                    call.hold('old/x'),
+                    call.mkdir('y', dir_fd=8),
+                    call.fsync(8),
+                    call.check(),
+                    call.hold('old', 'old/x/y'),
+                    call.rename('a.mkv', 'a.mkv', 5, 9),
+                    call.fsync(9),
+                    call.fsync(5),
+                ],
+            )
+
+        t.drive.hold.side_effect = None
+        t.drive.hold.return_value = nullcontext(x_parent)
+        with t.subTest('goes on after no change of the journal'):
+            os.mkdir.reset_mock()
+            rename.reset_mock()
+            t.journal.check.side_effect = [None, stop := Exception('changed')]
+
+            with t.assertRaises(Exception) as caught:
+                t.writer.take(step)
+
+            t.assertIs(caught.exception, stop)
+            os.mkdir.assert_called_once_with('x', dir_fd=7)
+            rename.assert_not_called()
+
+        t.journal.check.side_effect = None
+        with t.subTest('names the missing folder that the system refuses'):
+            os.mkdir.side_effect = OSError(EACCES, 'denied', 'x')
+
+            with t.assertRaises(PermissionError) as caught:
+                t.writer.take(step)
+
+            t.assertEqual(
+                str(caught.exception), "[Errno 13] denied: '/drive/old/x'"
+            )
+
+        with t.subTest('names the missing folder at a flush that fails'):
+            os.mkdir.side_effect = None
+            os.fsync.side_effect = OSError(EINVAL, 'no flush')
+
+            with t.assertRaises(drive_writer.RunStopped) as caught:
+                t.writer.take(step)
+
+            t.assertEqual(
+                str(caught.exception),
+                'the flush of a folder fails after the step of old/x: '
+                'no flush',
+            )
 
     @patch(f'{SRC}._check_flush', autospec=True)
     @patch(f'{SRC}._probe_failure', autospec=True)

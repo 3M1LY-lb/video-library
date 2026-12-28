@@ -533,7 +533,7 @@ class DriveRunTests(TestCase):
                 [call('undo', MADE), call('undone', MADE)],
             )
 
-        with t.subTest('a real run reverses a step between undo and undone'):
+        with t.subTest('a real run gives the reversal to the writer'):
             steps = _steps(doubles)
             undo_rows.return_value = [MOVE]
 
@@ -551,9 +551,7 @@ class DriveRunTests(TestCase):
                     call.resume(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, True),
-                    call.record('undo', MOVE),
-                    call.reverse(t.drive_run, MOVE, drive),
-                    call.record('undone', MOVE),
+                    call.writer().take(BACK),
                 ],
             )
 

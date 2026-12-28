@@ -17,7 +17,7 @@ from tests.integration.test_apply import (
 from video_library.drive import Drive, DriveRefusal
 from video_library.drive_writer import DriveWriter
 from video_library.journal import Journal, JournalError
-from video_library.steps import MoveFile, RunStopped
+from video_library.steps import MoveFile, Row, RunStopped
 
 
 class DriveWriterTests(TestCase):
@@ -90,6 +90,29 @@ class DriveWriterTests(TestCase):
 
             t.assertEqual(os.listdir(held), ['b.mkv'])
             t.assertEqual(os.listdir(new.parent), [])
+
+    def test_take_missing_folders(t) -> None:
+        moved = t.root / 'new/b.mkv'
+        moved.parent.mkdir()
+        moved.write_bytes(b'data')
+        row = Row('move', 'old/x/y/a.mkv', 'new/b.mkv', '')
+        back = MoveFile(row.new, row.old, 4, undoes=row)
+        flushed: list[str] = []
+        fsync = os.fsync
+
+        def flush(descriptor: int) -> None:
+            fsync(descriptor)
+            path = Path(f'/proc/self/fd/{descriptor}').resolve()
+            if path.is_relative_to(t.root) and (t.root / 'old').exists():
+                flushed.append(str(path.relative_to(t.root)))
+
+        with patch.object(os, 'fsync', autospec=True, side_effect=flush):
+            ret = t.writer.take(back)
+
+        t.assertIsNone(ret)
+        t.assertEqual((t.root / row.old).read_bytes(), b'data')
+        t.assertEqual(flushed, ['.', 'old', 'old/x', 'old/x/y', 'new'])
+        t.assertEqual(len(t.journal_lines()), 2)
 
     def test_prove(t) -> None:
         with t.subTest('leaves the root as it was'):

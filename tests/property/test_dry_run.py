@@ -53,12 +53,11 @@ DELETE_REFUSED = {
         'source missing', 'source folder', 'source link', 'other size',
     ),
 }  # fmt: skip
-# The changes of the drive between `apply` and `undo`. A moved file of another
-# size stays out: the dry run of `undo` refuses it, and the real run does not.
+# The changes of the drive between `apply` and `undo`.
 MOVE_KEPT = ('ready', 'started', 'stopped after', 'new folder holds a file')
 MOVE_PROBLEMS = (
     'old path taken', 'old link', 'new missing', 'new folder missing',
-    'new link', 'file at old folder',
+    'new link', 'new other size', 'file at old folder',
 )  # fmt: skip
 UNDO_TAKEN = {
     'move': MOVE_KEPT,
@@ -270,6 +269,8 @@ class Work:
             self.log('done', ('mkdir', '', folder))
         if state == 'changed':
             self.write(new, 'changed\n')
+        if state == 'new other size':
+            self.write(new, 'longer')
         if state == 'new folder holds a file':
             self.write(f'{folder}/notes.txt')
         if state == 'old path taken':

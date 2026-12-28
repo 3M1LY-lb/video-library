@@ -1439,7 +1439,6 @@ class DriveRunTests(TestCase):
         old, new = t.root / 'Old/a.mkv', t.root / 'shows/x/x.s01e01.mkv'
         made = Row('mkdir', '', 'shows', '')
         folder, inner = t.root / 'shows', t.root / 'shows/x'
-        missing = '[Errno 2] No such file or directory'
         for name, command, state, row, change, expected in (
             ('the old file is gone', 'apply', 'start', ROWS[0], old.unlink,
              'old path missing: Old/a.mkv'),
@@ -1448,7 +1447,8 @@ class DriveRunTests(TestCase):
             ('a file is at the new folder', 'apply', 'start', made,
              folder.touch, f"[Errno 17] File exists: '{folder}'"),
             ('the moved file is gone', 'undo', 'undo', ROWS[0], new.unlink,
-             f"{missing}: '{new}' -> '{old}'"),
+             ('new path missing, put the file of Old/a.mkv back there: '
+              'shows/x/x.s01e01.mkv')),
             ('the new folder holds a file', 'undo', 'undo',
              Row('mkdir', '', 'shows/x', ''), (inner / 'late').touch,
              f"[Errno 39] Directory not empty: '{inner}'"),
@@ -2516,14 +2516,35 @@ class DriveRunTests(TestCase):
                 t.assertEqual((t.root / 'shows/x/INFO.yaml').read_text(), text)
 
     def test_undo_moved_file_another_size(t) -> None:
-        # A real undo does not test the size: a later change refuses this step.
-        list(t.make(ROWS[:1]).apply(real=True))
-        (t.root / 'shows/x/x.s01e01.mkv').write_bytes(b'grown')
+        line = (
+            'new path has another size, put the listed file back there: '
+            'shows/x/x.s01e01.mkv'
+        )
+        moved = t.root / 'shows/x/x.s01e01.mkv'
+        with t.subTest('stops before a change'):
+            list(t.make(ROWS).apply(real=True))
+            moved.write_bytes(b'grown')
+            before = snapshot(t.base)
 
-        ret = list(t.make(ROWS[:1]).undo(real=True))
+            ret = t.lines_and_stop(t.make(ROWS).undo(real=True))
 
-        t.assertIn('move back: shows/x/x.s01e01.mkv -> Old/a.mkv', ret)
-        t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'grown')
+            t.assertEqual(ret, ([], line))
+            t.assertEqual(snapshot(t.base), before)
+
+        with t.subTest('stops at a change after the journal line'):
+            t.reset()
+            list(t.make(ROWS[:1]).apply(real=True))
+            grow = call_after(
+                'undo', ROWS[0], lambda: moved.write_bytes(b'grown')
+            )
+
+            with patch.object(
+                Journal, 'record', autospec=True, side_effect=grow
+            ):
+                ret = t.lines_and_stop(t.make(ROWS[:1]).undo(real=True))
+
+            t.assertEqual(ret, ([], line))
+            t.assertEqual(moved.read_bytes(), b'grown')
 
     def test_undo_old_folder_missing(t) -> None:
         list(t.make(ROWS[:1]).apply(real=True))
@@ -2825,22 +2846,27 @@ class DriveRunTests(TestCase):
                 t.assertTrue((t.root / 'Old').is_dir())
 
     def test_undo_folder_swap(t) -> None:
-        # The step does not test its folder again: a later change refuses it.
-        move, create = ROWS[0], ROWS[4]
-        for name, row, folder, line, held in (
-            ('a move back takes the file out of the folder outside', move,
-             'shows/x', 'move back: shows/x/x.s01e01.mkv -> Old/a.mkv', []),
-            ('the removal of a new file takes it from the folder outside',
-             create, 'shows/x', 'remove new file: shows/x/INFO.yaml', []),
-        ):  # fmt: skip
-            with t.subTest(name):
-                t.reset()
-                (t.root / 'shows/x').mkdir(parents=True)
-                list(t.make([row]).apply(real=True))
+        (t.root / 'shows/x').mkdir(parents=True)
+        with t.subTest('a move back refuses a link'):
+            list(t.make(ROWS[:1]).apply(real=True))
 
-                ret = t.swap_folder('undo', 'undo', row, folder)
+            with t.assertRaises(DriveRefusal) as caught:
+                t.swap_folder('undo', 'undo', ROWS[0], 'shows/x')
 
-                t.assertEqual(ret, ([line], held))
+            t.assertEqual(str(caught.exception), folder_link('shows/x'))
+            t.assertEqual(tree(t.base / 'outside'), ['x.s01e01.mkv'])
+            t.assertFalse((t.root / 'Old/a.mkv').exists())
+
+        with t.subTest('the removal of a new file takes it from the folder'):
+            # The step does not test its folder again: a later change
+            # refuses it.
+            t.reset()
+            (t.root / 'shows/x').mkdir(parents=True)
+            list(t.make([ROWS[4]]).apply(real=True))
+
+            ret = t.swap_folder('undo', 'undo', ROWS[4], 'shows/x')
+
+            t.assertEqual(ret, (['remove new file: shows/x/INFO.yaml'], []))
 
     def test_undo_old_folder_swap(t) -> None:
         move = ROWS[0]

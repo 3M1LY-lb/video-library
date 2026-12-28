@@ -14,19 +14,3 @@ start	create		movies/film.x.2001/INFO.yaml
 done	create		movies/film.x.2001/INFO.yaml
 start	rmdir	in	
 done	rmdir	in	
-undo	rmdir	in	
-undone	rmdir	in	
-undo	create		movies/film.x.2001/INFO.yaml
-undone	create		movies/film.x.2001/INFO.yaml
-undo	remove	in/film.x.sample.mkv	_removed/in/film.x.sample.mkv
-undone	remove	in/film.x.sample.mkv	_removed/in/film.x.sample.mkv
-undo	mkdir		_removed/in
-undone	mkdir		_removed/in
-undo	mkdir		_removed
-undone	mkdir		_removed
-undo	move	in/film.x.mkv	movies/film.x.2001/film.x.2001.mkv
-undone	move	in/film.x.mkv	movies/film.x.2001/film.x.2001.mkv
-undo	mkdir		movies/film.x.2001
-undone	mkdir		movies/film.x.2001
-undo	mkdir		movies
-undone	mkdir		movies
