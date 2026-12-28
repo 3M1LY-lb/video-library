@@ -231,7 +231,9 @@ def _parser() -> ArgumentParser:
         '--preview', type=Path, action=_SingleUse, help=PREVIEW_HELP
     )
     check.add_argument('--catalog', type=Path, help=CATALOG_HELP)
-    check.add_argument('--library', type=_batch, help=STANDING_HELP)
+    check.add_argument(
+        '--library', type=_batch, action=_SingleUse, help=STANDING_HELP
+    )
     for name, text in DRIVE_COMMANDS.items():
         command = commands.add_parser(name, help=text)
         for option in DRIVE_INPUTS:
@@ -245,7 +247,9 @@ def _parser() -> ArgumentParser:
                 '--preview', type=Path, action=_SingleUse, help=PREVIEW_HELP
             )
             command.add_argument('--catalog', type=Path, help=CATALOG_HELP)
-            command.add_argument('--library', type=_batch, help=STANDING_HELP)
+            command.add_argument(
+                '--library', type=_batch, action=_SingleUse, help=STANDING_HELP
+            )
     inspect = commands.add_parser(
         'inspect',
         help='make or read the save file of a batch, or read a listing',
@@ -420,7 +424,7 @@ class _SingleUse(Action):
         self,
         parser: ArgumentParser,
         namespace: Namespace,
-        values: Path,
+        values: Path | SaveFile,
         option_string: str | None = None,
     ) -> None:
         """Store the value of the option.
