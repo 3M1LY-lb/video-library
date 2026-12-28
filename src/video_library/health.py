@@ -15,6 +15,7 @@ _DAMAGE_COLUMNS = ('path', 'size', 'match kind', 'evidence')
 # The results that a row of the CRC32 table can hold.
 _CRC32_RESULTS = ('ok', 'mismatch')
 _CRC32_COLUMNS = ('path', 'size', 'expected', 'actual', 'result')
+CRC32_HEADER = '\t'.join(_CRC32_COLUMNS)
 # The most characters of a wrong header line in a stop.
 _LINE_CUT = 40
 

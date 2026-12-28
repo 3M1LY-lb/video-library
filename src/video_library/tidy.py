@@ -25,7 +25,7 @@ from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .film_title import misread_question, year_words
 from .folder_name import FolderName
-from .health import Crc32Table, DamageRecord
+from .health import CRC32_HEADER, Crc32Table, DamageRecord
 from .info import (
     HELD_LINE,
     KEY_COUNT,
@@ -102,7 +102,7 @@ PLAN_FILES = {
 }
 # The tables of a plan without streams and CRC32 results: a header alone.
 _NO_STREAMS = ['path']
-_NO_CRC32 = ['path\tsize\texpected\tactual\tresult']
+_NO_CRC32 = [CRC32_HEADER]
 # The text of each input file of `plan` without a row that the tidy
 # writes: the 2 tables above, and a damage record, which has no header.
 _NO_ROWS = {
