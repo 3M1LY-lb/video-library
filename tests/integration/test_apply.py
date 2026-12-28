@@ -1654,6 +1654,37 @@ class DriveRunTests(TestCase):
             with t.subTest(action):
                 t.assert_refused(Row(action, 'Old/pipe', 'New/pipe', ''), line)
 
+    def test_delete_and_keep_a_regular_file_only(t) -> None:
+        line = (
+            'old path is not a regular file: Old/{}; put the listed file back '
+            'there, then run the command again'
+        )
+        for name in ('deleted', 'kept'):
+            os.mkfifo(t.root / 'Old' / name)
+            t.sizes[f'Old/{name}'] = 0
+        with t.subTest('keep'):
+            keep = Row('keep', 'Old/kept', 'Old/kept', '')
+
+            failures = t.make([keep]).failures
+            dry = t.dry_apply([keep])
+
+            t.assertEqual(failures, [line.format('kept')])
+            t.assertEqual(
+                dry, (failures, 'dry run found 1 problem, nothing changed')
+            )
+
+        with t.subTest('delete'):
+            run = t.make([Row('delete', 'Old/deleted', '', '')])
+
+            deletions = run.deletions
+            ret = t.lines_and_stop(run.delete())
+
+            t.assertEqual(deletions, [f'fails: {line.format("deleted")}'])
+            t.assertEqual(
+                ret, ([], 'delete not started: 1 row fails the check')
+            )
+            t.assertTrue((t.root / 'Old/deleted').is_fifo())
+
     def test_failed_flush(t) -> None:
         root_line = (
             'probe failed, nothing changed: the flush of the root folder '

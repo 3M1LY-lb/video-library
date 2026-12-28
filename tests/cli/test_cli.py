@@ -4530,6 +4530,24 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertEqual(_contents(t.out.parent), before)
 
+    def test_delete_refuses_a_pipe(t) -> None:
+        pipe = t.root / 'bad.url'
+        os.mkfifo(pipe)
+        t.inputs['listing'].write_text('f\t0\tbad.url\n')
+        (t.out / 'plan.tsv').write_text('delete\tbad.url\t\t\n')
+
+        ret = run('delete', *t.common, '--real')
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertTrue(
+            ret.stdout.startswith(
+                'fails: old path is not a regular file: bad.url; put the '
+                'listed file back there, then run the command again\n'
+            ),
+            ret.stdout,
+        )
+        t.assertTrue(pipe.is_fifo())
+
     def test_delete_stops_without_a_done_step(t) -> None:
         journal = Path(t.common[-1])
         for name, prepare in (

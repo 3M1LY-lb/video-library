@@ -332,6 +332,9 @@ class ListedRefusalTests(TestCase):
              'size 4, listing says -1: old/a.mkv'),
             ('a path that the listing does not hold', FILE, steps.UNLISTED,
              'size 4, listing does not hold the path: old/a.mkv'),
+            ('a pipe of the listed size', PIPE, 0,
+             ('old path is not a regular file: old/a.mkv; put the listed file '
+              'back there, then run the command again')),
         ):  # fmt: skip
             with t.subTest(name):
                 drive = view({'old/a.mkv': entry})

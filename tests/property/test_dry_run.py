@@ -33,7 +33,13 @@ APPLY_TAKEN = {
     'create': MOVE_TAKEN,
     'refill': (*MOVE_TAKEN, *REFILL_BEGUN),
     'rmdir': ('ready', 'started', 'stopped after', 'holds a file'),
+    'keep': ('ready',),
 }
+# The states of an old file that `delete` and a kept row refuse.
+OLD_REFUSED = (
+    'source missing', 'source folder', 'source link', 'source pipe',
+    'other size',
+)  # fmt: skip
 APPLY_REFUSED = {
     'move': MOVE_REFUSED,
     'remove': MOVE_REFUSED,
@@ -46,13 +52,10 @@ APPLY_REFUSED = {
         'target taken', 'source missing', 'other size', 'refill missing',
         'refill other size',
     ),
+    'keep': OLD_REFUSED,
 }  # fmt: skip
 DELETE_TAKEN = {'delete': MOVE_TAKEN}
-DELETE_REFUSED = {
-    'delete': (
-        'source missing', 'source folder', 'source link', 'other size',
-    ),
-}  # fmt: skip
+DELETE_REFUSED = {'delete': OLD_REFUSED}
 # The changes of the drive between `apply` and `undo`.
 MOVE_KEPT = ('ready', 'started', 'stopped after', 'new folder holds a file')
 MOVE_PROBLEMS = (
@@ -222,7 +225,7 @@ class Work:
             self.add_target(new, state)
 
     def add_old_file(self, old: str, new: str, state: str) -> None:
-        """Write the drive of a moved or a deleted file."""
+        """Write the drive of a moved, a kept, or a deleted file."""
         self.sizes[old] = 4
         self.write(old, 'longer' if state == 'other size' else 'data')
         if state in ('source missing', 'stopped after'):
@@ -231,6 +234,11 @@ class Work:
             self.write(new)
         if state in ('source folder', 'source link'):
             self.spoil(old, state)
+        if state == 'source pipe':
+            # A pipe has the size 0, so only its kind refuses it.
+            self.sizes[old] = 0
+            (self.root / old).unlink()
+            mkfifo(self.root / old)
         self.add_target(new, state)
 
     def add_target(self, new: str, state: str) -> None:
@@ -356,6 +364,7 @@ def paths(number: int, kind: str) -> tuple[str, str]:
         'remove': (old, f'_removed/{old}'),
         'create': ('', f'{new}/INFO.yaml'),
         'delete': (old, ''),
+        'keep': (old, old),
         'rmdir': (f'in{number}', ''),
         'refill': (old, f'{new}/film.x.mkv'),
     }[kind]
