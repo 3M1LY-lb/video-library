@@ -2894,6 +2894,7 @@ class PlanCheckTests(TestCase):
             'movies/x/2a.film.two': '2a',
             'x/film.three': '',
             'movies/x/film.four': None,
+            'movies/x/None.film.five': None,
         }
 
         ret = t.plan_check._collection_movies
@@ -2905,6 +2906,7 @@ class PlanCheckTests(TestCase):
                 'movies/x/2a.film.two': 'film.two',
                 'x/film.three': 'film.three',
                 'movies/x/film.four': 'film.four',
+                'movies/x/None.film.five': 'None.film.five',
             },
         )
 
