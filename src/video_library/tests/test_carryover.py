@@ -1219,6 +1219,7 @@ class CarryoverTests(TestCase):
             info_text_class.assert_called_once_with(
                 sentinel.text, 'shows/x/INFO.yaml', LINE_WAY
             )
+            ret.refuse_wide_numbers.assert_called_once_with()
             ret.refuse_twin_keys.assert_called_once_with()
 
         with t.subTest('stops at a copy over the limit'):

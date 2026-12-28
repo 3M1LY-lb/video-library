@@ -1195,6 +1195,17 @@ class InfoText:
                         f'{OLD_FILES}'
                     )
 
+    def refuse_wide_numbers(self) -> None:
+        """Raise the stop at a key with a season or an episode number that no
+        rule can give (`_has_wide_number`).
+
+        Raises
+        ------
+        ValueError
+            The text holds such a key under `files` or under `crc32`.
+        """
+        raise NotImplementedError
+
     @property
     def repeated_keys(self) -> dict[str, int]:
         """The count of each key under `files` that the text holds more
@@ -1355,6 +1366,13 @@ def _readable(lines: list[str]) -> bool:
     if len(lines) == 2 and lines[1].startswith('    '):
         return False
     return bool(body_line.fullmatch(lines[-1]))
+
+
+def _has_wide_number(key: str) -> bool:
+    """Return whether an old key is an episode code or a range key with a
+    number outside `_KEY_NUMBERS`, or holds a number of over `NAME_LIMIT`
+    digits there or in the video code of a file name."""
+    raise NotImplementedError
 
 
 def _attribute(line: str) -> tuple[str, str]:

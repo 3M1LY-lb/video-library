@@ -1739,6 +1739,46 @@ class InfoTextTests(TestCase):
                     'then scan the drive again',
                 )
 
+    @patch(f'{SRC}._has_wide_number', autospec=True)
+    @patch.object(InfoText, '_crc32_pairs', new_callable=PropertyMock)
+    @patch.object(InfoText, 'entries', new_callable=PropertyMock)
+    def test_refuse_wide_numbers(
+        t, entries: Mock, crc32: Mock, has_wide_number: Mock
+    ) -> None:
+        long = 'w' * 301
+        entries.return_value = {'a': '', 'b': ''}
+        crc32.return_value = {'c': ''}
+        has_wide_number.side_effect = lambda key: key[0] == 'w'
+
+        with t.subTest('passes keys without a wide number'):
+            ret = t.info_text.refuse_wide_numbers()
+
+            t.assertIsNone(ret)
+            t.assertEqual(
+                has_wide_number.mock_calls, [call('a'), call('b'), call('c')]
+            )
+
+        for name, section, key, words in (
+            ('an entry', entries, 'w', 'key w'),
+            ('a CRC32 value', crc32, 'w', 'crc32 key w'),
+            ('an escape form', entries, 'w\t', 'key w\\t'),
+            ('a long key', entries, long, f'key {long[:300]}...'),
+        ):
+            with t.subTest(f'raises ValueError for {name}'):
+                entries.return_value = crc32.return_value = {}
+                section.return_value = {'a': '', key: ''}
+
+                with t.assertRaises(ValueError) as caught:
+                    t.info_text.refuse_wide_numbers()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'{words} of shows/x/INFO.yaml holds a number outside 0 '
+                    'to 9999 or of over 255 digits: correct the key, or put '
+                    'the file name of each of its videos in its place, in the '
+                    'old file and its copy, then scan the drive again',
+                )
+
     def test_crc32(t) -> None:
         with t.subTest('reads the value of each file name'):
             ret = t.info_text.crc32
@@ -2470,6 +2510,35 @@ class EntryKeysTests(TestCase):
                 ret = info.entry_keys(keys, item)
 
                 t.assertEqual(ret, expected)
+
+
+class HasWideNumberTests(TestCase):
+    """Unit tests for video_library.info._has_wide_number."""
+
+    def test__has_wide_number(t) -> None:
+        zeros, nines = '0' * 253, '9' * 256
+        for key, expected in (
+            ('s9999e9999', False),
+            ('s0e0', False),
+            (f's01e{zeros}02', False),
+            (f's01e{zeros}002', True),
+            ('S01E10000', True),
+            ('s10000e01', True),
+            ('s01e01e10000', True),
+            ('s01e01-s01e9999', False),
+            ('S01E01-S01E10000', True),
+            ('s01-s9999', False),
+            ('s01-s10000', True),
+            (f's01-s{nines}', True),
+            ('x.s01e10000.mkv', False),
+            (f'x.s01e{nines}.mkv', True),
+            (f'x.{nines}.mkv', False),
+            ('s10000', False),
+            ('movie.10000.mkv', False),
+        ):
+            with t.subTest(key):
+                ret = info._has_wide_number(key)
+                t.assertIs(ret, expected)
 
 
 class CodeKeyTests(TestCase):
