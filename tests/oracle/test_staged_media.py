@@ -56,9 +56,6 @@ def _names_refused() -> Iterator[None]:
             stack.enter_context(
                 patch.object(owner, name, autospec=True, side_effect=_refuse)
             )
-        stack.enter_context(
-            patch.object(Library, '_planned', new=property(_refuse))
-        )
         yield
 
 

@@ -2658,13 +2658,6 @@ class Library:
         return copies[stems.index(plain_stems[0])] if named and beside else ''
 
     @cached_property
-    def _planned(self) -> LibraryTree:
-        """The tree of the library after the plan: each planned file at its
-        new path, apart from the followers, which take their names from
-        their video. The members of `plan` do not read it."""
-        return self._tree.with_targets(self._video_targets)
-
-    @cached_property
     def _video_folders(self) -> frozenset[str]:
         """The old folder of each listed video."""
         return frozenset(

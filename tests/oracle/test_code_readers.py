@@ -85,7 +85,7 @@ def _case_readings(case: Path) -> Iterator[Reading]:
     has a season and an episode. A planned tree that stops yields none."""
     library = case_library(case)
     try:
-        planned = library._planned
+        planned = library._tree.with_targets(library._video_targets)
     except ValueError:
         return
     copies = [

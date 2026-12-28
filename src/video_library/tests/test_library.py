@@ -6286,18 +6286,6 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, '')
 
-    def test__planned(t) -> None:
-        t.library._tree = Mock(spec=['with_targets'])
-        t.library._video_targets = {'in/f1.mkv': 'movies/f1/f1.mkv'}
-
-        t.library._planned
-        ret = t.library._planned
-
-        t.assertIs(ret, t.library._tree.with_targets.return_value)
-        t.library._tree.with_targets.assert_called_once_with(
-            {'in/f1.mkv': 'movies/f1/f1.mkv'}
-        )
-
     @patch(f'{SRC}.Film', autospec=True)
     def test__plain_copy(t, film_class: Mock) -> None:
         film_class.of.return_value = film_class.return_value
