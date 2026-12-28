@@ -103,6 +103,10 @@ class MoveFileTests(TestCase):
             ('no file at the new path', MOVE_BACK, None, missing),
             ('a folder at the new path', MOVE_BACK, FOLDER, missing),
             ('a moved file of another size', MOVE_BACK, longer, other),
+            ('a moved file whose old path the listing does not hold',
+             replace(MOVE_BACK, size=steps.UNLISTED), FILE,
+             ('listing does not hold the path: old/a.mkv; give the listing '
+              'of the run, then run the command again')),
         ):  # fmt: skip
             with t.subTest(name):
                 ret = step.source_refusal(view({step.old: entry}))

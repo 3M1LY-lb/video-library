@@ -2591,6 +2591,26 @@ class DriveRunTests(TestCase):
             t.assertEqual(ret, ([], line))
             t.assertEqual(moved.read_bytes(), b'grown')
 
+    def test_undo_moved_file_unlisted(t) -> None:
+        line = (
+            'listing does not hold the path: Old/a.mkv; give the listing of '
+            'the run, then run the command again'
+        )
+        list(t.make(ROWS[:1]).apply(real=True))
+        del t.sizes['Old/a.mkv']
+        before = snapshot(t.base)
+        for name, real, expected in (
+            ('a real run stops before a change', True, ([], line)),
+            ('a dry run gives a problem', False,
+             ([line, 'remove new folder: shows/x', 'remove new folder: shows'],
+              'dry run found 1 problem, nothing changed')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = t.lines_and_stop(t.make(ROWS[:1]).undo(real=real))
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(snapshot(t.base), before)
+
     def test_undo_old_folder_missing(t) -> None:
         list(t.make(ROWS[:1]).apply(real=True))
         rmtree(t.root / 'Old')
