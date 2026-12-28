@@ -1283,6 +1283,10 @@ changes no mode and no owner.
   takes one from 1 to 9999, and `episode_offset` takes one from -9999 to
   9999. Another number stops it, such as `episode = 12345` with
   `bad episode in the rule '^New/': 12345; a whole number from 0 to 9999`.
+  The key `language` takes a code of 2 or 3 lowercase letters that is no role.
+  Another text stops it, such as `language = 'English'` with
+  `bad language in the rule '^New/': 'English'; write a language code of 2 or 3
+  lowercase letters that is no role, such as ja`.
   A number of over 4300 digits stops it in each key, such as with
   `number of over 4300 digits in the key 'episode'; write a shorter
   number`. Arrays or tables with some

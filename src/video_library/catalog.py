@@ -36,6 +36,9 @@ TAG_CHOICES = {
 # The codec of each code page that the rule key `encoding` names.
 ENCODINGS = {'cp437': 'cp437', 'cp1252': 'cp1252'}
 EXPRESSION_KEYS = ('match', 'pattern')
+# The form of a language code in a subtitle name that `check` accepts. A code
+# that is also a role, `sdh`, reads as the role.
+LANGUAGE_CODE = '[a-z]{2,3}'
 RULE_ACTIONS = frozenset(('remove', 'delete', 'keep'))
 REST_ACTIONS = frozenset(('remove',))
 LABEL = re.compile('[a-z0-9]+(?:[.][a-z0-9]+)*')
@@ -253,6 +256,8 @@ class Catalog:
             A rule holds a show that is not a library name.
             A rule holds an other that is an absolute path, ends with a
             slash, or has an empty, `.` or `..` part.
+            A rule holds a language that is not a code of 2 or 3 lowercase
+            letters, or that is a role.
             A rule holds a key of `_TRUTH_KEYS` with a value other than
             true or false.
             A collection table holds a name that no rule holds as its
@@ -731,6 +736,15 @@ class Catalog:
                 f'bad other in the rule {rule}: {quoted(other)}; write a '
                 'relative path, such as other/kit, without a / at its end '
                 'and without an empty, . or .. part'
+            )
+        language = table.get('language', '')
+        if language and (
+            language in ROLES or not re.fullmatch(LANGUAGE_CODE, language)
+        ):
+            raise ValueError(
+                f'bad language in the rule {rule}: {quoted(language)}; write '
+                'a language code of 2 or 3 lowercase letters that is no '
+                'role, such as ja'
             )
         return Rule(**(table | compiled))
 

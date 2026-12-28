@@ -6,7 +6,7 @@ from functools import cached_property
 from itertools import accumulate
 from typing import NamedTuple, Protocol
 
-from .catalog import LANGUAGES, REGIONS, ROLES, Rule
+from .catalog import LANGUAGE_CODE, LANGUAGES, REGIONS, ROLES, Rule
 from .controls import escaped
 from .episode_name import CODE, EpisodeName, episode_words
 from .kodi import PART_WORDS, STACK_EXPRESSIONS
@@ -66,7 +66,7 @@ REGION_TAG = rf'(?:\.(?:{"|".join(REGIONS)}))'
 NUMBER_TAG = r'(?:\.(?:[2-9]|[1-9][0-9]))'
 # A code tag of a subtitle name: a code of two or three letters after a
 # dot that is not a role.
-_CODE_TAG = rf'(?:(?!{ROLE_TAG}(?:\.|$))\.[a-z]{{2,3}})'
+_CODE_TAG = rf'(?:(?!{ROLE_TAG}(?:\.|$))\.{LANGUAGE_CODE})'
 SUBTITLE_LANGUAGE = re.compile(
     r'(?:^\d+_|\.)([a-z]+)$', re.IGNORECASE | re.ASCII
 )
@@ -99,7 +99,7 @@ SUBTITLE_TAG_FORMS = (
         re.IGNORECASE | re.ASCII,
     ),
     re.compile(
-        rf'(?!{ROLE_TAG}(?:[.-]|$))(?P<code>\.[a-z]{{2,3}})'
+        rf'(?!{ROLE_TAG}(?:[.-]|$))(?P<code>\.{LANGUAGE_CODE})'
         rf'(?={REGION_TAG}|{NUMBER_TAG}?{OLD_ROLE_TAG}){TRAILING_TAGS}',
         re.IGNORECASE | re.ASCII,
     ),
