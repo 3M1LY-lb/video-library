@@ -559,6 +559,28 @@ class AddInputsTests(TestCase):
                 ),
             ),
             (
+                'a match with a repetition that is too large',
+                {
+                    '--catalog': t.file(
+                        'large.toml',
+                        f"[[rule]]\nmatch = 'a{{{'9' * 20}}}'\n",
+                    )
+                },
+                (
+                    f"bad match in the rule 'a{{{'9' * 20}}}': the repetition "
+                    'number is too large; write a smaller number'
+                ),
+            ),
+            (
+                'a ruling with a number in options',
+                {
+                    '--catalog': t.file(
+                        'options.toml', "[[ruling]]\nid = 'r1'\noptions = 5\n"
+                    )
+                },
+                "bad options in the ruling 'r1': 5; a list of texts",
+            ),
+            (
                 'a rule that deletes',
                 {
                     '--catalog': t.file(

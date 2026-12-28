@@ -1403,6 +1403,9 @@ class CatalogTests(TestCase):
             ([{'match': '(', 'show': 5}],
              ("bad match in the rule '(': missing ), unterminated subpattern "
               'at position 0')),
+            ([{'match': f'a{{{"9" * 20}}}'}],
+             (f"bad match in the rule 'a{{{'9' * 20}}}': the repetition "
+              'number is too large; write a smaller number')),
         ):  # fmt: skip
             with t.subTest(
                 'raises ValueError on a bad rule table', tables=tables
@@ -1802,6 +1805,30 @@ class CatalogTests(TestCase):
                 'raises ValueError on an id of another form', id=ruling_id
             ):
                 t.catalog._tables = {'ruling': [{'id': ruling_id}]}
+                t.catalog.__dict__.pop('rulings', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog.rulings
+
+                t.assertEqual(str(caught.exception), message)
+
+        for key, value, message in (
+            ('options', 5,
+             "bad options in the ruling 'r1': 5; a list of texts"),
+            ('options', 'a',
+             "bad options in the ruling 'r1': 'a'; a list of texts"),
+            ('options', ['a', 5],
+             "bad options in the ruling 'r1': ['a', 5]; a list of texts"),
+            ('outcome', 5, "bad outcome in the ruling 'r1': 5; a text"),
+            ('outcome', False,
+             "bad outcome in the ruling 'r1': False; a text"),
+        ):  # fmt: skip
+            with t.subTest(
+                'raises ValueError on a value of another type',
+                key=key,
+                value=value,
+            ):
+                t.catalog._tables = {'ruling': [{'id': 'r1', key: value}]}
                 t.catalog.__dict__.pop('rulings', None)
 
                 with t.assertRaises(ValueError) as caught:
