@@ -194,10 +194,15 @@ class FilmFolder:
     @property
     def pin_name(self) -> str:
         """The name for a pin that tells the film of the folder: the whole
-        name beside `candidates`, a film of `_whole_films`, or a
+        name beside a pin of it, `candidates`, a film of `_whole_films`, or a
         `whole_title`, or else the title. A pin of the title to a film without
         a year fits each year."""
-        if self.candidates or self._whole_films or self.whole_title:
+        if (
+            self._is_pinned
+            or self.candidates
+            or self._whole_films
+            or self.whole_title
+        ):
             return self._name
         return self.title
 

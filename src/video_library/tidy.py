@@ -2870,7 +2870,9 @@ class FilmTidy(_Tidy):
         """
         try:
             self._entry  # noqa: B018
-        except Miss:
+        except Miss as miss:
+            if self._film_folder.pinned_id is not None:
+                return self._pinned_question(miss)
             if not slug(self._read_title):
                 return (
                     f'question: the title of {escaped(self._folder)} holds no '
@@ -2929,7 +2931,11 @@ class FilmTidy(_Tidy):
     def _pinned_question(self, miss: Miss) -> str:
         """Return the question of the `miss` of the film that a pin gives to
         the folder: the miss names its id."""
-        raise NotImplementedError
+        question = (
+            'question: a pin gives the folder to a film without a valid cache '
+            f"entry: {miss}, or pin another film with '{self._folder_pin}'"
+        )
+        return printed(record_fields(question, path=self._folder))
 
     @property
     def _folder_pin(self) -> str:

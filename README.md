@@ -5632,6 +5632,19 @@ without a year. When the name of the folder is also the library name of that
 film, the line gives 1 pin of the whole folder name for each of the 2 films.
 Else the new name in the line is the title alone, such as `tale.long`.
 
+When a pin gives the folder to a film whose entry the cache lacks, or holds
+expired, `tidy` prints this `question:` line, wrapped here:
+
+```text
+question: a pin gives the folder to a film without a valid cache entry:
+  miss: movie <number>; hand over the website answer with 'lookup take', or
+  pin another film with '<pin>'
+```
+
+The `<number>` is the TMDb id of the pin. For an expired entry, the miss reads
+`miss: movie <number> expired on <day>; hand over a new website answer with
+'lookup take'`. The command holds `--replace` when its name has a pin.
+
 On another miss, hand over the TMDb answer with `lookup take`, or pin 1 film
 with the `lookup pin` command of the line, where `<id>` stands for the
 TMDb id of the film. Then run `tidy` again into a new folder. A title
