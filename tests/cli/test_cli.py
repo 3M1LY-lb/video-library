@@ -4387,6 +4387,30 @@ class ApplyCommandTests(TestCase):
             'removed folder: Old\nrun done: 1 step\nverify passed: 2 rows\n',
         )
 
+    def test_drive_commands_stop_at_an_empty_root(t) -> None:
+        rmtree(t.root)
+        t.root.mkdir()
+        # The delete that a stop left open looks done on an empty root.
+        t.inputs['listing'].write_text('f\t4\tbad.url\n')
+        (t.out / 'plan.tsv').write_text('delete\tbad.url\t\t\n')
+        Path(t.common[-1]).write_text('start\tdelete\tbad.url\t\n')
+        before = _contents(t.out.parent)
+
+        for command, *flags in (
+            ('preflight',), ('apply',), ('apply', '--real'), ('delete',),
+            ('delete', '--real'), ('verify',), ('undo',), ('undo', '--real'),
+        ):  # fmt: skip
+            with t.subTest(command, flags=flags):
+                ret = run(command, *t.common, *flags)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    f'run stopped: root folder is empty: {t.root}; connect '
+                    'the drive, then run the command again\n',
+                )
+                t.assertEqual(_contents(t.out.parent), before)
+
     def test_drive_commands_stop_at_a_check_stop(t) -> None:
         preview = t.out / 'preview/shows/show.one/INFO.yaml'
         preview.write_bytes(b'\xff\n')

@@ -2576,41 +2576,28 @@ class DriveRunTests(TestCase):
             t.assertEqual(ret, (lines, ''))
             t.assertEqual(tree(t.root), drive)
 
-    def test_undo_empty_root(t) -> None:
+    def test_check_start_empty_root(t) -> None:
         # Each sub-test starts from the drive that the one before left.
-        rows = [
-            Row('create', '', 'P/INFO.yaml', ''),
-            Row('rmdir', 'Old', '', ''),
-        ]
-        steps = [Row('mkdir', '', 'P', ''), rows[1]]
-        t.paths['journal'].write_text(
-            ''.join(entry_line('done', step) for step in steps)
-        )
         rmtree(t.root)
         t.root.mkdir()
 
-        with t.subTest('stops before a change of the drive and the journal'):
+        with t.subTest('stops at a root folder without an entry'):
             line = (
                 f'root folder is empty: {t.root}; connect the drive, then run '
                 'the command again'
             )
-            before = snapshot(t.base)
 
-            dry = t.dry_undo(rows)
-            real = t.lines_and_stop(t.make(rows).undo(real=True))
+            with t.assertRaises(RunStopped) as caught:
+                t.make(ROWS).check_start()
 
-            t.assertEqual(dry, ([], line))
-            t.assertEqual(real, ([], line))
-            t.assertEqual(snapshot(t.base), before)
+            t.assertEqual(str(caught.exception), line)
 
-        with t.subTest('the same command goes on when the drive is back'):
+        with t.subTest('passes a root folder that holds 1 entry'):
             (t.root / 'P').mkdir()
 
-            ret = t.lines_and_stop(t.make(rows).undo(real=True))
+            ret = t.make(ROWS).check_start()
 
-            t.assertEqual(
-                ret, (['make folder: Old', 'remove new folder: P'], '')
-            )
+            t.assertIsNone(ret)
 
     def test_check_start_preview_link(t) -> None:
         create = Row('create', '', 'shows/x/INFO.yaml', '')
