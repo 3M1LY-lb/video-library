@@ -98,11 +98,18 @@ class PartMark:
 
 class HeldParts:
     """The files of 1 episode, read as its parts. `words` holds the words
-    after the code of the old name of each file by its path, and `title` is
-    the database title of the episode, or None."""
+    after the code of the old name of each file by its path, `starts` holds
+    the words before each code, and `title` is the database title of the
+    episode, or None."""
 
-    def __init__(self, words: dict[str, str], title: str | None) -> None:
+    def __init__(
+        self,
+        words: dict[str, str],
+        starts: Collection[str],
+        title: str | None,
+    ) -> None:
         self._words = words
+        self._starts = starts
         self._title = title
 
     @property

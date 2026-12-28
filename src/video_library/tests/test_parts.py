@@ -118,7 +118,7 @@ class HeldPartsTests(TestCase):
                     f'{index}.mkv': text
                     for index, text in enumerate(words, start=1)
                 }
-                held = HeldParts(files, title)
+                held = HeldParts(files, ['Show.X.', 'show x '], title)
 
                 ret = held.numbers
 
@@ -126,6 +126,17 @@ class HeldPartsTests(TestCase):
                     f'{index}.mkv': index for index in range(1, len(words) + 1)
                 }
                 t.assertEqual(ret, numbers if full else {})
+
+        for name, starts, full in (
+            ('no words before the code', ['', ''], True),
+            ('another show before the code', ['show.x.', 'other.y.'], False),
+            ('a letter that a name drops before the code',
+             ['\u0416.', '\u042f.'], False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                held = HeldParts({'1.mkv': 'cd1', '2.mkv': 'cd2'}, starts, '')
+                ret = held.numbers
+                t.assertEqual(ret, {'1.mkv': 1, '2.mkv': 2} if full else {})
 
 
 class PartSetTests(TestCase):

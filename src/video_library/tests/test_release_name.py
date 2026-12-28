@@ -192,6 +192,18 @@ class ReleaseNameTests(TestCase):
                 ret = t.release_name.crc32
                 t.assertEqual(ret, expected)
 
+    def test_start_words(t) -> None:
+        for name, expected in (
+            ('Show.X.S01E01.Tale.mkv', 'Show.X.'),
+            ('sample-show x - 1x02 - Tale.mkv', 'sample-show x - '),
+            ('S01E01.mkv', ''),
+            ('Tale.mkv', ''),
+        ):
+            with t.subTest(name):
+                release_name = ReleaseName(name)
+                ret = release_name.start_words
+                t.assertEqual(ret, expected)
+
     def test_other_words(t) -> None:
         for name, words in (
             ('X.S01E03.1080p.WEB.x264-GRP.mkv', []),

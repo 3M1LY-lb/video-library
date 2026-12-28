@@ -211,6 +211,11 @@ class EpisodePartsTests(TestCase):
             ('a word that tidy cannot keep',
              [f'{old}.\u0416.CD1', f'{old}.\u0416.CD2'], held, 'Yarn',
              'note: 2 videos hold words that tidy cannot keep'),
+            ('a sample beside a part',
+             ['show.x.s01e01.cd1', 'sample-show.x.s01e01.cd2'], (), 'Yarn',
+             'no full set of parts:\t'),
+            ('another show', ['Other.Y.S01E01.Part1', f'{old}.Part2'], (),
+             'Yarn', 'no full set of parts:\t'),
         ):  # fmt: skip
             with t.subTest('no full set', name=name):
                 names = [f'{FOLDER}/{stem}.mkv' for stem in stems]

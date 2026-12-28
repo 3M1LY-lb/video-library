@@ -352,6 +352,12 @@ class ReleaseName:
         return re.sub(group, '', text)
 
     @property
+    def start_words(self) -> str:
+        """The text before the episode marker, or an empty text without a
+        marker."""
+        raise NotImplementedError
+
+    @property
     def _marked_text(self) -> str:
         """The text after the episode marker with its bracket groups, or an
         empty text."""

@@ -3967,6 +3967,7 @@ class TidyTests(TestCase):
             t.assertEqual(ret, {'a': 1})
             HeldParts.assert_called_once_with(
                 {paths[0]: '.A.CD1', paths[1]: '.A.CD2'},
+                ['', ''],
                 _rule_title.return_value,
             )
             _rule_title.assert_called_once_with(
