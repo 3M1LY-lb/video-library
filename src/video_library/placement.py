@@ -605,11 +605,11 @@ class Placement:
     @property
     def _late_tail(self) -> str:
         """The end tags of a stem that does not start with the video stem,
-        or an empty text. A word that the video stem also holds can belong
-        to the title, so end tags with such a word give an empty text."""
+        or an empty text. A word of `_video_words` can belong to the title,
+        so end tags with such a word give an empty text."""
         if self._stem.startswith(self._video_stem):
             return ''
-        if _words(self._end_tags) & _words(self._video_stem):
+        if _words(self._end_tags) & self._video_words:
             return ''
         return self._end_tags
 
@@ -623,7 +623,7 @@ class Placement:
     @property
     def _video_words(self) -> set[str]:
         """The words of the old stem and of the new stem of the video."""
-        raise NotImplementedError
+        return _words(f'{self._video_stem} {self._new_video_stem}')
 
     @property
     def _language_name(self) -> re.Match[str] | None:

@@ -1854,12 +1854,13 @@ class Library:
     @cached_property
     def _subtitle_placements(self) -> dict[str, Placement]:
         """The placement of each subtitle, given the stem of the old file
-        name of its video."""
+        name and of the new file name of its video."""
         return {
             path: Placement(
                 path,
                 self._rules[path],
                 PurePosixPath(video).stem,
+                new_video_stem=self._new_stem(video),
                 ass_script=path in self._ass_scripts,
             )
             for path, video in self._subtitle_videos.items()
@@ -1867,7 +1868,7 @@ class Library:
 
     def _new_stem(self, video: str) -> str:
         """Return the stem of the new file name of `video`."""
-        raise NotImplementedError
+        return PurePosixPath(self._video_targets[video]).stem
 
     def _held_number(self, key: _SubtitleKey) -> int:
         """Return the highest number of a subtitle group that a held path
