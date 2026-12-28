@@ -648,6 +648,9 @@ class InfoFileTests(TestCase):
             ('leaves a file that is no copy',
              InfoItem('x.s01e02.mkv', (1, 2), PLAIN, '', False,
                       unkeyed=True)),
+            ('leaves a copy with a line of its episodes',
+             unkeyed_copy('x.s01e02.en.mkv', (1, 2),
+                          PLAIN | {'episodes': 's01e02-s01e03'})),
         ):  # fmt: skip
             with t.subTest(name):
                 ret = t.info_file._ranged(new)

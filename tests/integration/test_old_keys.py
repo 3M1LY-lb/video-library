@@ -116,3 +116,23 @@ class KeyNumberTests(TestCase):
                     'place, in the old file and its copy, then scan the '
                     'drive again',
                 )
+
+
+class KeptRangeTests(TestCase):
+    """Integration tests for video_library.lib.write_plan: a copy of an
+    episode under a kept range key."""
+
+    def test_line_of_a_copy(t) -> None:
+        new, _, _, check = Plans(t).write(
+            f'files:\n{block("s01e01-s01e02")}',
+            removed(INFO, 's01e01-s01e02') + placed('shows/x/new/') + KEEP,
+            (INFO, ONE, 'shows/x/x.s01e02e03.mkv',
+             'shows/x/new/X.S01E02E03.B.mkv'),
+        )  # fmt: skip
+
+        t.assertEqual(
+            new['shows/x'],
+            'files:\n  x.s01e02.b.copy1.mkv:\n    episodes: s01e02-s01e03\n'
+            f'{block("s01e01-s01e02")}',
+        )
+        t.assertEqual(check().problems, [])
