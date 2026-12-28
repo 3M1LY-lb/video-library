@@ -211,6 +211,23 @@ def failed_flush(folder: Path) -> AbstractContextManager[object]:
     return patch.object(os, 'fsync', autospec=True, side_effect=stand_in)
 
 
+def act_at_stat(
+    name: str, count: int, act: Callable[[], object]
+) -> AbstractContextManager[object]:
+    """Return a patch of os.stat that calls `act` before read number `count`
+    of an entry with one last `name`."""
+    stat, reads = os.stat, []
+
+    def stand_in(path: object, **options: object) -> os.stat_result:
+        if path == name:
+            reads.append(path)
+            if len(reads) == count:
+                act()
+        return stat(path, **options)
+
+    return patch.object(os, 'stat', autospec=True, side_effect=stand_in)
+
+
 def before_rename(
     act: Callable[[Path, Path], None],
 ) -> AbstractContextManager[object]:
@@ -3374,19 +3391,17 @@ class DriveRunTests(TestCase):
 
         with t.subTest('apply, at the rename of a new file'):
             t.reset()
-            write = DriveRun._write_partial
+            partial = t.root / 'shows/x/.INFO.yaml.video-library-partial'
+            fsync = os.fsync
 
-            def write_then_change(run: DriveRun, row: Row) -> Path:
-                partial = write(run, row)
-                change()
-                return partial
+            def flush_then_change(descriptor: int) -> None:
+                fsync(descriptor)
+                if Path(f'/proc/self/fd/{descriptor}').resolve() == partial:
+                    change()
 
             with (
                 patch.object(
-                    DriveRun,
-                    '_write_partial',
-                    autospec=True,
-                    side_effect=write_then_change,
+                    os, 'fsync', autospec=True, side_effect=flush_then_change
                 ),
                 t.assertRaises(JournalError) as caught,
             ):
@@ -3472,7 +3487,6 @@ class DriveRunTests(TestCase):
         started = entry_line('done', ROWS[2]) + entry_line('start', ROWS[4])
         removed = t.root / ROWS[2].new
         partial = t.root / 'shows/x/.INFO.yaml.video-library-partial'
-        resume = DriveRun._resume
 
         def add() -> None:
             journal.write_text(started + entry_line('done', ROWS[4]))
@@ -3502,17 +3516,10 @@ class DriveRunTests(TestCase):
                     journal.write_text(started)
                     before = snapshot(t.root)
 
-                    def stand_in(run: DriveRun, change=change) -> None:
-                        change()
-                        resume(run)
-
+                    # The first read tests the journal, and the second one
+                    # comes directly before the removal of the file.
                     with (
-                        patch.object(
-                            DriveRun,
-                            '_resume',
-                            autospec=True,
-                            side_effect=stand_in,
-                        ),
+                        act_at_stat(partial.name, 2, change),
                         t.assertRaises(JournalError) as caught,
                     ):
                         list(getattr(t.drive_run, command)(**options))
