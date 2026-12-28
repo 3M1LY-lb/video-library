@@ -92,6 +92,11 @@ class MoveFile(DriveStep):
                 f'new path missing, put the file of {self.new} back there: '
                 f'{self.old}'
             )
+        if self.size == UNLISTED:
+            return (
+                f'listing does not hold the path: {self.new}; give the '
+                'listing of the run, then run the command again'
+            )
         if self.size != found.size:
             return (
                 'new path has another size, put the listed file back '

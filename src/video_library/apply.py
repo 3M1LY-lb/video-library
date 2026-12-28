@@ -309,8 +309,9 @@ class DriveRun:
             The journal cannot serve the run, the probe fails, the drive
             refuses a path of a step, an old path exists, an old or a made
             folder is a file, a moved file is missing at its new path or
-            has another size, a created file is missing with its folder, a
-            folder does not flush, or a dry run finds a problem.
+            has another size, the listing does not hold the old path of a
+            moved file, a created file is missing with its folder, a folder
+            does not flush, or a dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
