@@ -215,7 +215,9 @@ AUTO_RULINGS = {
                 'and rule this case in the catalog. tidy writes the 3D '
                 'label of an old name by itself. The words of a label '
                 'stand after the title, and the 3D part of the label ends '
-                'the file name.'
+                'the file name. If the files are the parts of 1 episode, '
+                'give each rule the key part in place of a label, and no '
+                'case opens.'
             ),
         ),
         recommendation='b, because it keeps every file.',
@@ -2091,7 +2093,7 @@ class Library:
 
         The id names the show folder and the first episode that the file
         shares, in the width of the widest new folder among the files
-        of its case.
+        of its case. An episode with a part opens no case.
         """
         keys = {}
         widest = {}
@@ -2105,6 +2107,7 @@ class Library:
                 (code, text)
                 for code, text in zip(copy.codes, texts, strict=True)
                     if len(by_code[code]) > 1
+                    and not any(other.part for other in by_code[code])
             ]  # fmt: skip
             if shared:
                 code, text = shared[0]
@@ -2306,10 +2309,14 @@ class Library:
                 return new
             if twin := self._case_twin(path, new):
                 pair = ' and '.join(sorted((path, twin)))
+                key = (
+                    'another title, the same for each part'
+                    if rule.part
+                    else 'a label that changes its name'
+                )
                 raise ValueError(
                     'copies whose names differ only in letter case: '
-                    f'{escaped(pair)}; give each of them a rule with a label '
-                    'that changes its name'
+                    f'{escaped(pair)}; give each of them a rule with {key}'
                 )
             if part_3d and not placement.title:
                 raise ValueError(

@@ -13,6 +13,7 @@ from .copy_label import COPY_WORD
 from .episode_name import CODE, EpisodeName, episode_words
 from .kodi import PART_WORDS, STACK_EXPRESSIONS
 from .names import NAME, is_dot_name, padded, slug
+from .parts import PartName
 from .paths import (
     SHOW_NFO,
     VIDEOS,
@@ -573,7 +574,7 @@ class Placement:
     @property
     def part(self) -> int | None:
         """The part number that the rule gives, or None."""
-        raise NotImplementedError
+        return self._rule.part if self._rule else None
 
     @property
     def show_artwork_path(self) -> str:
@@ -1289,20 +1290,19 @@ class Show:
     def path(self, placement: ShowFile, label: str, part_3d: str) -> str:
         """Return the library path of an episode or an extra.
 
-        The label follows the title, or the episode code without a title,
-        and the 3D part of the label ends the name. An extra does not take
-        a label. An episode with a film folder goes into that folder of the
-        show.
+        The word of a part or the label follows the title, or the episode
+        code without a title, and the 3D part of the label ends the name.
+        An extra does not take a label or a part. An episode with a film
+        folder goes into that folder of the show.
         """
         base = Layout('shows', self._folder).folder
         if placement.kind == 'extra':
             return extra_path(base, placement)
         folder = self._folder_of(placement)
         code = self._code(placement, _episode_numbers(placement))
-        words = filter(
-            None, (self._folder, code, placement.title, label, part_3d)
-        )
-        name = '.'.join(words)
+        part = PartName(placement.part).word
+        words = (self._folder, code, placement.title, part, label, part_3d)
+        name = '.'.join(filter(None, words))
         return f'{folder}/{name}.{placement.extension}'
 
     def _folder_of(self, placement: ShowFile) -> str:
@@ -1570,7 +1570,9 @@ class StagedCopy(NamedTuple):
         """The number of the video in an episode in parts, or None: the
         part of the rule for a new video, and the part of the name for a
         kept one."""
-        raise NotImplementedError
+        if self.kept:
+            return PartName.of(self.source.rpartition('/')[2]).number
+        return self.placement.part
 
 
 def extra_path(folder: str, placement: ShowFile) -> str:

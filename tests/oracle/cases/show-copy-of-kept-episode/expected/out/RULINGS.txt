@@ -20,7 +20,9 @@ option b: keep all files. Give the rule of each file a
   others, and rule this case in the catalog. tidy writes
   the 3D label of an old name by itself. The words of a
   label stand after the title, and the 3D part of the
-  label ends the file name.
+  label ends the file name. If the files are the parts of
+  1 episode, give each rule the key part in place of a
+  label, and no case opens.
 recommendation: b, because it keeps every file.
 files: 1
   staging/X.S01E01.mkv

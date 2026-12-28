@@ -48,7 +48,7 @@ _LABEL_FORM = 'a text of words of a-z and 0-9, with one dot between words'
 _NAME_FORM = (
     'a text of words of a-z and 0-9, with one dot or hyphen between words'
 )
-# The numbers that the files of a film in parts can take.
+# The numbers that the files of a film or an episode in parts can take.
 _PARTS = range(1, 10)
 # The layout words of a 3D label, in the order of the stop line that lists
 # them. The 3D part of a label is the word `3d` and one layout word.
@@ -221,7 +221,8 @@ class Catalog:
             order `<layout>.3d`.
             A rule holds a movie that is not a library name.
             A rule holds a part that is not a whole number from 1 to 9, a
-            part without a movie, or a part with a label or with extra.
+            part without a movie or a show, or a part with a label or with
+            extra.
             A rule holds the retired key series.
             A rule holds a collection that is not a library name or that
             is `shows` or `movies`, or an order that is not 3 digits, a
@@ -597,17 +598,19 @@ class Catalog:
                 f'bad part in the rule {rule}: {typed(part)}; a whole number '
                 f'from {_PARTS[0]} to {_PARTS[-1]}'
             )
-        if part is not None and not movie:
-            raise ValueError(f'part without movie in the rule {rule}')
+        if part is not None and not (movie or table.get('show')):
+            raise ValueError(f'part without movie or show in the rule {rule}')
         if part is not None and label:
             raise ValueError(
-                f'part with label in the rule {rule}: a film in parts takes '
-                'no label; take 1 of the 2 keys out of the rule'
+                f'part with label in the rule {rule}: a film or an episode '
+                'in parts takes no label; take 1 of the 2 keys out of the '
+                'rule'
             )
         if part is not None and table.get('extra'):
             raise ValueError(
                 f'part with extra in the rule {rule}: an extra is no part of '
-                'the film; take 1 of the 2 keys out of the rule'
+                'the film or the episode; take 1 of the 2 keys out of the '
+                'rule'
             )
         film_keys = [key for key in FILM_KEYS if table.get(key, '') != '']
         for key in film_keys:
