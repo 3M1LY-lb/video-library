@@ -5092,6 +5092,17 @@ folder, then run `plan` again. For a held title that differs from the
 database, in a show that does not keep its held titles, the line also names
 `--titles held` when the name with the held title fits.
 
+When the plan of the catalog gives an image a new path beside a kept image of
+the same stem with another extension, letter case ignored, the command prints
+1 `note:` line, because `check` refuses that plan. The line names each such
+pair:
+
+```text
+note: check refuses a new image beside a kept image of the same stem: <path>
+  takes the new path <path> beside <path>; give 1 image of each pair a rule
+  with action = 'remove' above the other rules in catalog.toml, then run plan
+```
+
 The command also prints 1 `note:` line per title that loses a symbol in
 its name: the title of the show or the film, and the title of each
 episode that the catalog names. The line names the title, each lost

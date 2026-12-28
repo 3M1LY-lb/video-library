@@ -1371,7 +1371,19 @@ class _Tidy:
     def image_notes(self) -> list[str]:
         """The note of the images of `_image_pairs`, which `check` refuses,
         or no note. Raises as `records` does."""
-        raise NotImplementedError
+        if not self._image_pairs:
+            return []
+        return [
+            'note: check refuses a new image beside a kept image of the same '
+            'stem: '
+            + '; '.join(
+                f'{escaped(old)} takes the new path {escaped(new)} beside '
+                f'{escaped(kept)}'
+                for old, new, kept in self._image_pairs
+            )
+            + "; give 1 image of each pair a rule with action = 'remove' "
+            'above the other rules in catalog.toml, then run plan'
+        ]
 
     @property
     def _image_pairs(self) -> list[tuple[str, str, str]]:
@@ -1379,7 +1391,19 @@ class _Tidy:
         gives a new path, with the path of a kept image of the same new stem
         and another extension, letter case ignored. It holds no image when
         the plan stops (`note`)."""
-        raise NotImplementedError
+        if self.note:
+            return []
+        return [
+            (row.old, row.new, kept.old)
+            for row in self._draft_plan.rows
+                if row.action == 'move'
+                and _image_key(row.new)
+                and row.old.casefold() != row.new.casefold()
+            for kept in self._draft_plan.rows
+                if kept.old.casefold() == kept.new.casefold()
+                and kept.old.casefold() != row.new.casefold()
+                and _image_key(kept.old) == _image_key(row.new)
+        ]  # fmt: skip
 
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
@@ -3662,7 +3686,8 @@ def _in_folder(path: str, names: Collection[str]) -> bool:
 def _image_key(path: str) -> str:
     """Return the path of an image without its extension, with its letter
     case folded, or '' for the path of another file."""
-    raise NotImplementedError
+    stem, _, extension = path.rpartition('.')
+    return stem.casefold() if extension.lower() in IMAGES else ''
 
 
 def _sibling(path: str, name: str) -> str:
