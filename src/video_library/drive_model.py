@@ -85,6 +85,14 @@ class DriveModel:
         """Make each folder of a new path."""
         self._made |= dict.fromkeys(folders_of(path), _MADE_FOLDER)
 
+    def _new_names(self, folder: str) -> list[str]:
+        """Return the name of each entry that the steps put in a folder."""
+        raise NotImplementedError
+
+    def _restore_folders(self, folders: Iterable[str]) -> None:
+        """Make each folder that the model does not hold."""
+        raise NotImplementedError
+
     def _place(self, path: str) -> str:
         """Return the drive path that holds the content of a plan path."""
         return self._filled.get(path, path)

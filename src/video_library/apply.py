@@ -1043,6 +1043,11 @@ def _failing_rows_text(failures: list[str]) -> str:
     return f'{len(failures)} rows fail the check'
 
 
+def _is_gone(row: Row, drive: DriveModel) -> bool:
+    """Return whether the new folder of a done step has left the drive."""
+    raise NotImplementedError
+
+
 def _undo_text(row: Row) -> str:
     """Return the line that names the reversal of one step."""
     if row.action == 'create':

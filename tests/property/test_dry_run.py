@@ -13,7 +13,7 @@ from tests.property.tool import Outcome, call, work_folder
 from video_library.drive import Drive
 from video_library.drive_model import DriveModel
 from video_library.library import folders_of
-from video_library.steps import DriveStep, MakeFolder, RemoveFile
+from video_library.steps import DriveStep, RemoveFile
 
 Item = tuple[str, str]
 
@@ -63,14 +63,17 @@ MOVE_PROBLEMS = (
 UNDO_TAKEN = {
     'move': MOVE_KEPT,
     'remove': MOVE_KEPT,
-    'create': (*MOVE_KEPT, 'new missing', 'changed'),
+    'create': (
+        *MOVE_KEPT, 'new missing', 'new folder missing', 'changed',
+        'undone, folder missing',
+    ),
     'rmdir': ('ready', 'started', 'stopped after'),
     'refill': MOVE_KEPT,
-}
+}  # fmt: skip
 UNDO_REFUSED = {
     'move': MOVE_PROBLEMS,
     'remove': MOVE_PROBLEMS,
-    'create': ('new link', 'new folder missing'),
+    'create': ('new link', 'file at new folder'),
     'rmdir': ('file at old folder', 'old link', 'old pipe'),
     'refill': MOVE_PROBLEMS,
 }
@@ -81,7 +84,7 @@ STEP_LINES = (
 UNDO_LINES = (
     'make folder: ', 'move back: ', 'remove new file: ',
     'remove new folder: ', 'changed since the run, kept: ',
-    'not empty, kept: ',
+    'not empty, kept: ', 'new folder missing, counts as reversed: ',
 )  # fmt: skip
 
 
@@ -243,10 +246,19 @@ class Work:
             self.log('undo', row)
         if state == 'stopped after':
             self.reverse(old, new)
-        if state in ('new missing', 'new folder missing'):
+        if state == 'undone, folder missing':
+            self.log('undo', row)
+            self.log('undone', row)
+        is_gone = state.endswith('folder missing')
+        if is_gone or state in ('new missing', 'file at new folder'):
             (self.root / new).unlink()
-        if state == 'new folder missing':
+        if is_gone or state == 'file at new folder':
             (self.root / folder).rmdir()
+        if state == 'file at new folder':
+            self.write(folder)
+        movies = self.root / 'movies'
+        if state == 'undone, folder missing' and not any(movies.iterdir()):
+            movies.rmdir()
         if state == 'changed':
             self.write(new, 'changed\n')
         if state == 'new folder holds a file':
@@ -472,15 +484,8 @@ class DryRunTests(TestCase):
             return dry, {}
         # The other models serve 1 row each, and take no step.
         run_model = max(models, key=lambda seen: len(seen.taken))
-        # The model leaves out each removed folder that comes back.
-        back = [
-            step.path
-            for step in run_model.taken
-                if isinstance(step, MakeFolder) and step.undoes
-        ]  # fmt: skip
         with run_model.drive:
-            facts = work.model_facts(run_model)
-        return dry, facts | dict.fromkeys(back, (True, 0))
+            return dry, work.model_facts(run_model)
 
 
 def write(folder: Path, rows: list[Item]) -> Work:

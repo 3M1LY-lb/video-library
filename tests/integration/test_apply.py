@@ -1276,11 +1276,12 @@ class DriveRunTests(TestCase):
                 ),
             )
 
-        missing = 'new folder missing, make it again: P'
-        for name, removed in (
-            ('undo finds a made folder missing above an old one', 'P/F'),
-            ('undo finds a folder missing that a run made and removed', 'P'),
-        ):
+        for name, removed, line in (
+            ('undo makes a missing folder above an old one', 'P/F',
+             'not empty, kept: P'),
+            ('undo makes a folder that a run made and removed', 'P',
+             'remove new folder: P'),
+        ):  # fmt: skip
             with t.subTest(name):
                 t.reset()
                 rows = [
@@ -1295,14 +1296,8 @@ class DriveRunTests(TestCase):
                 ret = t.dry_undo(rows)
                 real = t.lines_and_stop(t.make(rows).undo(real=True))
 
-                t.assertEqual(
-                    ret,
-                    (
-                        [f'make folder: {removed}', missing],
-                        'dry run found 1 problem, nothing changed',
-                    ),
-                )
-                t.assertEqual(real, ([], missing))
+                t.assertEqual(ret, ([f'make folder: {removed}', line], ''))
+                t.assertEqual(real, ret)
 
     def test_undo_made_folder_disappears(t) -> None:
         (t.root / 'P/F').mkdir(parents=True)
@@ -1334,10 +1329,15 @@ class DriveRunTests(TestCase):
         ):
             ret = t.lines_and_stop(t.make(rows).undo(real=True))
 
-        gone = f"[Errno 2] No such file or directory: '{t.root}/P/F'"
-        t.assertEqual(ret, ([], gone))
-        t.assertTrue((t.root / 'P').is_dir())
-        t.assertEqual(t.paths['journal'].read_text(), journal)
+        gone = 'new folder missing, counts as reversed: P/F'
+        t.assertEqual(ret, ([gone, 'remove new folder: P'], ''))
+        t.assertFalse((t.root / 'P').exists())
+        undone = ''.join(
+            entry_line(state, Row('mkdir', '', folder, ''))
+            for folder in ('P/F', 'P')
+            for state in ('undo', 'undone')
+        )
+        t.assertEqual(t.paths['journal'].read_text(), journal + undone)
 
     def test_dry_undo_of_moved_new_file(t) -> None:
         (t.paths['preview'] / 'P').mkdir()
@@ -1361,6 +1361,7 @@ class DriveRunTests(TestCase):
         )
 
         ret = t.dry_undo(rows)
+        real = t.lines_and_stop(t.make(rows).undo(real=True))
 
         t.assertEqual(
             ret,
@@ -1368,12 +1369,13 @@ class DriveRunTests(TestCase):
                 [
                     'move back: A/y.mkv -> P/INFO.yaml',
                     'remove new folder: A',
-                    'changed since the run, kept: P/INFO.yaml',
+                    'remove new file: P/INFO.yaml',
                     'remove new folder: P',
                 ],
                 '',
             ),
         )
+        t.assertEqual(real, ret)
 
     def test_apply_target_appears(t) -> None:
         planted = t.root / 'shows/x/x.s01e01.mkv'
@@ -2455,25 +2457,17 @@ class DriveRunTests(TestCase):
 
     def test_undo_made_folder_missing(t) -> None:
         # Each sub-test starts from the drive that the one before left.
-        line = 'new folder missing, make it again: shows/x'
+        drive = tree(t.root)
         list(t.make(ROWS[:1]).apply(real=True))
         (t.root / 'shows/x/notes.txt').write_bytes(b'mine')
         list(t.make(ROWS[:1]).undo(real=True))
-        rmtree(t.root / 'shows')
-        before = snapshot(t.base)
+        rmtree(t.root / 'shows/x')
 
-        with t.subTest('a real run stops with the line of the dry run'):
-            dry, _ = t.dry_undo(ROWS[:1])
-            ret = t.lines_and_stop(t.make(ROWS[:1]).undo(real=True))
-
-            t.assertEqual(
-                dry, [line, 'new folder missing, make it again: shows']
+        with t.subTest('a file in place of the folder stops the run'):
+            line = (
+                'new folder is a file: shows/x; move the file away, then run '
+                'the command again'
             )
-            t.assertEqual(ret, ([], line))
-            t.assertEqual(snapshot(t.base), before)
-
-        with t.subTest('a file in place of the folder gives the same line'):
-            (t.root / 'shows').mkdir()
             (t.root / 'shows/x').write_bytes(b'file')
             before = snapshot(t.base)
 
@@ -2484,15 +2478,21 @@ class DriveRunTests(TestCase):
             t.assertEqual(snapshot(t.base), before)
             t.assertEqual(dry, [line, 'remove new folder: shows'])
 
-        with t.subTest('the same command goes on when the folder is back'):
+        with t.subTest('a missing folder counts as reversed'):
             (t.root / 'shows/x').unlink()
-            (t.root / 'shows/x').mkdir()
 
+            dry = t.dry_undo(ROWS[:1])
+            real = t.lines_and_stop(t.make(ROWS[:1]).undo(real=True))
+
+            gone = 'new folder missing, counts as reversed: shows/x'
+            t.assertEqual(real, ([gone, 'remove new folder: shows'], ''))
+            t.assertEqual(dry, real)
+            t.assertEqual(tree(t.root), drive)
+
+        with t.subTest('the next run has no step left'):
             ret = list(t.make(ROWS[:1]).undo(real=True))
 
-            t.assertEqual(
-                ret, ['remove new folder: shows/x', 'remove new folder: shows']
-            )
+            t.assertEqual(ret, [])
 
     def test_undo_preview_link(t) -> None:
         create = Row('create', '', 'shows/x/INFO.yaml', '')

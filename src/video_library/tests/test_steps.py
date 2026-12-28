@@ -222,7 +222,10 @@ class RemoveFolderTests(TestCase):
             t.assertIsNone(ret)
 
     def test_refusal(t) -> None:
-        missing = 'new folder missing, make it again: new'
+        made_line = (
+            'new folder is a file: new; move the file away, then run the '
+            'command again'
+        )
         for name, step, entry, names, expected in (
             ('an empty old folder', REMOVE_OLD, FOLDER, [], ''),
             ('an old folder that holds an entry', REMOVE_OLD, FOLDER, ['a'],
@@ -230,9 +233,9 @@ class RemoveFolderTests(TestCase):
             ('an empty made folder', REMOVE_MADE, FOLDER, [], ''),
             ('a made folder that holds an entry', REMOVE_MADE, FOLDER, ['a'],
              'not empty, kept: new'),
-            ('a made folder that is missing', REMOVE_MADE, None, [], missing),
+            ('a made folder that is missing', REMOVE_MADE, None, [], ''),
             ('a file in place of a made folder', REMOVE_MADE, FILE, [],
-             missing),
+             made_line),
         ):  # fmt: skip
             with t.subTest(name):
                 drive = view({step.path: entry})

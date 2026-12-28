@@ -59,16 +59,23 @@ class DriveModelTests(TestCase):
 
     def test_names(t) -> None:
         t.drive.names.side_effect = {'new': ['kept.txt', 'moved.mkv']}.get
-        for name, freed, expected in (
-            ('names an entry that no step moves out', {'new/moved.mkv'},
-             ['kept.txt']),
-            ('names nothing once each entry is freed',
-             {'new/kept.txt', 'new/moved.mkv'}, []),
+        t.drive.entry.side_effect = {'new': FOLDER}.get
+        back_below = {'gone/back.mkv': 'old/back.mkv'}
+        made = {'gone': FOLDER, 'gone/below': FOLDER}
+        for name, folder, freed, filled, model_made, expected in (
+            ('names an entry that no step moves out', 'new',
+             {'new/moved.mkv'}, {}, {}, ['kept.txt']),
+            ('names nothing once each entry is freed', 'new',
+             {'new/kept.txt', 'new/moved.mkv'}, {}, {}, []),
+            ('names the entries of a folder that only the model holds',
+             'gone', set(), back_below, made, ['back.mkv', 'below']),
         ):  # fmt: skip
             with t.subTest(name):
                 t.drive_model._freed = freed
+                t.drive_model._filled = filled
+                t.drive_model._made = model_made
 
-                ret = t.drive_model.names('new')
+                ret = t.drive_model.names(folder)
 
                 t.assertEqual(ret, expected)
 
@@ -81,6 +88,7 @@ class DriveModelTests(TestCase):
         t.assertEqual(ret, ('New/a.mkv', 5))
 
     def test_take(t) -> None:
+        t.drive.entry.side_effect = {'old': FOLDER}.get
         new_file = FILE._replace(size=0)
         made_folder = {'new': FOLDER}
         moved = {'new/moved.mkv': 'old/moved.mkv'}
@@ -88,6 +96,11 @@ class DriveModelTests(TestCase):
         create = drive_model.CreateFile('new/INFO.yaml', Path('preview'))
         make = drive_model.MakeFolder('new/below')
         make_again = drive_model.MakeFolder('old/below', undoes=sentinel.row)
+        there = drive_model.MakeFolder('old', undoes=sentinel.row)
+        below_gone = drive_model.MakeFolder('gone/below', undoes=sentinel.row)
+        back_to_gone = drive_model.MoveFile(
+            'new/moved.mkv', 'gone/moved.mkv', 4, undoes=sentinel.row
+        )
         removal = Mock(spec=['path'], path='old/below')
         for name, step, freed, filled, expected in (
             ('a move fills its new path and frees its old path', STEP, set(),
@@ -106,8 +119,17 @@ class DriveModelTests(TestCase):
              {}, (set(), {}, {**made_folder, 'new/INFO.yaml': new_file})),
             ('a new folder', make, set(), {},
              (set(), {}, {'new/below': FOLDER})),
-            ('a removed folder that comes back changes nothing', make_again,
-             {'old/below'}, {}, ({'old/below'}, {}, {})),
+            ('a move back makes the missing folder of its old path',
+             back_to_gone, set(), {},
+             ({'new/moved.mkv'}, {'gone/moved.mkv': 'new/moved.mkv'},
+              {'gone': FOLDER})),
+            ('a removed folder that comes back', make_again, {'old/below'},
+             {}, (set(), {}, {'old/below': FOLDER})),
+            ('a removed folder that comes back below a missing folder',
+             below_gone, set(), {},
+             (set(), {}, {'gone': FOLDER, 'gone/below': FOLDER})),
+            ('a removed folder that is there changes nothing', there, set(),
+             {}, (set(), {}, {})),
             ('a removal frees its path', removal, set(), {},
              ({'old/below'}, {}, {})),
         ):  # fmt: skip
@@ -124,4 +146,3 @@ class DriveModelTests(TestCase):
                     t.drive_model._made,
                 )
                 t.assertEqual(ret, expected)
-                t.assertEqual(t.drive.mock_calls, [])

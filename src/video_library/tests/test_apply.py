@@ -513,8 +513,22 @@ class DriveRunTests(TestCase):
                     call.drive.take(BACK),
                     call.refuse(t.drive_run, MADE),
                     call.undo_failures(t.drive_run, MADE, drive, False),
+                    call.drive.entry('new'),
                     call.drive.take(UNMAKE),
                 ],
+            )
+
+        with t.subTest('a new folder that is missing counts as reversed'):
+            steps = _steps(doubles)
+            undo_rows.return_value = [MADE]
+            drive.entry.side_effect = {}.get
+
+            ret = list(t.drive_run.undo(real=True))
+
+            t.assertEqual(ret, ['new folder missing, counts as reversed: new'])
+            t.assertEqual(
+                steps.record.mock_calls,
+                [call('undo', MADE), call('undone', MADE)],
             )
 
         with t.subTest('a real run reverses a step between undo and undone'):
@@ -736,8 +750,16 @@ class DriveRunTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 step.assert_called_with(t.drive_run, row, listed=False)
+
+        with t.subTest('a made folder that is missing gives no line'):
+            step.return_value.reversal = folder_removal
+            drive.entry.return_value = None
+
+            ret = t.drive_run._kept_text(MADE, drive)
+
+            t.assertEqual(ret, '')
         folder_removal.names_refusal.assert_called_once_with(drive)
-        file_removal.refusal.assert_called_once_with(t.drive_run._drive)
+        file_removal.refusal.assert_called_once_with(drive)
 
     @patch.object(apply.DriveRun, '_undone', autospec=True)
     @patch.object(apply.DriveRun, '_done', autospec=True)
@@ -1043,6 +1065,16 @@ class DriveRunTests(TestCase):
 
         t.assertEqual(str(caught.exception), 'old path problem')
         target_refusal.assert_called_once_with(drive)
+
+    @patch.object(apply.DriveRun, '_path', autospec=True)
+    def test__reverse_missing_folder(t, path: MagicMock) -> None:
+        drive = create_autospec(apply.DriveModel, instance=True)
+        drive.entry.side_effect = {}.get
+
+        ret = t.drive_run._reverse(MADE, drive)
+
+        t.assertIsNone(ret)
+        path.assert_not_called()
 
     @patch.object(apply.DriveRun, '_moved_out', autospec=True)
     def test__old_failures(t, moved_out: MagicMock) -> None:
