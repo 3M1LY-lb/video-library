@@ -1273,6 +1273,17 @@ class PlanCheck:
                 + ' and '.join(self._shown_name(folder, name) for name in stack)
                 + f' in {folder}'
             )
+            for folder, names in self._film_names.items()
+            for stack in stacks(names)
+                if set(stack) & self._new_names.get(folder, set())
+        ]  # fmt: skip
+
+    @property
+    def _film_names(self) -> dict[str, set[str]]:
+        """The file names of `_video_names` of each movie folder and of
+        each film folder of a collection, by folder."""
+        return {
+            folder: names
             for folder, names in self._video_names.items()
                 if (
                     (place := read_path(folder)).side == 'movies'
@@ -1280,9 +1291,7 @@ class PlanCheck:
                     and place.folder == folder
                 )
                 or folder in self._collection_movies
-            for stack in stacks(names)
-                if set(stack) & self._new_names.get(folder, set())
-        ]  # fmt: skip
+        }  # fmt: skip
 
     @property
     def _new_names(self) -> dict[str, set[str]]:
