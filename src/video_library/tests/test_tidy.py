@@ -3974,6 +3974,19 @@ class TidyTests(TestCase):
                 t.tidy, paths[0], _placement.return_value
             )
 
+        with t.subTest('reads each word of a library name'):
+            HeldParts.reset_mock()
+            paths_ = ['x/x.s01e01.a.cd1.720p.mkv', 'x/x.s01e01.a.cd2.mkv']
+
+            ret = t.tidy._part_numbers(paths_)
+
+            t.assertEqual(ret, {'a': 1})
+            HeldParts.assert_called_once_with(
+                {paths_[0]: 'a.cd1.720p', paths_[1]: 'a.cd2'},
+                ['x.', 'x.'],
+                _rule_title.return_value,
+            )
+
         with t.subTest('gives none for a file of 2 episodes beside 1'):
             _placement.side_effect = [
                 placement_of('episode', 1, 1), placement_of('episode', 1, 1, 2)
