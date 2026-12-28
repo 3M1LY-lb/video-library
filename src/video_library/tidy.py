@@ -1367,6 +1367,20 @@ class _Tidy:
         """The notes on the actor images of a film, or no note."""
         return []
 
+    @property
+    def image_notes(self) -> list[str]:
+        """The note of the images of `_image_pairs`, which `check` refuses,
+        or no note. Raises as `records` does."""
+        raise NotImplementedError
+
+    @property
+    def _image_pairs(self) -> list[tuple[str, str, str]]:
+        """The old and the new path of each image that the plan of `_draft`
+        gives a new path, with the path of a kept image of the same new stem
+        and another extension, letter case ignored. It holds no image when
+        the plan stops (`note`)."""
+        raise NotImplementedError
+
     def _is_long(self, new: str) -> bool:
         """Return whether `_long_paths` holds the new path `new` of a video
         or the new path of a file that follows it: the stem of `new`, then
@@ -3643,6 +3657,12 @@ def _in_folder(path: str, names: Collection[str]) -> bool:
     """Return whether a folder below the title folder of the saved file
     `path` has a name of `names`, case ignored."""
     return any(part.casefold() in names for part in path.split('/')[2:-1])
+
+
+def _image_key(path: str) -> str:
+    """Return the path of an image without its extension, with its letter
+    case folded, or '' for the path of another file."""
+    raise NotImplementedError
 
 
 def _sibling(path: str, name: str) -> str:

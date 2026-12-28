@@ -5609,6 +5609,53 @@ class SeasonNfoPlanTests(TestCase):
                 )
 
 
+class ImageNotePlanTests(TestCase):
+    """Integration tests for the note of video_library.tidy.Tidy on a new
+    image beside a kept image, with video_library.cli.main: plan and check
+    read the files of tidy."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+
+    def test_new_image_beside_a_kept_image(t) -> None:
+        old, kept = f'{SHOW}/Season 1/poster.jpg', f'{SHOW}/poster.png'
+        note = (
+            'note: check refuses a new image beside a kept image of the same '
+            f'stem: {old} takes the new path {SHOW}/poster.jpg beside {kept}; '
+            "give 1 image of each pair a rule with action = 'remove' above "
+            'the other rules in catalog.toml, then run plan\n'
+        )
+        for label, removed, checked in (
+            ('without a rule', '', 1),
+            ('a rule for the new image', old, 0),
+            ('a rule for the kept image', kept, 0),
+        ):
+            with t.subTest(label):
+                rule = (
+                    f"[[rule]]\nmatch = '^{removed}$'\naction = 'remove'\n\n"
+                    if removed
+                    else ''
+                )
+
+                codes, printed, _, _ = info_run(
+                    t.base / label,
+                    [
+                        f'{SHOW}/INFO.yaml',
+                        f'{SHOW}/s01/show.x.s01e02.second.mkv',
+                        old,
+                        kept,
+                    ],
+                    old_info('show.x.s01e02.second.mkv'),
+                    seasons_document(),
+                    lambda text, rule=rule: f'{rule}{text}',
+                )
+
+                t.assertEqual(codes, [0, 0, checked], printed)
+                t.assertEqual(printed.count(note), 1, printed)
+
+
 def noted(printed: str) -> list[str]:
     """Return each line of `printed` that is a note of a title."""
     return [

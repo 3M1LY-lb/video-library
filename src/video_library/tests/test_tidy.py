@@ -1645,6 +1645,116 @@ class _TidyTests(TestCase):
                 t.tidy, 'shows/Show.X/extras/a.mkv'
             )
 
+    @patch(f'{SRC}._Tidy._image_pairs', new_callable=PropertyMock)
+    def test_image_notes(t, _image_pairs: PropertyMock) -> None:
+        with t.subTest('names each pair and the way out'):
+            _image_pairs.return_value = [
+                ('x/s1/a.jpg', 'x/a.jpg', 'x/a.png'),
+                ('x/s1/\u200b.png', 'x/b.png', 'x/b.jpg'),
+            ]
+
+            ret = t.tidy.image_notes
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        'note: check refuses a new image beside a kept image '
+                        'of the same stem: x/s1/a.jpg takes the new path '
+                        r'x/a.jpg beside x/a.png; x/s1/\u200b.png takes the '
+                        'new path x/b.png beside x/b.jpg; give 1 image of '
+                        "each pair a rule with action = 'remove' above the "
+                        'other rules in catalog.toml, then run plan'
+                    )
+                ],
+            )
+
+        with t.subTest('is empty without a pair'):
+            _image_pairs.return_value = []
+            ret = t.tidy.image_notes
+            t.assertEqual(ret, [])
+
+    @patch(f'{SRC}._Tidy._draft_plan', new_callable=PropertyMock)
+    @patch(f'{SRC}._Tidy.note', new_callable=PropertyMock, return_value='')
+    def test__image_pairs(
+        t, note: PropertyMock, _draft_plan: PropertyMock
+    ) -> None:
+        new = row_of('move', 'x/s1/poster.jpg', 'x/poster.jpg')
+        kept = row_of('keep', 'x/Poster.png', 'x/Poster.png')
+        for label, rows, pairs in (
+            (
+                'finds a new image beside a kept image',
+                [new, kept],
+                [('x/s1/poster.jpg', 'x/poster.jpg', 'x/Poster.png')],
+            ),
+            (
+                'finds an image that changes only in letter case',
+                [new, row_of('move', 'x/Poster.png', 'x/poster.png')],
+                [('x/s1/poster.jpg', 'x/poster.jpg', 'x/Poster.png')],
+            ),
+            (
+                'passes 2 new images',
+                [new, row_of('move', 'x/s1/poster.png', 'x/poster.png')],
+                [],
+            ),
+            (
+                'passes 2 kept images',
+                [
+                    row_of('keep', 'x/poster.jpg', 'x/poster.jpg'),
+                    row_of('keep', 'x/poster.png', 'x/poster.png'),
+                ],
+                [],
+            ),
+            (
+                'passes a removed image',
+                [
+                    row_of('remove', 'x/poster.jpg', '_removed/x/poster.jpg'),
+                    row_of('keep', 'x/poster.png', 'x/poster.png'),
+                ],
+                [],
+            ),
+            (
+                'passes a kept image of another stem',
+                [new, row_of('keep', 'x/fanart.png', 'x/fanart.png')],
+                [],
+            ),
+            (
+                'passes a kept image of the same path',
+                [new, row_of('keep', 'x/Poster.jpg', 'x/Poster.jpg')],
+                [],
+            ),
+            (
+                'passes a kept file of another kind',
+                [new, row_of('keep', 'x/poster.pdf', 'x/poster.pdf')],
+                [],
+            ),
+            (
+                'passes an image that moves away',
+                [new, row_of('move', 'x/poster.png', 'x/s1/poster.png')],
+                [],
+            ),
+            (
+                'passes a letter case change beside a kept image',
+                [
+                    row_of('move', 'x/Poster.png', 'x/poster.png'),
+                    row_of('keep', 'x/poster.jpg', 'x/poster.jpg'),
+                ],
+                [],
+            ),
+        ):
+            with t.subTest(label):
+                _draft_plan.return_value = Mock(spec=['rows'], rows=rows)
+
+                ret = t.tidy._image_pairs
+
+                t.assertEqual(ret, pairs)
+
+        with t.subTest('is empty when the plan stops'):
+            note.return_value = 'note: s'
+            _draft_plan.return_value = Mock(spec=['rows'], rows=[new, kept])
+            ret = t.tidy._image_pairs
+            t.assertEqual(ret, [])
+
     def test_actor_notes(t) -> None:
         ret = t.tidy.actor_notes
         t.assertEqual(ret, [])
@@ -7220,6 +7330,20 @@ class RulingTableTests(TestCase):
             'options = [<the title of the first episode>, <another title>]\n'
             'recommendation = <<option>>\n',
         )
+
+
+class ImageKeyTests(TestCase):
+    """Unit tests for video_library.tidy._image_key."""
+
+    def test_path(t) -> None:
+        for path, key in (
+            ('x/A.b.JPG', 'x/a.b'),
+            ('x/A.png', 'x/a'),
+            ('x/a.pdf', ''),
+        ):
+            with t.subTest(path):
+                ret = tidy._image_key(path)
+                t.assertEqual(ret, key)
 
 
 class SiblingTests(TestCase):
