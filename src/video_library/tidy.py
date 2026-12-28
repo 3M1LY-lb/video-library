@@ -2264,7 +2264,7 @@ class Tidy(_Tidy):
             return {}
         title = self._rule_title(paths[0], placements[paths[0]])
         return HeldParts(
-            {path: _other_words(path) for path in paths},
+            {path: _name_words(path) for path in paths},
             [*map(_start_words, paths)],
             title,
         ).numbers
@@ -3874,6 +3874,13 @@ class _Step(NamedTuple):
 def _other_words(path: str) -> str:
     """Return the `ReleaseName.other_words` of the file name of `path`."""
     return ReleaseName(path.rpartition('/')[2]).other_words
+
+
+def _name_words(path: str) -> str:
+    """Return the words after the code of the old name of the video `path`:
+    the `_library_words`, which keep a label after the part word, or else
+    the `_other_words`."""
+    return _library_words(path) or _other_words(path)
 
 
 def _start_words(path: str) -> str:
