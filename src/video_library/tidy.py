@@ -1749,7 +1749,7 @@ class Tidy(_Tidy):
         that name is also the pin name of the other folder."""
         return _shared_way(
             'show',
-            (pin_command(self._name), pin_command(self._show)),
+            (self._show_pin(self._name), self._show_pin(self._show)),
             self._namesake_show.holds(self._entry),
             is_certain=self._is_one_show,
         )
@@ -1757,7 +1757,8 @@ class Tidy(_Tidy):
     def _show_pin(self, name: str) -> str:
         """Return the command that pins the show name `name`, where `<id>`
         stands for the TMDb id to give. It replaces a pin of that name."""
-        raise NotImplementedError
+        is_pinned = self._cache.is_pinned('tv', name)
+        return pin_command(name, replace=is_pinned)
 
     @property
     def _namesake_show(self) -> ShowFolder:

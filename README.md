@@ -5178,9 +5178,10 @@ question: a pin gives the new name of this folder to another title (id <id>):
   name. It also comes for 2 folders with 1 pin name, such as `Show X` and
   `show.x`.
 - In the second line, the first `lookup pin` command is for the folder in the
-  field `path=`, the second for the folder in `other=`. After 2 pins to 1 id,
-  the first line comes. After 2 pins to 2 ids, the third line can come, and
-  then each folder gets its own name.
+  field `path=`, the second for the folder in `other=`. A command holds
+  `--replace` when its name has a pin. After 2 pins to 1 id, the first line
+  comes. After 2 pins to 2 ids, the third line can come, and then each folder
+  gets its own name.
 - 2 films, or 2 shows, of 1 title and 1 year have 1 library name, so none of
   these lines ends the question for them.
 - The last line comes when no other folder directly in `movies/` or `shows/`
