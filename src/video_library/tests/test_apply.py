@@ -1226,38 +1226,16 @@ class DriveRunTests(TestCase):
         t.assertEqual(ret, b'text')
         preview_data.assert_called_once_with(Path('preview/new/INFO.yaml'))
 
-    @patch.object(apply.DriveRun, '_preview_file', autospec=True)
-    def test__created(t, preview_file: MagicMock) -> None:
-        drive = t.drive_run._drive
-        preview = Mock(spec=Path)
-        preview.read_bytes.return_value = b'text'
-        preview_file.return_value = preview
-        for name, found, previewed, content, expected in (
-            ('takes a file that equals its preview file', FILE, True,
-             b'text', True),
-            ('refuses a longer file by 1 byte more', FILE, True, b'text+',
-             False),
-            ('refuses a path that holds nothing', None, True, b'text',
-             False),
-            ('refuses a path that holds a folder', FOLDER, True, b'text',
-             False),
-            ('refuses a file without its preview file', FILE, False,
-             b'text', False),
-        ):  # fmt: skip
-            with t.subTest(name):
-                drive.entry.side_effect = {'new/INFO.yaml': found}.get
-                preview.is_file.return_value = previewed
-                drive.content.reset_mock()
-                drive.content.return_value = content
+    @patch.object(apply, 'is_copy', autospec=True)
+    def test__created(t, is_copy: MagicMock) -> None:
+        preview = Path('preview/new/INFO.yaml')
 
-                ret = t.drive_run._created(CREATED)
+        ret = t.drive_run._created(CREATED)
 
-                t.assertIs(ret, expected)
-                read = found is FILE and previewed
-                t.assertEqual(
-                    drive.content.mock_calls,
-                    [call('new/INFO.yaml', 5)] if read else [],
-                )
+        t.assertIs(ret, is_copy.return_value)
+        is_copy.assert_called_once_with(
+            'new/INFO.yaml', preview, t.drive_run._drive
+        )
 
     def test__undone(t) -> None:
         entry = t.drive_run._drive.entry

@@ -25,8 +25,8 @@ _FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY
 _ABOVE_FLAGS = os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC
 _PREVIEW = PurePosixPath('preview')
 TABLE_LIMIT = 33_554_432
-"""The most bytes that the read of a table or of the catalog takes:
-32 MiB."""
+"""The most bytes that the read of a table, of the catalog or of a preview
+file takes: 32 MiB."""
 _NOT_REGULAR = 'not a regular file; a regular file'
 _LINK = 'a symbolic link; put the file itself in place of the link'
 

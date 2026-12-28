@@ -14,6 +14,7 @@ from pathlib import Path
 from .drive import Drive, DriveRefusal
 from .drive_model import DriveModel
 from .drive_writer import DriveWriter
+from .files import TABLE_LIMIT
 from .journal import Entry, Journal, JournalError
 from .library import Row, folders_of, leaves_folder
 from .noreplace import rename
@@ -28,6 +29,7 @@ from .steps import (
     RunStopped,
     is_copy,
     listed_refusal,
+    preview_data,
 )
 
 MOVES = frozenset(('move', 'remove'))
@@ -91,8 +93,8 @@ class DriveRun:
         Raises
         ------
         RunStopped
-            The preview file of a journal step leaves the preview folder,
-            or the root folder is empty.
+            The preview file of a journal step leaves the preview folder
+            or passes the byte limit, or the root folder is empty.
         """
         self._check_previews()
         self._check_root()
@@ -111,10 +113,11 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run, the probe fails, or a step
             meets an open ruling, a path that the drive refuses, a preview
-            file outside the preview folder, an existing new path, an old
-            file that has left its path, has another size or is no regular
-            file, a file in place of an old folder, or a folder that does
-            not flush. A dry run finds a problem.
+            file outside the preview folder or over the byte limit, an
+            existing new path, an old file that has left its path, has
+            another size or is no regular file, a file in place of an old
+            folder, or a folder that does not flush. A dry run finds a
+            problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
@@ -356,9 +359,9 @@ class DriveRun:
             raise _dry_stop(problems)
 
     def _check_previews(self) -> None:
-        """Raise RunStopped when the preview file of a journal step leaves
-        the preview folder. The journal check of a command refuses a step
-        that is not in the plan."""
+        """Raise RunStopped when the tool refuses the preview file of a
+        journal step. The journal check of a command refuses a step that is
+        not in the plan."""
         for entry in self._journal.entries:
             if not self._known(entry.row):
                 continue
@@ -871,12 +874,21 @@ class DriveRun:
             )
         if leaves_folder(self._preview, row.new):
             return f'preview path leaves the preview folder: {row.new}'
+        if self._preview_size(row) > TABLE_LIMIT:
+            return (
+                f'preview file over {TABLE_LIMIT} bytes: {row.new}; run plan '
+                'again; for a README.md, first give 1 or more of its notes a '
+                "rule with action = 'remove'"
+            )
         return ''
 
     def _preview_size(self, row: Row) -> int:
         """Return the size of the preview file of a create row, or 0 when
         the file gives no size."""
-        raise NotImplementedError
+        try:
+            return self._preview_file(row).stat().st_size
+        except OSError:
+            return 0
 
     def _done(self, row: Row) -> bool:
         """Return whether the drive already shows the result of a step."""
@@ -981,7 +993,7 @@ class DriveRun:
 
     def _preview_data(self, row: Row) -> bytes:
         """Return the content of the new file of a create row."""
-        return self._preview_file(row).read_bytes()
+        return preview_data(self._preview_file(row))
 
     def _partial(self, row: Row) -> Path:
         """Return the drive path of the scratch file of a create row."""

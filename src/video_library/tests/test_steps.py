@@ -342,7 +342,9 @@ class ListedRefusalTests(TestCase):
 class IsCopyTests(TestCase):
     """Unit tests for video_library.steps.is_copy."""
 
-    def test_is_copy(t) -> None:
+    @patch.object(steps, 'preview_data', autospec=True)
+    def test_is_copy(t, preview_data: MagicMock) -> None:
+        preview_data.return_value = b'text'
         for name, entry, previewed, content, expected, reads in (
             ('an equal file', FILE, True, b'text', True, 1),
             ('a longer file by 1 byte more', FILE, True, b'text+', False, 1),
@@ -353,7 +355,6 @@ class IsCopyTests(TestCase):
             with t.subTest(name):
                 preview = create_autospec(Path, instance=True)
                 preview.is_file.return_value = previewed
-                preview.read_bytes.return_value = b'text'
                 drive = view({'new/INFO.yaml': entry})
                 drive.content.return_value = content
 

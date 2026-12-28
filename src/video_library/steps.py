@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 from typing import Protocol
 
 from .drive import DriveEntry
+from .files import TABLE_LIMIT, BadFile, read_whole
 from .library import Row, folders_of
 
 _PARTIAL_SUFFIX = '.video-library-partial'
@@ -308,11 +309,16 @@ def is_copy(path: str, preview: Path, view: DriveView) -> bool:
         The preview file that the run copies.
     view
         The view of the drive that holds the path.
+
+    Raises
+    ------
+    RunStopped
+        The preview file passes the byte limit, or is no regular file.
     """
     found = view.entry(path)
     if not (found and found.is_file and preview.is_file()):
         return False
-    data = preview.read_bytes()
+    data = preview_data(preview)
     # 1 byte more than the preview file shows a longer file.
     return view.content(path, len(data) + 1) == data
 
@@ -326,7 +332,10 @@ def preview_data(preview: Path) -> bytes:
         The file passes the limit or is no regular file, such as after a
         change since the test of its row.
     """
-    raise NotImplementedError
+    try:
+        return read_whole(preview, TABLE_LIMIT, 'preview file')
+    except BadFile as error:
+        raise RunStopped(f'bad preview file {preview}: {error}') from error
 
 
 def _kind_text(path: str, view: DriveView) -> str:
