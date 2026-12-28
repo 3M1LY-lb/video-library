@@ -32,7 +32,7 @@ from .kodi import clean_title, holds_sub_episode
 from .listing import DriveListing, ListedFile
 from .names import NAME, symbol_note
 from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
-from .parts import PartSet
+from .parts import PartMark, PartSet
 from .paths import (
     REMOVED,
     SHOW_NFO,
@@ -2845,10 +2845,11 @@ class Library:
                 copy
                 for copy in copies
                     if self._rules[copy].label == rule.label
-                    and self._rules[copy].part == rule.part
+                    and self._video_parts.get(copy, self._rules[copy].part)
+                    == rule.part
             ]  # fmt: skip
         else:
-            named = _named_videos(copies, key)
+            named = self._named_copies(copies, key)
             title = self._rules[copies[0]]._replace(label='')
             plain = self._plain_copy(title, copies)
             settled = self._copy_cases.get(plain) in self._settled_cases
@@ -2868,13 +2869,14 @@ class Library:
     def _key_copies(self, key: str, videos: list[str]) -> list[str]:
         """Return the copies among `videos` that the folder `key` of a
         subtitle can mean: the copies of its episode in a ruled case or in
-        a case of `_settled_cases`, the parts of its episode, or the videos
-        of 1 film with that episode. A key without an episode can mean each
-        video of 1 film."""
+        a case of `_settled_cases`, the parts of its episode with the held
+        ones, or the videos of 1 film with that episode. A key without an
+        episode can mean each video of 1 film."""
         wanted = ReleaseName(key)
         coded = wanted.episode is not None
         same = _coded_videos(videos, wanted) if coded else videos
-        if len(same) < 2:
+        held = self._held_parts(same)
+        if len(same) + len(held) < 2:
             return []
         decided = self._ruled_ids | self._settled_cases
         copies = [
@@ -2886,24 +2888,42 @@ class Library:
         ]  # fmt: skip
         rules = [self._rules[copy] for copy in copies]
         titles = {(rule.show, rule.movie) for rule in rules}
-        return copies if len(titles) == 1 else []
+        return [*copies, *held] if len(titles) == 1 else []
 
     @cached_property
     def _video_parts(self) -> dict[str, int | None]:
         """The part of each episode video, new or kept (`StagedCopy.part`),
         by its old path."""
-        raise NotImplementedError
+        return {
+            copy.source: copy.part
+            for media in self._media.values()
+            for copy in media.copies
+        }
 
     def _named_copies(self, copies: list[str], key: str) -> list[str]:
         """Return the copies of `copies` that the folder `key` of a subtitle
         names (`_named_videos`). Beside a held part, a key without a part
         word names no copy alone, so each of `copies` counts: the held name
         can have another form than the key."""
-        raise NotImplementedError
+        held = any(self._placements[copy].kind == 'keep' for copy in copies)
+        if held and not PartMark(key).number:
+            return copies
+        return _named_videos(copies, key)
 
     def _held_parts(self, videos: list[str]) -> list[str]:
         """Return the kept parts of the episodes of the new `videos`."""
-        raise NotImplementedError
+        sharers = dict.fromkeys(
+            other
+            for video in videos
+                if video in self._copies
+            for other in self._code_sharers(self._copies[video])
+        )  # fmt: skip
+        return [
+            other
+            for other in sharers
+                if self._copies[other].kept
+                and self._copies[other].part
+        ]  # fmt: skip
 
     def _rule_video(self, path: str, placed: bool = False) -> str:
         """Return the one video, placed or kept, of the film folder or the
