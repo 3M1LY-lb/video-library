@@ -741,7 +741,7 @@ def _pin(cache: Cache, arguments: Namespace) -> list[str]:
 
 
 def _identify(arguments: Namespace) -> int:
-    """Print the records, the questions and the symbol note of each arrival
+    """Print the records, the questions and the notes of each arrival
     folder, then the rule table of each folder without a question, or report
     a stop without a traceback. Write each `skipped:` line of the cache to
     the standard error."""
@@ -752,6 +752,8 @@ def _identify(arguments: Namespace) -> int:
     for identity in found:
         for fields in identity.records:
             print_fields(fields)
+        if identity.cut_note:
+            _print(identity.cut_note)
         if identity.symbol_note:
             _print(identity.symbol_note)
     tables = [identity.table for identity in found if identity.table]

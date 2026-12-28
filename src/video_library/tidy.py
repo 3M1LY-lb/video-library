@@ -1332,12 +1332,6 @@ class _Tidy:
         ]  # fmt: skip
 
     @property
-    def title_notes(self) -> list[str]:
-        """The notes on the choice of the episode titles of a show, or no
-        note."""
-        return []
-
-    @property
     def symbol_notes(self) -> list[str]:
         """The `symbol_note` of each title of `_titles` that loses a
         symbol, each once. Raises as `records` does."""
@@ -2983,11 +2977,11 @@ class FilmTidy(_Tidy):
     @property
     def title_notes(self) -> list[str]:
         """The note of a film that keeps a name by hand because Kodi does
-        not read the name of its title whole, or no note. Raises as `_entry`
-        does."""
+        not read the name of its title whole, or else the `_cut_notes`.
+        Raises as `_entry` does."""
         name = self._film_folder.library_name(self._entry)
         if not FolderName(name).misreading:
-            return super().title_notes
+            return self._cut_notes
         return [
             (
                 f'note: the film keeps the name {self._movie} by hand, because '
@@ -3010,7 +3004,18 @@ class FilmTidy(_Tidy):
         """The note of a film that the folder name finds only without words of
         it (`FilmFolder.drops_undated_words`), or no note. Raises as `_entry`
         does."""
-        raise NotImplementedError
+        if not self._film_folder.drops_undated_words:
+            return []
+        film = f"'{visible(self._entry.title)}'{year_words(self._entry)}"
+        return [
+            (
+                f'note: the name {slug(self._name)} holds more words than the '
+                f'title of the film {film}, which tidy takes for the folder: '
+                'for another film, look up that film and hand over the answer '
+                "with 'lookup take', then pin the whole name with "
+                f"'{_film_pin(self._name)}', then run tidy again"
+            )
+        ]
 
     @property
     def actor_notes(self) -> list[str]:

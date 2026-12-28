@@ -1694,13 +1694,29 @@ class Identity:
         """The note of a film that the cache finds only without words of an
         arrival name without a year (`_drops_undated_words`), or an empty
         text while a question is open."""
-        raise NotImplementedError
+        if not self.table or not self._drops_undated_words:
+            return ''
+        name, entry = self._names[-1], self._answer.entry
+        return (
+            f'note: the arrival name {slug(name)} holds more words than the '
+            f'title of the film {quoted(entry.title)}{year_words(entry)}, '
+            'which identify takes for it: for another film, look up that film '
+            "and hand over the answer with 'lookup take', then pin the whole "
+            f'name with {quoted(pin_command(name, kind="film"))}, then run '
+            'identify again'
+        )
 
     @property
     def _drops_undated_words(self) -> bool:
         """Whether Kodi cuts words of a film name without a year, and no film
         has the title with these words. An `--id` tells the film."""
-        raise NotImplementedError
+        return (
+            self._kind.key == 'movie'
+            and self._year is None
+            and 'tmdb' not in self._keys
+            and self._names != self._kept_names
+            and self._whole_answer.question == _NO_ENTRY
+        )
 
     @cached_property
     def replaced(self) -> str:

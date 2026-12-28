@@ -4310,11 +4310,22 @@ as `Tale Extended` for `Tale.Extended.2001.1080p`. When the cache holds only
 answer for the whole title. A word after the year gives no question, and
 neither does a 3D part of which Kodi cuts each word, such as `3D.HSBS`. The
 layout word `Tab` or `OU` before `3D` stays a word of the title, also behind a
-word that Kodi cuts, as in `Tale.Extended.Tab.3D`. A name without a year gives
-no question when no film has the whole name as its title. In the name of a
-series, the season word ends the title as a year does, so `Show.X.Extended.S01`
-gives the same question beside a cached `Show X`. When the cache holds no year
-for that series, the question says `without a year` in place of `of <year>`.
+word that Kodi cuts, as in `Tale.Extended.Tab.3D`. In the name of a series, the
+season word ends the title as a year does, so `Show.X.Extended.S01` gives the
+same question beside a cached `Show X`. When the cache holds no year for that
+series, the question says `without a year` in place of `of <year>`.
+
+In a film name without a year, nothing tells a release word from a title word.
+When no film has the whole name as its title, `identify` takes the film of the
+title that Kodi reads, and prints this `note:` line, wrapped here. `add` takes
+that film without the line, so run `identify` first:
+
+```text
+note: the arrival name <name> holds more words than the title of the film
+  '<title>' of <year>, which identify takes for it: for another film, look up
+  that film and hand over the answer with 'lookup take', then pin the whole name
+  with '<pin>', then run identify again
+```
 
 When 2 names are equal only after the article `the`, `a`, or `an` at the
 start goes, or `the` at the end goes, `identify` asks, such as `The Film X`
@@ -5549,9 +5560,18 @@ question: Kodi cuts words of the name <name>, and the cache holds no film
 
 The pin holds the whole folder name: a pin of the title `Tale` does not end the
 question. A word after the year, as in `Tale.2001.Extended`, and a 3D part of
-which Kodi cuts each word, such as `3D.HSBS`, give no question. A name without a
-year gives no question when no film has the whole name as its title: nothing
-tells a release word from a title word there.
+which Kodi cuts each word, such as `3D.HSBS`, give no question.
+
+In a name without a year, nothing tells a release word from a title word. When
+no film fits the whole title of such a name, `tidy` takes the film of the title
+that Kodi reads, and prints this `note:` line, wrapped here:
+
+```text
+note: the name <name> holds more words than the title of the film '<title>' of
+  <year>, which tidy takes for the folder: for another film, look up that film
+  and hand over the answer with 'lookup take', then pin the whole name with
+  '<pin>', then run tidy again
+```
 
 When a pin gives a folder to a film of another year, and the cache also holds
 the film of the year in the name, `tidy` asks which film the folder holds. Run

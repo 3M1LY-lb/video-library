@@ -57,17 +57,23 @@ class FilmFolder:
         """The title with the words that Kodi cuts before the year, when only
         the title that Kodi reads can find the film: no film fits the whole
         title, and no pin of the whole name tells the film. Else ''."""
-        title, cut, year = self._title_read
-        if not cut or not year or self._is_pinned or self._fits_whole:
-            return ''
-        return title
+        return self._unheld_title if self._title_read.year else ''
 
     @property
     def drops_undated_words(self) -> bool:
         """Whether the title that Kodi reads finds the film of a name without
         a year, but not the title with the words that Kodi cuts. Such a word
         can be a release word or a word of the title."""
-        raise NotImplementedError
+        return not self._title_read.year and bool(self._unheld_title)
+
+    @property
+    def _unheld_title(self) -> str:
+        """The title with the words that Kodi cuts, when no film fits it and
+        no pin of the whole name tells the film. Else ''."""
+        title, cut, _ = self._title_read
+        if not cut or self._is_pinned or self._fits_whole:
+            return ''
+        return title
 
     @property
     def year(self) -> int | None:
