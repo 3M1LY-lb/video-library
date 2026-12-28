@@ -2847,7 +2847,7 @@ The labels have these limits:
   which Kodi stacks, or, beside a plain copy, a label whose first word
   is a subtitle tag or has one character, such as `ja` or `b`, unless it is
   a 3D label, such as `ja.3d.hsbs` (see "A plain copy beside a labelled
-  copy").
+  copy"). Beside a plain copy, `plan` stops first at such a year or tag.
 
 ## A film in a collection
 
@@ -3302,6 +3302,38 @@ and a copy without a label beside a copy whose label fails the test.
 labels, so it also passes a stem with a label, such as `film.2001.ja`,
 beside that stem with a label that passes the test, such as
 `film.2001.ja.3d.hsbs`.
+
+`plan` stops at 2 more kinds of film pairs that `check` refuses:
+
+- The name of a labelled copy starts the name of another labelled copy,
+  and the rest of the longer name fails the test, such as `ja` beside
+  `ja.en`, `ja` beside `japanese`, or `extended` beside `extended.ja`:
+  `film copy whose new name starts the new name of another copy: <old
+  path> beside <old path>; give each file of a pair a rule whose key movie
+  ends in the year, and the first file of each pair a key label whose first
+  word has 4 letters or more; that label must not start another label of
+  the film, and no other label may start it`. With the year in each `movie`
+  and the label `restored` on the first file, each of these pairs passes.
+- Kodi reads another title or another year from the longer name, such as
+  `film.2001.extended.1999.mkv` beside `film.2001.mkv`: `film copy whose
+  label changes the title or the year that Kodi reads: <old path> with the
+  label 'extended.1999' beside <old path>; give each file of a pair a rule
+  whose key movie ends in the year, and the first file of each pair a key
+  label without a year`. A film without a year also stops here when Kodi
+  reads the label into the title, such as `film.japanese.mkv` beside
+  `film.mkv`.
+
+`plan` stops at a pair only when one of the two files takes a new name and
+no open case holds that file. Other faults still pass `plan`, and `check`
+refuses them, such as:
+
+- A label with a year on a copy that is in no such pair, such as the only
+  copy of a film.
+- For a film without a year, a label that Kodi reads into the title, such
+  as `japanese`, on a copy that is in no such pair, such as when the film
+  has no plain copy.
+- A kept video of a film folder whose name is neither the name of the film
+  nor that name with a dot and a label, such as `film.2001-old.mkv`.
 
 For an episode, `plan` passes `x.s01e01.pilot.mkv` beside
 `x.s01e01.pilot.extended.mkv` under a ruling that keeps both copies

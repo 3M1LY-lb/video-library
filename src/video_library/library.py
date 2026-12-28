@@ -294,8 +294,8 @@ class Library:
         ValueError
             More than one row takes one new path, a `keep` rule holds a
             file whose video takes a new name, the new name of an episode
-            copy starts the new name of another copy, or the label of a
-            film copy beside the plain copy reads as a subtitle tag.
+            copy starts the new name of another copy, or `check` refuses
+            the new names of two copies of one film.
         """
         if self._shared_problems:
             raise ValueError('; '.join(self._shared_problems))
@@ -319,6 +319,23 @@ class Library:
                 f'{first_of(self._tag_labels, KEY_COUNT)}; give the first '
                 'file of each pair a rule that sets the key movie and a key '
                 'label that starts with a word of 4 letters or more'
+            )
+        if self._read_labels:
+            raise ValueError(
+                'film copy whose label changes the title or the year that '
+                f'Kodi reads: {first_of(self._read_labels, KEY_COUNT)}; give '
+                'each file of a pair a rule whose key movie ends in the '
+                'year, and the first file of each pair a key label without a '
+                'year'
+            )
+        if self._prefix_films:
+            raise ValueError(
+                'film copy whose new name starts the new name of another '
+                f'copy: {first_of(self._prefix_films, KEY_COUNT)}; give each '
+                'file of a pair a rule whose key movie ends in the year, and '
+                'the first file of each pair a key label whose first word has '
+                '4 letters or more; that label must not start another label '
+                'of the film, and no other label may start it'
             )
         return self._rows
 
@@ -573,14 +590,24 @@ class Library:
         """Each film copy whose name gives Kodi another title or another year
         than the name of a copy that starts it, beside that copy, as a stop
         line shows them."""
-        raise NotImplementedError
+        return [
+            _labelled_beside(labelled, other)
+            for other, labelled in self._film_pairs
+                if _stands_beside_plain(_rest(other, labelled))
+        ]  # fmt: skip
 
     @cached_property
     def _prefix_films(self) -> list[str]:
         """Each labelled film copy whose new name starts the new name of
-        another copy, where the rest of the longer name can start a subtitle
-        tag, and that copy, as a stop line shows them."""
-        raise NotImplementedError
+        another copy, where `_stands_beside_plain` does not pass the rest of
+        the longer name, and that copy, as a stop line shows them."""
+        return [
+            f'{quoted_if_needed(first.source)} beside '
+            f'{quoted_if_needed(second.source)}'
+            for first, second in self._film_pairs
+                if _film_label(first)
+                and not _stands_beside_plain(_rest(first, second))
+        ]  # fmt: skip
 
     @cached_property
     def _film_pairs(self) -> list[tuple[StagedCopy, StagedCopy]]:
