@@ -694,7 +694,11 @@ class Identity:
     def _dated_names(self) -> set[str]:
         """Each of `_known_names` with the year of the cache entry behind it;
         none for an entry without a year."""
-        raise NotImplementedError
+        if self._answer.entry.year is None:
+            return set()
+        return {
+            f'{name}{self._answer.entry.year}' for name in self._known_names
+        }
 
     @cached_property
     def _pin_names(self) -> list[str]:
@@ -756,20 +760,21 @@ class Identity:
 
     @cached_property
     def _film_folders(self) -> dict[str, bool | None]:
-        """The path of each film folder with a name of the cache entry, and
-        whether it holds the film, as `FilmFolder.holds` gives it."""
+        """The path of each film folder with a name of the cache entry,
+        also with its year as a word, and whether it holds the film, as
+        `FilmFolder.holds` gives it."""
         entry = self._answer.entry
         return {
             path: FilmFolder(name, self._cache).holds(entry)
             for path, name in self._side_folders.items()
-                if self._has_name(name)
+                if self._has_name(name) or self._has_dated_name(name)
         }  # fmt: skip
 
     def _has_dated_name(self, name: str) -> bool:
         """Return whether the film folder name `name` has a form of 1 of
         `_known_names` with the year of the cache entry behind it: Kodi
         reads a year such as 1895 as a word of the title."""
-        raise NotImplementedError
+        return not self._dated_names.isdisjoint(FolderName(name).forms)
 
     @cached_property
     def _new_records(self) -> list[list[str]]:
