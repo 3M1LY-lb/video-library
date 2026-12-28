@@ -52,6 +52,12 @@ _LONG_NAME = (
     f'question: a name of the new path passes {NAME_LIMIT} bytes: write the '
     'rule by hand'
 )
+_NO_TITLE = (
+    'note: a video keeps the words of its old name, because the cache lacks '
+    'the title of its episode, or plan or check refuses that title or its 3D '
+    'label: write the key title in its rule by hand, and the key label for a '
+    '3D video'
+)
 _PARENT_LINK = 'a folder above the arrival is a link'
 _SAMPLE_LABEL = (
     'question: check refuses a new path with the word sample: give another '
@@ -1794,7 +1800,7 @@ class Identity:
 
     def _episode_keys(self, path: str) -> str:
         """Return the `EpisodeRules.keys` of the video `path`."""
-        title = self._episode_rules.title(path)
+        title = self._video_title(path)
         label = self._episode_rules.label(path, title)
         return self._episode_rules.keys(path, title, label)
 
@@ -1803,12 +1809,24 @@ class Identity:
         `EpisodeRules.title`, or None when `_is_refused` or when the name of
         the video holds a second episode code outside its range. `plan` then
         reads the words of the old name."""
-        raise NotImplementedError
+        title = self._episode_rules.title(path)
+        if (
+            title is None
+            or self._placement(path).title_holds_code
+            or self._is_refused(path, title)
+        ):
+            return None
+        return title
 
     def _is_refused(self, path: str, title: str) -> bool:
         """Return whether `plan` or `check` refuses `title` in the rule of the
         video `path`."""
-        raise NotImplementedError
+        rules = self._episode_rules
+        return (
+            bool(rules.label_case(path, title))
+            or holds_sample(slug(title))
+            or rules.is_sub_episode(path, title)
+        )
 
     @cached_property
     def _episode_rules(self) -> EpisodeRules:
@@ -1880,12 +1898,22 @@ class Identity:
     def title_note(self) -> list[str]:
         """The fields of the note of `_untitled_videos`, or an empty list
         without such a video and while a question is open."""
-        raise NotImplementedError
+        if not self.table or not self._untitled_videos:
+            return []
+        return record_fields(
+            _NO_TITLE,
+            videos=len(self._untitled_videos),
+            path=self._untitled_videos[0],
+        )
 
     @cached_property
     def _untitled_videos(self) -> list[str]:
         """Each of `_episode_videos` without a `_video_title`."""
-        raise NotImplementedError
+        return [
+            path
+            for path in self._episode_videos
+                if self._video_title(path) is None
+        ]  # fmt: skip
 
     @cached_property
     def cut_note(self) -> str:
