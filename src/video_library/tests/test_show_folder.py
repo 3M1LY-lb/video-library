@@ -345,6 +345,20 @@ class ShowFolderTests(TestCase):
             t.assertEqual(ret, '')
 
 
+class HandNoteTests(TestCase):
+    """Unit tests for video_library.show_folder.hand_note."""
+
+    def test_note(t) -> None:
+        ret = show_folder.hand_note('show.y', "Show's\t\\X")
+
+        t.assertEqual(
+            ret,
+            'note: the show keeps the name show.y by hand, because the show '
+            'cannot take the library name of the database title '
+            "'Show\\'s\\t\\\\X'",
+        )
+
+
 class ShowIdTests(TestCase):
     """Unit tests for video_library.show_folder.show_id."""
 

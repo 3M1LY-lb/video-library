@@ -26,17 +26,25 @@ def show(ident: int, title: str, year: int | None) -> dict[str, Any]:
 
 
 def write_library(
-    base: Path, folders: list[str], shows: list[dict[str, Any]]
+    base: Path,
+    folders: list[str],
+    shows: list[dict[str, Any]],
+    *,
+    own_names: bool = False,
 ) -> None:
     """Write below `base` the save file of a library with 1 episode in each
-    show folder of `folders`, and the cache entries `shows`."""
+    show folder of `folders`, and the cache entries `shows`. The episode has
+    the name of its folder with `own_names`, or else the name `x`."""
     entries = [
         entry
         for folder in folders
         for entry in (
             ('d', f'shows/{folder}'),
             ('d', f'shows/{folder}/s01'),
-            ('f', f'shows/{folder}/s01/x.s01e01.mkv'),
+            (
+                'f',
+                f'shows/{folder}/s01/{folder if own_names else "x"}.s01e01.mkv',
+            ),
         )
     ]
     write_save_file(base / 'lib.json', base / 'drive', entries)
@@ -625,6 +633,31 @@ class TidyShowTests(TestCase):
             [row for row in rows if row[0] == 'keep'], [['keep', path, path]]
         )
 
+    def test_title_notes(t) -> None:
+        write_library(
+            t.base,
+            ['tale.specimen'],
+            [show(1001, 'Tale Sample', 2001)],
+            own_names=True,
+        )
+        pin(t.base, 'tale.specimen', 1001)
+
+        with redirect_stdout(StringIO()) as printed:
+            ret = main(
+                ['tidy', 'shows/tale.specimen', '--batch',
+                 f'{t.base}/lib.json', '--cache', f'{t.base}/cache',
+                 '--out', f'{t.base}/tidy']
+            )  # fmt: skip
+
+        t.assertEqual(ret, 0)
+        t.assertIn(
+            '\nnote: the show keeps the name tale.specimen by hand, because '
+            'the show cannot take the library name of the database title '
+            "'Tale Sample'"
+            '\n',
+            printed.getvalue(),
+        )
+
     def test__show(t) -> None:
         with t.subTest('takes the year of the folder name'):
             base = t.base / 'folder-year'
@@ -651,6 +684,22 @@ class TidyShowTests(TestCase):
             ret = tidied(base, 'show.x.2001')
 
             t.assertEqual(ret, 'show.x.2001')
+
+        for title, name in (
+            ('Tale Sample', 'tale.specimen'),
+            ('Show 3D', 'show'),
+        ):
+            with t.subTest('keeps a name by hand', title=title):
+                base = t.base / name
+                base.mkdir()
+                write_library(
+                    base, [name], [show(1001, title, 2001)], own_names=True
+                )
+                pin(base, name, 1001)
+
+                ret = tidied(base, name)
+
+                t.assertEqual(ret, name)
 
         with t.subTest('asks for a show with an expired entry'):
             base = t.base / 'expired'

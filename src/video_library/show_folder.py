@@ -282,6 +282,24 @@ class ShowFolder:
         )
 
 
+def hand_note(name: str, title: str) -> str:
+    """Return the note of a show that keeps a name by hand.
+
+    Parameters
+    ----------
+    name
+        The name by hand.
+    title
+        The title of the cache entry of the show.
+
+    Returns
+    -------
+    str
+        The note, with the title in the form that `quoted` gives.
+    """
+    raise NotImplementedError
+
+
 def show_id(cache: Cache, names: list[Name]) -> int:
     """Return the TMDb id of the show that has 1 of `names`.
 

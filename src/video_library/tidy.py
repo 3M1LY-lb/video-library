@@ -2509,6 +2509,12 @@ class Tidy(_Tidy):
         ]  # fmt: skip
 
     @property
+    def _hand_note(self) -> str:
+        """The note of a show that keeps a name by hand, or ''. Raises as
+        `_entry` does."""
+        raise NotImplementedError
+
+    @property
     def _differ_note(self) -> str:
         """The note of the videos of `_open_titles`, with the titles that
         the plan gives them, or ''."""
@@ -2795,6 +2801,18 @@ class Tidy(_Tidy):
     def _show(self) -> str:
         """The library name of the show. Raises as `_entry` does."""
         return self._show_folder.library_name(self._entry, self._other_names)
+
+    @cached_property
+    def _hand_name(self) -> str:
+        """The name by hand of the target folder (`ShowFolder.hand_name`), or
+        ''. Raises as `_entry` does."""
+        raise NotImplementedError
+
+    @property
+    def _named_videos(self) -> list[str]:
+        """The `film_videos` of the target folder, as `identify` reads
+        them for a name by hand."""
+        raise NotImplementedError
 
     @property
     def _other_names(self) -> list[str]:

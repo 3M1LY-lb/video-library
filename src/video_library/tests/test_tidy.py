@@ -2411,8 +2411,7 @@ class TidyTests(TestCase):
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
     def test__show_table(t, _entry: PropertyMock) -> None:
         _entry.return_value = entry_of('x', 2001)
-        t.tidy._show_folder = Mock(spec=['library_name'])
-        t.tidy._show_folder.library_name.return_value = 'x'
+        t.tidy._show = 'x'
 
         ret = t.tidy._show_table
 
@@ -2472,18 +2471,51 @@ class TidyTests(TestCase):
 
                 t.assertEqual(ret, key)
 
+    @patch(f'{SRC}.Tidy._hand_name', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
-    def test__show(t, _entry: PropertyMock) -> None:
+    def test__show(t, _entry: PropertyMock, _hand_name: PropertyMock) -> None:
         show_folder = Mock(spec=['library_name'])
+        show_folder.library_name.return_value = 'library'
         t.tidy._show_folder = show_folder
         t.tidy._folder = 'shows/x.2003'
         t.batch.folders = ['shows/x.2003', 'shows/Show.X', 'shows/Show.X/s01']
+        for label, hand_name, expected in (
+            ('keeps the name by hand', 'hand', 'hand'),
+            ('takes the library name', '', 'library'),
+        ):
+            with t.subTest(label):
+                vars(t.tidy).pop('_show', None)
+                _hand_name.return_value = hand_name
 
-        ret = t.tidy._show
+                ret = t.tidy._show
 
-        t.assertIs(ret, show_folder.library_name.return_value)
+                t.assertEqual(ret, expected)
+
         show_folder.library_name.assert_called_once_with(
             _entry.return_value, ['Show.X']
+        )
+
+    @patch(f'{SRC}.film_videos', autospec=True)
+    @patch(f'{SRC}.Tidy._files', ['f'])
+    def test__named_videos(t, film_videos: Mock) -> None:
+        t.tidy._folder = 'shows/x'
+
+        ret = t.tidy._named_videos
+
+        t.assertIs(ret, film_videos.return_value)
+        film_videos.assert_called_once_with('shows/x', ['f'])
+
+    @patch(f'{SRC}.Tidy._named_videos', ['v'])
+    @patch(f'{SRC}.Tidy._other_names', ['s2'])
+    @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    def test__hand_name(t, _entry: PropertyMock) -> None:
+        t.tidy._show_folder = Mock(spec=['hand_name'])
+
+        ret = t.tidy._hand_name
+
+        t.assertIs(ret, t.tidy._show_folder.hand_name.return_value)
+        t.tidy._show_folder.hand_name.assert_called_once_with(
+            _entry.return_value, ['s2'], ['v']
         )
 
     @patch(f'{SRC}.Tidy._owner', autospec=True, return_value='shows/Show X')
@@ -3895,15 +3927,37 @@ class TidyTests(TestCase):
     @patch(f'{SRC}.Tidy._unlisted_note', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._unread_note', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._differ_note', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._hand_note', new_callable=PropertyMock)
     def test_title_notes(t, *members: PropertyMock) -> None:
-        for notes in (['note: d', 'note: w', 'note: l', 'note: r'], []):
+        held = ['note: h', 'note: d', 'note: w', 'note: l', 'note: r']
+        for notes in (held, []):
             with t.subTest(notes):
-                for member, note in zip(members, notes or [''] * 4):
+                for member, note in zip(members, notes or [''] * 5):
                     member.return_value = note
 
                 ret = t.tidy.title_notes
 
                 t.assertEqual(ret, notes)
+
+    @patch(f'{SRC}.hand_note', autospec=True)
+    @patch(f'{SRC}.Tidy._hand_name', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    def test__hand_note(
+        t, _entry: PropertyMock, _hand_name: PropertyMock, hand_note: Mock
+    ) -> None:
+        _entry.return_value = entry_of('Show X', 2001)
+        for label, name, expected in (
+            ('gives the note', 'show.y', hand_note.return_value),
+            ('is empty for a library name', '', ''),
+        ):
+            with t.subTest(label):
+                _hand_name.return_value = name
+
+                ret = t.tidy._hand_note
+
+                t.assertEqual(ret, expected)
+
+        hand_note.assert_called_once_with('show.y', 'Show X')
 
     @patch(f'{SRC}.Tidy._keeps_titles', new_callable=PropertyMock)
     @patch(
