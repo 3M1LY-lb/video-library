@@ -60,21 +60,30 @@ class TextCopy:
 
     def check_space(self) -> None:
         """Stop when the disk of the new folder does not have the space for
-        the copies. A parent folder that gives no count passes, because a
-        later step names its fault.
+        the copies. A parent folder that is missing, is no folder, or refuses
+        the permission passes, because a later step names its fault.
 
         Raises
         ------
         ValueError
-            The copies can need more bytes than the disk has free.
+            The copies can need more bytes than the disk has free, or the
+            disk gives no count of its free bytes.
         """
-        with suppress(OSError):
-            if self._needed > self._free:
-                raise ValueError(
-                    f'the copies need {self._needed} bytes, and '
-                    f'{self._shown_parent} has {self._free} free; free '
-                    'space, or give another --out'
-                )
+        try:
+            free = self._free
+        except (FileNotFoundError, NotADirectoryError, PermissionError):
+            return
+        except OSError as error:
+            raise ValueError(
+                f'no count of the free space of {self._shown_parent}: '
+                f'{error.strerror}; give another --out'
+            ) from error
+        if self._needed > free:
+            raise ValueError(
+                f'the copies need {self._needed} bytes, and '
+                f'{self._shown_parent} has {free} free; free space, or '
+                'give another --out'
+            )
 
     @property
     def _needed(self) -> int:

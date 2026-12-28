@@ -4438,6 +4438,8 @@ The stops, each after `inspect stopped:`:
   --out`. A disk that does not store the owner and the mode of a folder can
   also give this stop: give a folder on another disk.
 - `another folder took the place of --out: <out>; give a new folder`.
+- `no count of the free space of <folder>: <cause>; give another --out`:
+  the disk of the new folder does not tell its free bytes.
 - A failed write, such as `[Errno 28] No space left on device: '<copy>';
   remove <out>, then run the command again`.
 - `an interrupt from the keyboard; remove <out>, then run the command again`.
