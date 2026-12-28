@@ -75,6 +75,9 @@ NEIGHBOUR_TMDB = 1001
 CUT_WORDS = ('3D', 'Extended', 'Pal', 'DC', 'CD2', 'Web-DL', 'DTS-X',
              'Read.NFO', '1080p', 'TS', 'SE', 'Opus', 'Mod')  # fmt: skip
 
+# A year that Kodi can read in a label.
+YEAR = re.compile('(?:19|20)[0-9]{2}')
+
 
 def film_titles() -> st.SearchStrategy[str]:
     """Titles of a film: words that Kodi cuts from a name after the first
@@ -925,6 +928,69 @@ def plan_options(work: Path, out: str = 'out') -> list[str]:
     ]  # fmt: skip
 
 
+def write_plain_inputs(work: Path, paths: list[str], catalog: str) -> None:
+    """Write the inputs of `plan` into `work`: a listing of `paths`, the
+    text of the catalog, and no stream row, damage or CRC32 test."""
+    listing = [f'f\t9\t{path}\n' for path in paths]
+    (work / 'listing.tsv').write_text(''.join(listing))
+    (work / 'streams.tsv').write_text(STREAM_HEADER)
+    (work / 'streams.tsv').chmod(0o600)
+    (work / 'damage.tsv').write_text('')
+    (work / 'crc32.tsv').write_text(CRC32_HEADER)
+    (work / 'catalog.toml').write_text(catalog)
+    (work / 'texts').mkdir()
+
+
+@st.composite
+def film_copies(draw: st.DrawFn) -> 'FilmCopies':
+    """Draw 2 labelled copies of 1 film, with or without the plain copy.
+
+    Without the plain copy, the film has a year and no label holds one,
+    because `plan` does not stop at a label with a year when the name of no
+    other copy starts the name of that copy, and `check` refuses it."""
+    plain = draw(st.booleans())
+    movies = (
+        ('tale.2001', 'tale.two.1999', 'tale') if plain else ('tale.2001',)
+    )
+    labels = film_labels()
+    if not plain:
+        labels = labels.filter(lambda label: not YEAR.search(label))
+    pair = draw(st.lists(labels, min_size=2, max_size=2, unique=True))
+    return FilmCopies(draw(st.sampled_from(movies)), (*[''] * plain, *pair))
+
+
+def film_labels() -> st.SearchStrategy[str]:
+    """Labels of 1 to 3 words: words that can start a subtitle tag, longer
+    words, words with a digit, year words, and any short words."""
+    words = st.one_of(
+        st.sampled_from(('ja', 'en', 'cut', 'dc', 'sdh', 'b', '2', '10')),
+        st.sampled_from(('japanese', 'extended', 'restored', 'forced')),
+        st.sampled_from(('1080p', '4k', 'v2', '1999', '2012', '1899')),
+        st.text(st.sampled_from(f'{LETTERS}129'), min_size=1, max_size=5),
+    )
+    return st.lists(words, min_size=1, max_size=3).map('.'.join)
+
+
+class FilmCopies(NamedTuple):
+    """The copies of the film `movie` in the folder `in`, 1 for each of
+    `labels`. The plain copy has the label ''."""
+
+    movie: str
+    labels: tuple[str, ...]
+
+    def write(self, work: Path) -> None:
+        """Write the inputs of `plan` into `work`."""
+        paths = [f'in/{number}.mkv' for number in range(len(self.labels))]
+        rules = [
+            f"[[rule]]\nmatch = '^{path}$'\nmovie = '{self.movie}'\n"
+            f"label = '{label}'\n"
+            for path, label in zip(paths, self.labels, strict=True)
+        ]
+        write_plain_inputs(
+            work, paths, ''.join(rules).replace("label = ''\n", '')
+        )
+
+
 @st.composite
 def key_folders(draw: st.DrawFn) -> 'KeyFolder':
     """Draw a folder of 1 to 4 videos beside a subtitle in `Subs/<key>/`.
@@ -1011,16 +1077,7 @@ class KeyFolder(NamedTuple):
     def write(self, work: Path) -> None:
         """Write the inputs of `plan` into `work`."""
         paths = [f'in/{video.stem}.mkv' for video in self.videos]
-        listing = [f'f\t9\t{path}\n' for path in (*paths, self.subtitle)]
-        (work / 'listing.tsv').write_text(''.join(listing))
-        (work / 'streams.tsv').write_text(STREAM_HEADER)
-        (work / 'streams.tsv').chmod(0o600)
-        (work / 'damage.tsv').write_text('')
-        (work / 'crc32.tsv').write_text(
-            'path\tsize\texpected\tactual\tresult\n'
-        )
-        (work / 'catalog.toml').write_text(self.catalog)
-        (work / 'texts').mkdir()
+        write_plain_inputs(work, [*paths, self.subtitle], self.catalog)
 
     @property
     def subtitle(self) -> str:
