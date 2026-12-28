@@ -606,7 +606,7 @@ folder names below, the other tests of `check` do not read the save file,
 also not the tests of a film collection.
 `check` reads the save file and not the drive. A save file from before
 another change of the library gives no valid answer, so make a new one
-first. `preflight`, `apply` and `delete` do not take the option yet, so
+first. Give `preflight`, `apply` and `delete` the option too: without it,
 their pass does not cover these videos. Do not apply a plan that
 `check --library` refuses.
 
@@ -650,6 +650,10 @@ folder needs one, and a remove rule with `kept_entries`, because
 A save file that `check` cannot read, or that is not valid, stops it, such
 as `check stopped: --library: bad save file library.json: not a regular
 file; a regular file`.
+
+`check`, `preflight`, `apply` and `delete` take `--library` at most one
+time. A second one is a usage error with exit code 2:
+`argument --library: given more than once; give the option 1 time`.
 
 `plan` itself renames kept files in a folder where it places an episode
 video, to the width of that folder: 3 digits when an episode number of
@@ -741,6 +745,10 @@ python3 -I bin/video-library <command> \
 - `--catalog <file>` gives the plan check of `preflight`, `apply` and
   `delete` the catalog that `plan` read, as for `check`. `verify` and
   `undo` do not take the option.
+- `--library <batch.json>` gives the plan check of `preflight`, `apply` and
+  `delete` a save file of the library, as for `check`. The drive run does
+  not read it. A second start of `apply --real` can take the same save
+  file. `verify` and `undo` do not take the option.
 - `verify` confirms each done row of the journal on the drive, and counts
   the rows that it checked. A `keep` row has no journal line, so `verify`
   does not check or count it.

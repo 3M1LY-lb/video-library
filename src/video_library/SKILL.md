@@ -291,9 +291,9 @@ video-library check --listing listing.tsv --plan out/plan.tsv \
   it when that part creates the `INFO.yaml` of a folder of this part.
 - `--library <batch.json>`: a save file of the library. With it, `check`
   also counts the library videos that the plan leaves in its folders. Give
-  it when the listing holds only new files. The drive commands do not take
-  it, so their pass does not cover these videos: do not apply a plan that
-  `check --library` refuses.
+  it when the listing holds only new files. Give it to `preflight`,
+  `apply`, and `delete` too: without it, their pass does not cover these
+  videos.
 
 A line that starts with `note:` names a test that `check` cannot run, or
 gives the count of the videos that it reads and counts from `--library`.
@@ -313,7 +313,7 @@ Each drive command needs these 4 options:
 - `--root <folder>`: the folder of the drive that the listing lists.
 - `--journal <file>`: the journal of this plan, off the drive.
 
-| Command | Does | `--scope` | `--real` | `--preview`, `--catalog` |
+| Name | Does | `--scope` | `--real` | `--preview`, `--catalog`, `--library` |
 | --- | --- | --- | --- | --- |
 | `preflight` | tests the drive | yes | no | yes |
 | `apply` | takes the steps | yes | yes | yes |
