@@ -430,8 +430,9 @@ class Library:
         decode, and one line for those with a source that does not decode
         after its byte order mark. Then one line for the videos that take
         only the first code of their old name. Then one line for the late
-        files that join a kept video. Then the lines for the rules whose
-        `title` loses a sign in the new name."""
+        files that join a kept video. Then one line for the cases of
+        `_settled_cases`. Then the lines for the rules whose `title`
+        loses a sign in the new name."""
         return (
             [
                 f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
@@ -447,6 +448,7 @@ class Library:
             + self._undecoded_notes
             + self._code_notes
             + self._late_notes
+            + self._settled_notes
             + self._title_notes
         )
 
@@ -1609,7 +1611,10 @@ class Library:
     def _settled_notes(self) -> list[str]:
         """One line with the count of the cases of `_settled_cases` and
         with the first of them, or no line without such a case."""
-        raise NotImplementedError
+        if not self._settled_cases:
+            return []
+        first = min(self._settled_cases)
+        return [_settled_note(len(self._settled_cases), first)]
 
     @cached_property
     def _title_notes(self) -> list[str]:
@@ -3150,7 +3155,15 @@ def _late_note(count: int, path: str, video: str) -> str:
 def _settled_note(count: int, case: str) -> str:
     """Return the note of the `count` copies cases that the plan does not
     open, such as the case with the id `case`."""
-    raise NotImplementedError
+    episodes, copies = 'episodes', 'their copies keeps its name'
+    if count == 1:
+        episodes, copies = 'episode', 'its copies keeps its name'
+    return (
+        f'note: plan opens no copies case for {count} {episodes}, because '
+        f'each of {copies}, such as {case}: to get such a case, give 1 of '
+        'the copies a rule with another label, or write a [[ruling]] table '
+        'with that id and without an outcome into the catalog'
+    )
 
 
 def _web_text_note(count: int, path: str) -> str:
