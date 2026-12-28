@@ -2685,7 +2685,13 @@ changes no mode and no owner.
   a file. An old `INFO.yaml` that holds only a `crc32:` section keeps no
   value through a plan, because a rule keeps entries, not CRC32 values.
   A video outside the library roots, such as in a staging folder,
-  carries no entry.
+  carries no entry. `plan` reads no value of an `INFO.yaml` in such an
+  arrival folder, which is a folder outside the library. A rule must set
+  the keys `source`, `group` and `edition` to give the new `INFO.yaml`
+  each of these values that the file name does not hold. `plan` also gives
+  no message for the lines `tmdb` and `held_titles` of such a file: the rule
+  key `tmdb` sets the first, and the rule key `held_titles` of a show sets
+  the second.
 
 `plan` stops at these subtitles:
 
