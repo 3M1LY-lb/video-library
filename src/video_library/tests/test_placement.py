@@ -1593,6 +1593,7 @@ class PlacementTests(TestCase):
             ('x/f-latam.jpg', True),
             ('x/f.2.jpg', True),
             ('x/f_copy1.jpg', True),
+            ('x/f_copy0.jpg', False),
             ('x/f.cd2.jpg', True),
             ('x/f-Part2.jpg', True),
             ('x/f.parta.jpg', True),
