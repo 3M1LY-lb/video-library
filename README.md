@@ -4514,7 +4514,10 @@ When the cache holds no single show of the name, the command prints 1
 `question:` line, writes only `listing.tsv` into `--out`, and exits 0.
 Hand over the TMDb answer with `lookup take`, or pin 1 show with the
 `lookup pin` command of the line, where `<id>` stands for the TMDb id of
-the show. Then run `tidy` again into a new folder. A folder name without
+the show. Then run `tidy` again into a new folder. For a name that holds a
+year from 1900 to 2099 beside a title without a Latin letter or a digit, the
+line names the pin alone. After a pin to a show that the cache lacks, the
+line names the lookup too. A folder name without
 a Latin letter or a digit has no pin: the line then asks for a rename of
 the folder. A line with a command names the folder in the field `path=`
 after a tab. When the cache title of the show holds no Latin letter and no

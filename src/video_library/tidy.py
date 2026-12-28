@@ -1588,9 +1588,8 @@ class Tidy(_Tidy):
                 return _rename_question(self._folder)
             fields = record_fields(
                 'question: the cache holds no single show for the folder: '
-                f"look up the show '{slug(self._name)}' and hand over the "
-                "answer with 'lookup take', or pin 1 show with "
-                f"'{pin_command(self._name)}'",
+                f'{self._lookup_way}pin 1 show with '
+                f"'{pin_command(self._name, replace=self._is_pinned)}'",
                 path=self._folder,
             )
             return printed(fields)
@@ -1626,7 +1625,17 @@ class Tidy(_Tidy):
         '' for a year beside a title without a form, such as `!!.2001`: only
         a pin finds the show of that name. Beside such a pin, the show lacks
         its cache entry, which the lookup gives."""
-        raise NotImplementedError
+        if not (self._is_pinned or FolderName(self._name).words):
+            return ''
+        return (
+            f"look up the show '{slug(self._name)}' and hand over the answer "
+            "with 'lookup take', or "
+        )
+
+    @property
+    def _is_pinned(self) -> bool:
+        """Whether the cache holds a pin of the folder name."""
+        return self._cache.is_pinned('tv', self._name)
 
     @property
     def _owner_way(self) -> str:
