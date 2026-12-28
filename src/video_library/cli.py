@@ -245,6 +245,7 @@ def _parser() -> ArgumentParser:
                 '--preview', type=Path, action=_SingleUse, help=PREVIEW_HELP
             )
             command.add_argument('--catalog', type=Path, help=CATALOG_HELP)
+            command.add_argument('--library', type=_batch, help=STANDING_HELP)
     inspect = commands.add_parser(
         'inspect',
         help='make or read the save file of a batch, or read a listing',
@@ -1143,6 +1144,7 @@ def _drive_command(arguments: Namespace) -> int:
                 arguments.plan,
                 arguments.preview,
                 arguments.catalog,
+                arguments.library,
             )
             notes = check.notes
             problems = check.problems
