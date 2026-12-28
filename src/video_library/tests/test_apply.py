@@ -1075,6 +1075,41 @@ class DriveRunTests(TestCase):
                 t.assertEqual(ret, expected)
                 holds.assert_called_once_with(drive_journal.path)
 
+    @patch.object(apply.DriveRun, '_done_rows', new_callable=PropertyMock)
+    def test__check_applied(t, done_rows: MagicMock) -> None:
+        deleted = Row('delete', 'old/deleted.mkv', '', '')
+        t.drive_run._journal = Mock(spec=['path'], path=Path('run.tsv'))
+        for name, row, done in (
+            ('stops before the move of a plan', MOVE, []),
+            ('stops before the remove of a plan', REMOVE, [deleted]),
+            ('stops before the create of a plan', CREATED, [MADE]),
+        ):
+            with t.subTest(name):
+                t.drive_run._rows = [row, deleted]
+                done_rows.return_value = done
+
+                with t.assertRaises(apply.RunStopped) as caught:
+                    t.drive_run._check_applied()
+
+                t.assertEqual(
+                    str(caught.exception),
+                    'journal shows no done step of the plan: run.tsv; give '
+                    'the journal of the apply run, or run apply --real first',
+                )
+        for name, rows, done in (
+            ('passes after 1 done step of 2', [MOVE, OTHER_MOVE, deleted],
+             [OTHER_MOVE]),
+            ('passes a plan without a row that needs a done step',
+             [deleted, KEEP, MADE_AGAIN], []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.drive_run._rows = rows
+                done_rows.return_value = done
+
+                ret = t.drive_run._check_applied()
+
+                t.assertIsNone(ret)
+
     @patch.object(apply.DriveRun, '_known', autospec=True)
     def test__scratch_refusal(t, known: MagicMock) -> None:
         refusal = t.drive_run._drive.scratch_refusal

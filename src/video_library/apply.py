@@ -650,6 +650,11 @@ class DriveRun:
         if failures:
             raise RunStopped(failures[0])
 
+    def _check_applied(self) -> None:
+        """Raise RunStopped when the plan has a move, remove or create row
+        and the journal shows none of these rows done."""
+        raise NotImplementedError
+
     def _begin(self, state: str, row: Row) -> None:
         """Write the journal entry that goes before a change of the drive
         or that a stop left out, when the root is still the folder that the

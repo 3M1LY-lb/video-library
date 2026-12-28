@@ -1658,8 +1658,10 @@ class DriveRunTests(TestCase):
         for name, command in commands.items():
             with t.subTest('before the first change', command=name):
                 t.reset()
+                # A plan of deletes alone needs no done step.
+                run = t.make(ROWS[3:4] if name == 'delete' else ROWS)
                 t.replace_root()
-                t.assert_root_refused(command, t.drive_run)
+                t.assert_root_refused(command, run)
                 t.assertFalse(t.paths['journal'].exists())
 
         with t.subTest('before the entry of a step that a stop left out'):
@@ -1667,12 +1669,13 @@ class DriveRunTests(TestCase):
             start = entry_line('start', ROWS[3])
             (t.root / 'Bad/bad.mkv').unlink()
             t.paths['journal'].write_text(start)
+            run = t.make(ROWS[3:4])
             t.replace_root()
 
-            t.assert_root_refused(commands['delete'], t.drive_run)
+            t.assert_root_refused(commands['delete'], run)
 
             t.assertEqual(t.paths['journal'].read_text(), start)
-            list(t.make(ROWS).delete())
+            list(t.make(ROWS[3:4]).delete())
             t.assertEqual(
                 t.paths['journal'].read_text(),
                 start + entry_line('done', ROWS[3]),
@@ -1680,10 +1683,12 @@ class DriveRunTests(TestCase):
 
         with t.subTest('before the removal of a scratch file'):
             t.reset()
+            list(t.make(ROWS[2:3]).apply(real=True))
             scratch = t.root / 'shows/x/.INFO.yaml.video-library-partial'
             scratch.parent.mkdir(parents=True)
             scratch.write_bytes(b'fil')
-            t.paths['journal'].write_text(entry_line('start', ROWS[4]))
+            with t.paths['journal'].open('a') as lines:
+                lines.write(entry_line('start', ROWS[4]))
             t.replace_root()
             t.assert_root_refused(commands['delete'], t.drive_run)
 
@@ -3149,9 +3154,9 @@ class DriveRunTests(TestCase):
             ('dry apply', lambda run: list(run.apply(real=False))),
             ('apply', lambda run: list(run.apply(real=True))),
             ('verify', lambda run: run.verify_problems),
+            ('delete', lambda run: list(run.delete())),
             ('dry undo', lambda run: list(run.undo(real=False))),
             ('undo', lambda run: list(run.undo(real=True))),
-            ('delete', lambda run: list(run.delete())),
         ):
             with t.subTest(name):
                 read.reset_mock()
@@ -3320,7 +3325,7 @@ class DriveRunTests(TestCase):
         ):
             with t.subTest(command, row=row):
                 t.reset()
-                if command == 'undo':
+                if command != 'apply':
                     list(t.drive_run.apply(real=True))
                 options = {} if command == 'delete' else {'real': True}
                 run = getattr(t.make(ROWS), command)(**options)
@@ -3436,7 +3441,8 @@ class DriveRunTests(TestCase):
 
     def test_journal_changed_before_resume(t) -> None:
         journal = t.paths['journal']
-        started = entry_line('start', ROWS[4])
+        started = entry_line('done', ROWS[2]) + entry_line('start', ROWS[4])
+        removed = t.root / ROWS[2].new
         partial = t.root / 'shows/x/.INFO.yaml.video-library-partial'
         resume = DriveRun._resume
 
@@ -3461,6 +3467,8 @@ class DriveRunTests(TestCase):
             ):
                 with t.subTest(command, change=name):
                     t.reset()
+                    removed.parent.mkdir(parents=True)
+                    (t.root / ROWS[2].old).rename(removed)
                     partial.parent.mkdir(parents=True)
                     partial.write_bytes(b'fil')
                     journal.write_text(started)
@@ -3530,6 +3538,8 @@ class DriveRunTests(TestCase):
 
     def test_delete(t) -> None:
         rows = [*ROWS, Row('delete', 'Full/k', '', '')]
+
+        list(t.drive_run.apply(real=True))
 
         with t.subTest('lists each delete row with its size on the drive'):
             ret = t.make(rows).deletions
@@ -3615,6 +3625,51 @@ class DriveRunTests(TestCase):
                 )
             t.assertEqual(snapshot(t.base), before)
 
+    def test_delete_without_a_done_step(t) -> None:
+        journal = t.paths['journal']
+        stop = (
+            f'journal shows no done step of the plan: {journal}; give the '
+            'journal of the apply run, or run apply --real first'
+        )
+
+        def undo_all() -> None:
+            list(t.make(ROWS).apply(real=True))
+            list(t.make(ROWS).undo(real=True))
+
+        for name, prepare in (
+            ('a new journal', lambda: None),
+            ('an empty journal', journal.touch),
+            ('a journal whose steps are undone', undo_all),
+        ):
+            for member, command in (
+                ('deletions', lambda run: run.deletions),
+                ('delete', lambda run: list(run.delete())),
+            ):
+                with t.subTest(name, member=member):
+                    t.reset()
+                    prepare()
+                    before = snapshot(t.base)
+
+                    with t.assertRaises(RunStopped) as caught:
+                        command(t.make(ROWS))
+
+                    t.assertEqual(str(caught.exception), stop)
+                    t.assertEqual(snapshot(t.base), before)
+
+        for name, applied, planned in (
+            ('passes after 1 done step', ROWS[2:3], ROWS),
+            ('passes a plan of deletes alone', [], ROWS[3:4]),
+        ):
+            with t.subTest(name):
+                t.reset()
+                list(t.make(applied).apply(real=True))
+
+                deletions = t.make(planned).deletions
+                ret = list(t.make(planned).delete())
+
+                t.assertEqual(deletions, ['delete: Bad/bad.mkv (3 bytes)'])
+                t.assertEqual(ret, ['deleted: Bad/bad.mkv'])
+
     def test_delete_link_inside_root(t) -> None:
         (t.root / 'Linked').symlink_to('Old')
         t.sizes['Linked/a.mkv'] = 4
@@ -3660,6 +3715,7 @@ class DriveRunTests(TestCase):
         t.assertTrue((t.root / 'Old/junk.nfo').is_file())
 
     def test_delete_stop_before_mark(t) -> None:
+        list(t.drive_run.apply(real=True))
         row = Row('delete', 'Bad/bad.mkv', '', '')
         stand_in = stop_before('done', row)
         with (
@@ -3679,6 +3735,7 @@ class DriveRunTests(TestCase):
         t.assertTrue(journal.endswith(entry_line('done', row)))
 
     def test_delete_refilled(t) -> None:
+        list(t.drive_run.apply(real=True))
         # A file of the listed size takes the path of a done delete, as a
         # later move of the plan can.
         list(t.make(ROWS).delete())
@@ -3693,6 +3750,7 @@ class DriveRunTests(TestCase):
         t.assertEqual(refill.read_bytes(), b'new')
 
     def test_delete_changed_file(t) -> None:
+        list(t.drive_run.apply(real=True))
         # The file grows after the check of all rows, between two deletes.
         deletes = t.make([*ROWS, Row('delete', 'Full/k', '', '')]).delete()
         next(deletes)
@@ -3705,6 +3763,7 @@ class DriveRunTests(TestCase):
         t.assertEqual((t.root / 'Full/k').read_bytes(), b'grown')
 
     def test_delete_keep(t) -> None:
+        list(t.drive_run.apply(real=True))
         run = t.make([*ROWS, KEEP])
 
         deletions = run.deletions

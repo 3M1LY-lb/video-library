@@ -4493,6 +4493,27 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertEqual(_contents(t.out.parent), before)
 
+    def test_delete_stops_without_a_done_step(t) -> None:
+        journal = Path(t.common[-1])
+        for name, prepare in (
+            ('a new journal', lambda: None),
+            ('an empty journal', journal.touch),
+        ):
+            prepare()
+            before = _contents(t.out.parent)
+            for flags in ((), ('--real',)):
+                with t.subTest(name, flags=flags):
+                    ret = run('delete', *t.common, *flags)
+
+                    t.assertEqual(ret.returncode, 1, ret.stderr)
+                    t.assertEqual(
+                        ret.stdout,
+                        'run stopped: journal shows no done step of the plan: '
+                        f'{journal}; give the journal of the apply run, or '
+                        'run apply --real first\n',
+                    )
+                    t.assertEqual(_contents(t.out.parent), before)
+
     def test_drive_commands_stop_at_a_check_stop(t) -> None:
         preview = t.out / 'preview/shows/show.one/INFO.yaml'
         preview.write_bytes(b'\xff\n')
