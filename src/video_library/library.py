@@ -301,7 +301,8 @@ class Library:
         ------
         ValueError
             More than one row takes one new path, `check` refuses the
-            parts of a film or an episode, a `keep` rule holds a file whose
+            parts of a film or an episode, the rule of a file names another
+            part than its video, a `keep` rule holds a file whose
             video takes a new name, the new name of an episode copy starts
             the new name of another copy, or `check` refuses the new names
             of two copies of one film.
@@ -310,6 +311,15 @@ class Library:
             raise ValueError('; '.join(self._shared_problems))
         if self._part_problems:
             raise ValueError('; '.join(self._part_problems))
+        if self._stray_followers:
+            raise ValueError(
+                'file whose rule names another part than its video: '
+                f'{first_of(self._stray_followers, KEY_COUNT)}; give each '
+                'file a rule with the part of its video, or without the key '
+                "part when the video is no part, or with action = 'remove', "
+                'above each rule that fits it, or move the file beside the '
+                'video of its part, then scan again'
+            )
         if self._split_names:
             raise ValueError(
                 'keep rule of a file whose video takes a new name: '
@@ -611,7 +621,24 @@ class Library:
     def _stray_followers(self) -> list[str]:
         """Each file whose rule names another part of an episode than its
         video is, and that video, as a stop line shows them."""
-        raise NotImplementedError
+        videos = self._nfo_videos | self._followed_videos
+        return [
+            self._stray_follower(path, video)
+            for path, video in sorted(videos.items())
+                if (rule := self._rules[path])
+                and rule.show
+                and rule.part not in (None, self._video_parts.get(video))
+        ]  # fmt: skip
+
+    def _stray_follower(self, path: str, video: str) -> str:
+        """Return the file at `path`, the part of its rule, and its `video`,
+        as a stop line shows them."""
+        part = self._video_parts.get(video)
+        found = f'part {part}' if part else 'no part'
+        return (
+            f'{quoted_if_needed(path)} with part = {self._rules[path].part} '
+            f'beside {quoted_if_needed(video)}, which is {found}'
+        )
 
     @cached_property
     def _split_names(self) -> list[str]:
