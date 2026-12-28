@@ -2721,6 +2721,12 @@ def rule_folder(rule: Rule) -> str:
     return rule.other
 
 
+def _image_ways(rows: list[Row]) -> str:
+    """Return the way out for the `rows` of one new path, or an empty text
+    when that path is not the path of an image."""
+    raise NotImplementedError
+
+
 def _in_collection_film(path: str) -> bool:
     """Return whether `path` lies in a film folder of a collection. `check`
     refuses such a folder with a kept file and without its video."""

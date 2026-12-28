@@ -2560,7 +2560,9 @@ class WritePlanTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 f'new path used 2 times: {thumb}; {late} by its video '
-                f"shows/x/x.s01e01.mkv and {thumb} kept by rule '^shows/'",
+                f"shows/x/x.s01e01.mkv and {thumb} kept by rule '^shows/'; "
+                "give each of these files but 1 a rule with action = 'remove' "
+                'above each rule that fits it',
             )
 
     def test_rare_image_forms(t) -> None:
@@ -2649,7 +2651,8 @@ class WritePlanTests(TestCase):
              ['in/Season 1/fanart1.jpg', 'in/fanart1.jpg'],
              ('new path used 2 times: shows/x/fanart1.jpg; '
               "in/Season 1/fanart1.jpg by rule '^in/' and in/fanart1.jpg by "
-              "rule '^in/'")),
+              "rule '^in/'; give each of these files but 1 a rule with "
+              "action = 'remove' above each rule that fits it")),
             ('a thumb in another case without a video', [thumb],
              (f'thumb without a video: {thumb}; give it an action rule above '
               'each rule that fits it')),
@@ -3046,10 +3049,11 @@ class WritePlanTests(TestCase):
             '<episodedetails><title>One</title></episodedetails>'
         )
 
-        for name, path, word in (
-            ('stops on a thumb', thumb, 'thumb'),
-            ('stops on a .nfo file', nfo, '.nfo file'),
-        ):
+        for name, path, word, way in (
+            ('stops on a thumb', thumb, 'thumb',
+             '; give it an action rule above each rule that fits it'),
+            ('stops on a .nfo file', nfo, '.nfo file', ''),
+        ):  # fmt: skip
             with t.subTest(name):
                 t.inputs['listing'].write_text(listing_of([*videos, path]))
 
@@ -3059,7 +3063,7 @@ class WritePlanTests(TestCase):
                 t.assertEqual(
                     str(caught.exception),
                     f'cannot choose a copy for the {word}: {path}; '
-                    f'{stem}.mkv, {stem}.mp4',
+                    f'{stem}.mkv, {stem}.mp4{way}',
                 )
 
         with t.subTest('follows the video that stays'):
@@ -3709,7 +3713,9 @@ class WritePlanTests(TestCase):
                 str(caught.exception),
                 f'new path used 2 times: {new}.extended-poster.jpg; '
                 f'{twin} by its video in/film.ext.mkv and '
-                f'{picture} by its video in/film.ext.mkv',
+                f'{picture} by its video in/film.ext.mkv; give each of these '
+                "files but 1 a rule with action = 'remove' above each rule "
+                'that fits it',
             )
 
         with t.subTest('a late picture stays plain beside a kept copy'):

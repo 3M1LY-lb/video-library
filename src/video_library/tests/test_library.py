@@ -480,9 +480,12 @@ class LibraryTests(TestCase):
                 if error is None:
                     kodi_roots.assert_called_once_with(video_rule, 'a/one.nfo')
 
+    @patch.object(library, '_image_ways', autospec=True)
     @patch.object(Library, '_readme_ways', autospec=True)
     @patch.object(Library, '_source', autospec=True)
-    def test__shared_problems(t, source: Mock, readme_ways: Mock) -> None:
+    def test__shared_problems(
+        t, source: Mock, readme_ways: Mock, image_ways: Mock
+    ) -> None:
         moved = Row('move', 'b/one.jpg', 'x/poster.jpg', '')
         kept = Row('keep', 'x/poster.jpg', 'x/poster.jpg', '')
         placed = Row('move', 'a/one.jpg', 'x/poster.jpg', '')
@@ -506,6 +509,9 @@ class LibraryTests(TestCase):
         readme_ways.side_effect = lambda _, rows: (
             '; the ways out' if rows == [follower, created] else ''
         )
+        image_ways.side_effect = lambda rows: (
+            '; the way out' if rows == [moved, kept, placed] else ''
+        )
 
         ret = t.library._shared_problems
 
@@ -519,7 +525,8 @@ class LibraryTests(TestCase):
                 ),
                 (
                     'new path used 3 times: x/poster.jpg; a/one.jpg by rule '
-                    'two and b/one.jpg by rule one and x/poster.jpg kept'
+                    'two and b/one.jpg by rule one and x/poster.jpg kept; '
+                    'the way out'
                 ),
             ],
         )
@@ -3735,7 +3742,8 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'cannot choose a copy for the image: s/e\\t.jpg; '
-                's/e\\t.mkv, s/e.mp4',
+                's/e\\t.mkv, s/e.mp4; give it an action rule above each '
+                'rule that fits it',
             )
 
         with t.subTest('raises ValueError for a thumb without a video'):
@@ -3765,7 +3773,8 @@ class LibraryTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'cannot choose a copy for the thumb: s/e-thumb.jpg; '
-                's/e\\t.mkv, s/e.mp4',
+                's/e\\t.mkv, s/e.mp4; give it an action rule above each '
+                'rule that fits it',
             )
 
         with t.subTest('takes the kept or placed video of a late thumb'):
@@ -7388,6 +7397,48 @@ class ImageTargetTests(TestCase):
             with t.subTest(path, new=new):
                 ret = library._image_target(path, new)
                 t.assertEqual(ret, expected)
+
+
+class ImageWaysTests(TestCase):
+    """Unit tests for video_library.library._image_ways."""
+
+    def test_text(t) -> None:
+        way = (
+            "; give each of these files but 1 a rule with action = 'remove' "
+            'above each rule that fits it'
+        )
+        for new, expected in (
+            ('x/poster.jpg', way),
+            ('x/.actors/A.TBN', way),
+            ('x/README.md', ''),
+            ('x/one.mkv', ''),
+        ):
+            with t.subTest(new):
+                rows = [Row('move', old, new, '') for old in ('a', 'b')]
+
+                ret = library._image_ways(rows)
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('a move that changes only the case'):
+            rows = [
+                Row('move', 'a', 'x/poster.jpg', ''),
+                Row('move', 'x/Poster.jpg', 'x/poster.jpg', ''),
+            ]
+
+            ret = library._image_ways(rows)
+
+            t.assertEqual(ret, '')
+
+        with t.subTest('an image that stays'):
+            rows = [
+                Row('move', 'a', 'x/poster.jpg', ''),
+                Row('keep', 'x/poster.jpg', 'x/poster.jpg', ''),
+            ]
+
+            ret = library._image_ways(rows)
+
+            t.assertEqual(ret, way)
 
 
 class RefusedClauseTests(TestCase):

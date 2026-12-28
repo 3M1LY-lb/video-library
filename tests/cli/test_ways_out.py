@@ -253,6 +253,65 @@ class WaysOutTests(TestCase):
                         planned.stdout + ret.stdout,
                     )
 
+    def test_plan_shared_image(t) -> None:
+        keys = "show = 'x'\nregular_seasons = 2\n"
+        posters = [f'in/Season {number}/poster.jpg' for number in (1, 2)]
+        files = dict.fromkeys(
+            ['in/Season 1/X.S01E01.mkv', 'in/Season 2/X.S02E01.mkv', *posters],
+            '',
+        )
+        catalog = rule('^in/', keys)
+
+        ret = t.plan('none', files, catalog)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            f'plan stopped: new path used 2 times: shows/x/poster.jpg; '
+            f"{posters[0]} by rule '^in/' and {posters[1]} by rule '^in/'; "
+            "give each of these files but 1 a rule with action = 'remove' "
+            'above each rule that fits it\n',
+        )
+        for poster in posters:
+            with t.subTest(poster):
+                remove = rule(f'^{poster}$', "action = 'remove'\n")
+                t.assert_plan_passes(poster[3:11], files, remove + catalog)
+
+        with t.subTest('a kept image in another case'):
+            kept = 'shows/x/Poster.jpg'
+            files = dict.fromkeys(
+                ['shows/x/x.s01e01.mkv', kept, 'in/poster.jpg'], ''
+            )
+
+            ret = t.plan('case', files, rule('^(in|shows)/', keys))
+
+            t.assertEqual(ret.returncode, 1, ret.stderr)
+            t.assertEqual(
+                ret.stdout,
+                'plan stopped: new path used 2 times: shows/x/poster.jpg; '
+                "in/poster.jpg by rule '^(in|shows)/' and shows/x/Poster.jpg "
+                "by rule '^(in|shows)/'\n",
+            )
+
+    def assert_plan_passes(
+        t, name: str, files: dict[str, str], catalog: str
+    ) -> None:
+        """Assert that plan and check pass on the listed `files`."""
+        base = t.base / name
+
+        planned = t.plan(name, files, catalog)
+        ret = run(
+            'check', '--listing', f'{base}/listing.tsv',
+            '--plan', f'{base}/plan/plan.tsv',
+            '--catalog', f'{base}/catalog.toml',
+        )  # fmt: skip
+
+        t.assertEqual(
+            (planned.returncode, ret.returncode),
+            (0, 0),
+            planned.stdout + ret.stdout,
+        )
+
     def test_plan_joined_readme_copy(t) -> None:
         readme = 'shows/x/README.md'
         files = {

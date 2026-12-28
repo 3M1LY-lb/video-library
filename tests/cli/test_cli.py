@@ -1892,7 +1892,9 @@ class PlanCommandTests(TestCase):
                 t.assertEqual(
                     ret.stdout,
                     'plan stopped: new path used 2 times: '
-                    f'shows/some.show/poster.jpg; {sources}\n',
+                    f'shows/some.show/poster.jpg; {sources}; give each of '
+                    "these files but 1 a rule with action = 'remove' above "
+                    'each rule that fits it\n',
                 )
                 t.assertFalse(out.exists())
 
@@ -2038,7 +2040,9 @@ class PlanCommandTests(TestCase):
             ret.stdout,
             f'plan stopped: new path used 2 times: {new}; '
             f"{first} by rule '^staging/one/' and "
-            f"{second} by rule '^staging/two/'\n",
+            f"{second} by rule '^staging/two/'; give each "
+            "of these files but 1 a rule with action = 'remove' above each "
+            'rule that fits it\n',
         )
         t.assertFalse(t.out.exists())
 
