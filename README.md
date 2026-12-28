@@ -4777,6 +4777,12 @@ each episode of the line. So `show.x.s01e01.tale.avi` with the line
 `Tale (2)`, unless `--codes all` gives it both codes. Without `--texts`, the
 command counts the episodes of the name.
 
+The command does not read a line `episodes` under a key with 1 code, such as
+`s01e01`. 1 `note:` line then names each such key whose code the name of an
+episode video states, at most 20 of them. To count the episodes of the line,
+put the file name of the video in place of the key, or move the line into the
+entry of that file name when the `INFO.yaml` holds one.
+
 A video of 2 or more episodes takes only its first code, unless its rule
 holds the key `episode_count` (see "Inputs"). Each rule that places such
 a video has a line with that key, and `--codes` chooses the form of the line:

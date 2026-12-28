@@ -20,7 +20,7 @@ from .carryover import old_info
 from .catalog import Catalog, Rule
 from .catalog_text import entries_line, key_lines, match_line, toml_value
 from .controls import escaped, visible
-from .episode_name import EpisodeName, episode_words
+from .episode_name import EpisodeName, episode_words, key_codes
 from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .film_title import misread_question, year_words
@@ -29,6 +29,7 @@ from .health import Crc32Table, DamageRecord
 from .info import (
     HELD_LINE,
     KEY_COUNT,
+    OLD_FILES,
     InfoText,
     episodes_stop,
     first_of,
@@ -1912,18 +1913,17 @@ class Tidy(_Tidy):
         """The value of each line `episodes` in the text copy of the old
         INFO.yaml, by the key of its entry: none for a run without a reader,
         or without a saved INFO.yaml."""
-        raise NotImplementedError
+        if self._read_text is None or self._info_path not in self._files:
+            return {}
+        return self._old_info.episode_lines
 
     @cached_property
     def _episode_lines(self) -> dict[str, str]:
-        """The value of each line `episodes` in the text copy of the old
-        INFO.yaml, by the path of the video that owns its key: none for a run
-        without a reader, or without a saved INFO.yaml."""
-        if self._read_text is None or self._info_path not in self._files:
-            return {}
+        """The value of each line of `_key_lines`, by the path of the video
+        that owns its key."""
         return {
             key_owner(self._files, self._folder, key): value
-            for key, value in self._old_info.episode_lines.items()
+            for key, value in self._key_lines.items()
         }
 
     def _title_differs(self, path: str) -> bool:
@@ -2626,9 +2626,14 @@ class Tidy(_Tidy):
 
     @property
     def code_notes(self) -> list[str]:
-        """The note of the videos that lose codes, and the note of those
-        that keep them by their name. Raises as `records` does."""
-        notes = (self._first_code_note, self._kept_codes_note)
+        """The note of the videos that lose codes, the note of those that
+        keep them by their name, and the note of the lines `episodes` that no
+        run reads. Raises as `records` does."""
+        notes = (
+            self._first_code_note,
+            self._kept_codes_note,
+            self._unread_line_note,
+        )
         return [note for note in notes if note]
 
     @property
@@ -2678,7 +2683,25 @@ class Tidy(_Tidy):
         longer than a file name, because `plan` refuses its number. Without
         `_old_codes`, the note does not read `_key_lines`, which can stop
         the run."""
-        raise NotImplementedError
+        if not self._old_codes:
+            return ''
+        keys = [
+            escaped(key)
+            for key in self._key_lines
+                if len(key) <= NAME_LIMIT
+                and len(codes := key_codes(key)) == 1
+                and codes[0] in self._old_codes
+        ]  # fmt: skip
+        if not keys:
+            return ''
+        return (
+            'note: a line episodes stands under a key with 1 code, so tidy '
+            f'does not read it: {first_of(keys, KEY_COUNT)} in '
+            f'{escaped(self._info_path)}; to count the episodes of the line, '
+            'put the file name of the video in place of the key, or move the '
+            'line into the entry of that file name when the INFO.yaml holds '
+            f'one, in {OLD_FILES}'
+        )
 
     @cached_property
     def _coded_videos(self) -> dict[str, int]:
@@ -2700,7 +2723,11 @@ class Tidy(_Tidy):
     def _old_codes(self) -> set[_Code]:
         """Each code that the old name of a video of `_episode_videos`
         states."""
-        raise NotImplementedError
+        return {
+            code
+            for path in self._episode_videos
+            for code in self._placement(path).old_codes
+        }
 
     @property
     def _titles(self) -> list[tuple[str, str]]:
