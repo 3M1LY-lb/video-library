@@ -475,7 +475,8 @@ class Addition:
     def check_rows(self, rows: list[Row]) -> None:
         """Check that the plan makes each new file in the film folder of an
         arrival, moves each removed file to the `_removed/` twin of its
-        folder, and deletes no file.
+        folder, removes no file of `_info_paths` without a new one, and
+        deletes no file.
 
         Parameters
         ----------
@@ -487,9 +488,15 @@ class Addition:
         ValueError
             A row deletes a file, or has a new path that `path_problem`
             reports. A `remove` row has its new path outside the
-            `_removed/` twin of its folder. A `move` or `create` row has its
-            new path outside the film folders of the arrivals.
+            `_removed/` twin of its folder, or removes a file of `_info_paths`
+            that no `create` row makes again. A `move` or `create` row has
+            its new path outside the film folders of the arrivals.
         """
+        lost = self._info_paths - {
+            row.new
+            for row in rows
+                if row.action == 'create'
+        }  # fmt: skip
         for row in rows:
             if row.action == 'delete':
                 raise ValueError(
@@ -508,6 +515,13 @@ class Addition:
                     'the plan removes a file to the place of another folder: '
                     f'{shown(row.new, SHOWN_PATH)}; give its rule in the '
                     '--catalog file the action remove in place of other'
+                )
+            if row.action == 'remove' and row.old in lost:
+                raise ValueError(
+                    f'the plan removes {shown(row.old, SHOWN_PATH)} and makes '
+                    'no new INFO.yaml there; correct the rules of the '
+                    '--catalog file, so that they place a video in that '
+                    'folder'
                 )
             if row.action in ('move', 'create') and not row.new.startswith(
                 self._film_starts
