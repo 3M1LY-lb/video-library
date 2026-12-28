@@ -1423,6 +1423,18 @@ class DriveRunTests(TestCase):
         t.assertEqual(planted.read_bytes(), b'planted')
         t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'aaaa')
 
+    def test_apply_target_of_new_file_appears(t) -> None:
+        planted = t.root / 'shows/x/INFO.yaml'
+        stand_in = plant_after('start', ROWS[4], planted)
+
+        with patch.object(
+            Journal, 'record', autospec=True, side_effect=stand_in
+        ):
+            _, stop = t.lines_and_stop(t.make([ROWS[4]]).apply(real=True))
+
+        t.assertEqual(stop, 'new path exists: shows/x/INFO.yaml')
+        t.assertEqual(planted.read_bytes(), b'planted')
+
     def test_late_change(t) -> None:
         old, new = t.root / 'Old/a.mkv', t.root / 'shows/x/x.s01e01.mkv'
         made = Row('mkdir', '', 'shows', '')

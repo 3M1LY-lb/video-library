@@ -112,8 +112,9 @@ class DriveRun:
             The journal cannot serve the run, the probe fails, or a step
             meets an open ruling, a path that the drive refuses, a preview
             file outside the preview folder, an existing new path, an old
-            file that has left its path, or a file in place of an old
-            folder. A dry run finds a problem.
+            file that has left its path, has another size or is no regular
+            file, a file in place of an old folder, or a folder that does
+            not flush. A dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
@@ -122,7 +123,8 @@ class DriveRun:
             yield from self._dry_apply()
             return
         self._check_journal()
-        DriveWriter(self._drive, self._journal).prove()
+        writer = DriveWriter(self._drive, self._journal)
+        writer.prove()
         self._resume()
         for row in self._steps:
             refusal = self._preview_refusal(row) or self._root_refusal(row)
@@ -132,7 +134,7 @@ class DriveRun:
                 yield _done_text(row)
             else:
                 self._refuse(row)
-                yield from self._take(row)
+                yield from self._take(row, writer)
 
     def _dry_apply(self) -> Iterator[str]:
         """List each step of this run as a model of the drive takes it, or
@@ -731,7 +733,8 @@ class DriveRun:
         if row.action == 'create':
             failures = self._create_failures(row)
         else:
-            failures = self._old_failures(row)
+            refusal = self._step(row).source_refusal(self._view(row))
+            failures = [refusal] if refusal else []
         problems = [self._folder_problem(name) for name in folders_of(row.new)]
         failures.extend(problem for problem in problems if problem)
         old = self._drive.entry(row.old) if row.action in MOVES else None
@@ -891,7 +894,7 @@ class DriveRun:
             return False
         return old.size == self._sizes.get(row.old)
 
-    def _take(self, row: Row) -> Iterator[str]:
+    def _take(self, row: Row, writer: DriveWriter) -> Iterator[str]:
         """Take one step of a real run, and give the line of each folder and
         of the step after its write."""
         self._check_step(row)
@@ -912,11 +915,12 @@ class DriveRun:
         yield from self._make_folders(row)
         # Test the row again after its folder lines.
         self._check_row(row)
+        if row.action != 'create':
+            writer.take(self._step(row))
+            yield _step_text(row)
+            return
         self._begin('start', row)
-        if row.action == 'create':
-            source = self._write_partial(row)
-        else:
-            source = self._path(row.old)
+        source = self._write_partial(row)
         try:
             rename(source, self._path(row.new))
         except FileExistsError as error:
@@ -933,13 +937,13 @@ class DriveRun:
 
     def _check_step(self, row: Row) -> None:
         """Raise RunStopped when the test of a step that is not done refuses
-        it. The size of a moved file is a test of preflight only."""
+        it."""
         if row.action == 'rmdir':
             refusal = self._step(row).source_refusal(self._drive)
         elif row.action == 'create':
             refusal = self._new_file(row).refusal(self._drive)
         else:
-            refusal = self._move(row, listed=False).refusal(self._view(row))
+            refusal = self._move(row).refusal(self._view(row))
         if refusal:
             raise RunStopped(refusal)
 

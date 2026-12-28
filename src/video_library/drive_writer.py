@@ -2,9 +2,9 @@
 
 import os
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from os.path import abspath
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from secrets import token_hex
 
 from .drive import Drive, HeldFolders
@@ -60,7 +60,17 @@ class DriveWriter:
         OSError
             A call of the system fails.
         """
-        raise NotImplementedError
+        if not isinstance(step, _KnownStep):
+            raise NotImplementedError(step)
+        _check(step, self._drive)
+        if not self._is_proved:
+            self.prove()
+        begun, ended = ('undo', 'undone') if step.undoes else ('start', 'done')
+        self._drive.check_root()
+        self._journal.record(begun, step.row)
+        self._journal.check()
+        self._change(step)
+        self._journal.record(ended, step.row)
 
     def prove(self) -> None:
         """Prove that a rename under the root refuses to replace a file.
@@ -70,6 +80,7 @@ class DriveWriter:
         Raises
         ------
         RunStopped
+            The root folder does not flush.
             The rename replaces the file or fails.
         DriveRefusal
             The root is no longer the folder that the run opened.
@@ -81,6 +92,7 @@ class DriveWriter:
         self._drive.check_root()
         with self._drive.hold('.') as held:
             [root] = held.descriptors
+            _check_flush(root)
             with (
                 # A rename that replaces the second file takes the first away.
                 self._scratch_file(root, missing_ok=True) as first,
@@ -89,6 +101,7 @@ class DriveWriter:
                 failure = _probe_failure(first, second, root)
         if failure:
             raise RunStopped(f'probe failed, nothing changed: {failure}')
+        self._is_proved = True
 
     @contextmanager
     def _scratch_file(
@@ -116,48 +129,84 @@ class DriveWriter:
     def _change(self, step: _KnownStep) -> None:
         """Test a step in the held folders of its paths, change the drive
         there, and flush each folder."""
-        raise NotImplementedError
+        with self._errors(step), self._hold(step) as held:
+            _check(step, held)
+            _move(step, held)
+            _flush(_paths(step)[-1], held)
 
     @contextmanager
     def _errors(self, step: _KnownStep) -> Iterator[None]:
         """Name the full path of each path of a step in each OSError of the
         `with` block."""
-        raise NotImplementedError
+        try:
+            yield
+        except OSError as error:
+            path, *other = (self._drive.root / path for path in _paths(step))
+            raise OSError(
+                error.errno, error.strerror, str(path), None, *map(str, other)
+            ) from error
 
     @contextmanager
     def _hold(self, step: _KnownStep) -> Iterator[HeldFolders]:
         """Hold the folder of each path of a step open. When a folder is
         gone, the refusal of the step says which path is missing."""
-        raise NotImplementedError
+        parents = [str(PurePosixPath(path).parent) for path in _paths(step)]
+        with ExitStack() as walks:
+            try:
+                held = walks.enter_context(self._drive.hold(*parents))
+            except (FileNotFoundError, NotADirectoryError):
+                _check(step, self._drive)
+                raise
+            yield held
 
 
 def _check(step: DriveStep, view: DriveView) -> None:
     """Raise RunStopped when a step refuses a view of the drive."""
-    raise NotImplementedError
+    if refusal := step.refusal(view):
+        raise RunStopped(refusal)
 
 
 def _paths(step: _KnownStep) -> list[str]:
     """Return each path that a step changes. The last one is the path that
     it fills."""
-    raise NotImplementedError
+    return [step.old, step.new]
 
 
 def _move(step: MoveFile, held: HeldFolders) -> None:
     """Rename the file of a step in the held folders."""
-    raise NotImplementedError
+    old_folder, old = held.place(step.old)
+    new_folder, new = held.place(step.new)
+    try:
+        rename(old, new, old_folder, new_folder)
+    except FileExistsError as error:
+        side = 'old' if step.undoes else 'new'
+        raise RunStopped(f'{side} path exists: {step.new}') from error
 
 
 def _flush(path: str, held: HeldFolders) -> None:
     """Flush each held folder, so that the change at a path is on the disk
     before the run goes on. The folder that a file enters comes first: a
     power cut between 2 flushes must not leave the file in no folder."""
-    raise NotImplementedError
+    try:
+        for folder in reversed(held.descriptors):
+            os.fsync(folder)
+    except OSError as error:
+        raise RunStopped(
+            f'the flush of a folder fails after the step of {path}: '
+            f'{error.strerror}'
+        ) from error
 
 
 def _check_flush(root: int) -> None:
     """Raise RunStopped when the open root folder does not flush. A run then
     stops before its first change, not after it."""
-    raise NotImplementedError
+    try:
+        os.fsync(root)
+    except OSError as error:
+        raise RunStopped(
+            'probe failed, nothing changed: the flush of the root folder '
+            f'fails: {error.strerror}'
+        ) from error
 
 
 def _probe_failure(first: str, second: str, root: int) -> str:
