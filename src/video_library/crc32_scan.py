@@ -138,9 +138,14 @@ class Crc32Scan:
 
     @property
     def _untested(self) -> list[ListedFile]:
-        """The videos in scope that need a test."""
+        """The videos in scope that need a test, first those of the rows
+        that no check reached: a save can give the table the time of this
+        run only after their test."""
         tested = self._rows.keys() - self._unchecked
-        return [video for video in self._videos if video.path not in tested]
+        return sorted(
+            (video for video in self._videos if video.path not in tested),
+            key=lambda video: video.path not in self._unchecked,
+        )
 
     @cached_property
     def _rows(self) -> dict[str, '_Crc32Row']:
