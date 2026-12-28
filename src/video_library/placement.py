@@ -8,6 +8,7 @@ from typing import NamedTuple, Protocol
 
 from .catalog import LANGUAGE_CODE, LANGUAGES, REGIONS, ROLES, Rule
 from .controls import escaped
+from .copy_label import COPY_WORD
 from .episode_name import CODE, EpisodeName, episode_words
 from .kodi import PART_WORDS, STACK_EXPRESSIONS
 from .names import NAME, is_dot_name, padded, slug
@@ -125,7 +126,7 @@ _IMAGE_TAIL = re.compile(r'(?:[._-][a-z0-9]+)*')
 # a new path, or an artwork word.
 _TAG_WORD = re.compile(
     rf'{NUMBER_TAG}|{REGION_TAG}|{ROLE_TAG}'
-    rf'|\.(?:{"|".join(LANGUAGES)}|copy[0-9]+|sample|{ARTWORK_WORDS})'
+    rf'|\.(?:{"|".join(LANGUAGES)}|{COPY_WORD}|sample|{ARTWORK_WORDS})'
 )
 # The stack expressions of Kodi that read a part word, such as `cd2`.
 _PART_STACKS = STACK_EXPRESSIONS[:2]
