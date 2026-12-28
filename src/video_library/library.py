@@ -2804,9 +2804,9 @@ def folders_of(path: str) -> list[str]:
 
 
 def leaves_folder(folder: Path, path: str) -> bool:
-    """Return whether the entry at a relative path is not under a folder,
-    by the test of `resolves_inside`. A path without an entry does not leave
-    the folder.
+    """Return whether a relative path is not under a folder, by the test of
+    `resolves_inside`. A path without an entry leaves the folder only at a
+    link loop, or when a link on the path leads out of it.
 
     Parameters
     ----------
@@ -2818,14 +2818,27 @@ def leaves_folder(folder: Path, path: str) -> bool:
     Returns
     -------
     bool
-        Whether `path` holds an entry, or a link loop, that is not under
-        `folder`.
+        Whether `path` resolves to a path, or meets a link loop, that is
+        not under `folder`.
     """
     try:
         (folder / path).lstat()
     except OSError as error:
-        return error.errno == ELOOP
+        return error.errno == ELOOP or not _resolves_under(
+            folder, path, strict=False
+        )
     return not resolves_inside(folder, path)
+
+
+def _resolves_under(folder: Path, path: str, strict: bool) -> bool:
+    """Return whether a relative path resolves under a folder. Only a
+    `strict` test needs an entry at the path."""
+    base = folder.parent.resolve() / folder.name
+    try:
+        return (folder / path).resolve(strict=strict).is_relative_to(base)
+    except (OSError, RuntimeError):
+        # On Python 3.12, Path.resolve raises RuntimeError at a link loop.
+        return False
 
 
 def resolves_inside(folder: Path, path: str) -> bool:
@@ -2845,12 +2858,7 @@ def resolves_inside(folder: Path, path: str) -> bool:
     bool
         Whether `path` resolves to a path under `folder`.
     """
-    base = folder.parent.resolve() / folder.name
-    try:
-        return (folder / path).resolve(strict=True).is_relative_to(base)
-    except (OSError, RuntimeError):
-        # On Python 3.12, Path.resolve raises RuntimeError at a link loop.
-        return False
+    return _resolves_under(folder, path, strict=True)
 
 
 def removed_files(files: list[ListedFile]) -> frozenset[str]:
