@@ -28,7 +28,8 @@ decision, grouped as the folders are.
 | [0052](0000-foundational/0001-plan-and-records/0052-json-save-file.md) | Keep a batch in 1 JSON save file with its facts and its state | Accepted | 2026-12-08 |
 | [0055](0000-foundational/0001-plan-and-records/0055-message-ladder.md) | Choose a note, a question, or a stop by the effect on the result | Accepted | 2026-12-22 |
 | [0073](0000-foundational/0001-plan-and-records/0073-guide-cap.md) | Cap the printed guide at 480 lines and 24576 bytes | Accepted | 2026-12-24 |
-| [0080](0000-foundational/0001-plan-and-records/0080-files-beside-a-part.md) | Count the files beside a plan part from recorded inputs | Accepted | 2026-12-24 |
+| [0080](0000-foundational/0001-plan-and-records/0080-files-beside-a-part.md) | Count the files beside a plan part from recorded inputs | Accepted, changed in part by 0096 | 2026-12-24 |
+| [0096](0000-foundational/0001-plan-and-records/0096-library-for-the-plan-check.md) | Give the library save file to the plan check of preflight, apply, and delete | Accepted | 2026-12-28 |
 | [0013](0000-foundational/0013-drive-safety/) | **Drive safety** | | |
 | [0014](0000-foundational/0013-drive-safety/0014-dry-run-by-default.md) | Make each drive command a dry run unless `--real` | Accepted | 2026-11-24 |
 | [0015](0000-foundational/0013-drive-safety/0015-removed-not-deleted.md) | Move a leaving file to `_removed/` | Accepted | 2026-11-24 |
