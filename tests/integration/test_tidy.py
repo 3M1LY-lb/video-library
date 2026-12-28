@@ -1810,6 +1810,50 @@ class TidyPlanTests(TestCase):
                     ),
                 )
 
+    def test_label_limits(t) -> None:
+        for label, show, names, stems in (
+            (
+                'a layout word of the show title',
+                'Tab 3D',
+                ['hand.s01e01.tab.3d'],
+                ['tab.3d.s01e01.pilot'],
+            ),
+            (
+                'an edition label beside a plain copy',
+                'Show X',
+                [
+                    'Show.X.S01E01.1080p-GRP',
+                    'Show.X.S01E01.Extended.1080p-GRP',
+                ],
+                ['show.x.s01e01.pilot.copy1', 'show.x.s01e01.pilot.copy2'],
+            ),
+        ):
+            with t.subTest(label):
+                base = t.base / label
+                base.mkdir()
+                document = long_document('Pilot')
+                document['facts']['title'] = show
+                folder = f'shows/{show.lower().replace(" ", ".")}'
+
+                codes, printed, rows, _ = proof_run(
+                    base,
+                    folder,
+                    False,
+                    [f'{SHOW}/{name}.mkv' for name in names],
+                    document,
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(
+                    [row[1:3] for row in rows if row[1].endswith('.mkv')],
+                    [
+                        [f'{folder}/{name}.mkv', f'{folder}/{stem}.mkv']
+                        for name, stem in zip(names, stems, strict=True)
+                    ],
+                )
+                t.assertNotIn('question:', printed)
+                t.assertNotIn('a layout word that stands', printed)
+
 
 def proof_run(
     base: Path,
