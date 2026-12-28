@@ -2638,21 +2638,19 @@ class EpisodesStopTests(TestCase):
     """Unit tests for video_library.info.episodes_stop."""
 
     def test_stop(t) -> None:
-        way = (
-            ': correct the line, or take it out, in the old file and its '
-            'copy, then scan the drive again'
-        )
-        form = 'is not a range of 1 season, such as s01e01-s01e02'
-        start = 'does not start at the first code of the new name'
-        end = 'ends before the last code of the new name'
+        both = 'correct the line, or take it out, in'
+        form = f'is not a range of 1 season, such as s01e01-s01e02: {both}'
+        start = 'does not start at the first code of the new name: '
+        end = f'ends before the last code of the new name: {both}'
+        keep = f'{start}correct the line in'
         one, two = [(1, 1)], [(1, 1), (1, 2)]
         for value, codes, shown, fault in (
             ('x' * 301, one, f'{"x" * 300}...', form),
             ('a\u200bb', one, "'a\\u200bb'", form),
-            ('s01e02-s01e03', one, 's01e02-s01e03', start),
-            ('s02e01-s02e02', one, 's02e01-s02e02', start),
-            ('s01e01-s01e02', [], 's01e01-s01e02', start),
-            ('s01e02-s01e03', two, 's01e02-s01e03', start),
+            ('s01e02-s01e03', one, 's01e02-s01e03', keep),
+            ('s02e01-s02e02', one, 's02e01-s02e02', keep),
+            ('s01e01-s01e02', [], 's01e01-s01e02', f'{start}{both}'),
+            ('s01e02-s01e03', two, 's01e02-s01e03', keep),
             ('s01e01-s01e02', [*two, (1, 3)], 's01e01-s01e02', end),
         ):
             with t.subTest(value=value, codes=codes):
@@ -2661,7 +2659,8 @@ class EpisodesStopTests(TestCase):
                 t.assertEqual(
                     ret,
                     f'the line episodes {shown} of a\\tb.mkv in shows/x\\ty '
-                    f'{fault}{way}',
+                    f'{fault} the old file and its copy, then scan the drive '
+                    'again',
                 )
 
         for codes in (one, two):

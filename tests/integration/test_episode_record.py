@@ -219,7 +219,7 @@ class SecondTidyTests(TestCase):
             ret,
             'tidy stopped: the line episodes s01e03-s01e04 of '
             'show.x.s01e01.tale.avi in shows/show.x/INFO.yaml does not start '
-            'at the first code of the new name: correct the line, or take it '
-            'out, in the old file and its copy, then scan the drive again\n',
+            'at the first code of the new name: correct the line in the old '
+            'file and its copy, then scan the drive again\n',
         )
         t.assertFalse((t.base / 'stop').exists())

@@ -2928,24 +2928,41 @@ class CarryoverTests(TestCase):
         t.carryover._tree.place.return_value = Mock(
             spec=['folder'], folder='shows/x'
         )
-        for kind, codes in (
-            ('episode', episode_codes.return_value), ('extra', []),
+        episode_codes.return_value = [(1, 5), (1, 6)]
+        clause = (
+            '; tidy tests the line by the old name: until the video has its '
+            'new name, run tidy without --texts, and with --titles held or '
+            '--titles database'
+        )
+        path, new = 'shows/x/a.mkv', [(1, 5), (1, 6)]
+        for name, kind, old, key, codes, end in (
+            ('the old number', 'episode', [(1, 5)], 'a.mkv', new, ''),
+            ('another number', 'episode', [(1, 1)], 'a.mkv', new, clause),
+            ('a key that tidy does not read', 'episode', [(1, 1)], 's01e01',
+             new, ''),
+            ('an old name without a code', 'episode', [], 'a.mkv', new, ''),
+            ('an extra', 'extra', [(1, 1)], 'a.mkv', [], ''),
         ):  # fmt: skip
-            with t.subTest(kind):
-                t.carryover._placements = {'a': Mock(spec=['kind'], kind=kind)}
+            with t.subTest(name):
+                t.carryover._placements = {
+                    path: Mock(
+                        spec=['kind', 'old_codes'], kind=kind, old_codes=old
+                    )
+                }
                 episodes_stop.return_value = 'the stop'
 
-                with t.assertRaisesRegex(ValueError, '^the stop$'):
-                    t.carryover._refuse_episodes('a', 'key', 'value')
+                with t.assertRaises(ValueError) as caught:
+                    t.carryover._refuse_episodes(path, key, 'value')
 
+                t.assertEqual(str(caught.exception), f'the stop{end}')
                 episodes_stop.assert_called_with(
-                    'value', codes, 'key', 'shows/x/INFO.yaml'
+                    'value', codes, key, 'shows/x/INFO.yaml'
                 )
 
         with t.subTest('a line that fits'):
             episodes_stop.return_value = ''
 
-            ret = t.carryover._refuse_episodes('a', 'key', 'value')
+            ret = t.carryover._refuse_episodes(path, 'a.mkv', 'value')
 
             t.assertIsNone(ret)
 

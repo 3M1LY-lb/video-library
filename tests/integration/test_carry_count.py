@@ -175,11 +175,15 @@ class EpisodeCountTests(TestCase):
                 t.assertEqual(ret, expected)
 
     def test_episodes_stop(t) -> None:
-        way = (
-            ': correct the line, or take it out, in the old file and its '
-            'copy, then scan the drive again'
+        files = 'the old file and its copy, then scan the drive again'
+        both = f': correct the line, or take it out, in {files}'
+        keep = f': correct the line in {files}'
+        renumbered = (
+            f'{keep}; tidy tests the line by the old name: until the video '
+            'has its new name, run tidy without --texts, and with --titles '
+            'held or --titles database'
         )
-        form = 'is not a range of 1 season, such as s01e01-s01e02'
+        form = f'is not a range of 1 season, such as s01e01-s01e02{both}'
         start = 'does not start at the first code of the new name'
         for value, rule, fault in (
             ('s01e01', ONE, form),
@@ -187,11 +191,14 @@ class EpisodeCountTests(TestCase):
             ('s01e02-s01e01', ONE, form),
             ('s01e01-s01e99999999', ONE, form),
             ("''", ONE, form),
-            ('s01e02-s01e03', ONE, start),
-            ('s01e01-s01e02', f'{ONE}episode_offset = 10\n', start),
-            ('s01e01-s01e02', 'extra = true\n', start),
+            ('s01e02-s01e03', ONE, f'{start}{keep}'),
+            ('s01e01-s01e02', 'season = 1\nepisode = 5\n',
+             f'{start}{renumbered}'),
+            ('s01e01-s01e02', f'{ONE}episode_offset = 10\n',
+             f'{start}{renumbered}'),
+            ('s01e01-s01e02', 'extra = true\n', f'{start}{both}'),
             ('s01e01-s01e02', 'episode_count = 3\n',
-             'ends before the last code of the new name'),
+             f'ends before the last code of the new name{both}'),
         ):  # fmt: skip
             with t.subTest(value=value, rule=rule):
                 info = f'  {ONE_CODE}:\n    episodes: {value}\n'
@@ -202,7 +209,7 @@ class EpisodeCountTests(TestCase):
                 t.assertEqual(
                     str(caught.exception),
                     f'the line episodes {value} of {ONE_CODE} in '
-                    f'shows/show.x/INFO.yaml {fault}{way}',
+                    f'shows/show.x/INFO.yaml {fault}',
                 )
 
         with t.subTest('the whole line of a range from another episode'):
@@ -216,8 +223,8 @@ class EpisodeCountTests(TestCase):
                 str(caught.exception),
                 'the line episodes s01e03-s01e04 of show.x.s01e01.tale.avi in '
                 'shows/show.x/INFO.yaml does not start at the first code of '
-                'the new name: correct the line, or take it out, in the old '
-                'file and its copy, then scan the drive again',
+                'the new name: correct the line in the old file and its '
+                'copy, then scan the drive again',
             )
 
     def test_kept_entry(t) -> None:
@@ -270,9 +277,9 @@ class EpisodeCountTests(TestCase):
                             'the line episodes s01e03-s01e04 of '
                             'show.x.s01e01.other.avi in '
                             'shows/show.x/INFO.yaml does not start at the '
-                            'first code of the new name: correct the line, '
-                            'or take it out, in the old file and its copy, '
-                            'then scan the drive again'
+                            'first code of the new name: correct the line '
+                            'in the old file and its copy, then scan the '
+                            'drive again'
                         )
                     ],
                 )
@@ -280,9 +287,12 @@ class EpisodeCountTests(TestCase):
     def test_check(t) -> None:
         text, _ = t.plan({TALE: ONE}, f'  s01e01-s01e02:\n{VALUES}')
         for value, fault in (
-            ('s01e01', 'is not a range of 1 season, such as s01e01-s01e02'),
+            ('s01e01',
+             ('is not a range of 1 season, such as s01e01-s01e02: correct '
+              'the line, or take it out, in')),
             ('s01e03-s01e04',
-             'does not start at the first code of the new name'),
+             ('does not start at the first code of the new name: correct the '
+              'line in')),
         ):  # fmt: skip
             with t.subTest(value):
                 t.info.write_text(text.replace('s01e01-s01e02', value))
@@ -291,9 +301,8 @@ class EpisodeCountTests(TestCase):
 
                 stop = (
                     f'the line episodes {value} of show.x.s01e01.tale.avi in '
-                    f'shows/show.x/INFO.yaml {fault}: correct the line, or '
-                    'take it out, in the old file and its copy, then scan '
-                    'the drive again'
+                    f'shows/show.x/INFO.yaml {fault} the old file and its '
+                    'copy, then scan the drive again'
                 )
                 t.assertEqual(ret, [stop])
 
