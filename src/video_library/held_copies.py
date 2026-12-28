@@ -68,6 +68,11 @@ class HeldCopies:
                 and spellings[path.casefold()] == 1
         }  # fmt: skip
 
+    def _fits(self, path: str) -> bool:
+        """Return whether the name of a copy of `_splits` has at most
+        `NAME_LIMIT` bytes with the words of its new name."""
+        raise NotImplementedError
+
     @cached_property
     def _new_names(self) -> dict[str, HeldName]:
         """The `_new_name` of each copy of `_splits`, by its path."""

@@ -23,7 +23,9 @@ def copies_of(
 class HeldCopiesTests(TestCase):
     """Unit tests for video_library.held_copies.HeldCopies."""
 
-    def test_names(t) -> None:
+    @patch.object(held_copies.HeldCopies, '_fits', autospec=True)
+    def test_names(t, fits: Mock) -> None:
+        fits.side_effect = lambda _, path: path != 'long'
         plain, cut = HeldName('tale', ''), HeldName('tale', 'cut')
         for label, splits, expected in (
             ('names 2 copies', {'a': plain, 'b': cut},
@@ -33,6 +35,8 @@ class HeldCopiesTests(TestCase):
             ('names no copy without a second one', {'a': cut}, {}),
             ('names no copies of 1 new name',
              {'a': plain, 'b': cut, 'c': cut}, {'a': plain}),
+            ('names no copy of a long new name', {'a': plain, 'long': cut},
+             {'a': plain}),
         ):  # fmt: skip
             with t.subTest(label):
                 copies = copies_of(dict.fromkeys(splits, ''))
@@ -41,6 +45,21 @@ class HeldCopiesTests(TestCase):
                 ret = copies.names
 
                 t.assertEqual(ret, expected)
+
+    def test__fits(t) -> None:
+        path = 'x/show.x.s01e01.tale.cut.mkv'
+        for label, name, expected in (
+            ('a name of 255 bytes', HeldName('a' * 233, 'cut'), True),
+            ('a name of 256 bytes', HeldName('a' * 234, 'cut'), False),
+            ('a plain name of 255 bytes', HeldName('a' * 237, ''), True),
+        ):
+            with t.subTest(label):
+                copies = copies_of({path: 'tale.cut'})
+                copies._new_names = {path: name}
+
+                ret = copies._fits(path)
+
+                t.assertIs(ret, expected)
 
     @patch.object(held_copies.HeldCopies, '_new_name', autospec=True)
     def test__new_names(t, new_name: Mock) -> None:

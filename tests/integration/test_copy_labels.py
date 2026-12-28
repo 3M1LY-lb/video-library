@@ -166,6 +166,25 @@ class CopyLabelTests(TestCase):
             t.assertEqual(codes, [0, 0], printed.getvalue())
             t.assertIn(f'move\t{subtitle}\t{new}\t\n', table)
 
+    def test_label_of_a_long_name(t) -> None:
+        pair = [f'{SHOW}/{CODE}.tale.extended.mkv', f'{SHOW}/{CODE}.tale.mkv']
+        base = t.base / 'long'
+        base.mkdir()
+        document = proof_document()
+        episode = document['facts']['seasons'][1]['episodes'][0]
+        episode['title'] = 'a' * 230
+
+        codes, printed, rows, _ = proof_run(base, SHOW, False, pair, document)
+
+        t.assertEqual(codes, [0, 0, 0], printed)
+        t.assertEqual(
+            sorted(row[1:] for row in rows if row[1] in pair),
+            [
+                [path, f'{SHOW}/{CODE}.{"a" * 230}.copy{number}.mkv', CASE]
+                for number, path in enumerate(pair, 1)
+            ],
+        )
+
     def test_settled_note(t) -> None:
         with t.subTest('names the case and the ways back'):
             _, printed, _, _ = t.result('note', PAIR)
