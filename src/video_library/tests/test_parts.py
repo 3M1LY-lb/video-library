@@ -108,6 +108,10 @@ class HeldPartsTests(TestCase):
             ('words after the number', ['a.cd1.b', 'a.cd2.c'], None, False),
             ('a word 3d', ['a.3d.hsbs.cd1', 'a.3d.hsbs.cd2'], None, False),
             ('no part', ['a', 'b'], None, False),
+            ('a letter that a name drops', ['\u0416.cd1', '\u0416.cd2'], None,
+             False),
+            ('a symbol that a name drops', ['a\u2605.cd1', 'a.cd2'], None,
+             False),
         ):  # fmt: skip
             with t.subTest(name):
                 files = {

@@ -204,6 +204,27 @@ class EpisodePartsTests(TestCase):
                 [f'{STEM}.yarn.cd1.mkv', f'{STEM}.yarn.cd2.mkv'],
             )
 
+    def test_tidy_keeps_the_copies_case(t) -> None:
+        old = 'Show.X.S01E01'
+        held = ('--titles', 'held')
+        for name, stems, options, title, note in (
+            ('a word that tidy cannot keep',
+             [f'{old}.\u0416.CD1', f'{old}.\u0416.CD2'], held, 'Yarn',
+             'note: 2 videos hold words that tidy cannot keep'),
+        ):  # fmt: skip
+            with t.subTest('no full set', name=name):
+                names = [f'{FOLDER}/{stem}.mkv' for stem in stems]
+
+                text, rows = t.tidied(
+                    t.work(name), names, *options, title=title
+                )
+
+                t.assertNotIn('in parts', text)
+                t.assertIn(note, text)
+                t.assertEqual(
+                    [row[3] for row in rows], ['copies-show.x.s01e01'] * 2
+                )
+
     def test_tidy_notes_a_part_number_without_a_full_set(t) -> None:
         for name, stems, new, count in (
             ('a lone part', ['cd2'], [''], '1 video holds'),
