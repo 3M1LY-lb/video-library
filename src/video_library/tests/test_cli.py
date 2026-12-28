@@ -57,6 +57,7 @@ def noted(text: str, notes: list[str]) -> ValueError:
 class MainTests(TestCase):
     """Unit tests for video_library.cli.main."""
 
+    @patch(f'{SRC}._batch', autospec=True)
     @patch(f'{SRC}.print_record', autospec=True)
     @patch(f'{SRC}._lookup_lines', autospec=True)
     # The double of counted marks each count, so each count site shows in
@@ -91,6 +92,7 @@ class MainTests(TestCase):
         counted: Mock,
         lookup_lines: Mock,
         print_record: Mock,
+        batch: Mock,
     ) -> None:
         with t.subTest('default parameters'):
             check_plan.return_value = plan_check([], [])
@@ -564,6 +566,28 @@ class MainTests(TestCase):
                 t.assertEqual(ret, 1)
                 check_plan.assert_called_once_with(
                     Path('l.tsv'), Path('p.tsv'), Path('o'), None, *library
+                )
+
+        for command, inputs in (
+            ('check', ['--listing', 'l.tsv', '--plan', 'p.tsv']),
+        ):
+            with t.subTest(
+                'passes --library to the plan check', command=command
+            ):
+                batch.reset_mock()
+                check_plan.reset_mock()
+                check_plan.return_value = plan_check(['a problem'], [])
+
+                ret = main([command, *inputs, '--library', 'b.json'])
+
+                t.assertEqual(ret, 1)
+                batch.assert_called_once_with('b.json')
+                check_plan.assert_called_once_with(
+                    Path('l.tsv'),
+                    Path('p.tsv'),
+                    None,
+                    None,
+                    batch.return_value,
                 )
 
     @patch(f'{SRC}._inspect', autospec=True)
