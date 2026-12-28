@@ -68,10 +68,10 @@ from .placement import (
     ARTWORK,
     IMAGES,
     LANGUAGE_NAME,
-    TEXT_SUBTITLES,
     Placement,
     episode_codes,
     extra_path,
+    is_text_subtitle,
 )
 from .records import printed, record_fields
 from .release_name import ReleaseName
@@ -952,8 +952,9 @@ class _Tidy:
         `path`, which the plan of `_draft` keeps at its own path: a text
         subtitle, because only `plan` reads whether it is an ASS script, but
         not a subtitle of a video that the catalog keeps (`_case_starts`)."""
-        text = path.rpartition('.')[2].lower() in TEXT_SUBTITLES
-        return text and not path.casefold().startswith(self._case_starts)
+        return is_text_subtitle(path) and not path.casefold().startswith(
+            self._case_starts
+        )
 
     @cached_property
     def _case_starts(self) -> tuple[str, ...]:

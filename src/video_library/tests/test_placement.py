@@ -13,6 +13,7 @@ from video_library.placement import (
     episode_folder,
     extra_path,
     follows_code,
+    is_text_subtitle,
     other_target,
     subtitle_tags,
 )
@@ -2761,3 +2762,21 @@ class SubtitleTagsTests(TestCase):
             with t.subTest(tail):
                 ret = subtitle_tags(tail)
                 t.assertEqual(ret, {})
+
+
+class IsTextSubtitleTests(TestCase):
+    """Unit tests for video_library.placement.is_text_subtitle."""
+
+    def test_reads_the_extension(t) -> None:
+        for path, expected in (
+            ('shows/x/x.en.srt', True),
+            ('shows/x/x.SUB', True),
+            ('shows/x/x.smi', True),
+            ('shows/x/x.ass', False),
+            ('shows/x.srt/x.mkv', False),
+            ('shows/x/srt.nfo', False),
+        ):
+            with t.subTest(path):
+                ret = is_text_subtitle(path)
+
+                t.assertIs(ret, expected)

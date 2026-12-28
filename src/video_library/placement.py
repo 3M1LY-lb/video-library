@@ -1626,3 +1626,15 @@ def subtitle_tags(tail: str) -> dict[str, str]:
                     if value is not None
             }  # fmt: skip
     return {}
+
+
+def is_text_subtitle(path: str) -> bool:
+    """Return whether the extension of a path names a subtitle of
+    `TEXT_SUBTITLES`, in any letter case.
+
+    Parameters
+    ----------
+    path
+        The path of a file.
+    """
+    return path.rpartition('.')[2].lower() in TEXT_SUBTITLES
