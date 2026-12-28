@@ -45,6 +45,10 @@ _LONG_NAME = (
     'rule by hand'
 )
 _PARENT_LINK = 'a folder above the arrival is a link'
+_SAMPLE_LABEL = (
+    'question: check refuses a new path with the word sample: give another '
+    '--label'
+)
 SIDES = ('movies', 'shows', '_removed')
 _SURROGATE = re.compile('[\ud800-\udfff]')
 _NAMESAKES = {
@@ -1455,6 +1459,11 @@ class Identity:
                 )
             ]
         return []
+
+    @cached_property
+    def _label_questions(self) -> list[list[str]]:
+        """The question of a `--label` with the word `sample`."""
+        raise NotImplementedError
 
     @cached_property
     def _misread_question(self) -> str:

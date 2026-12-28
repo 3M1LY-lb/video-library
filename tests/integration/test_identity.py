@@ -12,6 +12,43 @@ from tests.integration.test_tidy import film_document
 from video_library.cli import main
 
 
+class LabelTests(TestCase):
+    """Integration tests for the label of video_library.identity.Identity,
+    which identify and add share."""
+
+    def test_sample(t) -> None:
+        with TemporaryDirectory() as folder:
+            base = Path(folder)
+            arrival = base / 'drive' / 'in' / 'film'
+            arrival.mkdir(parents=True)
+            (arrival / 'x.mkv').write_bytes(b'x')
+            write_library(base, ['show.x'], [film_document()])
+            flags = [
+                '--batch', f'{base}/lib.json', '--cache', f'{base}/cache',
+                '--id', '1001', '--label',
+            ]  # fmt: skip
+            for command in (
+                ['identify', str(arrival)],
+                ['add', '--plan', str(arrival), '--out', f'{base}/out'],
+            ):
+                with t.subTest(command[0]):
+                    with redirect_stdout(StringIO()) as printed:
+                        ret = main([*command, *flags, 'sample'])
+
+                    t.assertEqual(ret, 1)
+                    t.assertIn(
+                        '\nquestion: check refuses a new path with the word '
+                        'sample: give another --label\n',
+                        printed.getvalue(),
+                    )
+
+            with t.subTest('takes another label'):
+                with redirect_stdout(StringIO()) as printed:
+                    ret = main(['identify', str(arrival), *flags, 'specimen'])
+
+                t.assertEqual(ret, 0, printed.getvalue())
+
+
 class IdentityTests(TestCase):
     """Integration tests for video_library.identity.Identity with
     video_library.cli.main."""

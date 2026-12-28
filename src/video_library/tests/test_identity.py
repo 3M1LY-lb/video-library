@@ -1465,6 +1465,7 @@ class IdentityTests(TestCase):
             'show',
             'article',
             'rule',
+            'label',
             'pin',
             'path',
             'fit',
@@ -2810,6 +2811,29 @@ class IdentityTests(TestCase):
                 t.identity._refusal = refusal
 
                 ret = t.identity._rule_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__label_questions(t) -> None:
+        asked = [
+            [
+                (
+                    'question: check refuses a new path with the word sample: '
+                    'give another --label'
+                )
+            ]
+        ]
+        for label, keys, expected in (
+            ('the word', {'label': 'sample'}, asked),
+            ('the word beside others', {'label': 'ja.sample'}, asked),
+            ('another label', {'label': 'samples'}, []),
+            ('no label', {}, []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_label_questions', None)
+                t.identity._keys = keys
+
+                ret = t.identity._label_questions
 
                 t.assertEqual(ret, expected)
 
