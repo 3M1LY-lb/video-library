@@ -236,6 +236,11 @@ empty part, or holds a control character, U+FFFE, or U+FFFF.
 such as `new path holds a name of 256 bytes: shows/x/<name>; a name of
 at most 255 bytes`. A common filesystem refuses such a name, so the real
 run of `apply` stops on it.
+`check` refuses a row with a number of over 255 digits in a path, such as
+`number of over 255 digits in a path of the row: move
+"shows/x/new/x.s01e02.mkv"; correct the path in plan.tsv, or write the plan
+again`. The other tests read the numbers of the paths, so `check` prints
+only the lines of such rows.
 `check` refuses a ruling field that is not empty and not of the form of a
 ruling id (see Inputs), such as a field that ends in a carriage return,
 with `row has a bad ruling 'notes-case\r': Film/notes.txt`. It refuses

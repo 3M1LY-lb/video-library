@@ -69,6 +69,7 @@ from .wholefile import SHOWN_PATH
 # so that it verifies what `plan` wrote. Only the digits 0 to 9 are digits
 # of a code, as in `EpisodeName`.
 _EPISODE_NAME = re.compile(r'\.s(\d+)((?:e\d+)+)\.', re.ASCII)
+_LONG_NUMBER = re.compile(rf'\d{{{NAME_LIMIT + 1}}}')
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 # A library folder, the first episode and the count of episodes.
@@ -105,7 +106,10 @@ class PlanCheck:
 
     @property
     def problems(self) -> list[str]:
-        """Each broken invariant, as one line of text."""
+        """Each broken invariant, as one line of text. With a line of
+        `_long_number_problems`, no other test reads the paths."""
+        if self._long_number_problems:
+            return self._long_number_problems
         return [
             *self._line_problems,
             *self._row_problems,
@@ -204,7 +208,15 @@ class PlanCheck:
         """Rows with a number of more than `NAME_LIMIT` digits in a path. No
         file name can hold such a number, and Python can refuse to read
         it."""
-        raise NotImplementedError
+        return [
+            (
+                f'number of over {NAME_LIMIT} digits in a path of the row: '
+                f'{row.action} {_quoted(row.old or row.new)}; correct the '
+                'path in plan.tsv, or write the plan again'
+            )
+            for row in self._rows
+                if any(map(_LONG_NUMBER.search, (row.old, row.new)))
+        ]  # fmt: skip
 
     @property
     def _long_name_problems(self) -> list[str]:
@@ -1414,7 +1426,10 @@ class PlanCheck:
     def notes(self) -> list[str]:
         """Each test that the check skips, the folders that the second
         preview folder covers, and the count of the library videos, as one
-        line of text each. A note does not refuse the plan."""
+        line of text each. A note does not refuse the plan. With a line of
+        `_long_number_problems`, no note reads the paths."""
+        if self._long_number_problems:
+            return []
         return self._cover_notes + self._catalog_notes + self._library_notes
 
     @property
