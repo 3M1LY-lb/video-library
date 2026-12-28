@@ -10,6 +10,7 @@ from secrets import token_hex
 from .drive import Drive, HeldFolders
 from .files import named
 from .journal import Journal
+from .library import folders_of
 from .noreplace import rename
 from .steps import DriveStep, DriveView, MoveFile, RunStopped
 
@@ -128,11 +129,29 @@ class DriveWriter:
 
     def _change(self, step: _KnownStep) -> None:
         """Test a step in the held folders of its paths, change the drive
-        there, and flush each folder."""
+        there, and flush each folder. A reversal first makes the missing
+        folders of its old path."""
+        if step.undoes:
+            _check(step, self._drive)
+            self._make_folders(_paths(step)[-1])
         with self._errors(step), self._hold(step) as held:
             _check(step, held)
             _move(step, held)
             _flush(_paths(step)[-1], held)
+
+    def _make_folders(self, path: str) -> None:
+        """Make each missing folder of an old path, one at a time below the
+        open root. The journal holds no line of them."""
+        for folder in folders_of(path):
+            if self._drive.entry(folder) is not None:
+                continue
+            above = str(PurePosixPath(folder).parent)
+            with self._drive.hold(above) as held:
+                parent, name = held.place(folder)
+                with named(self._drive.root / folder):
+                    os.mkdir(name, dir_fd=parent)
+                _flush(folder, held)
+            self._journal.check()
 
     @contextmanager
     def _errors(self, step: _KnownStep) -> Iterator[None]:

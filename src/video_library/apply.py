@@ -207,9 +207,8 @@ class DriveRun:
         self._drive.take(self._step(row))
         return [*lines, _step_text(row)]
 
-    def _step(self, row: Row, listed: bool = True) -> DriveStep:
-        """Return the step of a row of the plan or the journal. Only a
-        `listed` move tests the size of the file."""
+    def _step(self, row: Row) -> DriveStep:
+        """Return the step of a row of the plan or the journal."""
         if row.action == 'delete':
             return self._removal(row)
         if row.action == 'rmdir':
@@ -218,7 +217,7 @@ class DriveRun:
             return MakeFolder(row.new)
         if row.action == 'create':
             return self._new_file(row)
-        return self._move(row, listed)
+        return self._move(row)
 
     @property
     def journal_unchanged(self) -> bool:
@@ -309,9 +308,9 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run, the probe fails, the drive
             refuses a path of a step, an old path exists, an old or a made
-            folder is a file, a moved file is missing at its new path, a
-            created file is missing with its folder, or a dry run finds a
-            problem.
+            folder is a file, a moved file is missing at its new path or
+            has another size, a created file is missing with its folder, a
+            folder does not flush, or a dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
@@ -320,13 +319,14 @@ class DriveRun:
         self._check_new_files()
         if real:
             self._check_undo()
-            DriveWriter(self._drive, self._journal).prove()
+            writer = DriveWriter(self._drive, self._journal)
+            writer.prove()
             self._resume()
         drive = DriveModel(self._drive, self._leftovers)
         problems = 0
         for row in self._undo_rows:
             self._refuse(row)
-            failures = self._undo_failures(row, drive, real)
+            failures = self._undo_failures(row, drive)
             if real and failures:
                 raise RunStopped(failures[0])
             if failures:
@@ -337,12 +337,14 @@ class DriveRun:
                 yield kept
             else:
                 line = _undo_text(row, drive)
-                if real:
+                if not real:
+                    drive.take(self._step(row).reversal)
+                elif row.action in MOVES:
+                    writer.take(self._step(row).reversal)
+                else:
                     self._begin('undo', row)
                     self._reverse(row, drive)
                     self._journal.record('undone', row)
-                else:
-                    drive.take(self._step(row).reversal)
                 yield line
         if problems:
             raise _dry_stop(problems)
@@ -394,18 +396,15 @@ class DriveRun:
         drive = DriveModel(self._drive, self._leftovers)
         for row in self._undo_rows:
             self._refuse(row)
-            if failures := self._undo_failures(row, drive, real=True):
+            if failures := self._undo_failures(row, drive):
                 raise RunStopped(failures[0])
             if not self._kept_text(row, drive):
                 drive.take(self._step(row).reversal)
 
-    def _undo_failures(
-        self, row: Row, drive: DriveModel, real: bool
-    ) -> list[str]:
+    def _undo_failures(self, row: Row, drive: DriveModel) -> list[str]:
         """Return each problem that the reversal of one step meets in the
-        model of the drive. Only a dry run tests the size of a moved
-        file."""
-        step = self._step(row, listed=not real).reversal
+        model of the drive."""
+        step = self._step(row).reversal
         if step is None:
             return []
         refusals = [step.target_refusal(drive), step.source_refusal(drive)]
@@ -414,7 +413,7 @@ class DriveRun:
     def _kept_text(self, row: Row, drive: DriveModel) -> str:
         """Return the line of a done step that undo does not reverse, or
         ''. The step has no undo failure."""
-        step = self._step(row, listed=False).reversal
+        step = self._step(row).reversal
         if step is None:
             return f'delete has no undo: {row.old}'
         if isinstance(step, RemoveFolder):
@@ -808,10 +807,9 @@ class DriveRun:
         refusal = listed_refusal(row.old, size, self._view(row))
         return [refusal] if refusal else []
 
-    def _move(self, row: Row, listed: bool = True) -> MoveFile:
-        """Return the step of a move or remove row. Only a `listed` step
-        tests the size of the file."""
-        size = self._sizes.get(row.old, UNLISTED) if listed else None
+    def _move(self, row: Row) -> MoveFile:
+        """Return the step of a move or remove row."""
+        size = self._sizes.get(row.old, UNLISTED)
         return MoveFile(row.old, row.new, size, row.action)
 
     def _view(self, row: Row) -> DriveModel:
@@ -1018,15 +1016,8 @@ class DriveRun:
             self._path(row.new).rmdir()
         elif row.action == 'rmdir':
             self._path(row.old).mkdir(parents=True, exist_ok=True)
-        elif row.action == 'create':
-            self._path(row.new).unlink()
         else:
-            old = self._path(row.old)
-            old.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                rename(self._path(row.new), old)
-            except FileExistsError as error:
-                raise RunStopped(f'old path exists: {row.old}') from error
+            self._path(row.new).unlink()
 
     def _expected_size(self, row: Row) -> int:
         """Return the size that the new path of a step must have."""

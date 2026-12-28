@@ -55,20 +55,17 @@ class DriveRunTests(TestCase):
         created = apply.CreateFile(
             'new/INFO.yaml', Path('preview/new/INFO.yaml')
         )
-        for name, row, listed, expected in (
-            ('a move', MOVE, True, apply.MoveFile(*paths, 4)),
-            ('a move that does not test the size', MOVE, False,
-             apply.MoveFile(*paths, None)),
-            ('a move that the listing does not hold', OTHER_MOVE, True,
-             OTHER_STEP),
-            ('a remove', remove, True, apply.MoveFile(*paths, 4, 'remove')),
-            ('a new file', CREATED, True, created),
-            ('a new folder', MADE, True, apply.MakeFolder('new')),
-            ('an old folder', MADE_AGAIN, True, apply.RemoveFolder('old')),
-            ('a delete', deleted, True, apply.RemoveFile('old/moved.mkv', 4)),
+        for name, row, expected in (
+            ('a move', MOVE, apply.MoveFile(*paths, 4)),
+            ('a move that the listing does not hold', OTHER_MOVE, OTHER_STEP),
+            ('a remove', remove, apply.MoveFile(*paths, 4, 'remove')),
+            ('a new file', CREATED, created),
+            ('a new folder', MADE, apply.MakeFolder('new')),
+            ('an old folder', MADE_AGAIN, apply.RemoveFolder('old')),
+            ('a delete', deleted, apply.RemoveFile('old/moved.mkv', 4)),
         ):  # fmt: skip
             with t.subTest(name):
-                ret = t.drive_run._step(row, listed)
+                ret = t.drive_run._step(row)
                 t.assertEqual(ret, expected)
 
     def test__kept_rows(t) -> None:
@@ -481,10 +478,10 @@ class DriveRunTests(TestCase):
                     call.check_journal(t.drive_run),
                     call.check_new_files(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
-                    call.undo_failures(t.drive_run, MOVE, drive, False),
+                    call.undo_failures(t.drive_run, MOVE, drive),
                     call.drive.take(BACK),
                     call.refuse(t.drive_run, MADE),
-                    call.undo_failures(t.drive_run, MADE, drive, False),
+                    call.undo_failures(t.drive_run, MADE, drive),
                     call.drive.take(UNMAKE),
                 ],
             )
@@ -511,10 +508,10 @@ class DriveRunTests(TestCase):
                     call.check_journal(t.drive_run),
                     call.check_new_files(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
-                    call.undo_failures(t.drive_run, MOVE, drive, False),
+                    call.undo_failures(t.drive_run, MOVE, drive),
                     call.drive.take(BACK),
                     call.refuse(t.drive_run, MADE),
-                    call.undo_failures(t.drive_run, MADE, drive, False),
+                    call.undo_failures(t.drive_run, MADE, drive),
                     call.drive.entry('new'),
                     call.drive.take(UNMAKE),
                 ],
@@ -550,7 +547,7 @@ class DriveRunTests(TestCase):
                     call.writer().prove(),
                     call.resume(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
-                    call.undo_failures(t.drive_run, MOVE, drive, True),
+                    call.undo_failures(t.drive_run, MOVE, drive),
                     call.writer().take(BACK),
                 ],
             )
@@ -574,7 +571,7 @@ class DriveRunTests(TestCase):
                     call.writer().prove(),
                     call.resume(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
-                    call.undo_failures(t.drive_run, MOVE, drive, True),
+                    call.undo_failures(t.drive_run, MOVE, drive),
                 ],
             )
 
@@ -789,11 +786,11 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.refuse(run, MOVE),
-                    call.undo_failures(run, MOVE, drive, real=True),
+                    call.undo_failures(run, MOVE, drive),
                     call.kept_text(run, MOVE, drive),
                     call.drive.take(BACK),
                     call.refuse(run, MADE),
-                    call.undo_failures(run, MADE, drive, real=True),
+                    call.undo_failures(run, MADE, drive),
                     call.kept_text(run, MADE, drive),
                 ],
             )
@@ -812,23 +809,21 @@ class DriveRunTests(TestCase):
         drive = create_autospec(apply.DriveModel, instance=True)
         back = create_autospec(apply.MoveFile, instance=True)
         step.return_value = create_autospec(apply.MoveFile, instance=True)
-        for name, reversal, real, target, source, expected in (
-            ('a dry run takes the problems of both paths', back, False,
-             'old path', 'new path', ['old path', 'new path']),
-            ('a real run does not test the size', back, True, '', 'new path',
-             ['new path']),
-            ('a step without a problem has none', back, False, '', '', []),
-            ('a delete has no reversal to test', None, False, '', '', []),
+        for name, reversal, target, source, expected in (
+            ('takes the problems of both paths', back, 'old path', 'new path',
+             ['old path', 'new path']),
+            ('a step without a problem has none', back, '', '', []),
+            ('a delete has no reversal to test', None, '', '', []),
         ):  # fmt: skip
             with t.subTest(name):
                 step.return_value.reversal = reversal
                 back.target_refusal.return_value = target
                 back.source_refusal.return_value = source
 
-                ret = t.drive_run._undo_failures(MOVE, drive, real)
+                ret = t.drive_run._undo_failures(MOVE, drive)
 
                 t.assertEqual(ret, expected)
-                step.assert_called_with(t.drive_run, MOVE, listed=not real)
+                step.assert_called_with(t.drive_run, MOVE)
                 if reversal:
                     back.target_refusal.assert_called_with(drive)
                     back.source_refusal.assert_called_with(drive)
@@ -858,7 +853,7 @@ class DriveRunTests(TestCase):
                 ret = t.drive_run._kept_text(row, drive)
 
                 t.assertEqual(ret, expected)
-                step.assert_called_with(t.drive_run, row, listed=False)
+                step.assert_called_with(t.drive_run, row)
 
         with t.subTest('a made folder that is missing gives no line'):
             step.return_value.reversal = folder_removal

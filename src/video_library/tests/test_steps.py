@@ -89,7 +89,6 @@ class MoveFileTests(TestCase):
             'new/a.mkv'
         )
         longer = FILE._replace(size=5)
-        unsized_back = replace(MOVE_BACK, size=None)
         for name, step, entry, expected in (
             ('the listed file', MOVE, FILE, ''),
             ('no file at the old path', MOVE, None,
@@ -104,8 +103,6 @@ class MoveFileTests(TestCase):
             ('no file at the new path', MOVE_BACK, None, missing),
             ('a folder at the new path', MOVE_BACK, FOLDER, missing),
             ('a moved file of another size', MOVE_BACK, longer, other),
-            ('a move back that does not test the size', unsized_back, longer,
-             ''),
         ):  # fmt: skip
             with t.subTest(name):
                 ret = step.source_refusal(view({step.old: entry}))
@@ -331,7 +328,6 @@ class ListedRefusalTests(TestCase):
              'size 4, listing says -1: old/a.mkv'),
             ('a path that the listing does not hold', FILE, steps.UNLISTED,
              'size 4, listing does not hold the path: old/a.mkv'),
-            ('no size test', FILE, None, ''),
         ):  # fmt: skip
             with t.subTest(name):
                 drive = view({'old/a.mkv': entry})

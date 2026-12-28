@@ -52,15 +52,11 @@ class DriveStep:
 
 @dataclass(frozen=True)
 class MoveFile(DriveStep):
-    """A move of one file.
-
-    `size` is the listed size of the file, or `UNLISTED`. None gives a step
-    that does not test the size.
-    """
+    """A move of one file. `size` is its listed size, or `UNLISTED`."""
 
     old: str
     new: str
-    size: int | str | None
+    size: int | str
     action: str = 'move'
 
     @property
@@ -96,7 +92,7 @@ class MoveFile(DriveStep):
                 f'new path missing, put the file of {self.new} back there: '
                 f'{self.old}'
             )
-        if self.size not in (None, found.size):
+        if self.size != found.size:
             return (
                 'new path has another size, put the listed file back '
                 f'there: {self.old}'
@@ -274,7 +270,7 @@ class DriveView(Protocol):
     def scratch_refusal(self, path: str) -> str: ...
 
 
-def listed_refusal(path: str, size: int | str | None, view: DriveView) -> str:
+def listed_refusal(path: str, size: int | str, view: DriveView) -> str:
     """Return why a path does not hold its listed file, or ''.
 
     Parameters
@@ -282,14 +278,14 @@ def listed_refusal(path: str, size: int | str | None, view: DriveView) -> str:
     path
         The old path of the file.
     size
-        The listed size, `UNLISTED`, or None to leave out the size test.
+        The listed size, or `UNLISTED`.
     view
         The view of the drive that holds the path.
     """
     found = view.entry(path)
     if found is None:
         return f'old path missing: {path}'
-    if size in (None, found.size):
+    if size == found.size:
         return ''
     if size == UNLISTED:
         return f'size {found.size}, listing does not hold the path: {path}'
