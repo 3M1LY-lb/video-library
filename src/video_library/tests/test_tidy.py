@@ -1551,7 +1551,7 @@ class TidyTests(TestCase):
             listed('_removed/shows/x/c.srt', 5),
             listed('shows/x/d.srt', 6),
         ]
-        t.cache = Mock(spec=['find', 'entry'])
+        t.cache = Mock(spec=['find', 'entry', 'is_pinned'])
         t.tidy = tidy.Tidy('shows/x', t.batch, t.cache)
 
     @patch(f'{SRC}.write_whole', autospec=True)
@@ -1754,6 +1754,7 @@ class TidyTests(TestCase):
         _title_question: PropertyMock,
     ) -> None:
         _undecided.return_value = ''
+        t.cache.is_pinned.return_value = False
         with t.subTest('asks for a show that the cache lacks'):
             t.tidy._show_folder = Mock(spec=['question'], question='')
             _entry.side_effect = tidy.Miss('miss: tv x')
@@ -1773,6 +1774,31 @@ class TidyTests(TestCase):
                 "look up the show 'x.q' and hand over the answer with "
                 "'lookup take', or pin 1 show with 'lookup pin --kind tv "
                 "--name x.q --id <id>'\tpath=shows/X 'q'",
+            )
+
+        with t.subTest('names the pin alone for a year without a title'):
+            t.tidy._folder = 'shows/!!.2001'
+
+            ret = t.tidy.question
+
+            t.assertEqual(
+                ret,
+                'question: the cache holds no single show for the folder: '
+                "pin 1 show with 'lookup pin --kind tv --name 2001 --id "
+                "<id>'\tpath=shows/!!.2001",
+            )
+
+        with t.subTest('replaces the pin of a show that the cache lacks'):
+            t.cache.is_pinned.return_value = True
+
+            ret = t.tidy.question
+
+            t.assertEqual(
+                ret,
+                'question: the cache holds no single show for the folder: '
+                "look up the show '2001' and hand over the answer with "
+                "'lookup take', or pin 1 show with 'lookup pin --kind tv "
+                "--name 2001 --replace --id <id>'\tpath=shows/!!.2001",
             )
 
         rename = (
@@ -1873,6 +1899,46 @@ class TidyTests(TestCase):
             'write the rule of the show by hand, with another show name, and '
             "pin that name with 'lookup pin --kind tv --name <show> --id 7'",
         )
+
+    def test__lookup_way(t) -> None:
+        for label, name, is_pinned, expected in (
+            (
+                'names the lookup of a title',
+                'Show X (2001)',
+                False,
+                (
+                    "look up the show 'show.x.2001' and hand over the "
+                    "answer with 'lookup take', or "
+                ),
+            ),
+            (
+                'names the lookup of a title that is a year',
+                '2001',
+                False,
+                (
+                    "look up the show '2001' and hand over the answer with "
+                    "'lookup take', or "
+                ),
+            ),
+            ('names no lookup without a title', '!!.2001', False, ''),
+            (
+                'names the lookup beside the pin of such a name',
+                '!!.2001',
+                True,
+                (
+                    "look up the show '2001' and hand over the answer with "
+                    "'lookup take', or "
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                t.tidy._folder = f'shows/{name}'
+                t.cache.is_pinned.return_value = is_pinned
+
+                ret = t.tidy._lookup_way
+
+                t.assertEqual(ret, expected)
+                t.cache.is_pinned.assert_called_with('tv', name)
 
     @patch(f'{SRC}.Tidy._is_one_show', sentinel.certain)
     @patch(f'{SRC}.Tidy._namesake_show', new_callable=PropertyMock)

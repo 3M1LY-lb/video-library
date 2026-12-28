@@ -1621,6 +1621,14 @@ class Tidy(_Tidy):
         return super().question
 
     @property
+    def _lookup_way(self) -> str:
+        """The lookup of the show by its name, as the first of 2 ways, or
+        '' for a year beside a title without a form, such as `!!.2001`: only
+        a pin finds the show of that name. Beside such a pin, the show lacks
+        its cache entry, which the lookup gives."""
+        raise NotImplementedError
+
+    @property
     def _owner_way(self) -> str:
         """The way out of a name that `_namesake` holds (`_shared_way`):
         that name is also the pin name of the other folder."""

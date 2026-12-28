@@ -7429,6 +7429,69 @@ class TidyCommandTests(TestCase):
         )
         t.assertFalse((out / 'catalog.toml').exists())
 
+    def test_question_of_a_year(t) -> None:
+        folder = 'shows/!!.2001'
+        entries = [('d', folder), ('f', f'{folder}/a.s01e01.mkv')]
+        saved = json.loads(save_file_text(entries))
+        saved['root'] = str(t.base / 'drive')
+        t.batch.write_text(json.dumps(saved))
+        show = tmdb_show(recent())
+        show['facts'] |= {'title': '2001', 'year': 2001}
+        starts = 'question: the cache holds no single show for the folder: '
+        pin = "pin 1 show with 'lookup pin --kind tv --name 2001 --id <id>'"
+        path = f'\tpath={folder}\n'
+        lookup = (
+            "look up the show '2001' and hand over the answer with 'lookup "
+            "take', or "
+        )
+        other_pin = (
+            "pin 1 show with 'lookup pin --kind tv --name 2001 --replace "
+            "--id <id>'"
+        )
+        for label, cached, line in (
+            ('without the show', False, f'{starts}{pin}{path}'),
+            ('with the show', True, f'{starts}{pin}{path}'),
+        ):
+            with t.subTest(f'names the pin alone {label} in the cache'):
+                cache = t.base / label
+                if cached:
+                    store(cache, show)
+
+                # 3 cycles, because each step of a line changes the cache.
+                asked = t.tidied_folder(folder, cache, 'asked')
+
+                t.assertEqual((asked.returncode, asked.stdout), (0, line))
+
+                command = asked.stdout.split("'")[1]
+                pinned = run(
+                    *shlex.split(command.replace('<id>', str(show['id']))),
+                    '--cache', str(cache),
+                )  # fmt: skip
+                if not cached:
+                    lacking = t.tidied_folder(folder, cache, 'lacking')
+                    t.assertEqual(
+                        lacking.stdout, f'{starts}{lookup}{other_pin}{path}'
+                    )
+                    store(cache, show)
+                ret = t.tidied_folder(folder, cache, 'again')
+
+                t.assertEqual(pinned.returncode, 0, pinned.stdout)
+                t.assertEqual(ret.returncode, 0, ret.stdout)
+                t.assertNotIn('question:', ret.stdout)
+                t.assertTrue(
+                    (t.base / f'{label} again' / 'catalog.toml').exists()
+                )
+
+    def tidied_folder(
+        t, folder: str, cache: Path, name: str
+    ) -> subprocess.CompletedProcess[str]:
+        """Run `tidy` on `folder` with `cache`, into the folder of both
+        names."""
+        return run(
+            'tidy', folder, '--batch', str(t.batch), '--cache', str(cache),
+            '--out', str(t.base / f'{cache.name} {name}'),
+        )  # fmt: skip
+
     def test_records(t) -> None:
         out = t.base / 'tidy'
         store(t.cache, tmdb_show(recent()))
