@@ -23,7 +23,7 @@ _SHOWN = 40
 SHOWN_PATH = 200
 """The most characters of a path or of a field in a printed line."""
 _PARENT_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
-_TEMPORARY_FLAGS = (
+_NEW_FLAGS = (
     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
 )
 _REGULAR_FLAGS = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
@@ -96,7 +96,7 @@ def write_whole(
         ) from error
     try:
         descriptor = os.open(
-            temporary, _TEMPORARY_FLAGS, mode or _FILE_MODE, dir_fd=folder
+            temporary, _NEW_FLAGS, mode or _FILE_MODE, dir_fd=folder
         )
         try:
             with os.fdopen(descriptor, 'wb') as file:
@@ -130,6 +130,32 @@ def write_whole(
         raise
     finally:
         os.close(folder)
+
+
+def write_new(name: str, data: bytes, mode: int, folder: int) -> None:
+    """Write `data` to a new file in an open folder. The file takes no
+    temporary name, so each name that the folder can hold passes, and a
+    kill leaves a part of the file.
+
+    Parameters
+    ----------
+    name
+        The name of the file in `folder`.
+    data
+        The bytes of the file.
+    mode
+        The mode of the file, less the bits of the umask.
+    folder
+        The descriptor of the open folder. It stays open.
+
+    Raises
+    ------
+    FileExistsError
+        An entry stands at `name`, also a link to nothing.
+    OSError
+        The open or a write fails. A failed write removes the file.
+    """
+    raise NotImplementedError
 
 
 class FlushError(OSError):

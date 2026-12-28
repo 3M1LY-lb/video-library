@@ -36,6 +36,7 @@ from video_library.wholefile import (
     members,
     read_regular,
     shown,
+    write_new,
     write_whole,
 )
 
@@ -305,6 +306,40 @@ class WriteWholeTests(TestCase):
             os.mock_calls,
             [call.open(t.path.parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC)],
         )
+
+
+class WriteNewTests(TestCase):
+    """Unit tests for video_library.wholefile.write_new."""
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_writes_by_an_exclusive_create(t, os: Mock) -> None:
+        write_new('x.nfo', b'data', 0o600, 3)
+
+        t.assertEqual(
+            os.mock_calls,
+            [
+                call.open(
+                    'x.nfo',
+                    O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+                    0o600,
+                    dir_fd=3,
+                ),
+                call.fdopen(os.open.return_value, 'wb'),
+                call.fdopen().__enter__(),
+                call.fdopen().__enter__().write(b'data'),
+                call.fdopen().__exit__(None, None, None),
+            ],
+        )
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_removes_the_file_of_a_failed_write(t, os: Mock) -> None:
+        file = os.fdopen.return_value.__enter__.return_value
+        file.write.side_effect = OSError('no space')
+
+        with t.assertRaisesRegex(OSError, 'no space'):
+            write_new('x.nfo', b'data', 0o600, 3)
+
+        os.unlink.assert_called_once_with('x.nfo', dir_fd=3)
 
 
 class AppendFlushedTests(TestCase):

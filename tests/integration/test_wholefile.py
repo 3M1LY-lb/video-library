@@ -5,7 +5,9 @@ package writes a file.
 import ast
 import os
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from resource import RLIMIT_FSIZE, getrlimit, setrlimit
 from signal import SIGALRM, alarm, signal
 from socket import AF_UNIX, socket
 from tempfile import TemporaryDirectory
@@ -17,6 +19,7 @@ from video_library.wholefile import (
     append_flushed,
     file_state,
     read_regular,
+    write_new,
 )
 
 PACKAGE = Path(video_library.__file__).parent
@@ -45,6 +48,59 @@ SHUTIL_CALLS = frozenset(('copy', 'move', 'shutil.copy', 'shutil.move'))
 WRITE_FLAGS = frozenset(
     ('O_WRONLY', 'O_RDWR', 'O_CREAT', 'O_APPEND', 'O_TRUNC', 'O_TMPFILE')
 )
+
+
+class WriteNewTests(TestCase):
+    """Integration tests for video_library.wholefile.write_new."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.folder = Path(folder.name)
+        t.descriptor = os.open(folder.name, os.O_RDONLY)
+        t.addCleanup(os.close, t.descriptor)
+
+    def test_writes_a_file_with_the_longest_name(t) -> None:
+        name = 'x' * 255
+
+        write_new(name, b'data', 0o600, t.descriptor)
+
+        file = t.folder / name
+        t.assertEqual(file.read_bytes(), b'data')
+        t.assertEqual(file.stat().st_mode & 0o777, 0o600)
+
+    def test_refuses_a_taken_name(t) -> None:
+        (t.folder / 'file').write_bytes(b'old')
+        (t.folder / 'link').symlink_to('file')
+        (t.folder / 'dangling').symlink_to('nothing')
+        for name in ('file', 'link', 'dangling'):
+            with t.subTest(name):
+                with t.assertRaises(FileExistsError):
+                    write_new(name, b'new', 0o600, t.descriptor)
+
+                t.assertEqual((t.folder / 'file').read_bytes(), b'old')
+                t.assertFalse((t.folder / 'nothing').exists())
+
+    def test_leaves_no_part_of_a_failed_write(t) -> None:
+        with (
+            t.assertRaisesRegex(OSError, 'File too large'),
+            most_file_bytes(100),
+        ):
+            write_new('file', b'x' * 200, 0o600, t.descriptor)
+
+        t.assertEqual(list(t.folder.iterdir()), [])
+
+
+@contextmanager
+def most_file_bytes(count: int) -> Iterator[None]:
+    """Let this process write at most `count` bytes to a file, for the
+    length of a `with` block."""
+    soft, hard = getrlimit(RLIMIT_FSIZE)
+    setrlimit(RLIMIT_FSIZE, (count, hard))
+    try:
+        yield
+    finally:
+        setrlimit(RLIMIT_FSIZE, (soft, hard))
 
 
 class WriterTests(TestCase):
