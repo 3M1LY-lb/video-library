@@ -335,7 +335,17 @@ class PlacementTests(TestCase):
             ('x/f.one-poster.jpg', {'show': 'x'}, 'unplanned'),
             ('x/f.jpg', {'movie': 'f.2001'}, 'unplanned'),
             ('x/f.one.extras/a.jpg', {'movie': 'f.2001'}, 'unplanned'),
-            ('x/f.one-Thumb.jpg', {'show': 'x'}, 'unplanned'),
+            ('x/f.one-Thumb.jpg', {'show': 'x'}, 'thumb'),
+            ('x/f.one-Thumb.jpg', {'movie': 'f'}, 'unplanned'),
+            ('x/f.one-fanart1.jpg', {'show': 'x'}, 'image'),
+            ('x/f.one-fanart1.jpg', {'movie': 'f'}, 'image'),
+            ('late/f.two-fanart1.jpg', {'movie': 'f'}, 'artwork'),
+            ('late/f.two-poster1.jpg', {'movie': 'f'}, 'unplanned'),
+            ('late/Fanart12.jpg', {'show': 'x'}, 'artwork'),
+            ('x/.actors/A.tbn', {'show': 'x'}, 'artwork'),
+            ('x/.actors/A.TBN', {'movie': 'f'}, 'artwork'),
+            ('x/.actors/www.a.tbn', {'movie': 'f'}, 'remove'),
+            ('x/poster.tbn', {'show': 'x'}, 'unplanned'),
         ):
             with t.subTest(f'{path} {fields} beside the video f.one'):
                 t.placement._path = path
@@ -1136,6 +1146,7 @@ class PlacementTests(TestCase):
         for path, expected in (
             (f'{video}-poster.jpg', True),
             (f'{video}-fanart.png', True),
+            (f'{video}-fanart1.png', True),
             ('x/www.x.example-poster.jpg', False),
             (f'{video}-sample.jpg', False),
             (f'{video}.jpg', False),
@@ -1161,6 +1172,9 @@ class PlacementTests(TestCase):
                 'x/film.one-www.x.example',
             ),
             ('x/film.one-www.x.example.JPG', 'x/film.one-www.x.example'),
+            ('x/f-fanart12.jpg', 'x/f'),
+            ('x/f-THUMB.jpg', 'x/f'),
+            ('x/f-Poster.jpg', 'x/f-Poster'),
         ):
             with t.subTest(path):
                 t.placement._path = path
@@ -1173,6 +1187,7 @@ class PlacementTests(TestCase):
         t.placement._listed_videos = frozenset({'x/show.s01e01-www.x.example'})
         for path, fields, expected in (
             ('x/show.s01e01-www.x.example-thumb.jpg', {'show': 'x'}, True),
+            ('x/show.s01e01-www.x.example-Thumb.jpg', {'show': 'x'}, True),
             (
                 'x/show.s01e01-www.x.example-thumb.jpg',
                 {'movie': 'f.2001'},
@@ -1187,6 +1202,73 @@ class PlacementTests(TestCase):
                 t.placement._rule = rule(**fields) if fields else None
 
                 ret = t.placement._episode_thumb
+
+                t.assertIs(ret, expected)
+
+    def test__show_thumb(t) -> None:
+        t.placement._listed_videos = frozenset({'x/Tom-Thumb'})
+        for path, fields, expected in (
+            ('x/a-thumb.jpg', {'show': 'x'}, True),
+            ('x/a-THUMB.PNG', {'show': 'x'}, True),
+            ('x/Tom-Thumb.jpg', {'show': 'x'}, False),
+            ('x/a-thumb.jpg', {'movie': 'f'}, False),
+            ('x/a-thumb.jpg', None, False),
+            ('x/a-thumb.txt', {'show': 'x'}, False),
+            ('x/.actors/a-thumb.jpg', {'show': 'x'}, False),
+            ('x/a_thumb.jpg', {'show': 'x'}, False),
+        ):
+            with t.subTest(path, fields=fields):
+                t.placement._path = path
+                t.placement._rule = rule(**fields) if fields else None
+
+                ret = t.placement._show_thumb
+
+                t.assertIs(ret, expected)
+
+    def test__image(t) -> None:
+        for path, expected in (
+            ('x/a.jpg', True),
+            ('x/.actors/a.PNG', True),
+            ('x/.actors/a.tbn', True),
+            ('x/a.tbn', False),
+            ('x/.actors/a.txt', False),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement._image
+
+                t.assertIs(ret, expected)
+
+    def test__further_fanart(t) -> None:
+        for path, expected in (
+            ('x/fanart1.jpg', True),
+            ('x/f-Fanart12.jpg', True),
+            ('x/fanart.jpg', False),
+            ('x/poster1.jpg', False),
+            ('x/fanart1.old.jpg', False),
+        ):
+            with t.subTest(path):
+                t.placement._path = path
+
+                ret = t.placement._further_fanart
+
+                t.assertIs(ret, expected)
+
+    def test__film_artwork(t) -> None:
+        for path, fields, expected in (
+            ('x/f-poster.jpg', {'movie': 'f'}, True),
+            ('x/f-fanart1.jpg', {'movie': 'f'}, True),
+            ('x/f-fanart1.jpg', {'movie': 'f', 'show': 'x'}, False),
+            ('x/f-fanart1.jpg', {'show': 'x'}, False),
+            ('x/f-fanart1.jpg', None, False),
+            ('x/f-poster1.jpg', {'movie': 'f'}, False),
+        ):
+            with t.subTest(path, fields=fields):
+                t.placement._path = path
+                t.placement._rule = rule(**fields) if fields else None
+
+                ret = t.placement._film_artwork
 
                 t.assertIs(ret, expected)
 
@@ -1334,6 +1416,7 @@ class PlacementTests(TestCase):
         t.placement._listed_videos = frozenset({'x/show.s01e01-www.x.example'})
         for path, fields, expected in (
             ('late/show.s01e02-thumb.jpg', {'show': 'x'}, True),
+            ('late/show.s01e02-THUMB.jpg', {'show': 'x'}, True),
             ('x/show.s01e02-thumb.png', {'show': 'x'}, True),
             ('x/show.s01e01-www.x.example-thumb.jpg', {'show': 'x'}, False),
             ('late/show.s01e02-thumb.jpg', {'movie': 'f.2001'}, False),
@@ -1397,6 +1480,9 @@ class PlacementTests(TestCase):
             ('x/f-thumb.jpg', 'x/f'),
             ('x/fa.jpg', 'x/fa'),
             ('late/g-thumb.jpg', 'late/g'),
+            ('late/g-Thumb.jpg', 'late/g'),
+            ('late/g-fanart1.jpg', 'late/g'),
+            ('x/f.old-fanart1.jpg', 'x/f'),
             ('x/f.3d.extras/cover.jpg', 'x/f.3d'),
             ('x/f.s01e02-thumb.jpg', 'x/f.s01e02'),
         ):
@@ -1495,6 +1581,8 @@ class PlacementTests(TestCase):
             ('x/f.art.jpg', '.art'),
             ('x/f-thumb.jpg', '-thumb'),
             ('late/g-thumb.jpg', '-thumb'),
+            ('x/f-Thumb.jpg', '-thumb'),
+            ('late/g-fanart1.jpg', '-fanart1'),
             ('x/f_Cover.jpg', '.cover'),
             ('x/f.s01e02-thumb.jpg', '-thumb'),
         ):
@@ -1510,6 +1598,9 @@ class PlacementTests(TestCase):
             ('s/poster.jpg', 'poster.jpg'),
             ('s/Season 1/FANART.PNG', 'fanart.png'),
             ('s/folder.jpg', 'folder.jpg'),
+            ('s/Fanart1.JPG', 'fanart1.jpg'),
+            ('s/season1-fanart12.jpg', 'season01-fanart12.jpg'),
+            ('s/poster1.jpg', ''),
             ('s/Season1-Poster.JPG', 'season01-poster.jpg'),
             ('s/season12-banner.png', 'season12-banner.png'),
             ('s/season100-thumb.jpg', 'season100-thumb.jpg'),

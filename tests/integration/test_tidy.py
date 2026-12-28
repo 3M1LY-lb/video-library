@@ -993,6 +993,8 @@ class TidyPlanTests(TestCase):
         names = [
             f'{SHOW}/show.x.s01e02.second.mkv',
             f'{SHOW}/show.x.s01e02.second.jpg',
+            f'{SHOW}/fanart1.jpg',
+            f'{SHOW}/.actors/Some_Actor.tbn',
         ]
 
         codes, printed, rows, _ = proof_run(
@@ -1000,7 +1002,9 @@ class TidyPlanTests(TestCase):
         )
 
         t.assertEqual(codes, [0, 0, 0], printed)
-        t.assertIn(['keep', names[1], names[1], ''], rows)
+        for name in names[1:]:
+            with t.subTest(name):
+                t.assertIn(['keep', name, name, ''], rows)
 
     def test_nomedia(t) -> None:
         for label, show, pinned, kept in (

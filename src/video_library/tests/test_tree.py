@@ -869,6 +869,7 @@ class FolderTests(TestCase):
             ('no video without a dot after a stem', 'shows/x/ab.srt', None),
             ('the video of a thumb', 'shows/x/a.b-thumb.jpg', longer),
             ('the video of a poster', 'shows/x/a-poster.jpg', short),
+            ('the video of a fanart1', 'shows/x/a-fanart1.jpg', short),
             ('no video of another word', 'shows/x/a-cover.jpg', None),
         ):
             with t.subTest(label):

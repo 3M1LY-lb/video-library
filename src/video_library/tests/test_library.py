@@ -7358,6 +7358,23 @@ class OldKeysTests(TestCase):
                 t.assertEqual(ret, expected)
 
 
+class ImageTargetTests(TestCase):
+    """Unit tests for video_library.library._image_target."""
+
+    def test_path(t) -> None:
+        for path, new, expected in (
+            ('x/a-Thumb.jpg', 'x/a-thumb.jpg', 'x/a-Thumb.jpg'),
+            ('x/Fanart1.JPG', 'x/fanart1.jpg', 'x/Fanart1.JPG'),
+            ('x/fanart1.jpg', 'x/fanart1.jpg', 'x/fanart1.jpg'),
+            ('in/a-Thumb.jpg', 'x/a-thumb.jpg', 'x/a-thumb.jpg'),
+            ('x/A-thumb.jpg', 'x/a-thumb.jpg', 'x/a-thumb.jpg'),
+            ('x/Poster.jpg', 'x/poster.jpg', 'x/poster.jpg'),
+        ):
+            with t.subTest(path, new=new):
+                ret = library._image_target(path, new)
+                t.assertEqual(ret, expected)
+
+
 class RefusedClauseTests(TestCase):
     """Unit tests for video_library.library._refused_clause."""
 

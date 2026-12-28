@@ -721,6 +721,12 @@ class Placement:
         )
 
     @property
+    def _show_thumb(self) -> bool:
+        """Whether the file is an image outside `.actors/` under a rule with
+        `show` whose stem ends in `-thumb`, in any case."""
+        raise NotImplementedError
+
+    @property
     def _video_artwork(self) -> bool:
         """Whether the file is an image outside `.actors/` whose stem is
         the stem of a listed video of its folder, a hyphen, and an artwork
@@ -765,6 +771,24 @@ class Placement:
         if self._rule.show:
             return bool(self.show_artwork_path)
         return bool(self._rule.movie) and bool(ARTWORK.search(self._stem))
+
+    @property
+    def _image(self) -> bool:
+        """Whether the file has the extension of an image: one of
+        `ACTOR_IMAGES` in `.actors/`, else one of `IMAGES`."""
+        raise NotImplementedError
+
+    @property
+    def _further_fanart(self) -> bool:
+        """Whether the stem ends in the word of a further fanart image, such
+        as `fanart1`, in any case."""
+        raise NotImplementedError
+
+    @property
+    def _film_artwork(self) -> bool:
+        """Whether the stem ends in an artwork word under a rule with `movie`
+        and without `show`."""
+        raise NotImplementedError
 
     @property
     def _show_artwork(self) -> re.Match[str] | None:

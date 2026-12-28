@@ -2563,6 +2563,107 @@ class WritePlanTests(TestCase):
                 f"shows/x/x.s01e01.mkv and {thumb} kept by rule '^shows/'",
             )
 
+    def test_rare_image_forms(t) -> None:
+        show = "show = 'x'\nregular_seasons = 1\n"
+        film = "movie = 'f.2001'\n"
+        episode, movie = 'in/X.S01E01.mkv', 'in/f.mkv'
+        for name, keys, video, old, new in (
+            ('a thumb in another case', show, episode,
+             'in/X.S01E01-Thumb.jpg', 'shows/x/x.s01e01-thumb.jpg'),
+            ('an image of an episode named -Thumb', show,
+             'in/X.S01E01.Green-Thumb.mkv', 'in/X.S01E01.Green-Thumb.jpg',
+             'shows/x/x.s01e01.green-thumb.jpg'),
+            ('an image of a film named -Thumb', film, 'in/Tom-Thumb.mkv',
+             'in/Tom-Thumb.jpg', 'movies/f.2001/f.2001.jpg'),
+            ('an actor image of a show', show, episode, 'in/.actors/A_B.tbn',
+             'shows/x/.actors/A_B.tbn'),
+            ('an actor image of a film', film, movie, 'in/.actors/A_B.tbn',
+             'movies/f.2001/.actors/A_B.tbn'),
+            ('a further fanart image of a show', show, episode,
+             'in/Fanart1.jpg', 'shows/x/fanart1.jpg'),
+            ('a further fanart image of a season', show, episode,
+             'in/season1-fanart2.jpg', 'shows/x/season01-fanart2.jpg'),
+            ('a further fanart image of a film', film, movie,
+             'in/f-fanart1.jpg', 'movies/f.2001/f.2001-fanart1.jpg'),
+            ('a further fanart image in another folder', film, movie,
+             'in/art/f-fanart1.jpg', 'movies/f.2001/f.2001-fanart1.jpg'),
+            ('a further fanart image with a web address', film,
+             'in/f-www.x.example.mkv', 'in/f-www.x.example-fanart1.jpg',
+             'movies/f.2001/f.2001-fanart1.jpg'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.inputs['listing'].write_text(listing_of([video, old]))
+                t.inputs['catalog'].write_text(
+                    f"[[rule]]\nmatch = '^in/'\n{keys}"
+                )
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+                problems = check_plan(
+                    t.inputs['listing'], t.out / 'plan.tsv'
+                ).problems
+
+                t.assertIn(f'move\t{old}\t{new}\t', rows)
+                t.assertEqual(problems, [])
+
+    def test_rare_image_forms_in_place(t) -> None:
+        keep = "[[rule]]\nmatch = 'Thumb'\naction = 'keep'\n\n"
+        show, film = 'shows/x', 'movies/film.one.2001'
+        for name, folder, video, image, first in (
+            ('a thumb in another case', show, 'x.s01e01.mkv',
+             'x.s01e01-Thumb.jpg', ''),
+            ('a kept thumb of a video that gets a new name', show,
+             'X.S01E01.mkv', 'X.S01E01-Thumb.jpg', keep),
+            ('a further fanart image in another case', show, 'x.s01e01.mkv',
+             'Fanart1.jpg', ''),
+            ('a further fanart image of an episode', show, 'x.s01e01.mkv',
+             'x.s01e01-fanart1.jpg', ''),
+            ('an actor image', show, 'x.s01e01.mkv', '.actors/A_B.tbn', ''),
+            ('a further fanart image of a film in another case', film,
+             'film.one.2001.mkv', 'Film.One.2001-fanart1.jpg', ''),
+        ):  # fmt: skip
+            with t.subTest(name):
+                path = f'{folder}/{image}'
+                t.inputs['listing'].write_text(
+                    listing_of([f'{folder}/{video}', path])
+                )
+                t.inputs['catalog'].write_text(
+                    f"{first}[[rule]]\nmatch = '^shows/'\nshow = 'x'\n"
+                    "regular_seasons = 1\nrest = 'remove'\n\n"
+                    "[[rule]]\nmatch = '^movies/'\nmovie = 'film.one.2001'\n"
+                )
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = (t.out / 'plan.tsv').read_text().splitlines()
+
+                t.assertIn(f'keep\t{path}\t{path}\t', rows)
+
+    def test_rare_image_forms_under_rest(t) -> None:
+        thumb = 'in/X.S01E09-Thumb.jpg'
+        t.inputs['catalog'].write_text(
+            "[[rule]]\nmatch = '^in/'\nshow = 'x'\nregular_seasons = 1\n"
+            "rest = 'remove'\n"
+        )
+        for name, images, stop in (
+            ('2 further fanart images of one new path',
+             ['in/Season 1/fanart1.jpg', 'in/fanart1.jpg'],
+             ('new path used 2 times: shows/x/fanart1.jpg; '
+              "in/Season 1/fanart1.jpg by rule '^in/' and in/fanart1.jpg by "
+              "rule '^in/'")),
+            ('a thumb in another case without a video', [thumb],
+             (f'thumb without a video: {thumb}; give it an action rule above '
+              'each rule that fits it')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.inputs['listing'].write_text(
+                    listing_of(['in/X.S01E01.mkv', *images])
+                )
+
+                with t.assertRaises(ValueError) as caught:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+
+                t.assertEqual(str(caught.exception), stop)
+
     def test_late_episode_nfo(t) -> None:
         kept = ['shows/x/INFO.yaml', 'shows/x/x.s01e01.mkv']
         late = 'late/Show.X.S01E01.WEB-GRP.nfo'

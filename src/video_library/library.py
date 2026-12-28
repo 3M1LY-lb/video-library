@@ -2913,6 +2913,13 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
     return Film.of(rule).picture_path(path, extension)
 
 
+def _image_target(path: str, new: str) -> str:
+    """Return `new`, the new path of the image at `path`, or `path` when the
+    two differ only in case and `path` fits `_KEPT_CASE`, because `check`
+    refuses a move that changes only the case."""
+    raise NotImplementedError
+
+
 def _holds_film_name(path: str, folder: str) -> bool:
     """Return whether the stem of the video `path` is the name of its film
     folder, without the order tag of a film of a collection."""

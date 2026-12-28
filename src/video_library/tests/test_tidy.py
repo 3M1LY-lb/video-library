@@ -6638,6 +6638,7 @@ class FilmTidyTests(TestCase):
         images = [
             'movies/x/.actors/A.jpg',
             'movies/x/.actors/a.png',
+            'movies/x/.actors/a.tbn',
             'movies/x/art/.actors/A.jpg',
         ]
         others = ['movies/x/a.mkv', 'movies/x/.actors/a.txt', 'movies/x/a.jpg']
