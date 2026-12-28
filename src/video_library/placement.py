@@ -83,20 +83,24 @@ _FOLDER_NAME = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 LANGUAGE_TAG = rf'(?:[._](?:{"|".join(LANGUAGES)}))'
-TRAILING_TAGS = (
-    rf'(?P<region>{REGION_TAG})?(?P<number>{NUMBER_TAG})?'
-    rf'(?P<role>{OLD_ROLE_TAG})?'
-)
+_REGION_NUMBER = rf'(?P<region>{REGION_TAG})?(?P<number>{NUMBER_TAG})?'
+TRAILING_TAGS = rf'{_REGION_NUMBER}(?P<role>{OLD_ROLE_TAG})?'
 # The forms of the tags that follow the video stem in a subtitle name, in
 # the order that they apply. The first form is a language word, then an
-# optional region, number and role. The second form is a short word that
-# is not a role, then the same tags with a region or a role among them.
-# The third form is a number alone, and the fourth form is a role alone.
-# An underscore can also lead a language word, and a hyphen can also lead
-# `forced` or `sdh`.
+# optional region, number and role. The second form is a role, then a
+# language word and an optional region and number. The third form is a
+# short word that is not a role, then the tags of the first form with a
+# region or a role among them. The fourth form is a number alone, and the
+# fifth form is a role alone. An underscore can also lead a language word,
+# and a hyphen can also lead `forced` or `sdh`.
 SUBTITLE_TAG_FORMS = (
     re.compile(
         rf'(?P<language>{LANGUAGE_TAG}){TRAILING_TAGS}',
+        re.IGNORECASE | re.ASCII,
+    ),
+    re.compile(
+        rf'(?P<role>{OLD_ROLE_TAG})(?P<language>{LANGUAGE_TAG})'
+        rf'{_REGION_NUMBER}',
         re.IGNORECASE | re.ASCII,
     ),
     re.compile(
