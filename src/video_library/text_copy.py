@@ -125,8 +125,8 @@ class TextCopy:
             The new folder cannot be made.
         ValueError
             Another account owns the new folder or can use it, or the folder
-            holds an entry. A write fails, or an interrupt from the keyboard
-            comes during the copies.
+            holds an entry or lies in the root. A write fails, or an
+            interrupt from the keyboard comes during the copies.
         """
         self._make_folder()
         with open_folder(self._out, os.O_NOFOLLOW) as out:
@@ -164,7 +164,8 @@ class TextCopy:
 
     def _check_opened(self, out: int) -> None:
         """Raise ValueError unless only the account of the run owns and can
-        use the open folder `out`, and the folder is empty."""
+        use the open folder `out`, the folder is empty, and no folder above it
+        is the root of the drive."""
         status = os.fstat(out)
         if status.st_uid != os.geteuid() or status.st_mode & _OTHERS:
             raise ValueError(
@@ -175,6 +176,11 @@ class TextCopy:
             raise ValueError(
                 f'another folder took the place of --out: {self._shown}; '
                 'give a new folder'
+            )
+        if self._drive.holds_folder(out):
+            raise ValueError(
+                f'--out lies in the root or holds it: {self._shown}; give a '
+                'folder outside the root'
             )
 
     @contextmanager

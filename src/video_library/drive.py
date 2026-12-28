@@ -24,6 +24,8 @@ from .files import (
 from .names import NAME_LIMIT
 
 _PATH_LIMIT = 4095
+# The walk up needs no read permission of a folder.
+_ABOVE_FLAGS = os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC
 
 
 class Drive:
@@ -361,7 +363,19 @@ class Drive:
         OSError
             A call of the system fails.
         """
-        raise NotImplementedError
+        root = os.fstat(self._descriptor)
+        descriptor = os.dup(folder)
+        try:
+            while not samestat(os.fstat(descriptor), root):
+                below = descriptor
+                descriptor = os.open('..', _ABOVE_FLAGS, dir_fd=below)
+                ended = samestat(os.fstat(below), os.fstat(descriptor))
+                os.close(below)
+                if ended:
+                    return False
+            return True
+        finally:
+            os.close(descriptor)
 
 
 class DriveRefusal(Exception):
