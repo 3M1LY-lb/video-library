@@ -1197,9 +1197,10 @@ changes no mode and no owner.
   it`. At a folder without search permission, the line ends with
   `folder <folder> is not searchable; give the folder search permission`.
 - The text copies are the small text files of the drive, at their old
-  paths. A file named as release notes in the catalog becomes a
-  `README.md`. `plan` also reads the copy of each `.nfo` file of a film or
-  of a show (see "Kodi .nfo files"), and the start of the copy of each
+  paths. [`inspect texts`](#inspect-texts) makes the folder of the copies,
+  apart from the release notes. A file named as release notes in the catalog
+  becomes a `README.md`. `plan` also reads the copy of each `.nfo` file of a
+  film or of a show (see "Kodi .nfo files"), and the start of the copy of each
   subtitle that can be an ASS script (see below). `plan` reads a text copy
   as UTF-8, or as UTF-16 when the copy starts with a UTF-16 byte order
   mark, and it replaces each part that does not decode with U+FFFD.
@@ -4293,6 +4294,109 @@ way.
 - `a reader still runs 10 seconds after its kill; restart the mount of the
   drive or the machine, then run the command again`.
 
+### `inspect texts`
+
+`inspect texts` makes the folder that `plan --texts` reads. It copies the
+listed text files from the drive, each to its listed path below the new
+folder.
+
+```bash
+python3 -I bin/video-library inspect texts \
+  --listing <listing.tsv> \
+  --out <folder of text copies> \
+  [--root <folder>]
+```
+
+- `--listing`: the listing of the drive. `--batch <batch.json>` gives a save
+  file in its place.
+- `--out`: the new folder, outside the root folder. The command stops at a
+  path that exists, also at an empty folder.
+- `--root`: the root folder of the listed paths. A listing and a save file of
+  `inspect import` need it, because they hold none.
+
+The command copies these listed files outside `_removed/`, also those that no
+rule of the catalog makes `plan` read:
+
+- each `INFO.yaml` and each `.nfo` file, of at most 1 MiB.
+- the first 4096 bytes of each `.srt`, `.sub` and `.smi` subtitle, because
+  `plan` reads only this start.
+
+The command reads no catalog, so it does not know the release notes of a rule
+with `readme`. Copy each of them whole by hand to its listed path below the
+folder, unless it is an `.nfo` file. A subtitle of more than 4096 bytes that is
+release notes also needs this whole copy in place of its start. `plan` stops
+at a missing or a shorter copy and names it.
+
+The command reads only listed files. It follows no link below the root folder
+and changes nothing on the drive. Only the account of the run can read and
+write the new folder and the copies. Each write makes a new file: it replaces
+no file and follows no link.
+
+The lines of a run:
+
+- `refused: <path>: <cause>`: a listed file that gets no copy. The run goes
+  on with the next file. This path and the paths of the next line take quote
+  signs under the rule of [Inputs](#inputs).
+- `text copies of <root> written to <out>` and `copies: 119; refused: 1`: the
+  full path of the root folder, the new folder and the 2 counts, at the end.
+
+The exit code is 0 when each file has its copy, and 1 after a `refused:` line
+or a stop. The causes of a `refused:` line:
+
+- `changed since the listing; make a new listing`: the file is gone, or it has
+  another size than the listing gives.
+- `on another device than the root; put the file on the device of the root,
+  then run the command again`: a mount of 1 file stands at the path.
+- `more than 1048576 bytes, the most of a copy`: `plan` reads no such file.
+  Give an `.nfo` file a rule with the action `keep` or `remove`. Shorten an
+  `INFO.yaml`, then make a new listing.
+- `path <path> is a symbolic link; put the file or the folder itself in place
+  of the link, then run the command again`, and the other refusals of a path
+  on the drive: a folder above the file is a link, lies on another device, or
+  gives no read or search permission, or the path holds no regular file.
+- The cause for a path or a name that is too long also names a journal and a
+  plan, which this command does not have. For a path that is too long, give a
+  shorter `--root` path of the same folder. For a name that is too long,
+  correct the listing.
+- Any other cause is the text of a failed system call, such as `Permission
+  denied`.
+
+A run does not go on from an earlier one: after a `refused:` line, a failed
+write, or an interrupt from the keyboard during the copies, remove the folder
+that the run made and run the command again. The other stops come before the
+first copy.
+
+The stops, each after `inspect stopped:`:
+
+- `--out exists: <out>; give a new folder`.
+- `--out lies in the root or holds it: <out>; give a folder outside the root`,
+  and `--out lies in the root by another name: <out>; give a folder outside
+  the library`.
+- `no root in the save file; give --root <folder>`, also for a listing, and
+  the other stops on `--root` of [`identify`](#identify).
+- `root does not open: <root>: <cause>; connect the drive, or fix --root`. For
+  a root without permission, the line ends with `give the folder read
+  permission and each folder above it search permission, then run the command
+  again`.
+- A fault of the listing, before the command makes the folder.
+- `the copies need <n> bytes, and <folder> has <m> free; free space, or give
+  another --out`: the sum counts at most 4096 bytes for a subtitle and 1 MiB
+  for another file. The test counts the bytes of the copies, not the blocks of
+  the disk, so a run can pass it and still fill the disk: the failed write then
+  stops the run and names the folder to remove.
+- `no folder <folder> for --out; make the folder, or give another --out`.
+- `no new folder at <out>: <cause>; give another --out`, such as at a folder
+  without write permission.
+- `another account owns or can use the new folder <out>; give a new folder for
+  --out`. A disk that does not store the owner and the mode of a folder can
+  also give this stop: give a folder on another disk.
+- `another folder took the place of --out: <out>; give a new folder`.
+- A failed write, such as `[Errno 28] No space left on device: '<copy>';
+  remove <out>, then run the command again`.
+- `an interrupt from the keyboard; remove <out>, then run the command again`.
+  Before the copies start, the line is `an interrupt from the keyboard; run
+  the command again, with another --out when the folder exists`.
+
 ### `identify`
 
 `identify` reads each arrival folder against the save file and the TMDb
@@ -5381,12 +5485,13 @@ video-library plan --listing=tidy-x/listing.tsv \
   '--texts=<texts>' --verified-on=2001-02-03 --out=tidy-x/plan
 ```
 
-`--texts` stays a step by hand, because the copies follow from
+`--texts` stays a step of its own, because the copies follow from
 `listing.tsv`: replace `<texts>` with the folder of the text copies, as
-`plan` reads it (see "Inputs"). Like `listing.tsv` and `catalog.toml`,
-each of the 3 files is a new file in the new folder `--out`: the
-command writes over no file and follows no link. A run with a question
-writes only `listing.tsv` and prints no command.
+`plan` reads it (see "Inputs"). [`inspect texts`](#inspect-texts) makes this
+folder with `--listing tidy-x/listing.tsv` and `--root`. Like `listing.tsv`
+and `catalog.toml`, each of the 3 files is a new file in the new folder
+`--out`: the command writes over no file and follows no link. A run with a
+question writes only `listing.tsv` and prints no command.
 After a new scan of the drive, run `tidy` again into a new folder and use
 the command that it prints, because the old command still reads the old
 `listing.tsv`.
