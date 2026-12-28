@@ -169,7 +169,7 @@ class MakeFolder(DriveStep):
         if not self.undoes:
             is_other = found is not None and not found.is_folder
             return f'new folder is a file: {self.path}' if is_other else ''
-        if found is not None and found.is_file:
+        if found is not None and not found.is_folder:
             return f'old path exists: {self.path}'
         return _old_folder_text(self.path, view)
 

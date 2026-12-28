@@ -708,9 +708,9 @@ python3 -I bin/video-library <command> \
   drive in memory takes each earlier reversal. At each step it tests the paths.
   A problem is a missing new folder, a moved file that is missing at its new
   path or has another size than the listing, an entry at the old path of a
-  moved file, a file at the old path of a removed folder, and a file in
-  place of a folder above an old path. The dry run prints one line per
-  problem, then
+  moved file, an entry other than a folder at the old path of a removed
+  folder, such as a pipe, and a file in place of a folder above an old path.
+  The dry run prints one line per problem, then
   `run stopped: dry run found <n> problems, nothing changed`, and exits
   with 1. For a count of 1, the line has `1 problem` in place of
   `<n> problems`. As in the real run, a created file that differs from its
