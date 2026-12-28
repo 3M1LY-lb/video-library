@@ -14,8 +14,8 @@ DAMAGE_MARKS = (
 _DAMAGE_COLUMNS = ('path', 'size', 'match kind', 'evidence')
 # The results that a row of the CRC32 table can hold.
 _CRC32_RESULTS = ('ok', 'mismatch')
-_CRC32_COLUMNS = ('path', 'size', 'expected', 'actual', 'result')
-CRC32_HEADER = '\t'.join(_CRC32_COLUMNS)
+CRC32_COLUMNS = ('path', 'size', 'expected', 'actual', 'result')
+CRC32_HEADER = '\t'.join(CRC32_COLUMNS)
 # The most characters of a wrong header line in a stop.
 _LINE_CUT = 40
 
@@ -122,12 +122,12 @@ class Crc32Table:
         if self._columns_fault:
             return self._columns_fault
         for number, fields in self._fields.items():
-            if len(fields) < len(_CRC32_COLUMNS):
-                return _short_row_fault('crc32', number, _CRC32_COLUMNS)
-            if len(fields) > len(_CRC32_COLUMNS):
+            if len(fields) < len(CRC32_COLUMNS):
+                return _short_row_fault('crc32', number, CRC32_COLUMNS)
+            if len(fields) > len(CRC32_COLUMNS):
                 return (
                     f'line {number} of the crc32 file holds more than '
-                    f'{len(_CRC32_COLUMNS)} fields; remove the extra tab or '
+                    f'{len(CRC32_COLUMNS)} fields; remove the extra tab or '
                     'field'
                 )
             if not fields[0]:
@@ -142,20 +142,20 @@ class Crc32Table:
     @cached_property
     def _header_fault(self) -> str:
         """The stop text of a header line without a name, or empty."""
-        return header_fault('crc32', self._lines, _CRC32_COLUMNS)
+        return header_fault('crc32', self._lines, CRC32_COLUMNS)
 
     @cached_property
     def _columns_fault(self) -> str:
         """The stop text of a line 1 other than the columns in their order,
         or empty."""
         line = self._lines[0]
-        if line.split('\t') == list(_CRC32_COLUMNS):
+        if line.split('\t') == list(CRC32_COLUMNS):
             return ''
         return (
             'line 1 of the crc32 file is not the header line: '
             f'{quoted(line, _LINE_CUT)}; correct it, or add the '
             'header line above it, with a tab between 2 columns: '
-            + ', '.join(_CRC32_COLUMNS)
+            + ', '.join(CRC32_COLUMNS)
         )
 
     @cached_property
