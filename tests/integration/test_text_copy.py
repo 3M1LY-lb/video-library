@@ -249,7 +249,7 @@ class TextCopyTests(TestCase):
 
     @patch.object(TextCopy, '_make_folder', autospec=True)
     def test_stops_at_a_folder_of_other_accounts(t, make_folder: Mock) -> None:
-        def make(_: TextCopy) -> None:
+        def make(*_: object) -> None:
             t.out.mkdir()
             t.out.chmod(0o750)
 
@@ -278,7 +278,48 @@ class TextCopyTests(TestCase):
                     f'--out lies in the root or holds it: {t.out}; give a '
                     'folder outside the root',
                 )
-                t.assertEqual(tree_bytes(t.out), {})
+                t.assertFalse(t.out.exists())
+
+    def test_copies_into_the_folder_that_it_tested(t) -> None:
+        above = t.folder / 'above'
+        above.mkdir()
+        t.out = above / 'texts'
+        make_folder = TextCopy._make_folder
+
+        def move(*arguments: object) -> None:
+            above.rename(t.folder / 'moved')
+            above.symlink_to(t.root / 'shows')
+            make_folder(*arguments)
+
+        with patch.object(TextCopy, '_make_folder', move):
+            ret = t.run_copy()
+
+        t.assertEqual(ret, 0)
+        t.assertEqual(tree_bytes(t.folder / 'moved/texts'), COPIES)
+        t.assertFalse((t.root / 'shows/texts').exists())
+
+    def test_stops_at_a_new_folder_in_the_root(t) -> None:
+        above = t.folder / 'above'
+        above.mkdir()
+        t.out = above / 'texts'
+        make_folder = TextCopy._make_folder
+
+        def move(*arguments: object) -> None:
+            make_folder(*arguments)
+            above.rename(t.root / 'moved')
+
+        with (
+            patch.object(TextCopy, '_make_folder', move),
+            t.assertRaises(ValueError) as caught,
+        ):
+            t.run_copy()
+
+        t.assertEqual(
+            str(caught.exception),
+            f'--out lies in the root or holds it: {t.out}; give a folder '
+            'outside the root',
+        )
+        t.assertEqual(tree_bytes(t.root / 'moved/texts'), {})
 
     def test_takes_its_own_folder_below_a_shared_folder(t) -> None:
         above = t.folder / 'above'

@@ -1,5 +1,5 @@
-from contextlib import suppress
-from os import O_NOFOLLOW
+from contextlib import nullcontext, suppress
+from os import O_DIRECTORY, O_PATH
 from pathlib import Path, PurePosixPath
 from unittest import TestCase
 from unittest.mock import (
@@ -120,7 +120,8 @@ class TextCopyTests(TestCase):
         t.assertEqual(ret, 19)
         disk_usage.assert_called_once_with(Path('above'))
 
-    @patch(f'{SRC}.open_folder', autospec=True)
+    @patch(f'{SRC}.folder_below', autospec=True)
+    @patch.object(TextCopy, '_opened_parent', autospec=True)
     @patch.object(TextCopy, '_check_opened', autospec=True)
     @patch.object(TextCopy, '_make_folder', autospec=True)
     @patch.object(TextCopy, '_copy', autospec=True)
@@ -129,17 +130,21 @@ class TextCopyTests(TestCase):
         copy: Mock,
         make_folder: Mock,
         check_opened: Mock,
-        open_folder: MagicMock,
+        opened_parent: Mock,
+        folder_below: MagicMock,
     ) -> None:
-        out = open_folder.return_value.__enter__.return_value
+        opened_parent.return_value = nullcontext(4)
+        folder_below.return_value.__exit__.return_value = None
+        out = folder_below.return_value.__enter__.return_value
         t.text_copy._files = [sentinel.first, sentinel.second, sentinel.third]
         copy.side_effect = [True, False, True]
 
         ret = t.text_copy.run()
 
         t.assertEqual(ret, 1)
-        make_folder.assert_called_once_with(t.text_copy)
-        open_folder.assert_called_once_with(Path('texts'), O_NOFOLLOW)
+        opened_parent.assert_called_once_with(t.text_copy)
+        make_folder.assert_called_once_with(t.text_copy, 4)
+        folder_below.assert_called_once_with(4, PurePosixPath('texts'))
         check_opened.assert_called_once_with(t.text_copy, out)
         t.assertEqual(
             copy.mock_calls,
@@ -170,12 +175,68 @@ class TextCopyTests(TestCase):
 
             copy.assert_not_called()
 
+    @patch(f'{SRC}.os.close', autospec=True)
+    @patch(f'{SRC}.os.open', autospec=True, return_value=4)
+    def test__opened_parent(t, open_parent: Mock, close: Mock) -> None:
+        t.text_copy._out = Path('above/texts')
+        with t.subTest('keeps the parent open for the block'):
+            with t.text_copy._opened_parent() as ret:
+                close.assert_not_called()
+
+            t.assertEqual(ret, 4)
+            open_parent.assert_called_once_with(
+                Path('above'), O_PATH | O_DIRECTORY
+            )
+            t.drive.holds_folder.assert_called_once_with(4)
+            close.assert_called_once_with(4)
+        with t.subTest('raises ValueError at a parent in the root'):
+            close.reset_mock()
+            t.drive.holds_folder.return_value = True
+
+            with (
+                t.assertRaises(ValueError) as caught,
+                t.text_copy._opened_parent(),
+            ):
+                pass
+
+            t.assertEqual(
+                str(caught.exception),
+                '--out lies in the root or holds it: above/texts; give a '
+                'folder outside the root',
+            )
+            close.assert_called_once_with(4)
+        with t.subTest('names a way out in an error of the test'):
+            close.reset_mock()
+            t.drive.holds_folder.side_effect = PermissionError(13, 'no')
+
+            with (
+                t.assertRaisesRegex(OSError, '^no new folder at above/texts'),
+                t.text_copy._opened_parent(),
+            ):
+                pass
+
+            close.assert_called_once_with(4)
+        with t.subTest('names a missing parent'):
+            open_parent.side_effect = FileNotFoundError
+
+            with (
+                t.assertRaisesRegex(OSError, '^no folder above for --out; '),
+                t.text_copy._opened_parent(),
+            ):
+                pass
+
     @patch(f'{SRC}.os.mkdir', autospec=True)
     def test__make_folder(t, mkdir: Mock) -> None:
         with t.subTest('makes the folder for the account alone'):
-            t.text_copy._make_folder()
+            t.text_copy._out = Path('above/texts')
+            t.text_copy._make_folder(4)
+            mkdir.assert_called_once_with('texts', 0o700, dir_fd=4)
+        with t.subTest('names a way out'):
+            mkdir.side_effect = PermissionError(13, 'Permission denied')
+            with t.assertRaisesRegex(OSError, '; give another --out$'):
+                t.text_copy._make_folder(4)
 
-            mkdir.assert_called_once_with(Path('texts'), 0o700)
+    def test__no_new_folder(t) -> None:
         for stop, line in (
             (
                 FileNotFoundError(2, 'No such file or directory'),
@@ -193,10 +254,11 @@ class TextCopyTests(TestCase):
             ),
         ):
             with t.subTest(line):
-                mkdir.side_effect = stop
-
-                with t.assertRaises(OSError) as caught:
-                    t.text_copy._make_folder()
+                with (
+                    t.assertRaises(OSError) as caught,
+                    t.text_copy._no_new_folder(),
+                ):
+                    raise stop
 
                 t.assertEqual(str(caught.exception), line)
 
@@ -245,8 +307,7 @@ class TextCopyTests(TestCase):
                     t.text_copy._check_opened(3)
 
                 t.assertEqual(str(caught.exception), line)
-        geteuid.assert_called_with()
-        with t.subTest('stops at a folder below the root'):
+        with t.subTest('stops at a folder in the root'):
             fstat.return_value = status(7, 0o40700)
             listdir.return_value = []
             t.drive.holds_folder.return_value = True
@@ -260,6 +321,18 @@ class TextCopyTests(TestCase):
                 'outside the root',
             )
             t.drive.holds_folder.assert_called_with(3)
+        with t.subTest('names the folder in an error of the test'):
+            fstat.return_value = status(7, 0o40700)
+            listdir.return_value = []
+            t.drive.holds_folder.side_effect = OSError(5, 'no answer')
+
+            with t.assertRaises(OSError) as caught:
+                t.text_copy._check_opened(3)
+
+            t.assertEqual(
+                str(caught.exception), "[Errno 5] no answer: 'texts'"
+            )
+        geteuid.assert_called_with()
 
     def test__unfinished(t) -> None:
         for stop, line in (

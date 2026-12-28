@@ -4,7 +4,11 @@ the copy of each one in a new folder.
 
 import os
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager, suppress
+from contextlib import (
+    AbstractContextManager,
+    contextmanager,
+    suppress,
+)
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 from shutil import disk_usage
@@ -140,6 +144,21 @@ class TextCopy:
                     f'copies: {len(self._files) - refused}; refused: {refused}'
                 )
         return refused
+
+    def _opened_parent(self) -> AbstractContextManager[int]:
+        """Open the parent of the new folder for the length of a `with`
+        block. Raise ValueError when it is the root of the drive or lies
+        below it."""
+        raise NotImplementedError
+
+    def _no_new_folder(self) -> AbstractContextManager[None]:
+        """Name a way out in each OSError of the `with` block."""
+        raise NotImplementedError
+
+    def _check_outside(self, folder: int) -> None:
+        """Raise ValueError when the open folder `folder` is the root of the
+        drive or lies below it."""
+        raise NotImplementedError
 
     def _make_folder(self) -> None:
         """Make the new folder. The error of a failure names a way out."""
