@@ -77,6 +77,10 @@ CATALOG_HELP = (
     'INFO.yaml entry of a video that a keep row leaves in its place when '
     'its rule places it in a Kodi library.'
 )
+ADD_CATALOG_HELP = (
+    'A catalog in the form of plan. Its rules stand below the rules of the '
+    'library folders and above the rules of the arrivals.'
+)
 STANDING_HELP = (
     'A save file of the library. The check then also counts the videos that '
     'the plan leaves in a library folder with a new path.'
@@ -367,6 +371,7 @@ def _parser() -> ArgumentParser:
         type=_date,
         help='the date of the CRC32 test, which --crc32 needs',
     )
+    add.add_argument('--catalog', type=Path, help=ADD_CATALOG_HELP)
     _add_arrivals(add)
     tidy = commands.add_parser('tidy', help=TIDY_HELP)
     tidy.add_argument(
@@ -896,6 +901,7 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
             streams=arguments.streams,
             damage=arguments.damage,
             crc32=arguments.crc32,
+            catalog=arguments.catalog,
             verified_on=arguments.verified_on,
         )
         addition = Addition(arguments.batch, found, found[0].root, inputs)
