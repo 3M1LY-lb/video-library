@@ -19,7 +19,7 @@ from .batch import SaveFile
 from .carryover import old_info
 from .catalog import Catalog, Rule
 from .catalog_text import entries_line, key_lines, match_line, toml_value
-from .controls import escaped
+from .controls import escaped, visible
 from .episode_name import EpisodeName, episode_words
 from .film import Film
 from .film_folder import FilmFolder, film_videos
@@ -1326,7 +1326,7 @@ class _Tidy:
         return [
             f"note: the video '{escaped(path)}' of {step.parts} episodes "
             f'{"by its line episodes " if step.by_line else ""}takes the '
-            f"title '{escaped(step.title)}', without its part markers"
+            f"title '{visible(step.title)}', without its part markers"
             for path, step in self._steps.items()
                 if step.parts
                 and (self.note or path in self._renamed)
@@ -1595,7 +1595,7 @@ class Tidy(_Tidy):
             return printed(fields)
         if not self._show:
             return (
-                f"question: the title '{escaped(self._entry.title)}' of the "
+                f"question: the title '{visible(self._entry.title)}' of the "
                 f'show of {escaped(self._folder)} gives no folder name, as '
                 'it holds no Latin letter and no digit: write the rule of '
                 'the show by hand'
@@ -2688,7 +2688,7 @@ class FilmTidy(_Tidy):
             return printed(fields)
         if not self._movie:
             return (
-                f"question: the title '{escaped(self._entry.title)}' of the "
+                f"question: the title '{visible(self._entry.title)}' of the "
                 f'film of {escaped(self._folder)} gives no folder name, as '
                 'it holds no Latin letter and no digit: write the rule of '
                 'the film by hand'
@@ -2697,7 +2697,7 @@ class FilmTidy(_Tidy):
             if self._year_film:
                 return self._year_film_question
             return self._year_question(
-                f"the film '{escaped(self._entry.title)}'{self._other_year}",
+                f"the film '{visible(self._entry.title)}'{self._other_year}",
                 self._year_way,
             )
         if self._name_owner:
@@ -2838,7 +2838,7 @@ class FilmTidy(_Tidy):
             (
                 f'note: the film keeps the name {self._movie} by hand, because '
                 'Kodi does not read the name of the database title '
-                f"'{escaped(self._entry.title)}' whole"
+                f"'{visible(self._entry.title)}' whole"
             )
         ]
 
@@ -2894,7 +2894,7 @@ class FilmTidy(_Tidy):
         ):
             return ''
         return ' and '.join(
-            f"'{escaped(film.title)}'{year_words(film)}"
+            f"'{visible(film.title)}'{year_words(film)}"
             for film in self._titled_films
         )
 

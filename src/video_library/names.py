@@ -5,7 +5,7 @@ of a TMDb id."""
 import re
 from unicodedata import category, combining, normalize
 
-from .controls import escaped
+from .controls import escaped, visible
 
 JOINERS = re.compile(r'[\s._&+/]+')
 DROPPED = re.compile(r'[^a-z0-9 -]')
@@ -150,7 +150,7 @@ def symbol_note(title: str, key: str) -> str:
     if not symbols:
         return ''
     return (
-        f"note: the title '{escaped(title)}' loses "
+        f"note: the title '{visible(title)}' loses "
         f'{escaped(", ".join(symbols))} in its name: to set the words by '
         f'hand, change the key {key}'
     )
