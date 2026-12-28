@@ -21,10 +21,11 @@ from tests.integration.test_carry import entry, info_of
 from tests.integration.text_copies import list_copies
 from video_library.batch import SaveFile
 from video_library.catalog import Catalog
+from video_library.catalog_text import rule_table
 from video_library.cli import main
 from video_library.info import InfoText
 from video_library.names import slug
-from video_library.tidy import FilmTidy, Tidy, _rule_table, _ruling_table
+from video_library.tidy import FilmTidy, Tidy, _ruling_table
 from video_library.tmdb import Cache
 
 ENTRIES = [('d', 'shows/x'), ('f', 'shows/x/a.mkv')]
@@ -230,10 +231,10 @@ class MainTidyTests(TestCase):
 
 
 class RuleTableTests(TestCase):
-    """Integration tests for video_library.tidy._rule_table with the
+    """Integration tests for video_library.catalog_text.rule_table with the
     catalog reader."""
 
-    def test__rule_table(t) -> None:
+    def test_rule_table(t) -> None:
         for name in (
             "a'b.mkv",
             'a"b.mkv',
@@ -251,7 +252,7 @@ class RuleTableTests(TestCase):
                     path.replace('.', '_'),
                 ]
 
-                ret = _rule_table(path, 'action = "keep"\n', '')
+                ret = rule_table(path, 'action = "keep"\n', '')
 
                 catalog = Catalog(ret)
                 rule = catalog.rule(path)

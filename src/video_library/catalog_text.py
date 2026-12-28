@@ -13,6 +13,13 @@ def entries_line(keys: Iterable[str]) -> str:
     return f'kept_entries = [{", ".join(map(toml_value, keys))}]'
 
 
+def rule_table(path: str, keys: str, ruling: str) -> str:
+    """Return the `[[rule]]` table that matches only `path`, with `keys`,
+    and with the ruling id `ruling` when it is not empty."""
+    ruled = f'ruling = {toml_value(ruling)}\n' if ruling else ''
+    return f'[[rule]]\n{match_line(path)}\n{keys}{ruled}'
+
+
 def match_line(path: str) -> str:
     """Return the `match` line of a rule that fits only `path`."""
     return f'match = {toml_value(f"^{re.escape(path)}\\Z")}'

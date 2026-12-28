@@ -18,7 +18,7 @@ from typing import NamedTuple
 from .batch import SaveFile
 from .carryover import old_info
 from .catalog import Catalog, Rule
-from .catalog_text import entries_line, key_lines, match_line, toml_value
+from .catalog_text import entries_line, key_lines, rule_table, toml_value
 from .controls import escaped, visible
 from .copy_label import CopyLabel
 from .episode_name import EpisodeName, episode_words, key_codes
@@ -1016,7 +1016,7 @@ class _Tidy:
         """The rule of each file whose placed step has keys, without a
         ruling."""
         return [
-            _rule_table(path, step.keys, '')
+            rule_table(path, step.keys, '')
             for path, step in self._placed_steps.items()
                 if step.keys
         ]  # fmt: skip
@@ -1124,7 +1124,7 @@ class _Tidy:
     def _file_tables(self) -> list[str]:
         """The rule of each file whose step has keys, with its ruling."""
         return [
-            _rule_table(path, step.keys, self._rulings.get(path, ''))
+            rule_table(path, step.keys, self._rulings.get(path, ''))
             for path, step in self._steps.items()
                 if step.keys
         ]  # fmt: skip
@@ -3989,13 +3989,6 @@ def _hand_keys(words: str) -> tuple[str, str]:
 def _label_key(label: str) -> str:
     """Return the line of the key `label`, or '' for an empty label."""
     return key_lines({'label': label}) if label else ''
-
-
-def _rule_table(path: str, keys: str, ruling: str) -> str:
-    """Return the `[[rule]]` table that matches only `path`, with `keys`,
-    and with the ruling id `ruling` when it is not empty."""
-    ruled = f'ruling = {toml_value(ruling)}\n' if ruling else ''
-    return f'[[rule]]\n{match_line(path)}\n{keys}{ruled}'
 
 
 def _ruling_table(

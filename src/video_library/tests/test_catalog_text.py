@@ -17,6 +17,33 @@ class EntriesLineTests(TestCase):
         t.assertEqual(ret, 'kept_entries = [<a.mkv>, <s01e02>]')
 
 
+class RuleTableTests(TestCase):
+    """Unit tests for video_library.catalog_text.rule_table."""
+
+    @patch(
+        'video_library.catalog_text.toml_value',
+        autospec=True,
+        side_effect='<{}>'.format,
+    )
+    @patch(
+        'video_library.catalog_text.match_line',
+        autospec=True,
+        return_value='match',
+    )
+    def test_rule_table(t, match_line: Mock, toml_value: Mock) -> None:
+        for label, ruling, line in (
+            ('a rule without a ruling', '', ''),
+            ('a rule with a ruling', 'no-code.1', 'ruling = <no-code.1>\n'),
+        ):
+            with t.subTest(label):
+                match_line.reset_mock()
+
+                ret = catalog_text.rule_table('a.mkv', 'keys\n', ruling)
+
+                t.assertEqual(ret, f'[[rule]]\nmatch\nkeys\n{line}')
+                match_line.assert_called_once_with('a.mkv')
+
+
 class MatchLineTests(TestCase):
     """Unit tests for video_library.catalog_text.match_line."""
 

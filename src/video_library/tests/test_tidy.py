@@ -1,4 +1,3 @@
-import re
 from os import O_NOFOLLOW
 from pathlib import Path
 from unittest import TestCase
@@ -2599,9 +2598,9 @@ class TidyTests(TestCase):
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
     @patch(f'{SRC}.toml_value', autospec=True, side_effect=lambda v: f'<{v}>')
     @patch(
-        f'{SRC}.match_line',
+        f'{SRC}.rule_table',
         autospec=True,
-        side_effect=lambda path: f'match = <^{re.escape(path)}\\Z>',
+        side_effect=lambda path, keys, ruling: f'<{path}>\n{keys}<{ruling}>\n',
     )
     @patch.object(
         tidy.Tidy,
@@ -2618,7 +2617,7 @@ class TidyTests(TestCase):
         t,
         _extras_table: Mock,
         _recommendation: Mock,
-        match_line: Mock,
+        rule_table: Mock,
         toml_value: Mock,
         _steps: PropertyMock,
         _show_table: Mock,
@@ -2645,11 +2644,11 @@ class TidyTests(TestCase):
             'the old INFO.yaml holds an entry of it, keep also needs '
             'that key in kept_entries>\n'
             'options = [<remove>, <keep>]\nrecommendation = <d.mkv>\n'
-            '\n[[rule]]\nmatch = <^shows/x/a\\.mkv\\Z>\n'
-            'action = "remove"\nruling = <no-code.1>\n'
-            '\n[[rule]]\nmatch = <^shows/x/c\\.mkv\\Z>\nshow = "x"\n'
-            '\n[[rule]]\nmatch = <^shows/x/d\\.mkv\\Z>\n'
-            'action = "remove"\nruling = <no-code.2>\n'
+            '\n<shows/x/a.mkv>\n'
+            'action = "remove"\n<no-code.1>\n'
+            '\n<shows/x/c.mkv>\nshow = "x"\n<>\n'
+            '\n<shows/x/d.mkv>\n'
+            'action = "remove"\n<no-code.2>\n'
             '\n[[rule]]\nextras\n'
             '\n[[rule]]\nshow\n',
         )
@@ -5474,7 +5473,7 @@ class TidyTests(TestCase):
         )
 
     @patch(
-        f'{SRC}._rule_table',
+        f'{SRC}.rule_table',
         autospec=True,
         side_effect=lambda path, keys, ruling: f'<{path} {keys}{ruling}>',
     )
@@ -5494,7 +5493,7 @@ class TidyTests(TestCase):
         _placed_steps: PropertyMock,
         _extras_table: Mock,
         _show_table: Mock,
-        _rule_table: Mock,
+        rule_table: Mock,
     ) -> None:
         _placed_steps.return_value = {
             'shows/x/a.mkv': tidy._Step('ruling', REMOVE, 'no-code'),
