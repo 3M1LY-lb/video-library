@@ -694,7 +694,11 @@ python3 -I bin/video-library <command> \
   step of the run: the old paths and their sizes, the new paths and the
   new folders, the preview files and the device. It also checks each
   kept file of the run like the old path of a move: the path stays inside
-  the root, and the file exists with the listed size. It reports every
+  the root, and the file exists with the listed size. A run moves a regular
+  file only. Another entry fails the test of the size. When it has the listed
+  size, such as a pipe of size 0, it gives `old path is not a regular file:
+  <old path>; put the listed file back there, then run the command again`.
+  It reports every
   failure of these tests and changes nothing. A preview file whose path
   resolves outside `preview/`, such as through a link, fails as
   `preview path leaves the preview folder: <new path>`. To clear it,
@@ -747,13 +751,18 @@ python3 -I bin/video-library <command> \
   (see "Stops and refusals"), such as through a link that took the place of
   a folder during the run, stops it. A change of the drive between that
   test and the step stays untested.
-  Before its first change, a real run tests each step as the dry run does,
-  but not the size of a file. It stops at the first problem with the line
-  of the dry run, such as
+  Before its first change, a real run tests each step as the dry run does.
+  It stops at the first problem with the line of the dry run, such as
   `run stopped: new path missing, put the file of <old path> back there:
   <new path>`. The drive and the journal then stay unchanged. After the
-  repair, run the dry run of `undo` first, because only the dry run tests
-  the size of each file.
+  repair, run the dry run of `undo` first, because it lists each problem.
+  A real `undo` stops at a moved file with another size, as its dry run does.
+  No option goes on without the listed file: put it back, then run `undo`
+  again. When the listing does not hold the old path of a moved file whose
+  last journal line is `done`, `undo` gives
+  `listing does not hold the path: <old path>; give the listing of the
+  run, then run the command again`, also in the dry run.
+  An undo makes a missing old folder below the open root, 1 folder at a time.
   A new folder that is missing counts as reversed, also in the dry run:
   `undo` prints `new folder missing, counts as reversed: <new folder>` and
   goes on. When the run created a file in that folder, `undo` stops first (see
@@ -763,6 +772,7 @@ python3 -I bin/video-library <command> \
   drive in memory takes each earlier reversal. At each step it tests the paths.
   A problem is an entry other than a folder in place of a new folder, a moved
   file that is missing at its new path or has another size than the listing,
+  a moved file whose old path the listing does not hold,
   an entry at the old path of a moved file, an entry other than a folder at
   the old path of a removed folder, such as a pipe, and a file in place of a
   folder above an old path.
@@ -796,6 +806,17 @@ that the run uses, which must refuse to replace a file, and then it
 removes both. When that rename replaces the file or fails, the run stops
 and changes nothing. The probe decides whether a run can start on a
 filesystem, not the filesystem type. A dry run does not probe.
+
+The probe first flushes the root folder to the disk, because a real run
+flushes the folders of each move and of each folder step before the second
+journal line of the step. On a filesystem that refuses the flush, the run
+stops before a change:
+`run stopped: probe failed, nothing changed: the flush of the root folder
+fails: <cause>`. When a flush fails later, the run stops with
+`run stopped: the flush of a folder fails after the step of <path>: <cause>`.
+The next run counts a step that is on the drive as done, and takes each other
+step. A move flushes first the folder that the file enters, then the folder
+that it leaves.
 
 ### The journal
 
@@ -899,6 +920,7 @@ A `create` row comes after each move of the plan, so a show folder can hold no
 listing and the new plan. Give the new plan a new journal, because a journal
 fits only the plan that wrote it.
 
+After a power cut, check the filesystem first.
 A file that another program writes again at its old path during a run, such
 as `.DS_Store`, can keep a later start from its first step, until the user
 removes 1 of the 2 files. `undo` works in that state.
@@ -937,6 +959,10 @@ without `--real`:
   permission, then run the command again`
 - `folder <folder> is not searchable; give the folder search permission, then
   run the command again`, where the folder `.` is the root
+- `path holds a NUL character: <path>; give the plan and the journal of the
+  run, then run the command again`, at a move, a removed folder, or a deleted
+  file in the journal. `preflight`, `apply` and `delete` stop at the plan
+  check before this test.
 - `path is too long: <path>; at most <n> bytes with --root: give --root as a
   shorter path of the same folder, or, while the journal holds no line, a
   plan with a shorter name, then run the command again`. The scratch path of
@@ -964,10 +990,20 @@ So a real run stops at each of these:
 - A `delete` whose journal holds a done row behind a link.
 - A folder on another device.
 - A folder or a root without read or search permission.
+- A path that holds a NUL character.
 - A path or a name that is too long.
 - An entry at the scratch path of a new file that is not a regular file.
+- A file to move or to move back that has another size than the listing, or
+  that is not a regular file.
+- An `undo` whose listing does not hold the old path of a moved file whose
+  last journal line is `done`.
 - An `undo` of an older run that went through a link. Put the folder itself
   in place of the link, then run `undo` again.
+
+A real run takes each move and each folder step in the folder that it
+tested. After its journal line, a step walks from the open root again and
+repeats its test. A step refuses a folder that is a link. Let no other
+program write to the drive during a real run.
 
 A real run stops before a change when the root is no longer the folder that
 the run opened:
@@ -980,7 +1016,9 @@ such as links that form a loop, the line ends with `connect the drive, or fix
 folder that the run opened, not of the folder at `<root>`.
 
 A rename never replaces a file: the kernel refuses an existing target in
-the same call as the rename. The tool refuses a row with an open ruling, a
+the same call as the rename. On a share, run the tool on 1 computer at a
+time. The rename refuses a taken target there too.
+The tool refuses a row with an open ruling, a
 path that the drive refuses, an unknown action, a new folder that is a file,
 a new folder that differs from an old folder only in case, and a new folder
 that the plan removes. A new folder with the same spelling as an old

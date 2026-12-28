@@ -413,12 +413,11 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
     the journal. Stop and report the line.
   - `new path missing, put the file of <old path> back there: <new path>`:
     a stop of `undo`. Repair it, then run the dry run of `undo` first,
-    because only the dry run tests the size of each file.
+    because it lists each problem.
   - Another reason or `journal line <n>: <refusal>`: remove the cause, then
     run the same command again. It continues from the journal.
   - `dry run found <n> problems, nothing changed`: each problem line above
-    names a cause that stops the real run, except another size of a moved
-    file, which a real `undo` does not test. For a journal line, do not edit
+    names a cause that stops the real run. For a journal line, do not edit
     the journal: stop and report the line. For an open ruling, ask for the
     outcome. Correct each other cause, then run the dry run again.
 - `verify failed: <n> problems`: a done row does not match the drive.
