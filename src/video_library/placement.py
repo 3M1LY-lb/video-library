@@ -380,6 +380,12 @@ class Placement:
         return self._doubled_label or bool(self._name.title_after(self._label))
 
     @property
+    def label_reads_as_part(self) -> bool:
+        """Whether Kodi reads a part of a stack in the label of the rule,
+        such as `cd1`."""
+        raise NotImplementedError
+
+    @property
     def _label(self) -> str:
         """The label of the rule, or an empty text."""
         return self._rule.label if self._rule else ''

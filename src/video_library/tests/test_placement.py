@@ -545,6 +545,37 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    def test_label_reads_as_part(t) -> None:
+        for label, expected in (
+            ('cd1', True),
+            ('cda', True),
+            ('cd3', True),
+            ('part2', True),
+            ('part.3', True),
+            ('part.b', True),
+            ('disc.a', True),
+            ('disk2', True),
+            ('pt1', True),
+            ('dvd.1080p', True),
+            ('extended.dvd.b.cut', True),
+            ('', False),
+            ('pt', False),
+            ('extended', False),
+            ('3d.hsbs', False),
+            ('pt.br', False),
+            ('ptbr', False),
+            ('pt.dubbed', False),
+            ('dvd.commentary', False),
+            ('dvd.directors.cut', False),
+            ('concept.art', False),
+            ('pt.3d.hsbs', False),
+            ('dvd.3d.hsbs', False),
+        ):
+            with t.subTest(label=label):
+                t.placement._rule = rule(movie='m', label=label)
+                ret = t.placement.label_reads_as_part
+                t.assertIs(ret, expected)
+
     def test_title_holds_code(t) -> None:
         for path, fields, expected in (
             ('Show/Show.S01E01E03.Pilot.mkv', {}, True),

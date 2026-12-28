@@ -25,6 +25,7 @@ PLACEMENT_FACTS = [
     'follows_video', 'image_owner', 'image_tail', 'subtitle_extension',
     'title_holds_label',
     'title_holds_code',
+    'label_reads_as_part',
     'film_folder',
     'other_path',
     'in_actors',
@@ -37,6 +38,7 @@ def placement(kind: str, **facts: object) -> Mock:
         'season': None, 'episode': None, 'extension': 'mkv',
         'role': '', 'region': '', 'track': 0, 'number': 0,
         'title_holds_label': False, 'title_holds_code': False,
+        'label_reads_as_part': False,
         'film_folder': '', 'in_actors': False,
         'subtitle_extension': facts.get('extension', 'mkv'),
     } | facts  # fmt: skip
@@ -3353,6 +3355,20 @@ class LibraryTests(TestCase):
             t.assertEqual(ret, 'film path')
             t.assertEqual(
                 film_class.mock_calls, [call.of(film), call().path('mkv')]
+            )
+
+        with t.subTest('stops at a film label that reads as a part'):
+            t.library._rules['x/f2.mkv'] = rule(movie='f2', label='cd1')
+            part = placement('movie', label_reads_as_part=True)
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._target('x/f2.mkv', part)
+
+            t.assertEqual(
+                str(caught.exception),
+                "film label that Kodi reads as a part: 'cd1' in the rule "
+                "'^'; give each file of a film in parts the key part in "
+                'place of label, or give a copy of the film another label',
             )
 
     def test__library_shows(t) -> None:
