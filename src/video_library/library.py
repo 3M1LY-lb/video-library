@@ -114,7 +114,7 @@ _LABEL_3D = re.compile(rf'(?:\.[^.]+)*\.(?:{"|".join(OVER_UNDER_WORDS)})\.3d')
 _LABEL_WORDS = re.compile(r'(\.[^.]{2,})(?:\.[^.]+)*')
 _SUBTITLE_NUMBERS = range(1, 100)
 # The most bytes that the plan reads of the text copy of a subtitle.
-_SUBTITLE_START = 4096
+SUBTITLE_START = 4096
 ACTIONS = {
     'delete': 'delete',
     'remove': 'remove',
@@ -1492,7 +1492,7 @@ class Library:
         """Return the start of the text copy of the subtitle at `path`, an
         empty text without a copy, or None for a copy that does not read."""
         try:
-            return self._read_text(path, _SUBTITLE_START, cut=True)
+            return self._read_text(path, SUBTITLE_START, cut=True)
         except (FileNotFoundError, NotADirectoryError):
             return ''
         except (OSError, ValueError):
