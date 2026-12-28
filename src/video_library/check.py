@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Container
 from errno import ENAMETOOLONG
-from functools import cached_property
+from functools import cached_property, partial
 from json import dumps
 from os import X_OK, access
 from pathlib import Path
@@ -18,6 +18,7 @@ from .catalog import (
     Catalog,
 )
 from .controls import escaped
+from .film import PART_NAME, PartSet
 from .info import (
     Code,
     InfoItem,
@@ -143,6 +144,7 @@ class PlanCheck:
             *self._prefix_problems,
             *self._equal_stem_problems,
             *self._stack_problems,
+            *self._part_problems,
             *self._subtitle_problems,
             *self._image_problems,
             *self._film_nfo_problems,
@@ -1266,7 +1268,7 @@ class PlanCheck:
         collection that Kodi stacks into one entry, where a new path holds
         at least one of the names. Kodi stacks files only in the scan of a
         movie folder, and it scans the film folder of a collection as a
-        movie folder."""
+        movie folder. `_part_problems` tests a stack of parts."""
         return [
             (
                 'Kodi stacks '
@@ -1276,6 +1278,20 @@ class PlanCheck:
             for folder, names in self._film_names.items()
             for stack in stacks(names)
                 if set(stack) & self._new_names.get(folder, set())
+                and not all(map(PART_NAME.fullmatch, stack))
+        ]  # fmt: skip
+
+    @property
+    def _part_problems(self) -> list[str]:
+        """The faults of the parts of a film (`PartSet`), of each
+        film folder where a new path holds at least one of the names."""
+        return [
+            problem
+            for folder, names in self._film_names.items()
+                if names & self._new_names.get(folder, set())
+                and (problem := PartSet(
+                    folder, names, partial(self._shown_name, folder)
+                ).problem)
         ]  # fmt: skip
 
     @property

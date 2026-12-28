@@ -24,7 +24,7 @@ from .catalog import (
 )
 from .controls import escaped, quoted_if_needed, visible
 from .files import BYTE_ORDER_MARKS, decoded, missing_copy
-from .film import Film
+from .film import Film, PartSet
 from .health import Crc32Table, DamageRecord
 from .info import KEY_COUNT, OLD_FILES, first_of, shown_key
 from .kodi import clean_title, holds_sub_episode
@@ -294,13 +294,16 @@ class Library:
         Raises
         ------
         ValueError
-            More than one row takes one new path, a `keep` rule holds a
-            file whose video takes a new name, the new name of an episode
-            copy starts the new name of another copy, or `check` refuses
-            the new names of two copies of one film.
+            More than one row takes one new path, `check` refuses the
+            parts of a film, a `keep` rule holds a file whose video takes a
+            new name, the new name of an episode copy starts the new name of
+            another copy, or `check` refuses the new names of two copies of
+            one film.
         """
         if self._shared_problems:
             raise ValueError('; '.join(self._shared_problems))
+        if self._part_problems:
+            raise ValueError('; '.join(self._part_problems))
         if self._split_names:
             raise ValueError(
                 'keep rule of a file whose video takes a new name: '
@@ -530,6 +533,32 @@ class Library:
         rule = self._rules[row.old]
         by = f" by rule '{rule.match.pattern}'" if rule else ''
         return f'{row.old}{kept}{by}'
+
+    @cached_property
+    def _part_problems(self) -> list[str]:
+        """The faults of the parts of a film (`PartSet`), of each film
+        folder that takes a new video name."""
+        return [
+            problem
+            for folder in self._film_media
+                if (names := self._film_names(folder))
+                and (problem := PartSet(folder, names).problem)
+        ]  # fmt: skip
+
+    def _film_names(self, folder: str) -> list[str]:
+        """Return the new name of each video of a film folder, or [] when no
+        video takes a new name that no open case holds back."""
+        copies = [
+            copy
+            for copy in self._film_media[folder].videos
+                if copy.folder == folder
+        ]  # fmt: skip
+        new = any(
+            self._targets[copy.source] != copy.source
+            and copy.source not in self._rulings_of
+            for copy in copies
+        )
+        return [PurePosixPath(copy.new).name for copy in copies] if new else []
 
     @cached_property
     def _split_names(self) -> list[str]:
