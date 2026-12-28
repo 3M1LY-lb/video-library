@@ -661,6 +661,15 @@ class AdditionTests(TestCase):
                 ),
             ),
             (
+                'stops at a remove to the place of another folder',
+                addition.Row('remove', 'in/a/a.mkv', '_removed/b/a\xa0', ''),
+                (
+                    'the plan removes a file to the place of another folder: '
+                    '_removed/b/a\\xa0; give its rule in the --catalog file '
+                    'the action remove in place of other'
+                ),
+            ),
+            (
                 'stops at a delete row',
                 addition.Row('delete', 'in/a/n\x1b.txt', '', ''),
                 (
@@ -865,6 +874,25 @@ class RuleTableTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 toml_value.assert_called_once_with('^m/f1\\.2001/')
+
+
+class IsTwinTests(TestCase):
+    """Unit tests for video_library.addition._is_twin."""
+
+    def test__is_twin(t) -> None:
+        for label, new, expected in (
+            ('takes the twin of the old folder', '_removed/in/a/n.txt', True),
+            ('takes another file name', '_removed/in/a/n.2.txt', True),
+            ('refuses the twin of another folder', '_removed/m/x/n.txt',
+             False),
+            ('refuses a folder below the twin', '_removed/in/a/b/n.txt',
+             False),
+            ('refuses the folder _removed', '_removed/n.txt', False),
+        ):  # fmt: skip
+            with t.subTest(label):
+                row = addition.Row('remove', 'in/a/n.txt', new, '')
+                ret = addition._is_twin(row)
+                t.assertIs(ret, expected)
 
 
 class ArrivalTests(TestCase):

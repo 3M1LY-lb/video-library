@@ -609,6 +609,23 @@ class AddInputsTests(TestCase):
                     'rule in the --catalog file'
                 ),
             ),
+            (
+                'a rule for the place of another folder in _removed',
+                {
+                    '--catalog': t.file(
+                        'twin.toml',
+                        f"{rule}action = 'remove'\n"
+                        "[[rule]]\nmatch = '^in/f1/'\n"
+                        "other = '_removed/movies/film.y.2001'\n",
+                    )
+                },
+                (
+                    'the plan removes a file to the place of another folder: '
+                    '_removed/movies/film.y.2001/x.1234abcd.mkv; give its '
+                    'rule in the --catalog file the action remove in place of '
+                    'other'
+                ),
+            ),
         ):
             with t.subTest(label):
                 code, printed = t.add(t.base / 'out', options)

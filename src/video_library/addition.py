@@ -608,6 +608,12 @@ def _rule_table(folder: str, action: str) -> str:
     return f'[[rule]]\nmatch = {pattern}\naction = "{action}"\n'
 
 
+def _is_twin(row: Row) -> bool:
+    """Return whether the new folder of a `remove` row is the `_removed/`
+    twin of its old folder."""
+    raise NotImplementedError
+
+
 _REFUSED = (
     'question: add takes only a free folder below the root: give a folder '
     'outside the library folders and the folders that hold the title'
