@@ -530,6 +530,13 @@ class Library:
             )
         )  # fmt: skip
 
+    @cached_property
+    def _tag_labels(self) -> list[str]:
+        """Each film copy whose label starts with a word that a subtitle tag
+        can start with, beside the plain copy of its film folder, as a stop
+        line shows them."""
+        raise NotImplementedError
+
     def _starts_name(self, first: str, second: str) -> bool:
         """Return whether `check` refuses the new names of two videos as a
         stem and a longer stem of one folder: `stands_beside_plain` does not
@@ -2887,6 +2894,18 @@ def _artwork_target(path: str, rule: Rule, extension: str) -> str:
             return Film.of(rule).actor_path(name)
         return f'{rule_folder(rule)}/.actors/{name}'
     return Film.of(rule).picture_path(path, extension)
+
+
+def _holds_film_name(path: str, folder: str) -> bool:
+    """Return whether the stem of the video `path` is the name of its film
+    folder, without the order tag of a film of a collection."""
+    raise NotImplementedError
+
+
+def _label_after(plain: str, labelled: str) -> str:
+    """Return the words that the stem of the path `labelled` holds after
+    the stem of the path `plain` and a dot, or ''."""
+    raise NotImplementedError
 
 
 def _holds_label(path: str, label: str) -> bool:

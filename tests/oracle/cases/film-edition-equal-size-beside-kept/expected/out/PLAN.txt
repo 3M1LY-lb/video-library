@@ -7,7 +7,7 @@ The apply step skips that entry until you rule.
 
 folder: movies/f1.2001
 
-f1.2001.cut.mkv
+f1.2001.extended.mkv
 was: in/f1.cut.mkv
 
 f1.2001.mkv

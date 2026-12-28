@@ -1,4 +1,4 @@
-move	in/f1.cut.mkv	movies/c/f1.2001/f1.2001.cut.mkv	
+move	in/f1.cut.mkv	movies/c/f1.2001/f1.2001.extended.mkv	
 keep	movies/c/f1.2001/f1.2001.mkv	movies/c/f1.2001/f1.2001.mkv	
 create		movies/c/f1.2001/INFO.yaml	
 rmdir	in		

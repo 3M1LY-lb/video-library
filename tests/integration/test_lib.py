@@ -777,6 +777,24 @@ id = 'copies-x.s01e01'
 outcome = 'b: keep all files.'
 """
 UNLABELLED_COPIES_CATALOG = f'{OPEN_COPIES_CATALOG}{COPIES_RULING}'
+# The keys of a film of a collection.
+IN_SAGA = "collection = 'saga'\norder = '010.0'"
+# The rules of copies of a film, by their old names.
+FILM_COPIES_CATALOG = '\n'.join(
+    f"[[rule]]\nmatch = '{match}'\n{keys}\n"
+    for match, keys in (
+        ('^movies/.*ruled.2001.mkv', "movie = 'ruled.2001'"),
+        ('^movies/.*ruled.2001.ja', "movie = 'ruled.2001'\nlabel = 'ja'"),
+        ('^movies/', "action = 'keep'"),
+        ('^in/plain', "movie = 'film.2001'"),
+        ('^in/first', f"movie = 'film.2001'\n{IN_SAGA}"),
+        ('^in/second', f"movie = 'film.2001'\nlabel = 'ja'\n{IN_SAGA}"),
+        *(
+            (f'^in/{label}[.]', f"movie = 'film.2001'\nlabel = '{label}'")
+            for label in ('b', 'cut', 'en', 'ja', 'japanese')
+        ),
+    )
+)
 # The rules of copies of episode 1 of a show, by their old names.
 PREFIX_COPIES_CATALOG = '\n'.join(
     f"[[rule]]\nmatch = '{match}'\n{keys}\n"
@@ -5767,6 +5785,58 @@ class WritePlanTests(TestCase):
                 t.inputs['catalog'].write_text(
                     PREFIX_COPIES_CATALOG + (COPIES_RULING if ruled else '')
                 )
+                out = t.root.parent / case.replace(' ', '-')
+
+                try:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+                    ret = ''
+                except ValueError as error:
+                    ret = str(error)
+                problems = (
+                    []
+                    if ret
+                    else check_plan(
+                        t.inputs['listing'], out / 'plan.tsv'
+                    ).problems
+                )
+
+                t.assertEqual(ret, message)
+                t.assertEqual(problems, [])
+
+    def test_film_label_that_reads_as_a_subtitle_tag(t) -> None:
+        film = 'movies/film.2001/film.2001'
+        ruled = 'movies/ruled.2001/ruled.2001'
+        stop = (
+            'film copy whose label reads as a subtitle tag: {} with the label '
+            "'{}' beside {}; give the first file of each pair a rule that "
+            'sets the key movie and a key label that starts with a word of 4 '
+            'letters or more'
+        )
+        for case, files, message in (
+            ('a language', ['in/plain.mkv', 'in/ja.mkv'],
+             stop.format('in/ja.mkv', 'ja', 'in/plain.mkv')),
+            ('one letter', ['in/plain.mkv', 'in/b.mkv'],
+             stop.format('in/b.mkv', 'b', 'in/plain.mkv')),
+            ('an edition', ['in/plain.mkv', 'in/cut.mkv'],
+             stop.format('in/cut.mkv', 'cut', 'in/plain.mkv')),
+            ('a kept plain copy', [f'{film}.mkv', 'in/ja.mkv'],
+             stop.format('in/ja.mkv', 'ja', f'{film}.mkv')),
+            ('a kept labelled copy', ['in/plain.mkv', f'{film}.ja.mkv'],
+             stop.format(f'{film}.ja.mkv', 'ja', 'in/plain.mkv')),
+            ('a film of a collection', ['in/first.mkv', 'in/second.mkv'],
+             stop.format('in/second.mkv', 'ja', 'in/first.mkv')),
+            ('a longer word', ['in/plain.mkv', 'in/japanese.mkv'], ''),
+            ('two labels', ['in/ja.mkv', 'in/en.mkv'], ''),
+            ('one copy', ['in/ja.mkv'], ''),
+            ('two kept copies', [f'{film}.mkv', f'{film}.ja.mkv'], ''),
+            ('two rules that keep the names',
+             [f'{ruled}.mkv', f'{ruled}.ja.mkv'], ''),
+            ('a rule that keeps the name beside a kept copy',
+             [f'{ruled}.mkv', f'{ruled}.cut.mkv'], ''),
+        ):  # fmt: skip
+            with t.subTest(case):
+                t.inputs['listing'].write_text(listing_of(files))
+                t.inputs['catalog'].write_text(FILM_COPIES_CATALOG)
                 out = t.root.parent / case.replace(' ', '-')
 
                 try:

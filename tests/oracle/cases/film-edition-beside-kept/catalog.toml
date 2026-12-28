@@ -5,4 +5,4 @@ action = 'keep'
 [[rule]]
 match = '^in/'
 movie = 'f1.2001'
-label = 'cut'
+label = 'extended'

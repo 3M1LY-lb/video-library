@@ -132,6 +132,7 @@ class LibraryTests(TestCase):
             t.library._shared_problems = []
             t.library._split_files = {}
             t.library._prefix_copies = []
+            t.library._tag_labels = []
 
             ret = t.library.rows
 
@@ -184,6 +185,22 @@ class LibraryTests(TestCase):
                 'file of each pair a rule that sets the keys show and label',
             )
 
+        with t.subTest('stops at a film label that reads as a subtitle tag'):
+            t.library.__dict__.pop('rows', None)
+            t.library._prefix_copies = []
+            t.library._tag_labels = ["b with the label 'ja' beside a", 'c']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library.rows
+
+            t.assertEqual(
+                str(caught.exception),
+                'film copy whose label reads as a subtitle tag: b with the '
+                "label 'ja' beside a, c; give the first file of each pair a "
+                'rule that sets the key movie and a key label that starts '
+                'with a word of 4 letters or more',
+            )
+
     @patch.object(Library, '_starts_name', autospec=True)
     def test__prefix_copies(t, starts_name: Mock) -> None:
         one = staged('one\t.mkv', 'x', [1, 2])
@@ -210,6 +227,52 @@ class LibraryTests(TestCase):
                 call(t.library, 'three.mkv', 'three.mkv'),
             ],
         )
+
+    @patch.object(Library, '_starts_name', autospec=True)
+    def test__tag_labels(t, starts_name: Mock) -> None:
+        folder = 'movies/c/010.0.f'
+        t.library._film_media = film_media(
+            {
+                folder: {
+                    'plain\t.mkv': f'{folder}/f.mkv',
+                    'ja\t.mkv': f'{folder}/f.ja.b\t.mkv',
+                    'joined.mkv': f'{folder}/fb.mkv',
+                    'extra.mkv': f'{folder}/extras/f.ja.mkv',
+                }
+            }
+        )
+        for case, starts, expected in (
+            ('names the label and the plain copy', True,
+             ["'ja\\t.mkv' with the label 'ja.b\\t' beside 'plain\\t.mkv'"]),
+            ('no line for a label that passes', False, []),
+        ):  # fmt: skip
+            with t.subTest(case):
+                t.library.__dict__.pop('_tag_labels', None)
+                starts_name.reset_mock()
+                starts_name.return_value = starts
+
+                ret = t.library._tag_labels
+
+                t.assertEqual(ret, expected)
+                starts_name.assert_called_once_with(
+                    t.library, 'plain\t.mkv', 'ja\t.mkv'
+                )
+
+        with t.subTest('no line for two labelled copies'):
+            t.library.__dict__.pop('_tag_labels', None)
+            starts_name.return_value = True
+            t.library._film_media = film_media(
+                {
+                    folder: {
+                        'ja.mkv': f'{folder}/f.ja.mkv',
+                        'both.mkv': f'{folder}/f.ja.en.mkv',
+                    }
+                }
+            )
+
+            ret = t.library._tag_labels
+
+            t.assertEqual(ret, [])
 
     @patch(f'{SRC}.stands_beside_plain', autospec=True)
     def test__starts_name(t, stands_beside: Mock) -> None:
@@ -6764,6 +6827,41 @@ class ArtworkTargetTests(TestCase):
                     call().picture_path('l/m-clearlogo.png', 'png'),
                 ],
             )
+
+
+class HoldsFilmNameTests(TestCase):
+    """Unit tests for video_library.library._holds_film_name."""
+
+    def test__holds_film_name(t) -> None:
+        for name, path, folder, expected in (
+            ('returns True for the folder name',
+             'movies/ab.2001/ab.2001.mkv', 'movies/ab.2001', True),
+            ('returns True for the folder name without its order tag',
+             'movies/c/010.0.ab.2001/ab.2001.mkv', 'movies/c/010.0.ab.2001',
+             True),
+            ('returns False for the folder name and a label',
+             'movies/ab.2001/ab.2001.ja.mkv', 'movies/ab.2001', False),
+            ('returns False for a stem that starts inside a word',
+             'movies/ab.2001/b.2001.mkv', 'movies/ab.2001', False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = library._holds_film_name(path, folder)
+                t.assertIs(ret, expected)
+
+
+class LabelAfterTests(TestCase):
+    """Unit tests for video_library.library._label_after."""
+
+    def test__label_after(t) -> None:
+        for name, labelled, expected in (
+            ('returns the words after the plain stem', 'x/a.ja.en.mkv',
+             'ja.en'),
+            ('returns no label for the plain stem', 'x/a.mp4', ''),
+            ('returns no label for a longer word', 'x/ab.ja.mkv', ''),
+        ):  # fmt: skip
+            with t.subTest(name):
+                ret = library._label_after('x/a.mkv', labelled)
+                t.assertEqual(ret, expected)
 
 
 class HoldsLabelTests(TestCase):
