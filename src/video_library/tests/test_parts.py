@@ -154,6 +154,18 @@ class HeldPartsTests(TestCase):
                 ret = held.numbers
                 t.assertEqual(ret, {'1.mkv': 1, '2.mkv': 2} if full else {})
 
+        for name, path, full in (
+            ('the word sample before the code', 'x/Sample-x.cd2.mkv', False),
+            ('the word sample at the end', 'x/x.cd2.web-SAMPLE.mkv', False),
+            ('the word sample in braces', 'x/x.{sample}.cd2.mkv', False),
+            ('a longer word', 'x/x.cd2.samples.mkv', True),
+            ('the word sample in the folder', 'a.sample/x.cd2.mkv', True),
+        ):
+            with t.subTest(name):
+                held = HeldParts({'1.mkv': 'cd1', path: 'cd2'}, ['', ''], '')
+                ret = held.numbers
+                t.assertEqual(ret, {'1.mkv': 1, path: 2} if full else {})
+
 
 class PartSetTests(TestCase):
     """Unit tests for video_library.parts.PartSet."""
