@@ -18,7 +18,6 @@ from .catalog import (
     Catalog,
 )
 from .controls import escaped, quoted_if_needed
-from .film import PART_NAME, PartSet
 from .folder_name import FolderName
 from .info import (
     Code,
@@ -47,6 +46,7 @@ from .names import (
     name_size,
 )
 from .nfo import NFO_LIMIT
+from .parts import PartName, PartSet
 from .paths import (
     REMOVED,
     VIDEOS,
@@ -1300,7 +1300,7 @@ class PlanCheck:
             for folder, names in self._film_names.items()
             for stack in stacks(names)
                 if set(stack) & self._new_names.get(folder, set())
-                and not all(map(PART_NAME.fullmatch, stack))
+                and not all(PartName.of(name).number for name in stack)
         ]  # fmt: skip
 
     @property

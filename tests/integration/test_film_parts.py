@@ -64,7 +64,7 @@ def checked(work: Path, table: Path) -> tuple[int, str]:
 
 
 class FilmPartsTests(TestCase):
-    """Integration tests for video_library.film.PartSet in `plan` and in
+    """Integration tests for video_library.parts.PartSet in `plan` and in
     `check`."""
 
     def setUp(t) -> None:

@@ -25,13 +25,14 @@ from .catalog import (
 from .controls import escaped, quoted_if_needed, visible
 from .copy_label import CopyLabel
 from .files import BYTE_ORDER_MARKS, decoded, missing_copy
-from .film import Film, PartSet
+from .film import Film
 from .health import Crc32Table, DamageRecord
 from .info import KEY_COUNT, OLD_FILES, first_of, shown_key
 from .kodi import clean_title, holds_sub_episode
 from .listing import DriveListing, ListedFile
 from .names import NAME, symbol_note
 from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
+from .parts import PartSet
 from .paths import (
     REMOVED,
     SHOW_NFO,
