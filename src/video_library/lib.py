@@ -12,6 +12,7 @@ from .batch import ListingFile, SaveFile
 from .catalog import Catalog
 from .check import PlanCheck, resolve_preview
 from .controls import escaped
+from .crc32_scan import Crc32Scan
 from .drive import Drive
 from .files import PlanFolder, TextCopies, catalog_text, table_lines
 from .health import Crc32Table, DamageRecord
@@ -37,6 +38,7 @@ from .tree import (
     Holdings,
     LibraryTree,
 )
+from .video_scope import VideoScope
 from .wholefile import SHOWN_PATH, shown
 
 
@@ -429,7 +431,12 @@ def scan_crc32(
         No root is known, or an argument, the listing, the present table or
         3 failed reads in a row stop the run.
     """
-    raise NotImplementedError
+    saved = isinstance(listing, SaveFile)
+    known = known_root(listing.root if saved else None, root)
+    scope = VideoScope(
+        _listed(listing), 'save file' if saved else 'listing', folders
+    )
+    return Crc32Scan(scope, known, out, say).run()
 
 
 def copy_texts(

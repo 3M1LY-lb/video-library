@@ -39,6 +39,7 @@ from .lib import (
     node_records,
     plan_addition,
     read_guide,
+    scan_crc32,
     scan_root,
     scan_streams,
     write_plan,
@@ -707,7 +708,22 @@ def _crc32(arguments: Namespace) -> int:
     """Write the CRC32 table and print each line of the run as it comes, then
     the options of `plan` for the table, or report a stop without a
     traceback. Return 1 when a video got no row."""
-    raise NotImplementedError
+    try:
+        missing = scan_crc32(
+            arguments.listing,
+            arguments.root,
+            arguments.out,
+            arguments.folders,
+            _print,
+        )
+    except KeyboardInterrupt:
+        _print(_INTERRUPTED)
+        return 1
+    except CHECK_STOPS as stop:
+        _print(f'inspect stopped: {stop}')
+        return 1
+    _print(_plan_options(arguments.out))
+    return 1 if missing else 0
 
 
 def _plan_options(out: Path) -> str:
@@ -715,7 +731,14 @@ def _plan_options(out: Path) -> str:
     each with its value as 1 word quoted for a shell: the table, and the date
     of the run in the local time zone. A note replaces a line that a shell
     can split."""
-    raise NotImplementedError
+    today = date.today().isoformat()
+    options = join([f'--crc32={out}', f'--verified-on={today}'])
+    if _splits(options):
+        return (
+            'note: --out holds a backslash or a hidden character: inspect '
+            'crc32 prints no options of plan'
+        )
+    return f'options of plan: {options}'
 
 
 def _splits(line: str) -> bool:
