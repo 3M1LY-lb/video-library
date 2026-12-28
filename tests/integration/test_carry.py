@@ -99,6 +99,42 @@ regular_seasons = 1
 match = '^shows/'
 action = 'keep'
 """
+CODE_VALUE_CATALOG = """
+[[rule]]
+match = '^shows/x/INFO\\.yaml\\Z'
+action = 'remove'
+kept_entries = [{kept}]
+{more}
+[[rule]]
+match = '^shows/'
+action = 'keep'
+
+[[rule]]
+match = '^in/'
+show = 'x'
+regular_seasons = 1
+"""
+UNCUT_RULE = """
+[[rule]]
+match = '^in/'
+show = 'x'
+regular_seasons = 1
+label = 'uncut'
+"""
+LIBRARY_RULE = """
+[[rule]]
+match = 'Show\\.X'
+show = 'x'
+regular_seasons = 1
+"""
+SECOND_RULE = """
+[[rule]]
+match = 'x\\.s01e05'
+show = 'x'
+regular_seasons = 1
+season = 1
+episode = 2
+"""
 CRC32_HEADER = 'path\tsize\texpected\tactual\tresult\n'
 STREAM_ROW = '\t1\tMatroska\t60\t\tAVC\t\t1280\t720\t8\t\t\ten:AAC:2:\t\t\n'
 OLD_CRC32 = (
@@ -176,6 +212,35 @@ def inputs_of(
     copy.parent.mkdir(parents=True)
     copy.write_text(info)
     return paths
+
+
+def code_value_inputs(
+    base: Path,
+    files: tuple[str, ...],
+    *,
+    kept: tuple[str, ...] = (),
+    more: str = '',
+    values: str = '',
+) -> dict[str, Path]:
+    """Write the plan inputs of a show folder whose old INFO.yaml holds the
+    CRC32 value AAAAAAA2 under s01e02 and the lines `values`, and return
+    their paths. The plan keeps x.s01e01.mkv. The catalog keeps the entries
+    `kept` too, and its rules `more` come before the other video rules."""
+    names = ('x.s01e01.mkv', *kept)
+    entries = [
+        entry(name, '480p')
+        for name in names
+            if name.endswith('.mkv')
+    ]  # fmt: skip
+    info = info_of(
+        *entries,
+        crc32=f"crc32:\n  s01e02: 'AAAAAAA2'\n{values}"
+        'crc32_verified: 2001-01-01\n',
+    )
+    catalog = CODE_VALUE_CATALOG.format(
+        kept=', '.join(f"'{name}'" for name in names), more=more
+    )
+    return inputs_of(base, info, catalog, (*SHOW_FILES[:2], *files))
 
 
 def batch_inputs(base: Path, info: str) -> dict[str, Path]:
@@ -1125,6 +1190,33 @@ class CarriedValuesTests(TestCase):
                         key: f'  {key}:',
                     },
                 )
+                t.assertEqual(problems, [])
+
+    def test_kept_code_value(t) -> None:
+        value = {'s01e02': 'AAAAAAA2'}
+        for name, files, more, kept, values, expected in (
+            ('a new video has a value in its name',
+             ('in/f1/x.s01e02[0000000C].mkv',), '', (), '',
+             value | {'x.s01e02.mkv': '0000000C'}),
+            ('a renumbered video brings its value',
+             ('shows/x/x.s01e05.mkv',), SECOND_RULE, (),
+             "  x.s01e05.mkv: 'AAAAAAA5'\n",
+             value | {'x.s01e02.mkv': 'AAAAAAA5'}),
+            ('a kept video answers the code',
+             ('shows/x/x.s01e02.mkv', 'in/f1/Show.X.S01E02.mkv'),
+             UNCUT_RULE, ('x.s01e02.mkv',), '', value),
+            ('a renamed video had the code',
+             ('shows/x/Show.X.S01E02-GRP.mkv',), LIBRARY_RULE, ('s01e02',),
+             '', value),
+        ):  # fmt: skip
+            with t.subTest(name):
+                inputs = code_value_inputs(
+                    t.base / name, files, kept=kept, more=more, values=values
+                )
+
+                new, problems = plan_of(inputs, 'shows/x')
+
+                t.assertEqual(new.crc32, expected)
                 t.assertEqual(problems, [])
 
     def test_code_key_answers(t) -> None:
