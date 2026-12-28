@@ -5854,7 +5854,9 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'copy without a label: copies/one/Show.X.S01E01.Pilot.mkv',
+                'copy without a label: copies/one/Show.X.S01E01.Pilot.mkv '
+                'beside copies/two/Show.X.S01E01.Pilot.mkv, whose rule holds '
+                'no label',
             )
 
         with t.subTest('a ruled case stops at a kept copy'):
@@ -5870,7 +5872,9 @@ class WritePlanTests(TestCase):
 
             t.assertEqual(
                 str(caught.exception),
-                'copy without a label: shows/x/x.s01e01.pilot.mkv',
+                'copy without a label: shows/x/x.s01e01.pilot.mkv beside '
+                "staging/Show.X.S01E01.Pilot.mkv with the label 'new', which "
+                'reads as a subtitle tag or starts one',
             )
 
         with t.subTest('an open case beside a ruled case holds its copy'):

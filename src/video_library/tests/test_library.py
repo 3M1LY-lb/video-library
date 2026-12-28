@@ -2782,12 +2782,16 @@ class LibraryTests(TestCase):
             t.library._unlabelled_copies = frozenset({
                 'placed.mkv', 'kept\t.mkv',
             })  # fmt: skip
+            t.library._unlabelled_copy = Mock(
+                spec=[], side_effect='{} and the reason'.format
+            )
 
             with t.assertRaises(ValueError) as caught:
                 t.library._targets
 
             t.assertEqual(
-                str(caught.exception), 'copy without a label: kept\\t.mkv'
+                str(caught.exception),
+                'copy without a label: kept\t.mkv and the reason',
             )
 
         with t.subTest('raises ValueError for a kept copy without its label'):
@@ -3422,6 +3426,44 @@ class LibraryTests(TestCase):
                 ret = t.library._beside_labelled_copies(path)
 
                 t.assertIs(ret, expected)
+
+    @patch(f'{SRC}._stands_beside_plain', autospec=True)
+    def test__refusing_copies(t, stands_beside: Mock) -> None:
+        copies = [
+            staged('plain.mkv', 'x', ['s01e01', 's01e02']),
+            staged('long.mkv', 'x', ['s01e01'], label='long'),
+            staged('bare.mkv', 'x', ['s01e01']),
+            staged('ja.mkv', 'x', ['s01e02'], label='ja'),
+            staged('other.mkv', 'x', ['s01e03'], label='ja'),
+        ]
+        t.library._copies = {copy.source: copy for copy in copies}
+        t.library._media = staged_media(t.library._copies)
+        stands_beside.side_effect = lambda label: label == '.long'
+
+        ret = t.library._refusing_copies('plain.mkv')
+
+        t.assertEqual([copy.source for copy in ret], ['bare.mkv', 'ja.mkv'])
+
+    @patch.object(Library, '_refusing_copies', autospec=True)
+    def test__unlabelled_copy(t, refusing_copies: Mock) -> None:
+        for case, label, expected in (
+            ('names the label', 'ja\t',
+             ('a\\t.mkv beside b\\t.mkv with the label '
+              "'ja\\t', which reads as a subtitle tag or starts one")),
+            ('names a copy without a label', '',
+             'a\\t.mkv beside b\\t.mkv, whose rule holds no label'),
+        ):  # fmt: skip
+            with t.subTest(case):
+                refusing_copies.reset_mock()
+                refusing_copies.return_value = [
+                    staged('b\t.mkv', 'x', [1], label=label),
+                    staged('c.mkv', 'x', [1], label='en'),
+                ]
+
+                ret = t.library._unlabelled_copy('a\t.mkv')
+
+                t.assertEqual(ret, expected)
+                refusing_copies.assert_called_once_with(t.library, 'a\t.mkv')
 
     def test__removed_path(t) -> None:
         t.library._taken = frozenset({

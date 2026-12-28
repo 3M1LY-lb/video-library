@@ -2305,6 +2305,16 @@ class Library:
         ]  # fmt: skip
         return all(_stands_beside_plain(f'.{label}') for label in labels)
 
+    def _refusing_copies(self, path: str) -> list[StagedCopy]:
+        """Return each other copy of the episodes of an episode file whose
+        label `_stands_beside_plain` does not pass, or that has no label."""
+        raise NotImplementedError
+
+    def _unlabelled_copy(self, path: str) -> str:
+        """Return a copy without a label, the first copy that cannot stand
+        beside it, and the reason, as a stop line shows them."""
+        raise NotImplementedError
+
     def _removed_path(self, path: str) -> str:
         """Return the new path of a file that moves to `_removed`: its old
         path under that folder, or, when a listed file takes that path, the
