@@ -5812,6 +5812,33 @@ class InspectTextsCommandTests(TestCase):
             (t.work / 'plan-hand/plan.tsv').read_bytes(),
         )
 
+    def test_plan_stops_at_the_start_of_release_notes(t) -> None:
+        note = 'movies/film.one.2001/notes.srt'
+        (t.drive / note).write_text('x' * 5000)
+        t.listing.write_text(listing_of(t.drive))
+        rules = (
+            "[[rule]]\nmatch = 'notes'\nmovie = 'film.one.2001'\n"
+            'readme = true\n'
+        )
+        t.texts('--root', str(t.drive))
+
+        ret = t.plan(t.out, rules)
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertEqual(
+            ret.stdout,
+            'plan stopped: text copy of 4096 bytes, where the listing holds '
+            f'5000: {note}; copy the file from the drive again, or scan the '
+            'drive again when the file changed\n',
+        )
+        t.assertFalse((t.work / 'plan-texts').exists())
+        with t.subTest('passes with the whole copy'):
+            (t.out / note).write_text('x' * 5000)
+
+            ret = t.plan(t.out, rules)
+
+            t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+
     def test_takes_the_root_of_a_save_file(t) -> None:
         batch = t.work / 'batch.json'
         run('inspect', 'scan', '--root', str(t.drive), '--batch', str(batch))

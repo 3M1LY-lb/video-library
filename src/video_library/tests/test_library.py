@@ -5529,6 +5529,7 @@ class LibraryTests(TestCase):
 
     def test__release_note(t) -> None:
         t.library._note_codec = Mock(spec=[], return_value='cp1252')
+        t.library._sizes = {'a.txt': 4}
         for name, data, expected in (
             ('a text that decodes', None, ('text', '')),
             ('a byte that does not decode', b'\xe9\x81',
@@ -5550,7 +5551,7 @@ class LibraryTests(TestCase):
 
                 t.assertEqual(ret, expected)
                 t.read_text.assert_called_once_with(
-                    'a.txt', encoding='cp1252', errors='strict'
+                    'a.txt', size=4, encoding='cp1252', errors='strict'
                 )
 
         with t.subTest('no text copy'):
