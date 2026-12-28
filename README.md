@@ -698,27 +698,29 @@ python3 -I bin/video-library <command> \
   Before its first change, a real run tests each step as the dry run does,
   but not the size of a file. It stops at the first problem with the line
   of the dry run, such as
-  `run stopped: new folder missing, make it again: <new folder>` or
   `run stopped: new path missing, put the file of <old path> back there:
   <new path>`. The drive and the journal then stay unchanged. After the
   repair, run the dry run of `undo` first, because only the dry run tests
   the size of each file.
+  A new folder that is missing counts as reversed, also in the dry run:
+  `undo` prints `new folder missing, counts as reversed: <new folder>` and
+  goes on.
   Without `--real` it is a dry run, which changes nothing on the drive.
   The dry run walks the steps in the order of the real run, and a model of the
   drive in memory takes each earlier reversal. At each step it tests the paths.
-  A problem is a missing new folder, a moved file that is missing at its new
-  path or has another size than the listing, an entry at the old path of a
-  moved file, an entry other than a folder at the old path of a removed
-  folder, such as a pipe, and a file in place of a folder above an old path.
+  A problem is an entry other than a folder in place of a new folder, a moved
+  file that is missing at its new path or has another size than the listing,
+  an entry at the old path of a moved file, an entry other than a folder at
+  the old path of a removed folder, such as a pipe, and a file in place of a
+  folder above an old path.
   The dry run prints one line per problem, then
   `run stopped: dry run found <n> problems, nothing changed`, and exits
   with 1. For a count of 1, the line has `1 problem` in place of
   `<n> problems`. As in the real run, a created file that differs from its
   preview file and a new folder that holds another file each print a
-  `kept` line, and neither is a problem. A dry run does not test a change
-  of the drive after the dry run, or what only a write can show, such as
-  a rename that the filesystem refuses or a folder that the run cannot
-  make.
+  `kept` line, and neither is a problem. A dry run does not test a
+  change of the drive after the dry run, or what only a write can show, such as
+  a rename that the filesystem refuses or a folder that the run cannot make.
 - `delete` lists each delete row with its size on the drive, or with the
   reason that the row fails the check. With `--real` it deletes the files
   only when every row passes the check. A delete has no undo. A row that
@@ -923,6 +925,9 @@ changes no mode and no owner.
   keeps the file and reports it.
 - A new folder that holds a file that the run did not put there. Undo
   keeps the folder and reports it.
+- A moved file that is gone. Undo stops before a change and names the file,
+  and it has no option to go on without the file. Put the file back at its new
+  path, then run the command again.
 - A step that the journal does not record, such as a row that was done on
   the drive before the run.
 

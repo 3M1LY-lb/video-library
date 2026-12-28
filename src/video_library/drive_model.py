@@ -1,6 +1,7 @@
 """The drive as the steps of a dry run leave it."""
 
 from collections.abc import Iterable
+from pathlib import PurePosixPath
 
 from .drive import Drive, DriveEntry
 from .library import folders_of
@@ -46,10 +47,20 @@ class DriveModel:
 
     def names(self, folder: str) -> list[str]:
         """Return the name of each entry of a folder that no step frees."""
+        if folder in self._made and self._drive.entry(folder) is None:
+            names = self._new_names(folder)
+        else:
+            names = self._drive.names(self._place(folder))
         return [
-            name
-            for name in self._drive.names(self._place(folder))
-                if f'{folder}/{name}' not in self._freed
+            name for name in names if f'{folder}/{name}' not in self._freed
+        ]
+
+    def _new_names(self, folder: str) -> list[str]:
+        """Return the name of each entry that the steps put in a folder."""
+        return [
+            path.name
+            for path in map(PurePosixPath, [*self._filled, *self._made])
+                if str(path.parent) == folder
         ]  # fmt: skip
 
     def content(self, path: str, most: int) -> bytes:
@@ -65,7 +76,9 @@ class DriveModel:
             A step of a run, or the reversal of one.
         """
         if isinstance(step, MoveFile):
-            if not step.undoes:
+            if step.undoes:
+                self._restore_folders(folders_of(step.new))
+            else:
                 self._make_folders(step.new)
             self._filled[step.new] = self._place(step.old)
             self._freed.discard(step.new)
@@ -75,8 +88,9 @@ class DriveModel:
             self._made[step.path] = _MADE_FILE
             self._freed.discard(step.path)
         elif isinstance(step, MakeFolder):
-            # A removed folder that comes back stays as on the drive.
-            if not step.undoes:
+            if step.undoes:
+                self._restore_folders([*folders_of(step.path), step.path])
+            else:
                 self._made[step.path] = _MADE_FOLDER
         else:
             self._freed.add(step.path)
@@ -85,13 +99,12 @@ class DriveModel:
         """Make each folder of a new path."""
         self._made |= dict.fromkeys(folders_of(path), _MADE_FOLDER)
 
-    def _new_names(self, folder: str) -> list[str]:
-        """Return the name of each entry that the steps put in a folder."""
-        raise NotImplementedError
-
     def _restore_folders(self, folders: Iterable[str]) -> None:
         """Make each folder that the model does not hold."""
-        raise NotImplementedError
+        for folder in folders:
+            if self.entry(folder) is None:
+                self._made[folder] = _MADE_FOLDER
+                self._freed.discard(folder)
 
     def _place(self, path: str) -> str:
         """Return the drive path that holds the content of a plan path."""

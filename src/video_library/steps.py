@@ -199,14 +199,17 @@ class RemoveFolder(DriveStep):
         return super().refusal(view) or self.names_refusal(view)
 
     def source_refusal(self, view: 'DriveView') -> str:
-        """Return why a reversal does not find the folder that the run
-        made, or ''."""
+        """Return why a reversal finds another entry in place of the
+        folder that the run made, or ''. A folder that is gone passes."""
         if not self.undoes:
             return ''
         found = view.entry(self.path)
-        if found is not None and found.is_folder:
+        if found is None or found.is_folder:
             return ''
-        return f'new folder missing, make it again: {self.path}'
+        return (
+            f'new folder is a file: {self.path}; move the file away, then run '
+            'the command again'
+        )
 
     def names_refusal(self, view: 'DriveView') -> str:
         """Return why a folder that holds an entry stays, or ''. The read

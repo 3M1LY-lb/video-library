@@ -288,9 +288,9 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run, the preview file of a
             journal step leaves the preview folder, the probe fails, the
-            drive refuses a path of a step, an old path exists, an old
-            folder is a file, a moved file or a made folder is missing at
-            its new path, or a dry run finds a problem.
+            drive refuses a path of a step, an old path exists, an old or
+            a made folder is a file, a moved file is missing at its new
+            path, or a dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
@@ -314,14 +314,15 @@ class DriveRun:
                 yield from failures
             elif kept := self._kept_text(row, drive):
                 yield kept
-            elif not real:
-                drive.take(self._step(row).reversal)
-                yield _undo_text(row)
             else:
-                self._begin('undo', row)
-                self._reverse(row, drive)
-                self._journal.record('undone', row)
-                yield _undo_text(row)
+                line = _undo_text(row, drive)
+                if real:
+                    self._begin('undo', row)
+                    self._reverse(row, drive)
+                    self._journal.record('undone', row)
+                else:
+                    drive.take(self._step(row).reversal)
+                yield line
         if problems:
             raise _dry_stop(problems)
 
@@ -362,12 +363,9 @@ class DriveRun:
         if step is None:
             return f'delete has no undo: {row.old}'
         if isinstance(step, RemoveFolder):
-            # A folder that leaves the drive after `_undo_failures` stops
-            # the run.
-            return step.names_refusal(drive)
+            return '' if _is_gone(row, drive) else step.names_refusal(drive)
         if isinstance(step, RemoveFile):
-            # The test reads the drive, and not a file that the model moves.
-            return step.refusal(self._drive)
+            return step.refusal(drive)
         return ''
 
     @property
@@ -976,6 +974,8 @@ class DriveRun:
         refusal = self._step(row).reversal.target_refusal(drive)
         if refusal:
             raise RunStopped(refusal)
+        if _is_gone(row, drive):
+            return
         if row.action == 'mkdir':
             self._path(row.new).rmdir()
         elif row.action == 'rmdir':
@@ -1045,11 +1045,14 @@ def _failing_rows_text(failures: list[str]) -> str:
 
 def _is_gone(row: Row, drive: DriveModel) -> bool:
     """Return whether the new folder of a done step has left the drive."""
-    raise NotImplementedError
+    return row.action == 'mkdir' and drive.entry(row.new) is None
 
 
-def _undo_text(row: Row) -> str:
-    """Return the line that names the reversal of one step."""
+def _undo_text(row: Row, drive: DriveModel) -> str:
+    """Return the line that names the reversal of one step, from the drive
+    before the reversal."""
+    if _is_gone(row, drive):
+        return f'new folder missing, counts as reversed: {row.new}'
     if row.action == 'create':
         return f'remove new file: {row.new}'
     if row.action == 'rmdir':
