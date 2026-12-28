@@ -1261,6 +1261,77 @@ class WaysOutTests(TestCase):
                 [asked] = re.findall('question: .*', ret.stdout)
                 t.assertIn(question.format(label), asked)
 
+    def test_identify_film_misread_article(t) -> None:
+        facts = {'title': 'Tale Opus', 'year': 2001}
+        films = [film_document(facts), film_document(ident=1002)]
+        held = 'movies/The Tale Opus (2001)'
+        hand = 'tale.by.hand.2001'
+        arrival = ('Tale.2001.1080p', '--id', '1001')
+        article = (
+            'question: only an article tells a folder from this title: '
+            'lookup pin --kind film --name the.tale.opus.2001 --id 1001 for '
+            'the same title (for another title, its id), then --id 1001\t'
+            f'path={held}'
+        )
+        refusal = (
+            'question: the catalog refuses the rule: change the flag\t'
+            "refusal=bad label: 'Extended Cut'; rule "
+            "'^in/Tale\\\\\\\\.2001\\\\\\\\.1080p/'; a text of words of a-z and "
+            '0-9, with one dot between words'
+        )
+        t.write_films([held], films)
+
+        # Each cycle follows the way out of the question before it.
+        asked = [
+            command(*arrival, '--label', 'Extended Cut').stdout
+            for command in (t.identify, t.add)
+        ]
+        t.enter('lookup pin --kind film --name the.tale.opus.2001 --id 1002')
+        refused = [
+            command(*arrival, '--label', 'Extended Cut').stdout
+            for command in (t.identify, t.add)
+        ]
+        extended = (*arrival, '--label', 'extended')
+        renamed = t.identify(*extended).stdout
+        [pin] = pins(renamed)
+        t.enter(pin.replace('<movie>', hand))
+        ret = t.add_beside(hand, hand, *extended)
+
+        for printed in asked:
+            t.assertEqual(re.findall('question: .*', printed), [article])
+            t.assertNotIn('Extended Cut', printed)
+        for printed in refused:
+            t.assertEqual(re.findall('question: .*', printed), [refusal])
+        [question] = re.findall('question: .*', renamed)
+        t.assertIn('by hand, with label = "extended" and a movie', question)
+        t.assertEqual(ret, f'movies/{hand}/{hand}.extended.mkv')
+
+    def test_identify_film_misread_videos(t) -> None:
+        facts = {'title': 'Tale Opus', 'year': 2001}
+        arrival = ('Tale.2001.1080p', '--id', '1001')
+        t.write_films(['movies/other.2001'], [film_document(facts)])
+
+        # Two cycles, because the way out changes the arrival.
+        asked = [
+            t.identify(*arrival, videos=('v.mkv', 'w.mkv')).stdout,
+            t.add(*arrival).stdout,
+        ]
+        (t.base / 'drive' / 'in' / arrival[0] / 'w.mkv').unlink()
+        renamed = t.identify(*arrival).stdout
+
+        for printed in asked:
+            t.assertEqual(
+                re.findall('question: .*', printed),
+                [
+                    (
+                        'question: 2 videos in the folder: give a folder with '
+                        '1 video, or --type series for a season folder'
+                    )
+                ],
+            )
+        [question] = re.findall('question: .*', renamed)
+        t.assertIn("'Tale Opus' gives the film the name", question)
+
     def test_identify_film_misread_folder(t) -> None:
         facts = {'title': 'Tale Extended', 'year': 2001}
         arrival = ('Tale.2001.1080p', '--id', '1001')

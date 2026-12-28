@@ -862,6 +862,13 @@ class Identity:
         ]
 
     @cached_property
+    def _open_questions(self) -> list[list[str]]:
+        """The questions of the walk, the name, the place, the videos, the
+        library, the cache, the show folders, the articles, the rule, the
+        pins, the new path, the match, and the other arrivals."""
+        raise NotImplementedError
+
+    @cached_property
     def _walk_questions(self) -> list[list[str]]:
         """The question of a walk that stops."""
         if self._walk.stop == _PARENT_LINK:

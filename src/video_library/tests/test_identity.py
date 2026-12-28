@@ -1424,6 +1424,35 @@ class IdentityTests(TestCase):
         t.assertEqual(ret, ['movies/f1/f1.mkv', 'movies/f1/f1.x.avi'])
 
     def test__found_questions(t) -> None:
+        name = [['question: m']]
+        other = [['question: o'], ['question: p']]
+        long_name = [
+            [
+                (
+                    'question: a name of the new path passes 255 bytes: '
+                    'write the rule by hand'
+                )
+            ]
+        ]
+        both = [*long_name, *other]
+        for label, opened, misread, expected in (
+            ('asks for a name by hand', [], 'question: m', name),
+            ('asks each other question first', other, 'question: m', other),
+            ('asks 1 time for a rule by hand', long_name, 'question: m', name),
+            ('keeps the question of a long name', long_name, '', long_name),
+            ('keeps a long name beside another', both, 'question: m', both),
+            ('asks nothing', [], '', []),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_found_questions', None)
+                t.identity._open_questions = opened
+                t.identity._misread_question = misread
+
+                ret = t.identity._found_questions
+
+                t.assertEqual(ret, expected)
+
+    def test__open_questions(t) -> None:
         names = (
             'walk',
             'name',
@@ -1444,7 +1473,7 @@ class IdentityTests(TestCase):
         for name in names:
             setattr(t.identity, f'_{name}_questions', [[f'question: {name}']])
 
-        ret = t.identity._found_questions
+        ret = t.identity._open_questions
 
         t.assertEqual(ret, [[f'question: {name}'] for name in names])
 
@@ -2784,38 +2813,6 @@ class IdentityTests(TestCase):
                 ret = t.identity._rule_questions
 
                 t.assertEqual(ret, expected)
-
-        with t.subTest('asks for a name that Kodi reads whole'):
-            vars(t.identity).pop('_rule_questions', None)
-            t.identity._answer = identity._Answer([], entry, '')
-            t.identity._name_form = 'f1.3d.2001'
-            t.identity._misread_question = 'question: m'
-
-            ret = t.identity._rule_questions
-
-            t.assertEqual(ret, [['question: m']])
-
-        with t.subTest('asks to change a refused flag first'):
-            vars(t.identity).pop('_rule_questions', None)
-            t.identity._answer = identity._Answer([], entry, '')
-            t.identity._name_form = 'f1.3d.2001'
-            t.identity._misread_question = 'question: m'
-            t.identity._refusal = "bad label: 'X'"
-
-            ret = t.identity._rule_questions
-
-            t.assertEqual(
-                ret,
-                [
-                    [
-                        (
-                            'question: the catalog refuses the rule: change '
-                            'the flag'
-                        ),
-                        "refusal=bad label: 'X'",
-                    ]
-                ],
-            )
 
     @patch(f'{SRC}.misread_question', autospec=True)
     def test__misread_question(t, misread_question: Mock) -> None:
