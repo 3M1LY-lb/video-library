@@ -4076,6 +4076,17 @@ class DriveRunTests(TestCase):
             t.assertEqual(path.read_bytes(), b'new')
             t.assertEqual(journal.read_text(), started)
 
+        with t.subTest('stops at a file that is gone after the start line'):
+            t.reset()
+            late = call_after('start', row, path.unlink)
+
+            with patch.object(
+                Journal, 'record', autospec=True, side_effect=late
+            ):
+                ret = t.lines_and_stop(t.make([row]).delete())
+
+            t.assertEqual(ret, ([], 'old path missing: Bad/bad.mkv'))
+
     def test_delete_counts(t) -> None:
         rows = [
             Row('delete', 'Old/junk.nfo', '', ''),
@@ -4119,30 +4130,6 @@ class DriveRunTests(TestCase):
         t.assertEqual(ret, [])
         journal = t.paths['journal'].read_text()
         t.assertTrue(journal.endswith(entry_line('done', row)))
-
-    def test_delete_started(t) -> None:
-        row, path = ROWS[3], t.root / 'Bad/bad.mkv'
-        with t.subTest('stops at a file that is gone after the start line'):
-            late = call_after('start', row, path.unlink)
-
-            with patch.object(
-                Journal, 'record', autospec=True, side_effect=late
-            ):
-                ret = t.lines_and_stop(t.make([row]).delete())
-
-            t.assertEqual(ret, ([], 'old path missing: Bad/bad.mkv'))
-
-        with t.subTest('counts a file that is gone with its folder as done'):
-            t.reset()
-            path.unlink()
-            path.parent.rmdir()
-            t.paths['journal'].write_text(entry_line('start', row))
-
-            deletions = t.make([row]).deletions
-            ret = t.lines_and_stop(t.make([row]).delete())
-
-            t.assertEqual(deletions, ['done before: Bad/bad.mkv'])
-            t.assertEqual(ret, ([], ''))
 
     def test_delete_missing_folder(t) -> None:
         row, folder, journal = ROWS[3], t.root / 'Bad', t.paths['journal']

@@ -1,0 +1,1 @@
+A started delete fails while the folder of its file is missing.

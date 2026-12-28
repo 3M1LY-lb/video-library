@@ -170,7 +170,7 @@ class DriveRunTests(TestCase):
                     call.check_journal(t.drive_run),
                     call.writer(t.drive_run._drive, t.drive_run._journal),
                     call.writer().prove(),
-                    call.resume(t.drive_run),
+                    call.resume(t.drive_run, writer.return_value),
                     call.preview_refusal(t.drive_run, MOVE),
                     call.root_refusal(t.drive_run, MOVE),
                     call.done(t.drive_run, MOVE),
@@ -211,7 +211,7 @@ class DriveRunTests(TestCase):
                     call.check_journal(t.drive_run),
                     call.writer(t.drive_run._drive, t.drive_run._journal),
                     call.writer().prove(),
-                    call.resume(t.drive_run),
+                    call.resume(t.drive_run, writer.return_value),
                     call.preview_refusal(t.drive_run, MOVE),
                     call.root_refusal(t.drive_run, MOVE),
                 ],
@@ -381,42 +381,6 @@ class DriveRunTests(TestCase):
 
             t.assertIs(t.drive_run.journal_unchanged, False)
 
-    def test__begin(t) -> None:
-        t.drive_run._journal = Mock(spec=apply.Journal)
-        check_root = t.drive_run._drive.check_root
-        record = t.drive_run._journal.record
-        steps = _steps({'check_root': check_root, 'record': record})
-        with t.subTest('tests the root, then writes the entry'):
-            t.drive_run._begin('start', MOVE)
-            t.assertEqual(
-                steps.mock_calls,
-                [call.check_root(), call.record('start', MOVE)],
-            )
-
-        with t.subTest('writes no entry at another root'):
-            record.reset_mock()
-            check_root.side_effect = apply.RunStopped('another root')
-            with t.assertRaises(apply.RunStopped):
-                t.drive_run._begin('start', MOVE)
-            record.assert_not_called()
-
-    def test__path(t) -> None:
-        t.drive_run._journal = create_autospec(apply.Journal, instance=True)
-        with t.subTest('gives the path below the root'):
-            ret = t.drive_run._path('old/moved.mkv')
-
-            t.assertEqual(ret, Path('root/old/moved.mkv'))
-            t.drive_run._journal.check.assert_called_once_with()
-
-        with t.subTest('gives no path when the journal changed'):
-            stop = apply.RunStopped('changed')
-            t.drive_run._journal.check.side_effect = stop
-
-            with t.assertRaises(apply.RunStopped) as caught:
-                t.drive_run._path('old/moved.mkv')
-
-            t.assertIs(caught.exception, stop)
-
     @patch.object(apply.DriveRun, '_delete_failure', autospec=True)
     @patch.object(apply.DriveRun, '_deleted', autospec=True)
     @patch.object(apply.DriveRun, '_resume', autospec=True)
@@ -458,7 +422,7 @@ class DriveRunTests(TestCase):
                 call.check_applied(t.drive_run),
                 call.writer(t.drive_run._drive, t.drive_run._journal),
                 call.writer().check_flush(),
-                call.resume(t.drive_run),
+                call.resume(t.drive_run, writer.return_value),
                 call.writer().take(apply.RemoveFile('old/moved.mkv', 4)),
             ],
         )
@@ -601,7 +565,7 @@ class DriveRunTests(TestCase):
                     call.check_undo(t.drive_run),
                     call.writer(t.drive_run._drive, t.drive_run._journal),
                     call.writer().prove(),
-                    call.resume(t.drive_run),
+                    call.resume(t.drive_run, writer.return_value),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive),
                     call.writer().take(BACK),
@@ -634,7 +598,7 @@ class DriveRunTests(TestCase):
                     call.check_undo(t.drive_run),
                     call.writer(t.drive_run._drive, t.drive_run._journal),
                     call.writer().prove(),
-                    call.resume(t.drive_run),
+                    call.resume(t.drive_run, writer.return_value),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive),
                 ],
@@ -657,7 +621,7 @@ class DriveRunTests(TestCase):
                     call.check_undo(t.drive_run),
                     call.writer(t.drive_run._drive, t.drive_run._journal),
                     call.writer().prove(),
-                    call.resume(t.drive_run),
+                    call.resume(t.drive_run, writer.return_value),
                     call.refuse(t.drive_run, MOVE),
                 ],
             )

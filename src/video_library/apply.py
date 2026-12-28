@@ -126,7 +126,7 @@ class DriveRun:
         self._check_journal()
         writer = DriveWriter(self._drive, self._journal)
         writer.prove()
-        self._resume()
+        self._resume(writer)
         for row in self._steps:
             refusal = self._preview_refusal(row) or self._root_refusal(row)
             if refusal:
@@ -287,7 +287,7 @@ class DriveRun:
             )
         writer = DriveWriter(self._drive, self._journal)
         writer.check_flush()
-        self._resume()
+        self._resume(writer)
         for row in self._delete_rows:
             if self._deleted(row):
                 continue
@@ -330,7 +330,7 @@ class DriveRun:
             self._check_undo()
             writer = DriveWriter(self._drive, self._journal)
             writer.prove()
-            self._resume()
+            self._resume(writer)
         drive = DriveModel(self._drive, self._leftovers)
         problems = 0
         for row in self._undo_rows:
@@ -567,7 +567,10 @@ class DriveRun:
         refusal = self._refusal(row)
         if refusal or self._deleted(row):
             return refusal
-        return self._removal(row).refusal(self._view(row))
+        removal = self._removal(row)
+        if self._states.get(row) == 'start':
+            refusal = removal.folder_refusal(self._drive)
+        return refusal or removal.refusal(self._view(row))
 
     def _removal(self, row: Row) -> RemoveFile:
         """Return the step of a delete row."""
@@ -575,14 +578,21 @@ class DriveRun:
 
     def _deleted(self, row: Row) -> bool:
         """Return whether the journal shows a row deleted: done, or started
-        while its path is empty.
+        while its folder does not hold the file.
 
         A file that takes the path of a done delete is not the deleted file.
         """
         state = self._states.get(row)
         if state == 'done':
             return True
-        return state == 'start' and not self._exists(row.old)
+        return state == 'start' and self._is_removed(row)
+
+    def _is_removed(self, row: Row) -> bool:
+        """Return whether the folder of a delete row opens and does not hold
+        the file."""
+        if self._exists(row.old):
+            return False
+        return not self._removal(row).folder_refusal(self._drive)
 
     @property
     def _journal_failures(self) -> list[str]:
@@ -665,13 +675,6 @@ class DriveRun:
                 'first'
             )
 
-    def _begin(self, state: str, row: Row) -> None:
-        """Write the journal entry that goes before a change of the drive
-        or that a stop left out, when the root is still the folder that the
-        run opened."""
-        self._drive.check_root()
-        self._journal.record(state, row)
-
     @property
     def _done_rows(self) -> list[Row]:
         """The steps whose last journal entry is done, in journal order."""
@@ -692,25 +695,18 @@ class DriveRun:
         """The last journal state of each step."""
         return {entry.row: entry.state for entry in self._last_entries}
 
-    def _resume(self) -> None:
-        """Write each entry that a stop left out after a step.
+    def _resume(self, writer: DriveWriter) -> None:
+        """Write each entry that a stop left out after a step, and remove
+        each scratch file that a stop left.
 
         An entry goes in only when the drive shows the step complete.
         """
         for entry in self._last_entries:
-            state = self._resumed_state(entry)
-            if state != entry.state:
-                self._begin(state, entry.row)
+            step = self._step(entry.row)
+            if self._resumed_state(entry) != entry.state:
+                writer.settle(step.reversal if entry.state == 'undo' else step)
             elif self._leaves_scratch(entry):
-                self._drive.check_root()
-                self._refuse_scratch(entry.row)
-                self._partial(entry.row).unlink(missing_ok=True)
-
-    def _refuse_scratch(self, row: Row) -> None:
-        """Raise RunStopped when the drive refuses the scratch path of a
-        create row."""
-        if refusal := self._new_file(row).source_refusal(self._drive):
-            raise RunStopped(refusal)
+                writer.clear_scratch(step)
 
     def _resumed_state(self, entry: Entry) -> str:
         """Return the state of a step after a resume: a started step that
@@ -890,8 +886,10 @@ class DriveRun:
         """Return whether the drive already shows the result of a step."""
         if row.action == 'mkdir':
             return self._is_folder(row.new)
-        if row.action in ('rmdir', 'delete'):
+        if row.action == 'rmdir':
             return not self._exists(row.old)
+        if row.action == 'delete':
+            return self._is_removed(row)
         if row.action == 'create':
             return self._created(row)
         if not self._moved_out(row):
@@ -971,10 +969,6 @@ class DriveRun:
         """Return the content of the new file of a create row."""
         return preview_data(self._preview_file(row))
 
-    def _partial(self, row: Row) -> Path:
-        """Return the drive path of the scratch file of a create row."""
-        return self._path(self._scratch(row))
-
     def _scratch(self, row: Row) -> str:
         """Return the scratch path of a create row."""
         return self._new_file(row).scratch
@@ -1014,18 +1008,6 @@ class DriveRun:
     def _preview_file(self, row: Row) -> Path:
         """Return the preview file that a create row copies."""
         return self._preview / row.new
-
-    def _path(self, path: str) -> Path:
-        """Return the drive path of a relative plan path, for one change of
-        the drive directly after this call.
-
-        Raises
-        ------
-        JournalError
-            The journal is missing or changed since the run read it.
-        """
-        self._journal.check()
-        return self._drive.root / path
 
 
 def _step_text(row: Row) -> str:

@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Iterator
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, suppress
 from os.path import abspath, samestat
 from pathlib import Path, PurePosixPath
 from secrets import token_hex
@@ -172,7 +172,17 @@ class DriveWriter:
         JournalError
             The journal is missing or changed since the run read it.
         """
-        raise NotImplementedError
+        self._drive.check_root()
+        # The folder that a file enters comes first, as in `_flush`.
+        for folder in reversed(dict.fromkeys(_folders(step))):
+            try:
+                with self._drive.hold(folder) as held:
+                    _check_removed(step, held)
+                    _flush(_paths(step)[-1], held)
+            except (FileNotFoundError, NotADirectoryError) as error:
+                if _is_delete(step):
+                    raise RunStopped(step.folder_text) from error
+        self._journal.record('undone' if step.undoes else 'done', step.row)
 
     def clear_scratch(self, step: CreateFile) -> None:
         """Remove the scratch file that a stop left, from its held folder. A
@@ -195,7 +205,17 @@ class DriveWriter:
         OSError
             A call of the system fails.
         """
-        raise NotImplementedError
+        self._drive.check_root()
+        with (
+            suppress(FileNotFoundError),
+            named(self._drive.root / step.scratch),
+            self._drive.hold(_folder(step.scratch)) as held,
+        ):
+            if refusal := step.source_refusal(held):
+                raise RunStopped(refusal)
+            folder, name = held.place(step.scratch)
+            self._journal.check()
+            os.unlink(name, dir_fd=folder)
 
     @contextmanager
     def _scratch_file(
@@ -254,8 +274,7 @@ class DriveWriter:
         for folder in folders_of(path):
             if self._drive.entry(folder) is not None:
                 continue
-            above = str(PurePosixPath(folder).parent)
-            with self._drive.hold(above) as held:
+            with self._drive.hold(_folder(folder)) as held:
                 parent, name = held.place(folder)
                 with named(self._drive.root / folder):
                     os.mkdir(name, dir_fd=parent)
@@ -287,10 +306,9 @@ class DriveWriter:
     def _hold(self, step: _KnownStep) -> Iterator[HeldFolders]:
         """Hold the folder of each path of a step open. When a folder is
         gone, the refusal of the step says which path is missing."""
-        parents = [str(PurePosixPath(path).parent) for path in _paths(step)]
         with ExitStack() as walks:
             try:
-                held = walks.enter_context(self._drive.hold(*parents))
+                held = walks.enter_context(self._drive.hold(*_folders(step)))
             except (FileNotFoundError, NotADirectoryError):
                 _check(step, self._drive)
                 raise
@@ -332,6 +350,16 @@ def _paths(step: _KnownStep) -> list[str]:
     return [step.path]
 
 
+def _folders(step: _KnownStep) -> list[str]:
+    """Return the folder of each path that a step changes."""
+    return [_folder(path) for path in _paths(step)]
+
+
+def _folder(path: str) -> str:
+    """Return the folder that a path is directly in."""
+    return str(PurePosixPath(path).parent)
+
+
 def _act(step: _KnownStep, held: HeldFolders) -> None:
     """Change the drive in the held folders as a step says."""
     if isinstance(step, MoveFile):
@@ -369,13 +397,26 @@ def _remove(step: RemoveFile, held: HeldFolders) -> None:
         _check(step, held)
         found = os.stat(name, dir_fd=folder, follow_symlinks=False)
         if not samestat(os.fstat(file), found):
-            raise RunStopped(
-                f'file changed during its step: {step.path}; stop each other '
-                'program that writes to the drive, then run the command again'
-            )
+            raise RunStopped(_changed_text(step.path))
         os.unlink(name, dir_fd=folder)
     finally:
         os.close(file)
+
+
+def _check_removed(step: _KnownStep, held: HeldFolders) -> None:
+    """Raise RunStopped when a held folder holds the file that a step
+    removes."""
+    if isinstance(step, RemoveFile) and held.entry(step.path) is not None:
+        raise RunStopped(_changed_text(step.path))
+
+
+def _changed_text(path: str) -> str:
+    """Return the line of a file that another program puts at a path during
+    a step."""
+    return (
+        f'file changed during its step: {path}; stop each other program that '
+        'writes to the drive, then run the command again'
+    )
 
 
 def _flush(path: str, held: HeldFolders) -> None:

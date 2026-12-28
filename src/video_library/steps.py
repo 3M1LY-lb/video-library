@@ -243,19 +243,24 @@ class RemoveFile(DriveStep):
         return f'changed since the run, kept: {self.path}'
 
     def folder_refusal(self, view: 'DriveView') -> str:
-        """Return why a new file that is missing with its folder refuses its
-        removal, or ''. A file in place of the folder refuses the removal
-        of the folder."""
+        """Return why a file that is missing with its folder refuses its
+        removal, or ''. A file in place of the folder of a new file refuses
+        the removal of the folder."""
         for folder in folders_of(self.path):
             found = view.entry(folder)
-            if found is None:
-                return (
-                    f'new file missing with its folder: {self.path}; put the '
-                    'folder back, or make it again, then run the command again'
-                )
-            if not found.is_folder:
-                return ''
+            if found and found.is_folder:
+                continue
+            return '' if found and self.undoes else self.folder_text
         return ''
+
+    @property
+    def folder_text(self) -> str:
+        """The line of a file that is missing with its folder."""
+        missing = 'new file' if self.undoes else 'old path'
+        return (
+            f'{missing} missing with its folder: {self.path}; put the folder '
+            'back, or make it again, then run the command again'
+        )
 
 
 class RunStopped(Exception):
