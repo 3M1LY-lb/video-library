@@ -9016,7 +9016,9 @@ collection = 'film.x.collection'
             t.assertEqual(
                 str(caught.exception),
                 'kept entries cover new files: y.s01e02.mkv; '
-                'folder shows/y: crc32 y.s01e02.mkv',
+                'folder shows/y: crc32 y.s01e02.mkv; take each of these '
+                'crc32 lines out of the old file and its copy, then scan '
+                'the drive again',
             )
 
         with t.subTest('stops at a carried name in a season folder'):

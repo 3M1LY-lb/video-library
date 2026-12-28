@@ -402,7 +402,8 @@ class AddPlanTests(TestCase):
             printed.splitlines()[-1],
             'plan stopped: kept entries cover new files: '
             'film.x.2001.extended.mkv; folder movies/film.x.2001: crc32 '
-            'film.x.2001.extended.mkv',
+            'film.x.2001.extended.mkv; take each of these crc32 lines out of '
+            'the old file and its copy, then scan the drive again',
         )
         t.assertFalse((base / 'out').exists())
 

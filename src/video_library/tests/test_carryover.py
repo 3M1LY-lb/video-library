@@ -11,6 +11,11 @@ LINE_WAY = (
     '; correct the line in the old file and its copy, then scan the drive '
     'again'
 )
+# The way out of a stop at a kept CRC32 value.
+CRC32_WAY = (
+    '; take each of these crc32 lines out of the old file and its copy, then '
+    'scan the drive again'
+)
 
 PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
@@ -1558,7 +1563,7 @@ class CarryoverTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept entries cover new files: x.s01e01.mkv; '
-                'folder shows/x: crc32 x.s01e01.mkv',
+                f'folder shows/x: crc32 x.s01e01.mkv{CRC32_WAY}',
             )
 
         with t.subTest('raises ValueError for kept names of two folders'):
@@ -1583,7 +1588,7 @@ class CarryoverTests(TestCase):
                 str(caught.exception),
                 'kept entries cover new files: x.s01e01.mkv, m.mkv, '
                 'x.s01e02.mkv; folder movies/m: crc32 m.mkv; '
-                'folder shows/x: crc32 x.s01e01.mkv, x.s01e02.mkv',
+                f'folder shows/x: crc32 x.s01e01.mkv, x.s01e02.mkv{CRC32_WAY}',
             )
 
         with t.subTest('names the library folder of a season folder'):
@@ -1599,7 +1604,7 @@ class CarryoverTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept entries cover new files: y.s01e02.mkv; '
-                'folder shows/y: crc32 y.s01e02.mkv',
+                f'folder shows/y: crc32 y.s01e02.mkv{CRC32_WAY}',
             )
 
         with t.subTest('raises ValueError for a renamed kept video'):
@@ -1616,7 +1621,7 @@ class CarryoverTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept entries cover new files: x.s01e001.mkv; '
-                'folder shows/x: crc32 x.s01e001.mkv',
+                f'folder shows/x: crc32 x.s01e001.mkv{CRC32_WAY}',
             )
 
         with t.subTest('raises ValueError for the name of an outside video'):
@@ -1634,7 +1639,7 @@ class CarryoverTests(TestCase):
             t.assertEqual(
                 str(caught.exception),
                 'kept entries cover new files: m.mkv; '
-                'folder movies/m: crc32 m.mkv',
+                f'folder movies/m: crc32 m.mkv{CRC32_WAY}',
             )
 
         with t.subTest('raises ValueError for the codes of new videos'):
@@ -3952,7 +3957,7 @@ class CoveredErrorTests(TestCase):
             str(ret),
             'kept entries cover new files: b.mkv, a.mkv, c.mkv; '
             'folder movies/m: crc32 a.mkv; '
-            'folder shows/y: crc32 b.mkv, c.mkv',
+            f'folder shows/y: crc32 b.mkv, c.mkv{CRC32_WAY}',
         )
 
     def test_escapes_the_names_folders_and_keys(t) -> None:
