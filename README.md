@@ -2606,7 +2606,7 @@ changes no mode and no owner.
   of them in the old file and its copy, then scan the drive again`,
   at a season or an episode number outside 0 to 9999 in a key such as
   `s01e02`, `s01e01-s01e03`, or `s01-s02`, at a number of over 255 digits
-  in such a key or in the episode code of a file name, with `key s01e10000
+  in such a key or in an episode code of a file name, with `key s01e10000
   of <old INFO.yaml> holds a number outside 0 to 9999 or of over 255
   digits: correct the key, or put the file name of each of its videos in
   its place, in the old file and its copy, then scan the drive again`,

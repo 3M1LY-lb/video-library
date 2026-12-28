@@ -1402,10 +1402,10 @@ def _readable(lines: list[str]) -> bool:
 def _has_wide_number(key: str) -> bool:
     """Return whether an old key is an episode code or a range key with a
     number outside `_KEY_NUMBERS`, or holds a number of over `NAME_LIMIT`
-    digits there or in the video code of a file name."""
+    digits there or in a video code of a file name or of its folder."""
     named = _NUMBER_KEY.fullmatch(key) is not None
-    code = key if named else EpisodeName(key).code or ''
-    numbers = re.findall('[0-9]+', code)
+    codes = [key] if named else EpisodeName(key).video_codes
+    numbers = re.findall('[0-9]+', ' '.join(codes))
     return any(
         len(number) > NAME_LIMIT or (named and int(number) not in _KEY_NUMBERS)
         for number in numbers

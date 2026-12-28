@@ -110,7 +110,7 @@ class EpisodeName:
     @property
     def video_codes(self) -> list[str]:
         """Each code of the name that a dot follows, in name order."""
-        raise NotImplementedError
+        return [code[0] for code in _VIDEO_CODE.finditer(self._name)]
 
     @property
     def words(self) -> str | None:

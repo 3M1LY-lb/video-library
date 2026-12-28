@@ -66,8 +66,9 @@ from .standing import Standing
 from .wholefile import SHOWN_PATH
 
 # The episode code of a video name. `check` reads it apart from `plan`,
-# so that it verifies what `plan` wrote.
-_EPISODE_NAME = re.compile(r'\.s(\d+)((?:e\d+)+)\.')
+# so that it verifies what `plan` wrote. Only the digits 0 to 9 are digits
+# of a code, as in `EpisodeName`.
+_EPISODE_NAME = re.compile(r'\.s(\d+)((?:e\d+)+)\.', re.ASCII)
 FILE_ACTIONS = frozenset(('move', 'remove', 'delete', 'keep'))
 VIDEO_EXTENSIONS = tuple(f'.{extension}' for extension in VIDEOS)
 # A library folder, the first episode and the count of episodes.
