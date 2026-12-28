@@ -2259,6 +2259,12 @@ class Tidy(_Tidy):
             return _Step('ruling', self._show_keys, 'missing-code')
         return _Step('title', self._title_keys(path, title), title=title)
 
+    def _own_title(self, path: str, placement: Placement) -> str | None:
+        """Return the title that the name of the video `path` of `placement`
+        gives beside a copy label or beside another copy (`_held_names`),
+        or None for another name, whose title `plan` reads."""
+        raise NotImplementedError
+
     def _is_sub_episode(self, placement: Placement, title: str | None) -> bool:
         """Return whether Kodi reads the new name of the video of `placement`
         with `title` as a sub-episode, so that `plan` stops there. When

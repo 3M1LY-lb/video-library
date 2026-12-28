@@ -4544,8 +4544,9 @@ class HeldTitlesPlanTests(TestCase):
         )
         gives = (
             f'{start}the plan gives the database title, or for such a code '
-            'the words of the old name before its first release word: to keep '
-            'the held titles of the show, run tidy again with --titles held'
+            'the words of the old name before its first release word or '
+            'its label: to keep the held titles of the show, run tidy '
+            'again with --titles held'
         )
         option = (
             'place it by its code, with the title of its old name; the new '
@@ -4866,6 +4867,15 @@ class HeldTitlesPlanTests(TestCase):
                 ('Tale.Copy1', 'tale.copy1'),
             )
         )
+        lacking = [
+            [f'show.x.s01e09.{words}.mkv' for words in pair]
+            for pair in (
+                ('copy1', 'copy2'),
+                ('tale.copy1', 'tale.copy2'),
+                ('tale.extended', 'tale'),
+                ('tale.3d.hsbs.copy1', 'tale.copy2'),
+            )
+        ]
         for label, names, document, flags, expected in (
             ('a title by hand', pair, by_hand, (), pair),
             ('held titles', pair, proof_document(), held, pair),
@@ -4894,6 +4904,11 @@ class HeldTitlesPlanTests(TestCase):
                 '1 number in 2 letter cases', numbers, tale, (),
                 ['show.x.s01e01.tale.copy2.mkv',
                  'show.x.s01e01.tale.copy3.mkv'],
+            ),
+            *(
+                (f'a code that the cache lacks {number}', names, other, (),
+                 names)
+                for number, names in enumerate(lacking)
             ),
         ):  # fmt: skip
             with t.subTest(label):

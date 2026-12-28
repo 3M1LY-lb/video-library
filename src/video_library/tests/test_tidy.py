@@ -2339,7 +2339,8 @@ class TidyTests(TestCase):
                 ['a'],
                 (
                     'the database title, or for such a code the words of the '
-                    'old name before its first release word'
+                    'old name before its first release word or its '
+                    'label'
                 ),
             ),
         ):
@@ -2888,8 +2889,10 @@ class TidyTests(TestCase):
     @patch.object(
         tidy.Tidy, '_is_sub_episode', autospec=True, return_value=False
     )
+    @patch.object(tidy.Tidy, '_own_title', autospec=True, return_value='own')
     def test__video_step(
         t,
+        _own_title: Mock,
         _is_sub_episode: Mock,
         _sub_episode_step: Mock,
         _held_step: Mock,
@@ -2923,7 +2926,12 @@ class TidyTests(TestCase):
             (
                 'rules a video of a code that the cache lacks',
                 placement_of('episode', 1, 3),
-                tidy._Step('ruling', KEYS, 'missing-code'),
+                tidy._Step(
+                    'ruling',
+                    f'{KEYS}title = "own"\n{label_key}',
+                    'missing-code',
+                    'own',
+                ),
             ),
         ):
             with t.subTest(label):
@@ -2933,10 +2941,23 @@ class TidyTests(TestCase):
 
         with t.subTest('reads the label of the video for each title'):
             t.assertEqual(
-                _any_label.mock_calls, [call(t.tidy, path, 'Pilot One')] * 2
+                _any_label.mock_calls,
+                [
+                    call(t.tidy, path, title)
+                    for title in ('Pilot One', 'Pilot One', 'own')
+                ],
             )
 
+        with t.subTest('leaves the title of a lacking code to plan'):
+            _own_title.return_value = None
+            _any_label.return_value = ''
+
+            ret = t.tidy._video_step(path, placement_of('episode', 1, 3))
+
+            t.assertEqual(ret, tidy._Step('ruling', KEYS, 'missing-code'))
+
         with t.subTest('rules a video of 2 episodes by its line'):
+            _any_label.return_value = '3d.hsbs'
             t.tidy._episode_lines = {path: 's01e01-s01e02'}
 
             ret = t.tidy._video_step(path, placement_of('episode', 1, 1))
@@ -3047,6 +3068,21 @@ class TidyTests(TestCase):
             ret = t.tidy._video_step(path, placement)
 
             t.assertEqual(ret, _held_step.return_value)
+
+    def test__own_title(t) -> None:
+        t.tidy._held_names = {'a.mkv': tidy.HeldName('a', 'extended')}
+        placement = placement_of('episode', 1, 3)
+        for label, path, words, expected in (
+            ('the title of a held name', 'a.mkv', 'a.extended', 'a'),
+            ('the words before a copy label', 'b.mkv', 'b.copy1', 'b'),
+            ('none for another name', 'b.mkv', 'b.extended', None),
+        ):
+            with t.subTest(label):
+                placement.title = words
+
+                ret = t.tidy._own_title(path, placement)
+
+                t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
     @patch(f'{SRC}.holds_sub_episode', autospec=True)
@@ -3899,12 +3935,18 @@ class TidyTests(TestCase):
             ('no label', 'b.mkv', '', ''),
         ):
             with t.subTest(label):
+                _label.reset_mock()
                 _label.return_value = name_label
 
                 ret = t.tidy._any_label(path, 'A')
 
                 t.assertEqual(ret, expected)
-                _label.assert_called_with(t.tidy, path, 'A')
+                _label.assert_called_once_with(t.tidy, path, 'A')
+
+        with t.subTest('the label of a held name without a title'):
+            ret = t.tidy._any_label('a.mkv', None)
+
+            t.assertEqual(ret, 'extended')
 
     @patch(f'{SRC}.held_codes', autospec=True)
     @patch(f'{SRC}.episodes_stop', autospec=True)
