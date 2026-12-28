@@ -23,6 +23,8 @@ _PART_MARK = re.compile(
 )
 # The signs between the words of an old name.
 _SEPARATORS = re.compile(r'[\s._()\[\]-]+')
+# The word `sample` in an old name.
+_SAMPLE = re.compile(r'(?<![^\W_])sample(?![^\W_])', re.IGNORECASE)
 # The end of each fault of the parts of an episode. A title, a label or a rule
 # can give the part word to a file that is no part.
 _NO_PART = (
@@ -134,6 +136,7 @@ class HeldParts:
             self._counts_up
             and self._ends_names
             and self._keeps_words
+            and not self._holds_sample
             and self._fits_starts
             and self._fits_title
         )
@@ -164,6 +167,13 @@ class HeldParts:
         names as lost in a new name."""
         return not any(
             symbol_note(words, 'title') for words in self._words.values()
+        )
+
+    @property
+    def _holds_sample(self) -> bool:
+        """Whether a file name holds the word `sample`."""
+        return any(
+            _SAMPLE.search(path.rpartition('/')[2]) for path in self._words
         )
 
     @property
