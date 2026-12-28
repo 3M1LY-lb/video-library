@@ -75,7 +75,7 @@ from .placement import (
 )
 from .records import printed, record_fields
 from .release_name import ReleaseName
-from .show_folder import ShowFolder
+from .show_folder import ShowFolder, hand_note
 from .show_title import show_keys
 from .streams import StreamTable
 from .tmdb import Cache, Entry, Miss, pin_command
@@ -2493,13 +2493,14 @@ class Tidy(_Tidy):
 
     @property
     def title_notes(self) -> list[str]:
-        """The notes of the held titles that differ from the database, of
-        the title words that the plan does not keep, of a choice that tidy
-        did not read, and of a choice that the plan does not record. Raises
-        as `records` does."""
+        """The notes of a name by hand, of the held titles that differ from
+        the database, of the title words that the plan does not keep, of a
+        choice that tidy did not read, and of a choice that the plan does not
+        record. Raises as `records` does."""
         return [
             note
             for note in (
+                self._hand_note,
                 self._differ_note,
                 self._unread_note,
                 self._unlisted_note,
@@ -2512,7 +2513,9 @@ class Tidy(_Tidy):
     def _hand_note(self) -> str:
         """The note of a show that keeps a name by hand, or ''. Raises as
         `_entry` does."""
-        raise NotImplementedError
+        if not self._hand_name:
+            return ''
+        return hand_note(self._hand_name, self._entry.title)
 
     @property
     def _differ_note(self) -> str:
@@ -2799,20 +2802,25 @@ class Tidy(_Tidy):
 
     @cached_property
     def _show(self) -> str:
-        """The library name of the show. Raises as `_entry` does."""
-        return self._show_folder.library_name(self._entry, self._other_names)
+        """The `_hand_name` of the target folder, or else the library name
+        of the show. Raises as `_entry` does."""
+        return self._hand_name or self._show_folder.library_name(
+            self._entry, self._other_names
+        )
 
     @cached_property
     def _hand_name(self) -> str:
         """The name by hand of the target folder (`ShowFolder.hand_name`), or
         ''. Raises as `_entry` does."""
-        raise NotImplementedError
+        return self._show_folder.hand_name(
+            self._entry, self._other_names, self._named_videos
+        )
 
     @property
     def _named_videos(self) -> list[str]:
         """The `film_videos` of the target folder, as `identify` reads
         them for a name by hand."""
-        raise NotImplementedError
+        return film_videos(self._folder, self._files)
 
     @property
     def _other_names(self) -> list[str]:

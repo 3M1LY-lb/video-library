@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator
 from functools import cached_property, partial
 
+from .controls import quoted
 from .episode_name import CODE
 from .folder_name import FolderName
 from .held_title import held_by_year, held_id
@@ -297,7 +298,10 @@ def hand_note(name: str, title: str) -> str:
     str
         The note, with the title in the form that `quoted` gives.
     """
-    raise NotImplementedError
+    return (
+        f'note: the show keeps the name {name} by hand, because the show cannot '
+        f'take the library name of the database title {quoted(title)}'
+    )
 
 
 def show_id(cache: Cache, names: list[Name]) -> int:

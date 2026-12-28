@@ -5754,6 +5754,26 @@ follow the 3 steps above with another name, such as `tale.long.2001`. The first
 command then gives the old name to the other film, so that a later folder of
 that name counts as that film.
 
+`tidy` also keeps a name by hand of a show, such as `shows/tale.specimen` for
+the show `Tale Sample`, when Kodi does not read each word of the library name,
+or when that name holds the word `sample`. Kodi must read the name by hand
+whole, and the name by hand must not hold the word `sample`. The file name of an
+episode must start with it and an episode code, such as `tale.specimen.s01e01`,
+and the name by hand must not be the library name of another show of the cache.
+The name by hand must be dotted words of a-z and 0-9. It does not need a year.
+When the cache holds the year of the show, a year word at the end of the name
+must be that year. Pin the name by hand to the show. `tidy` then prints this
+line, wrapped here:
+
+```text
+note: the show keeps the name <name> by hand, because the show cannot take the
+  library name of the database title '<title>'
+```
+
+This rule has 1 limit: when another show has the title `Tale Specimen`, and its
+folder holds its year, such as `shows/tale.specimen.2011`, `tidy` still keeps
+the name by hand `tale.specimen`.
+
 #### A film folder
 
 `tidy movies/<x>` plans 1 film folder: a folder directly in `movies/`
