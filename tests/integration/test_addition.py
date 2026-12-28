@@ -356,6 +356,38 @@ class AddPlanTests(TestCase):
                 t.assertEqual(code, 0, printed.getvalue())
                 t.assertEqual(found, notes)
 
+    def test_held_info(t) -> None:
+        base = scratch(t)
+        film = 'movies/film.x.2001'
+        info = 'tmdb: 1001\nfiles:\n  film.x.2001.mkv:\n    source: DVD\n'
+
+        # 2 execute steps: check and preflight read the plan that add writes.
+        code, printed = add_copy(base, info, {})
+        plan = {
+            f'--{option}': f'{base}/out/{name}'
+            for option, name in (
+                ('listing', 'listing.tsv'),
+                ('plan', 'plan.tsv'),
+                ('catalog', 'catalog.toml'),
+            )
+        }
+        drive = {'--root': f'{base}/root', '--journal': f'{base}/journal'}
+        check, checked = run(['check'], plan)
+        preflight, tested = run(['preflight'], {**plan, **drive})
+
+        t.assertEqual(code, 0, printed)
+        t.assertEqual(check, 0, checked)
+        t.assertEqual(preflight, 0, tested)
+        t.assertEqual(
+            (base / 'out/preview' / film / 'INFO.yaml').read_text(),
+            'tmdb: 1001\nfiles:\n  film.x.2001.extended.mkv:\n'
+            '    group: GRP\n  film.x.2001.mkv:\n    source: DVD\n',
+        )
+        t.assertIn(
+            f'remove\t{film}/INFO.yaml\t_removed/{film}/INFO.yaml\t\n',
+            (base / 'out/plan.tsv').read_text(),
+        )
+
     def test_marked_row(t) -> None:
         base = scratch(t)
         arrival = base / 'root/in/f1'
@@ -660,6 +692,36 @@ class AddInputsTests(TestCase):
                     printed.splitlines()[-1], f'plan stopped: {expected}'
                 )
                 t.assertFalse((t.base / 'out').exists())
+
+
+def add_copy(
+    base: Path, info: str, options: dict[str, str]
+) -> tuple[int, str]:
+    """Run add with a label and `options` for an arrival whose film folder
+    holds the INFO.yaml text `info`, and return its exit code and its
+    output."""
+    film = 'movies/film.x.2001'
+    for path, text in (
+        ('in/f1/Film.X.2001.1080p-GRP.mkv', 'new'),
+        (f'{film}/film.x.2001.mkv', 'old'),
+        (f'{film}/INFO.yaml', info),
+    ):
+        (base / 'root' / path).parent.mkdir(parents=True, exist_ok=True)
+        (base / 'root' / path).write_text(text)
+    store(base / 'cache', film_document())
+    with redirect_stdout(StringIO()):
+        main(['inspect', 'scan', '--root', f'{base}/root',
+              '--batch', f'{base}/batch.json'])  # fmt: skip
+    return run(
+        ['add', '--plan', f'{base}/root/in/f1', '--id', '1001'],
+        {
+            '--label': 'extended',
+            '--batch': f'{base}/batch.json',
+            '--cache': f'{base}/cache',
+            '--out': f'{base}/out',
+            **options,
+        },
+    )
 
 
 def run(words: list[str], options: dict[str, str]) -> tuple[int, str]:

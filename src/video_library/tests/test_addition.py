@@ -326,6 +326,7 @@ class AdditionTests(TestCase):
 
     def test_catalog(t) -> None:
         t.addition._remove_tables = ['[[rule]]\nr = 1\n']
+        t.addition._info_tables = ['[[rule]]\ni = 1\n']
         t.addition._keep_tables = ['[[rule]]\nk = 1\n']
         t.addition._file_tables = ['[[rule]]\nf = 1']
         t.addition._arrival_tables = ['[[rule]]\na = 1\n', '[[rule]]\nb = 1\n']
@@ -334,8 +335,8 @@ class AdditionTests(TestCase):
 
         t.assertEqual(
             ret,
-            '[[rule]]\nr = 1\n\n[[rule]]\nk = 1\n\n[[rule]]\nf = 1\n'
-            '[[rule]]\na = 1\n\n[[rule]]\nb = 1\n',
+            '[[rule]]\nr = 1\n\n[[rule]]\ni = 1\n\n[[rule]]\nk = 1\n\n'
+            '[[rule]]\nf = 1\n[[rule]]\na = 1\n\n[[rule]]\nb = 1\n',
         )
 
     @patch(f'{SRC}._rule_table', autospec=True, return_value='r')
@@ -349,6 +350,70 @@ class AdditionTests(TestCase):
 
         t.assertEqual(ret, ['r'])
         rule_table.assert_called_once_with('m/a', 'remove')
+
+    @patch(f'{SRC}.match_line', autospec=True, side_effect=['m1', 'm2'])
+    @patch(f'{SRC}.entries_line', autospec=True, side_effect=['e1', 'e2'])
+    def test__info_tables(t, entries_line: Mock, match_line: Mock) -> None:
+        spec = ['entries', 'crc32']
+        t.addition._held_infos = {
+            'm/a/INFO.yaml': Mock(
+                spec, entries={'a.mkv': 'a'}, crc32={'x.mkv': 'c'}
+            ),
+            'm/b/INFO.yaml': Mock(spec, entries={}, crc32={'b.mkv': 'c'}),
+        }
+
+        ret = t.addition._info_tables
+
+        t.assertEqual(
+            ret,
+            [
+                '[[rule]]\nm1\naction = "remove"\ne1\n',
+                '[[rule]]\nm2\naction = "remove"\ne2\n',
+            ],
+        )
+        t.assertEqual(
+            match_line.mock_calls,
+            [call('m/a/INFO.yaml'), call('m/b/INFO.yaml')],
+        )
+        t.assertEqual(
+            entries_line.mock_calls,
+            [call({'a.mkv': 'a'}), call({'b.mkv': 'c'})],
+        )
+
+    @patch(f'{SRC}.old_info', autospec=True)
+    def test__held_infos(t, old_info: Mock) -> None:
+        old_info.side_effect = [sentinel.a, sentinel.b]
+        t.addition._info_paths = {'m/a/INFO.yaml', 'm/b/INFO.yaml', 'm/c'}
+        t.addition._walked_entries = {
+            ('m/b/INFO.yaml', 2),
+            ('m/a/INFO.yaml', 1),
+            ('m/a', None),
+            ('m/x/INFO.yaml', 3),
+        }
+
+        ret = t.addition._held_infos
+
+        t.assertEqual(
+            ret, {'m/a/INFO.yaml': sentinel.a, 'm/b/INFO.yaml': sentinel.b}
+        )
+        t.assertEqual(
+            old_info.mock_calls,
+            [
+                call(t.addition.read_text, 'm/a/INFO.yaml', 1),
+                call(t.addition.read_text, 'm/b/INFO.yaml', 2),
+            ],
+        )
+
+    def test__info_paths(t) -> None:
+        t.addition._identities = [
+            identity_of('in/a', [], 'movies/a'),
+            identity_of('in/b', [], 'movies/b', replaced='movies/b'),
+            identity_of('in/c', [], 'movies/c/f'),
+        ]
+
+        ret = t.addition._info_paths
+
+        t.assertEqual(ret, {'movies/a/INFO.yaml', 'movies/c/f/INFO.yaml'})
 
     @patch(f'{SRC}._rule_table', autospec=True)
     def test__keep_tables(t, rule_table: MagicMock) -> None:

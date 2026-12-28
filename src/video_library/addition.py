@@ -19,6 +19,7 @@ from .controls import escaped
 from .files import catalog_text, table_lines
 from .health import CRC32_HEADER, Crc32Table, DamageRecord
 from .identity import SIDES, Identity
+from .info import InfoText
 from .library import Row
 from .listing import DriveListing, Listing, path_problem
 from .nfo import NFO_LIMIT
@@ -294,6 +295,25 @@ class Addition:
             for identity in self._identities
                 if identity.replaced
         ]  # fmt: skip
+
+    @cached_property
+    def _info_tables(self) -> list[str]:
+        """The remove rule of each INFO.yaml of `_held_infos`. The rule
+        keeps the keys of the entries. For a file without an entry, it keeps
+        the keys of the CRC32 values."""
+        raise NotImplementedError
+
+    @cached_property
+    def _held_infos(self) -> dict[str, InfoText]:
+        """The text of each file of `_info_paths` that the drive holds, by
+        its path."""
+        raise NotImplementedError
+
+    @cached_property
+    def _info_paths(self) -> set[str]:
+        """The path of the INFO.yaml in the film folder of each arrival that
+        replaces no folder."""
+        raise NotImplementedError
 
     @cached_property
     def _keep_tables(self) -> list[str]:
