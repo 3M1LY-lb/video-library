@@ -330,6 +330,16 @@ class DriveTests(TestCase):
             regular_file.assert_called_once_with('b.yaml', O_NOFOLLOW, 5)
             file.read.assert_called_once_with(4)
 
+        with t.subTest('reads in the open folder of the caller'):
+            folder_below.reset_mock()
+            regular_file.reset_mock()
+
+            ret = t.drive.content('a/b.yaml', 4, 9)
+
+            t.assertEqual(ret, b'data')
+            folder_below.assert_not_called()
+            regular_file.assert_called_once_with('b.yaml', O_NOFOLLOW, 9)
+
         with t.subTest('names the path of a file that the open refuses'):
             regular_file.side_effect = drive.BadFile('no regular file')
 
@@ -432,6 +442,12 @@ class DriveTests(TestCase):
 
             t.assertEqual(ret, '')
             status.assert_called_with(t.drive, 'new/scratch')
+
+        with t.subTest('reads in the open folder of the caller'):
+            ret = t.drive.scratch_refusal('new/scratch', 9)
+
+            t.assertEqual(ret, '')
+            status.assert_called_with(t.drive, 'new/scratch', 9)
 
         with t.subTest('takes the refusal of the path'):
             refusals.side_effect = drive.DriveRefusal('refusal')

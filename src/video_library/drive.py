@@ -201,7 +201,7 @@ class Drive:
         """The device of the open root folder."""
         return os.fstat(self._descriptor).st_dev
 
-    def scratch_refusal(self, path: str) -> str:
+    def scratch_refusal(self, path: str, folder: int | None = None) -> str:
         """Return why a run must not write or remove a scratch file at a
         path, or ''. A free path and a regular file pass, when the name
         fits.
@@ -210,12 +210,16 @@ class Drive:
         ----------
         path
             The scratch path, relative to the root.
+        folder
+            As for `entry`.
 
         Raises
         ------
         OSError
             A call of the system fails.
         """
+        if folder is not None:
+            raise NotImplementedError
         try:
             with self._refusals(path):
                 if self.is_long_name(path):
@@ -263,7 +267,9 @@ class Drive:
         ):
             return os.listdir(opened)
 
-    def content(self, path: str, most: int) -> bytes:
+    def content(
+        self, path: str, most: int, folder: int | None = None
+    ) -> bytes:
         """Return the first bytes of a regular file.
 
         Parameters
@@ -272,6 +278,8 @@ class Drive:
             The path of the file, relative to the root.
         most
             The most bytes that the read takes.
+        folder
+            As for `entry`.
 
         Raises
         ------
@@ -280,13 +288,15 @@ class Drive:
         OSError
             The file does not open, or the read fails.
         """
+        if folder is not None:
+            raise NotImplementedError
         place = PurePosixPath(path)
         with (
             self._refusals(path),
-            folder_below(self._descriptor, place.parent) as folder,
+            folder_below(self._descriptor, place.parent) as opened,
         ):
             try:
-                with regular_file(place.name, os.O_NOFOLLOW, folder) as file:
+                with regular_file(place.name, os.O_NOFOLLOW, opened) as file:
                     return file.read(most)
             except BadFile as error:
                 raise BadFile(

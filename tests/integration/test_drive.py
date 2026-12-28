@@ -500,8 +500,18 @@ class HeldFoldersTests(TestCase):
         t.assertEqual(ret, ['b'])
 
     def test_content(t) -> None:
-        ret = t.held.content('a/b/c.mkv', 3)
-        t.assertEqual(ret, b'ccc')
+        with t.subTest('reads the first bytes'):
+            ret = t.held.content('a/b/c.mkv', 3)
+            t.assertEqual(ret, b'ccc')
+
+        with t.subTest('reads the held folder after a change of its path'):
+            t.folder.rename(t.base / 'moved')
+            t.folder.mkdir()
+            (t.folder / 'c.mkv').write_bytes(b'other')
+
+            ret = t.held.content('a/b/c.mkv', 5)
+
+            t.assertEqual(ret, b'cccc')
 
     def test_scratch_refusal(t) -> None:
         for path, expected in (
@@ -517,3 +527,12 @@ class HeldFoldersTests(TestCase):
             with t.subTest(path):
                 ret = t.held.scratch_refusal(path)
                 t.assertEqual(ret, expected)
+
+        with t.subTest('reads the held folder after a change of its path'):
+            t.folder.rename(t.base / 'moved')
+            t.folder.mkdir()
+            (t.folder / 'c.mkv').mkdir()
+
+            ret = t.held.scratch_refusal('a/b/c.mkv')
+
+            t.assertEqual(ret, '')
