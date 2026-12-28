@@ -223,6 +223,9 @@ class EpisodePartsTests(TestCase):
             ('2 heights after the part word',
              ['show.x.s01e01.tale.cd1.720p', 'show.x.s01e01.tale.cd2.1080p'],
              (), 'Yarn', 'no full set of parts:\t'),
+            ('a title with a number word',
+             [f'{old}.Tale.Part1', f'{old}.Tale.Part2'], (), 'Tale, Part One',
+             'no full set of parts:\t'),
         ):  # fmt: skip
             with t.subTest('no full set', name=name):
                 names = [f'{FOLDER}/{stem}.mkv' for stem in stems]
