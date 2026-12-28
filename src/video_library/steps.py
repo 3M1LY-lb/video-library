@@ -240,6 +240,12 @@ class RemoveFile(DriveStep):
             return ''
         return f'changed since the run, kept: {self.path}'
 
+    def folder_refusal(self, view: 'DriveView') -> str:
+        """Return why a new file that is missing with its folder refuses its
+        removal, or ''. A file in place of the folder refuses the removal
+        of the folder."""
+        raise NotImplementedError
+
     def source_refusal(self, view: 'DriveView') -> str:
         """Return why a new file that is missing with its folder refuses this
         step, or ''. A file in place of the folder refuses the removal of

@@ -367,6 +367,18 @@ class DriveRun:
                 'then run the command again'
             )
 
+    def _check_new_files(self) -> None:
+        """Raise RunStopped when a new file is missing with its folder on
+        the drive. The test comes before the first step, because undo
+        itself removes a new folder."""
+        raise NotImplementedError
+
+    @property
+    def _undone_folders(self) -> set[str]:
+        """The new folders that an earlier undo, which stopped or kept a
+        file, can have removed."""
+        raise NotImplementedError
+
     def _check_undo(self) -> None:
         """Raise RunStopped with the first problem that a real run meets at
         a step, before the run changes anything."""

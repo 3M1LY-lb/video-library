@@ -426,12 +426,14 @@ class DriveRunTests(TestCase):
     @patch.object(apply.DriveRun, '_resume', autospec=True)
     @patch.object(apply.DriveRun, '_probe', autospec=True)
     @patch.object(apply.DriveRun, '_undo_rows', new_callable=PropertyMock)
+    @patch.object(apply.DriveRun, '_check_new_files', autospec=True)
     @patch.object(apply.DriveRun, '_check_journal', autospec=True)
     @patch.object(apply.DriveRun, '_leftovers', new_callable=PropertyMock)
     def test_undo(
         t,
         leftovers: MagicMock,
         check_journal: MagicMock,
+        check_new_files: MagicMock,
         undo_rows: MagicMock,
         probe: MagicMock,
         resume: MagicMock,
@@ -449,6 +451,7 @@ class DriveRunTests(TestCase):
         t.drive_run._journal = Mock(spec=apply.Journal)
         doubles = {
             'check_journal': check_journal,
+            'check_new_files': check_new_files,
             'probe': probe,
             'resume': resume,
             'refuse': refuse,
@@ -486,6 +489,7 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
+                    call.check_new_files(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, False),
                     call.drive.take(BACK),
@@ -515,6 +519,7 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
+                    call.check_new_files(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, False),
                     call.drive.take(BACK),
@@ -549,6 +554,7 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
+                    call.check_new_files(t.drive_run),
                     call.check_undo(t.drive_run),
                     call.probe(t.drive_run),
                     call.resume(t.drive_run),
@@ -573,6 +579,7 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
+                    call.check_new_files(t.drive_run),
                     call.check_undo(t.drive_run),
                     call.probe(t.drive_run),
                     call.resume(t.drive_run),
@@ -594,6 +601,7 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
+                    call.check_new_files(t.drive_run),
                     call.check_undo(t.drive_run),
                     call.probe(t.drive_run),
                     call.resume(t.drive_run),
@@ -613,6 +621,7 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
+                    call.check_new_files(t.drive_run),
                     call.check_undo(t.drive_run),
                 ],
             )
@@ -703,6 +712,52 @@ class DriveRunTests(TestCase):
                 'root folder is empty: root; connect the drive, then run the '
                 'command again',
             )
+
+    @patch.object(apply.DriveRun, '_new_file', autospec=True)
+    @patch.object(apply.DriveRun, '_undone_folders', new_callable=PropertyMock)
+    @patch.object(apply.DriveRun, '_undo_rows', new_callable=PropertyMock)
+    def test__check_new_files(
+        t, undo_rows: MagicMock, undone_folders: MagicMock, new_file: MagicMock
+    ) -> None:
+        undo_rows.return_value = [MADE, CREATED, MOVE]
+        removal = create_autospec(apply.RemoveFile, instance=True)
+        new_file.return_value.reversal = removal
+        for name, refusal, folders, expected in (
+            ('passes a new file whose folder stands on the drive', '', set(),
+             ''),
+            ('stops at a new file that is missing with its folder', 'refusal',
+             set(), 'refusal'),
+            ('passes a new file whose folder undo removed', 'refusal',
+             {MADE.new}, ''),
+        ):  # fmt: skip
+            with t.subTest(name):
+                removal.folder_refusal.return_value = refusal
+                undone_folders.return_value = folders
+                stop = ''
+
+                try:
+                    t.drive_run._check_new_files()
+                except apply.RunStopped as stopped:
+                    stop = str(stopped)
+
+                t.assertEqual(stop, expected)
+        new_file.assert_called_with(t.drive_run, CREATED)
+        removal.folder_refusal.assert_called_with(t.drive_run._drive)
+
+    @patch.object(apply.DriveRun, '_states', new_callable=PropertyMock)
+    def test__undone_folders(t, states: MagicMock) -> None:
+        for state, expected in (
+            ('start', set()),
+            ('done', set()),
+            ('undo', {MADE.new}),
+            ('undone', {MADE.new}),
+        ):
+            with t.subTest(state):
+                states.return_value = {MADE: state, CREATED: state}
+
+                ret = t.drive_run._undone_folders
+
+                t.assertEqual(ret, expected)
 
     @patch.object(apply, 'DriveModel', autospec=True)
     @patch.object(apply.DriveRun, '_kept_text', autospec=True)

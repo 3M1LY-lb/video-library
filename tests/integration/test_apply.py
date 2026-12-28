@@ -2549,17 +2549,7 @@ class DriveRunTests(TestCase):
             dry = t.dry_undo(rows)
             real = t.lines_and_stop(t.make(rows).undo(real=True))
 
-            t.assertEqual(
-                dry,
-                (
-                    [
-                        line,
-                        'new folder missing, counts as reversed: shows/x',
-                        'not empty, kept: shows',
-                    ],
-                    'dry run found 1 problem, nothing changed',
-                ),
-            )
+            t.assertEqual(dry, ([], line))
             t.assertEqual(real, ([], line))
             t.assertEqual(snapshot(t.base), before)
 
@@ -2575,6 +2565,37 @@ class DriveRunTests(TestCase):
             ]
             t.assertEqual(ret, (lines, ''))
             t.assertEqual(tree(t.root), drive)
+
+    def test_undo_new_folder_made_again(t) -> None:
+        # The later `mkdir` lines let undo reverse the folder before the file.
+        create = Row('create', '', 'shows/x/INFO.yaml', '')
+        drive = tree(t.root)
+        list(t.make([create]).apply(real=True))
+        rmtree(t.root / 'shows')
+        with (
+            patch.object(
+                Journal,
+                'record',
+                autospec=True,
+                side_effect=stop_before('start', create),
+            ),
+            t.assertRaises(PowerCut),
+        ):
+            list(t.make([create]).apply(real=True))
+
+        dry = t.dry_undo([create])
+        real = t.lines_and_stop(t.make([create]).undo(real=True))
+        again = t.lines_and_stop(t.make([create]).undo(real=True))
+
+        lines = [
+            'remove new folder: shows/x',
+            'remove new folder: shows',
+            'changed since the run, kept: shows/x/INFO.yaml',
+        ]
+        t.assertEqual(dry, (lines, ''))
+        t.assertEqual(real, (lines, ''))
+        t.assertEqual(again, (lines[2:], ''))
+        t.assertEqual(tree(t.root), drive)
 
     def test_check_start_empty_root(t) -> None:
         # Each sub-test starts from the drive that the one before left.

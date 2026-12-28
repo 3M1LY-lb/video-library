@@ -65,6 +65,7 @@ UNDO_TAKEN = {
     'remove': MOVE_KEPT,
     'create': (
         *MOVE_KEPT, 'new missing', 'changed', 'undone, folder missing',
+        'folder made again',
     ),
     'rmdir': ('ready', 'started', 'stopped after'),
     'refill': MOVE_KEPT,
@@ -263,6 +264,10 @@ class Work:
         movies = self.root / 'movies'
         if state == 'undone, folder missing' and not any(movies.iterdir()):
             movies.rmdir()
+        if state == 'folder made again':
+            (self.root / new).unlink()
+            self.log('start', ('mkdir', '', folder))
+            self.log('done', ('mkdir', '', folder))
         if state == 'changed':
             self.write(new, 'changed\n')
         if state == 'new folder holds a file':
@@ -423,7 +428,8 @@ class DryRunTests(TestCase):
             lines, summary = split(dry)
             real_lines, real_summary = split(real)
             if is_refused and summary == real_summary:
-                # The drive refuses a path of the journal.
+                # The drive refuses a path of the journal, or a new file is
+                # missing with its folder.
                 t.assertEqual((lines, real_lines), ([], []))
             elif is_refused:
                 # The real run stops before a change, at the first problem.
