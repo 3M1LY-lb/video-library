@@ -5556,6 +5556,35 @@ class WholeTitlePlanTests(TestCase):
             )
 
 
+class SeasonNfoPlanTests(TestCase):
+    """Integration tests for the `.nfo` file of a season with the text of an
+    episode in video_library.tidy.Tidy with video_library.cli.main: plan and
+    check read the files of tidy."""
+
+    def setUp(t) -> None:
+        folder = TemporaryDirectory()
+        t.addCleanup(folder.cleanup)
+        t.base = Path(folder.name)
+        t.files = [
+            f'{SHOW}/INFO.yaml',
+            f'{SHOW}/s01/show.x.s01e02.second.mkv',
+        ]
+
+    def test_without_texts(t) -> None:
+        nfo = f'{SHOW}/season01.nfo'
+
+        codes, printed, _, _ = info_run(
+            t.base / 'run',
+            [*t.files, nfo],
+            old_info('show.x.s01e02.second.mkv'),
+            seasons_document(),
+        )
+
+        t.assertEqual(codes, [0, 1, 1], printed)
+        t.assertNotIn('ruling\t', printed)
+        t.assertIn(f'plan stopped: .nfo file without a video: {nfo}', printed)
+
+
 def noted(printed: str) -> list[str]:
     """Return each line of `printed` that is a note of a title."""
     return [
