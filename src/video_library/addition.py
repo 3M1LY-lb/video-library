@@ -13,8 +13,9 @@ from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 
+from .carryover import old_info
 from .catalog import Catalog
-from .catalog_text import toml_value
+from .catalog_text import entries_line, match_line, toml_value
 from .controls import escaped
 from .files import catalog_text, table_lines
 from .health import CRC32_HEADER, Crc32Table, DamageRecord
@@ -23,7 +24,7 @@ from .info import InfoText
 from .library import Row
 from .listing import DriveListing, Listing, path_problem
 from .nfo import NFO_LIMIT
-from .paths import REMOVED, is_video
+from .paths import REMOVED, Layout, is_video
 from .reading import DriveScan, RootFolder
 from .records import record_fields
 from .streams import COLUMNS, StreamTable, trusted_lines
@@ -264,8 +265,9 @@ class Addition:
     @cached_property
     def catalog(self) -> str:
         """The catalog as TOML text: the rule that removes each replaced
-        film folder, a rule that keeps each touched folder, the text of
-        the catalog file, then the rule of each arrival. The first rule
+        film folder, the rule of each INFO.yaml that the plan writes again,
+        a rule that keeps each touched folder, the text of the catalog
+        file, then the rule of each arrival. The first rule
         that fits a path wins, so no rule of the file moves a file of a
         touched folder.
 
@@ -273,14 +275,15 @@ class Addition:
         ------
         OSError
             A call of the system fails on a walk, or the read of the
-            catalog file fails.
+            catalog file or of a held INFO.yaml fails.
         ValueError
             A name is not UTF-8, a walk refuses its start folder, or the
-            catalog file is out of form.
+            catalog file or a held INFO.yaml is out of form.
         """
         return '\n'.join(
             [
                 *self._remove_tables,
+                *self._info_tables,
                 *self._keep_tables,
                 *self._file_tables,
                 *self._arrival_tables,
@@ -301,19 +304,31 @@ class Addition:
         """The remove rule of each INFO.yaml of `_held_infos`. The rule
         keeps the keys of the entries. For a file without an entry, it keeps
         the keys of the CRC32 values."""
-        raise NotImplementedError
+        return [
+            f'[[rule]]\n{match_line(path)}\naction = "remove"\n'
+            f'{entries_line(info.entries or info.crc32)}\n'
+            for path, info in self._held_infos.items()
+        ]
 
     @cached_property
     def _held_infos(self) -> dict[str, InfoText]:
         """The text of each file of `_info_paths` that the drive holds, by
         its path."""
-        raise NotImplementedError
+        return {
+            path: old_info(self.read_text, path, size)
+            for path, size in sorted(self._walked_entries)
+                if path in self._info_paths
+        }  # fmt: skip
 
     @cached_property
     def _info_paths(self) -> set[str]:
         """The path of the INFO.yaml in the film folder of each arrival that
         replaces no folder."""
-        raise NotImplementedError
+        return {
+            Layout.of(identity.film_folder).info
+            for identity in self._identities
+                if not identity.replaced
+        }  # fmt: skip
 
     @cached_property
     def _keep_tables(self) -> list[str]:

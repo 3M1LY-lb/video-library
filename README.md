@@ -4842,6 +4842,16 @@ The collection folder, its own files,
 and the other films of the collection keep their paths. The command
 deletes nothing.
 
+`--label` adds a second copy to the film folder. When that folder holds an
+`INFO.yaml`, the catalog starts with a `remove` rule of that file, with each
+of its entries in `kept_entries`. The plan moves the old file to `_removed/`
+and writes a new one, which holds the old entries and the entry of the new
+copy. When the plan then places no video in the folder, the command stops, such
+as with `kept entries without a new file`: correct the rules of the `--catalog`
+file. The command also stops when the old file holds an entry with the file
+name of the new copy, with `kept entries cover new files`: give another label,
+or take the entry out of the old file and scan the drive again.
+
 An old video of another file type at the new path is a copy of the film
 too: `identify` prints `free=no` in its `new` record, and `--replace`
 takes its place. A film folder with 2 or more videos does not take
