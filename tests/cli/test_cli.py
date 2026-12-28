@@ -7,6 +7,7 @@ import sys
 import tomllib
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from shutil import rmtree
 from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import TestCase, skipIf
@@ -4359,6 +4360,23 @@ class ApplyCommandTests(TestCase):
             ret.stdout,
         )
         t.assertFalse((t.root / 'shows').exists())
+
+    def test_apply_verifies_a_run_that_empties_the_root(t) -> None:
+        rmtree(t.root)
+        (t.root / 'Old').mkdir(parents=True)
+        t.inputs['listing'].write_text('d\t0\tOld\nf\t4\tOld/bad.url\n')
+        (t.out / 'plan.tsv').write_text(
+            'delete\tOld/bad.url\t\t\nrmdir\tOld\t\t\n'
+        )
+        Path(t.common[-1]).write_text('done\tdelete\tOld/bad.url\t\n')
+
+        ret = run('apply', *t.common, '--real')
+
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertEqual(
+            ret.stdout,
+            'removed folder: Old\nrun done: 1 step\nverify passed: 2 rows\n',
+        )
 
     def test_drive_commands_stop_at_a_check_stop(t) -> None:
         preview = t.out / 'preview/shows/show.one/INFO.yaml'
