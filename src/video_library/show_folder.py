@@ -1,12 +1,14 @@
 """The show of a show folder, as the TMDb cache finds it by the name of the
 folder."""
 
+import re
 from collections.abc import Callable, Iterable, Iterator
 from functools import cached_property, partial
 
+from .episode_name import CODE
 from .folder_name import FolderName
 from .held_title import held_by_year, held_id
-from .names import joined
+from .names import holds_sample, joined, slug
 from .show_title import ShowTitle
 from .tmdb import Absent, Cache, Entry, Expired, Miss, OtherYear, pin_command
 
@@ -175,12 +177,12 @@ class ShowFolder:
         str
             The name of the `ShowTitle` of the show.
         """
-        return ShowTitle(entry.title, entry.year, self.year, others).name
+        return self._show_title(entry, others).name
 
     def _show_title(self, entry: Entry, others: list[str]) -> ShowTitle:
         """Return the title of the show of `entry` beside the show folders
         `others`."""
-        raise NotImplementedError
+        return ShowTitle(entry.title, entry.year, self.year, others)
 
     def hand_name(
         self, entry: Entry, others: list[str], videos: Iterable[str]
@@ -211,25 +213,58 @@ class ShowFolder:
         ValueError
             The cache folder is a symbolic link.
         """
-        raise NotImplementedError
+        title = self._show_title(entry, others)
+        if not title.is_unfit or title.name == self._name:
+            return ''
+        return '' if self._hand_fault(entry, others, videos) else self._name
 
     def _hand_fault(
         self, entry: Entry, others: list[str], videos: Iterable[str]
     ) -> str:
         """Return why the name of the folder is no name by hand for the show
         of `entry`, or an empty text."""
-        raise NotImplementedError
+        if slug(self._name) != self._name:
+            return 'it is not dotted words of a-z and 0-9'
+        if self._folder_name.misread_title:
+            return 'Kodi does not read it whole'
+        if holds_sample(self._name):
+            return 'check refuses the word sample in it'
+        if self._is_name_of_other(entry, others):
+            return 'it is the library name of another show'
+        if None not in (self.year, entry.year) and self.year != entry.year:
+            return 'its year word is not the year of the show'
+        if not any(
+            re.match(
+                rf'{re.escape(self._name)}\.{CODE}\.',
+                slug(video.rpartition('/')[2]),
+            )
+            for video in videos
+        ):
+            return 'no episode file name starts with it and an episode code'
+        return ''
 
     def _is_name_of_other(self, entry: Entry, others: list[str]) -> bool:
         """Return whether the name of the folder is the library name of
         another show of the cache than the show of `entry`."""
-        raise NotImplementedError
+        # Beside this folder, the other show can need its year.
+        return any(
+            show.id != entry.id
+            and slug(self._name)
+            in (
+                self.library_name(show, others),
+                self.library_name(show, [*others, self._name]),
+            )
+            for show in self._named_shows
+        )
 
     @property
     def _named_shows(self) -> list[Entry]:
         """Each show of the cache with the title of the words of the name, or
         of the whole name: its year word can be the last word of a title."""
-        raise NotImplementedError
+        return [
+            *self._cache.named('tv', self._folder_name.words),
+            *self._cache.named('tv', self._name),
+        ]
 
     @property
     def question(self) -> str:

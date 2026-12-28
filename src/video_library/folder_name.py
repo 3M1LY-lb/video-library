@@ -86,7 +86,8 @@ class FolderName:
         with or without a year word at its end. A folder name has no file
         extension, so Kodi drops a last word such as `opus` as if it were
         one."""
-        raise NotImplementedError
+        title = self._name_read[0]
+        return '' if slug(title) == self.words else title
 
     @property
     def forms(self) -> set[str]:

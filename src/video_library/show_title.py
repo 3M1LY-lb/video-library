@@ -4,7 +4,7 @@ other shows of the library, and the rule keys of the show."""
 from collections.abc import Collection
 
 from .folder_name import FolderName
-from .names import slug
+from .names import holds_sample, slug
 from .tmdb import Entry
 
 # Why a show cannot take its library name, in the words of a question.
@@ -89,18 +89,22 @@ class ShowTitle:
     @property
     def is_unfit(self) -> bool:
         """Whether a show cannot take the name."""
-        raise NotImplementedError
+        return bool(self._cause)
 
     @property
     def _cause(self) -> str:
         """Why a show cannot take the name, or an empty text."""
-        raise NotImplementedError
+        if FolderName(self.name).misread_title:
+            return _MISREAD
+        if holds_sample(self.name):
+            return _SAMPLE
+        return _NO_YEAR if self._lacks_year else ''
 
     @property
     def _lacks_year(self) -> bool:
         """Whether a reader of the name takes the last word of the title for
         the year of the show, because the cache entry holds none."""
-        raise NotImplementedError
+        return self._ends_in_year and self._year is None
 
 
 def show_keys(name: str, entry: Entry) -> dict[str, str | int]:
