@@ -591,6 +591,19 @@ class Placement:
         return ''
 
     @property
+    def _late_tail(self) -> str:
+        """The end tags of a stem that does not start with the video stem,
+        or an empty text. A word that the video stem also holds can belong
+        to the title, so end tags with such a word give an empty text."""
+        raise NotImplementedError
+
+    @property
+    def _end_tags(self) -> str:
+        """The text at the end of the stem that `LATE_TAGS` matches, or an
+        empty text."""
+        raise NotImplementedError
+
+    @property
     def _language_name(self) -> re.Match[str] | None:
         """The match of the stem as a language name alone, in a subtitle
         folder also as `_FOLDER_NAME`, or None."""
@@ -1629,6 +1642,11 @@ def subtitle_tags(tail: str) -> dict[str, str]:
                     if value is not None
             }  # fmt: skip
     return {}
+
+
+def _words(text: str) -> set[str]:
+    """Return each run of letters and digits of `text`, in lower case."""
+    raise NotImplementedError
 
 
 def is_text_subtitle(path: str) -> bool:

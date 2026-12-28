@@ -9,6 +9,7 @@ from video_library.placement import (
     Show,
     StagedCopy,
     _episode_numbers,
+    _words,
     episode_codes,
     episode_folder,
     extra_path,
@@ -1137,13 +1138,20 @@ class PlacementTests(TestCase):
 
     @patch('video_library.placement.subtitle_tags', autospec=True)
     def test__tags(t, subtitle_tags_mock: Mock) -> None:
-        t.placement._path = 'Film/Film.2001-SDH.srt'
-        t.placement._video_stem = 'Film.2001'
+        for path, tail in (
+            ('Film/Film.2001-SDH.srt', '-SDH'),
+            ('late/Film.en.forced.srt', '.en.forced'),
+            ('late/Film.en.srt', ''),
+        ):
+            with t.subTest(path):
+                subtitle_tags_mock.reset_mock()
+                t.placement._path = path
+                t.placement._video_stem = 'Film.2001'
 
-        ret = t.placement._tags
+                ret = t.placement._tags
 
-        t.assertIs(ret, subtitle_tags_mock.return_value)
-        subtitle_tags_mock.assert_called_once_with('-SDH')
+                t.assertIs(ret, subtitle_tags_mock.return_value)
+                subtitle_tags_mock.assert_called_once_with(tail)
 
     def test__stem_tail(t) -> None:
         with t.subTest('default parameters'):
@@ -1163,6 +1171,57 @@ class PlacementTests(TestCase):
 
                 ret = t.placement._stem_tail
 
+                t.assertEqual(ret, expected)
+
+    def test__late_tail(t) -> None:
+        with t.subTest('default parameters'):
+            t.placement._path = 'late/Film.en.forced.srt'
+            ret = t.placement._late_tail
+            t.assertEqual(ret, '')
+
+        for label, stem, video_stem, expected in (
+            ('another stem', 'Film.en.forced', 'Film.2001', '.en.forced'),
+            ('the video stem', 'Film.en.forced', 'Film', ''),
+            ('no end tags', 'Film.en', 'Film.2001', ''),
+            ('a role of the title', 'No.Forced.en', 'no.forced.2001', ''),
+            ('a language of the title', 'German.sdh', 'x.german', ''),
+        ):
+            with t.subTest(label):
+                t.placement._path = f'late/{stem}.srt'
+                t.placement._video_stem = video_stem
+
+                ret = t.placement._late_tail
+
+                t.assertEqual(ret, expected)
+
+    def test__end_tags(t) -> None:
+        for stem, expected in (
+            ('x.en.forced', '.en.forced'),
+            ('x.English-SDH', '.English-SDH'),
+            ('2_English.sdh', '_English.sdh'),
+            ('x.es.latam', '.es.latam'),
+            ('x.es.latam.2.sdh', '.es.latam.2.sdh'),
+            ('x.en.2.forced', '.en.2.forced'),
+            ('x.sdh.en', '.sdh.en'),
+            ('x-sdh.en', '-sdh.en'),
+            ('x.singalong.sdh.en', '.singalong.sdh.en'),
+            ('x.sdh.es.latam.2', '.sdh.es.latam.2'),
+            # 250 characters, near the longest name of a file system.
+            ('.en' * 81 + '.forced', '.en.forced'),
+            ('x.en', ''),
+            ('x.forced', ''),
+            ('x.en.2', ''),
+            ('x.it.forced', ''),
+            ('x.forced.sdh.en', ''),
+            ('x-forced.sdh.en', ''),
+            ('x.sdh.en.forced', ''),
+            ('x.en.forced.sdh', ''),
+            ('x.en.forced.y', ''),
+            ('x.en.forced\n', ''),
+        ):  # fmt: skip
+            with t.subTest(stem):
+                t.placement._path = f'late/{stem}.srt'
+                ret = t.placement._end_tags
                 t.assertEqual(ret, expected)
 
     def test__video_artwork(t) -> None:
@@ -2769,6 +2828,14 @@ class SubtitleTagsTests(TestCase):
             with t.subTest(tail):
                 ret = subtitle_tags(tail)
                 t.assertEqual(ret, {})
+
+
+class WordsTests(TestCase):
+    """Unit tests for video_library.placement._words."""
+
+    def test_splits_at_each_separator(t) -> None:
+        ret = _words('.No_FORCED-Tale 2.')
+        t.assertEqual(ret, {'no', 'forced', 'tale', '2'})
 
 
 class IsTextSubtitleTests(TestCase):

@@ -7269,6 +7269,37 @@ class WritePlanTests(TestCase):
                 path = f'movies/{film}/{film}.{new}.srt'
                 t.assertIn(f'move\t{files[1]}\t{path}\t{ruling}', rows)
 
+    def test_tags_of_a_late_subtitle(t) -> None:
+        new_show = (
+            "[[rule]]\nmatch = '^(New|late)/'\nshow = 'show.x'\n"
+            'regular_seasons = 1\n'
+        )
+        keep = "[[rule]]\nmatch = '^(shows|movies)/'\naction = 'keep'\n\n"
+        film = "[[rule]]\nmatch = '^late/'\nmovie = 'tale.2001'\n"
+        new_video = 'New/Show.X.S01E01.WEB-GRP.mkv'
+        kept_video = 'shows/show.x/show.x.s01e01.mkv'
+        kept_film = 'movies/tale.2001/tale.2001.mkv'
+        episode = 'shows/show.x/show.x.s01e01'
+        for name, video, old, catalog, new in (
+            ('new-video', new_video, 'Show.X.S01E01.en.forced', new_show,
+             f'{episode}.en.forced'),
+            ('kept-video', kept_video, 'Show.X.S01E01.sdh.en',
+             keep + new_show, f'{episode}.en.sdh'),
+            ('film', kept_film, 'a.es.latam', keep + film,
+             'movies/tale.2001/tale.2001.es.latam'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                folder = t.root.parent / name
+                folder.mkdir()
+                files = [video, f'late/{old}.srt']
+                inputs = listed_inputs(folder, {}, files, catalog)
+                out = folder / 'plan'
+
+                write_plan(**inputs, verified_on='2001-02-03', out=out)
+
+                rows = (out / 'plan.tsv').read_text().splitlines()
+                t.assertIn(f'move\t{files[1]}\t{new}.srt\t', rows)
+
     def test_readme_of_a_collection(t) -> None:
         one_film = """
 [[rule]]
