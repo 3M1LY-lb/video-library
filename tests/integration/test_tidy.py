@@ -5250,6 +5250,13 @@ class SymbolNotePlanTests(TestCase):
                 [('The B*** Day', '*', title_key)],
             ),
             (
+                'a letter with a capital ASCII form',
+                'Show X',
+                'Word \u2102 One',
+                'word.c.one',
+                [],
+            ),
+            (
                 'a letter without an ASCII form',
                 'Show X',
                 'Word\u0436 One',

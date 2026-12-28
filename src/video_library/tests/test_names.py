@@ -139,6 +139,17 @@ class SlugTests(TestCase):
             ret = slug('x\u01ffx')
             t.assertEqual(ret, 'xox')
 
+    def test_letters_with_a_capital_form(t) -> None:
+        for text, expected in (
+            ('x\u2102x', 'xcx'),
+            ('x\u1d2cx', 'xax'),
+            ('x\u1d2dx', 'xaex'),
+            ('Film\u2122', 'film'),
+        ):
+            with t.subTest(text):
+                ret = slug(text)
+                t.assertEqual(ret, expected)
+
 
 class SymbolNoteTests(TestCase):
     """Unit tests for video_library.names.symbol_note."""
