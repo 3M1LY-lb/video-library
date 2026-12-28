@@ -2125,8 +2125,16 @@ class TidyTests(TestCase):
         t.assertEqual(
             ret,
             'write the rule of the show by hand, with another show name, and '
-            "pin that name with 'lookup pin --kind tv --name <show> --id 7'",
+            "pin that name with 'lookup pin --kind tv --id 7 --name <show>'",
         )
+
+    @patch(f'{SRC}.Tidy._entry', new_callable=PropertyMock)
+    def test__hand_pin(t, _entry: PropertyMock) -> None:
+        _entry.return_value = Mock(spec=['id'], id=7)
+
+        ret = t.tidy._hand_pin
+
+        t.assertEqual(ret, 'lookup pin --kind tv --id 7 --name <show>')
 
     def test__lookup_way(t) -> None:
         for label, name, is_pinned, expected in (

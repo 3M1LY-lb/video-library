@@ -2019,7 +2019,7 @@ class SharedNameTests(TestCase):
         """Return the question of a pin that gives the new name `name` of
         `folder`, which holds the title `ident`, to the title `old`."""
         rule = 'show by hand, with another show name'
-        options = f'--name <show> --id {ident}'
+        options = f'--id {ident} --name <show>'
         if kind == 'film':
             rule = (
                 'film by hand, with another movie name that holds the year '

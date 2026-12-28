@@ -1786,6 +1786,12 @@ class Tidy(_Tidy):
         )
 
     @property
+    def _hand_pin(self) -> str:
+        """The command that pins a name by hand to the show. Raises as
+        `_entry` does."""
+        raise NotImplementedError
+
+    @property
     def _undecided(self) -> str:
         """The first subtitle or thumb under the show rule that can follow
         a video of `_held_stems` and that does not name its video alone, or
