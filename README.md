@@ -1166,6 +1166,7 @@ changes no mode and no owner.
     line <n>`: remove the row that is out of date. The path has the form of
     a path in a stop line of the CRC32 table below.
 - The CRC32 table holds `path`, `size`, `expected`, `actual` and `result`.
+  [`inspect crc32`](#inspect-crc32) writes it.
   Line 1 is the header line, which names these 5 columns in this order.
   A line feed ends each line, and no other character ends a line. An empty
   line below the header line is no row, and the tool skips it.
@@ -4340,6 +4341,147 @@ way.
   again`.
 - `a reader still runs 10 seconds after its kill; restart the mount of the
   drive or the machine, then run the command again`.
+
+### `inspect crc32`
+
+`inspect crc32` writes the table that `plan --crc32` reads. `add --plan` reads
+the table too, but stops at a row of a path outside its arrivals. For `add`,
+the command needs a new `--out` and 1 `--path` for each arrival, and no other
+`--path`. It reads each listed video whose name holds a CRC32 value, such as
+`[ABCD1234]`, and compares the value of its content with the value of its name
+([0092](docs/decisions/0000-foundational/0019-untrusted-input/0092-crc32-table-by-a-command.md)).
+
+```bash
+python3 -I bin/video-library inspect crc32 \
+  --listing <listing.tsv> \
+  --out <crc32.tsv> \
+  [--path <listed folder>]... \
+  [--root <folder>]
+```
+
+- `--listing`: the listing of the drive. `--batch <batch.json>` gives a save
+  file in its place. Each listed video outside `_removed/` whose name holds
+  8 hexadecimal digits in square or round brackets is in scope. When a name
+  holds 2 such values, the first one counts, as in `plan`.
+- `--out`, `--path`: as for [`inspect streams`](#inspect-streams). The table
+  has mode 600.
+- `--root`: the root folder of the listed paths. A listing and a save file of
+  `inspect import` need it, because they hold none.
+
+The command reads the whole content of each video, 8 MiB at a time, so a run
+over a large library takes hours. It follows no link below the root folder and
+writes nothing there.
+
+The lines of a run, in order, with each path under the rule of
+[Inputs](#inputs) on quote signs:
+
+- `root: /drive`: the root folder. Check it before a long run.
+- `note: rows dropped: 80; the file at --out has a later time than this run`:
+  the count of the rows of listed videos that the run removes before it opens
+  a video. Only a run that drops such a row prints the line.
+- `videos: 120; tested before: 80; to read: 40`: the videos in scope, those
+  with a row that a rerun keeps, and the others.
+- `saved: 90 of 120`: a save during the run, with the count of the videos in
+  scope that have a row. The command saves the whole table after a read when
+  60 seconds passed since the start or the last save, and before a stop that
+  ends the reads. A save finishes before an interrupt ends the run.
+- `mismatch: <path>`: a video whose content has another value than its name.
+  Its row has the result `mismatch`.
+- `not read: <path>: <cause>`: a video that gets no row. The run goes on with
+  the next video.
+- `crc32 file written to crc32.tsv` and `rows: 119`: the table and the count
+  of all its rows.
+- `tested: 119; ok: 117; differ: 2; not read: 1`: the videos in scope by
+  result, those of earlier runs included.
+- `note: rows of an earlier run: 80; --verified-on gives them the date of this
+  run; a new --out tests each video`: the count of the rows that the run
+  keeps without a read, those outside `--path` included. A run without such a
+  row does not print the line.
+- `note: rows without a check: 1; the drive does not open these videos; a run
+  without --path tests them`: the count of the kept rows outside `--path`
+  whose videos the drive does not open, so the run does not find a change of
+  them. `plan` still takes these rows. A run without such a row does not print
+  the line.
+- `options of plan: --crc32=crc32.tsv --verified-on=2001-02-03`: the 2 options
+  of `plan` for this table, each as 1 word quoted for a shell, with the date
+  of the run. When `--out` holds a backslash or a hidden character, the line is
+  `note: --out holds a backslash or a hidden character: inspect crc32 prints
+  no options of plan`.
+
+The exit code is 0 when each video in scope has a row, also with the result
+`mismatch`, and 1 after a `not read:` line or a stop. `plan` can also read the
+table of a run with a `not read:` line: such a video then counts as not
+tested. The causes of a `not read:` line:
+
+- `changed since the listing; make a new listing`: the file has another size
+  than the listing gives.
+- `changed during the read; run the same command again`: a program wrote the
+  file.
+- `missing`, `link`, `not a regular file`, `other device`, `bad path`: the
+  file is not the listed file. Make a new listing.
+- Any other cause is the text of a failed system call, such as
+  `Input/output error`. Run the command again. When the cause stays, play the
+  video.
+
+A rerun with the same `--out` reads only what it needs. It keeps a row when
+the path is listed with the size of the row, and the file on the drive has
+that size and no change after the time of the table file. A save gives the
+table file the time of the start of its run. A video with a file time in the
+future is read in each run that has it in scope.
+
+A rerun that starts before the time of the table file drops each row, those
+outside `--path` included. The rows go before the first read, so a later stop
+after 3 failed reads, or an interrupt, leaves a table without them. A run
+without `--path` then tests each video that has no row.
+
+When the drive does not open the video of a kept row, the time of the earlier
+table stays, and the command tests such a video in scope before the others.
+3 such videos that still do not open can stop the run before it reads another
+video. Then act on the causes, or make a new listing.
+
+When such a video lies outside `--path`, each run reads the videos in scope
+that changed after that time again. A run without `--path`, or a new listing
+that does not hold the video, ends this.
+
+The table has no column for the time of a file, because `plan` takes only its
+5 columns. A new `--out` tests each video again. The command misses each
+change that leaves the size and gives no file time later than the time of the
+table file, for example:
+
+- another root folder than the one of the earlier runs.
+- a folder that a rename puts in the place of a tested folder.
+- a file of the same size and with an old time in the place of a video, on a
+  drive that stores no change time.
+- a change on a drive whose clock is behind the clock of the computer.
+- a change by another computer whose clock was behind.
+- a change before the wrong time of a run for which the clock of the computer
+  was ahead, when the rerun starts after that time.
+- a change of a video before an edit or a copy of the table that gives it a
+  new time. `cp -p` keeps the time.
+- a fault of the disk that changes bytes without a new file time.
+- a write through a memory map that a program opened before the run.
+
+`--verified-on` gives 1 date to the whole table. After a rerun on a later day,
+the printed date is also the date of the rows that the rerun keeps.
+
+The stops, each after `inspect stopped:`:
+
+- The stops of [`inspect streams`](#inspect-streams) on `--out`, `--path`, and
+  the size of the table, with `crc32` in place of `streams`. For `--listing`,
+  the stop on `--path` names the listing in place of the save file.
+- `line <n> of the file at --out is not a row of inspect crc32: <out>; give
+  another --out`: the command replaces no table that holds a row of another
+  form, such as a row for a value of a `.sfv` file. Give a new `--out` beside a
+  table made by hand.
+- `no root in the save file; give --root <folder>`, also for a listing, and
+  the other stops on `--root` of [`identify`](#identify).
+- A fault of the listing, and the text of a failed system call, such as for a
+  missing root folder.
+- `3 failed reads in a row; if the drive is not mounted, mount it; if it is
+  mounted, act on the causes, or make a new listing; then run the same command
+  again, or give --path for other folders`. Only `missing` and a failed system
+  call count toward this stop.
+- `an interrupt from the keyboard; run the same command again to go on`.
 
 ### `inspect texts`
 
