@@ -7332,6 +7332,33 @@ class IdentifyCommandTests(TestCase):
             (out / 'plan.tsv').read_text(),
         )
 
+    def test_identify_an_episode_without_a_title(t) -> None:
+        root = t.root / 'shows-lib'
+        arrival = 'in/Show.X.2001.S01'
+        (root / arrival).mkdir(parents=True)
+        for name in ('show.x.2001.s01e01.mkv', 'show.x.2001.s01e99.mkv'):
+            (root / arrival / name).write_bytes(b'x')
+        batch = t.root / 'shows.json'
+        run('inspect', 'scan', '--root', str(root), '--batch', str(batch))
+        show = tmdb_show(t.fetched)
+        facts = {**show['facts'], 'title': 'Show X', 'year': 2001}
+        store(t.cache, {**show, 'facts': facts})
+
+        ret = t.identify(
+            str(root / arrival), '--type', 'series', '--batch', str(batch)
+        )
+
+        t.assertEqual(ret.returncode, 0, ret.stdout + ret.stderr)
+        rules = tomllib.loads(ret.stdout.split('\n\n', 1)[1])['rule']
+        t.assertEqual(
+            [rule.get('title') for rule in rules], ['x one', None, None]
+        )
+        t.assertIn(
+            'and the key label for a 3D video\tvideos=1\t'
+            f'path={arrival}/show.x.2001.s01e99.mkv\n',
+            ret.stdout,
+        )
+
 
 class AddCommandTests(TestCase):
     """CLI tests for the video-library add command."""

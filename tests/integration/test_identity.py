@@ -94,7 +94,15 @@ class IdentityTests(TestCase):
                         "note: the title 'Show\u221eX' loses \u221e in its "
                         'name: to set the words by hand, change the key '
                         'show of the rule'
-                    )
+                    ),
+                    (
+                        'note: a video keeps the words of its old name, '
+                        'because the cache lacks the title of its episode, or '
+                        'plan or check refuses that title or its 3D label: '
+                        'write the key title in its rule by hand, and the key '
+                        'label for a 3D video\tvideos=1\t'
+                        'path=in/Show.X.2001.S02/x.s02e01.mkv'
+                    ),
                 ],
             ),
         ):

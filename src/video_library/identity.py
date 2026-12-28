@@ -1798,6 +1798,18 @@ class Identity:
         label = self._episode_rules.label(path, title)
         return self._episode_rules.keys(path, title, label)
 
+    def _video_title(self, path: str) -> str | None:
+        """Return the title of the rule of the video `path`: its
+        `EpisodeRules.title`, or None when `_is_refused` or when the name of
+        the video holds a second episode code outside its range. `plan` then
+        reads the words of the old name."""
+        raise NotImplementedError
+
+    def _is_refused(self, path: str, title: str) -> bool:
+        """Return whether `plan` or `check` refuses `title` in the rule of the
+        video `path`."""
+        raise NotImplementedError
+
     @cached_property
     def _episode_rules(self) -> EpisodeRules:
         """The rules of `_episode_videos` under the rule of the show."""
@@ -1863,6 +1875,17 @@ class Identity:
         return symbol_note(
             self._answer.entry.title, f'{self._kind.key} of the rule'
         )
+
+    @cached_property
+    def title_note(self) -> list[str]:
+        """The fields of the note of `_untitled_videos`, or an empty list
+        without such a video and while a question is open."""
+        raise NotImplementedError
+
+    @cached_property
+    def _untitled_videos(self) -> list[str]:
+        """Each of `_episode_videos` without a `_video_title`."""
+        raise NotImplementedError
 
     @cached_property
     def cut_note(self) -> str:

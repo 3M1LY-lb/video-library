@@ -25,6 +25,7 @@ TITLES = {
         6: '5 Tales',
         7: '3D Tab',
         8: ' '.join(['Alpha'] * 50),
+        10: 'The Sample',
     },
 }
 
@@ -216,3 +217,57 @@ class EpisodeTitleTests(TestCase):
                 )
                 t.assertEqual(ret.code, code)
                 t.assertEqual(len(ret.rules), 2)
+
+    def test_title_note(t) -> None:
+        for label, videos, names, count in (
+            (
+                'an episode that the cache lacks',
+                ('Show.X.S01E09.Old.Words.mkv',),
+                ['s01e09.old.words'],
+                1,
+            ),
+            ('a sub-episode', ('Show.X.S01E06.mkv',), ['s01e06'], 1),
+            ('the word sample', ('Show.X.S01E10.mkv',), ['s01e10'], 1),
+            (
+                'a sub-episode with old words',
+                ('Show.X.S01E06.Five.Tales.mkv',),
+                ['s01e06.five.tales'],
+                1,
+            ),
+            ('a 3D part in a title', ('Show.X.S01E07.3D.HSBS.mkv',), [], 1),
+            (
+                'a 3D name without a title',
+                ('Show.X.S01E05.3D.HSBS.mkv',),
+                [],
+                1,
+            ),
+            ('the codes S01E01-E03', ('Show.X.S01E01-E03.mkv',), [], 1),
+            ('the codes S01E01E03', ('Show.X.S01E01E03.mkv',), [], 1),
+            ('the codes S01E01.S01E03', ('Show.X.S01E01.S01E03.mkv',), [], 1),
+            ('the codes S01E01.S02E05', ('Show.X.S01E01.S02E05.mkv',), [], 1),
+            ('the codes S01E01E02E04', ('Show.X.S01E01E02E04.mkv',), [], 1),
+            (
+                '2 videos beside a title',
+                (
+                    'Show.X.S01E06.mkv',
+                    'Show.X.S01E09.mkv',
+                    'Show.X.S01E01.mkv',
+                ),
+                ['s01e01.alpha', 's01e06', 's01e09'],
+                2,
+            ),
+        ):
+            with t.subTest(label):
+                ret = arrived(scratch(t), videos)
+
+                t.assertEqual(
+                    ret.names, [f'show.x.{name}.mkv' for name in names]
+                )
+                t.assertEqual(ret.code, 0 if names else 1)
+                has_title = ['title' in rule for rule in ret.rules[:-1]]
+                t.assertEqual(has_title.count(False), count)
+                t.assertIn(
+                    'and the key label for a 3D video\t'
+                    f'videos={count}\tpath={ARRIVAL}/{videos[0]}\n',
+                    ret.printed,
+                )

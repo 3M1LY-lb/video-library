@@ -319,13 +319,13 @@ class IdentityShowTests(TestCase):
             "'Tale Sample'"
         )
         for arrival, expected in (
-            ('Tale.Sample.S02', [note]),
-            ('Show.X.S02', []),
+            ('Tale.Sample.S01', [note]),
+            ('Show.X.S01', []),
         ):
             with t.subTest(arrival):
                 folder = t.base / 'drive' / 'in' / arrival
                 folder.mkdir(parents=True)
-                (folder / 'x.s02e01.mkv').write_bytes(b'x')
+                (folder / 'x.s01e01.mkv').write_bytes(b'x')
                 with redirect_stdout(StringIO()) as printed:
                     ret = main(
                         ['identify', str(folder), '--type', 'series',
