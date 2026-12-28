@@ -1130,6 +1130,8 @@ changes no mode and no owner.
   wrote it, take the write access of group and others away with chmod go-w,
   else make a new table with inspect streams; the file is: <file>`.
   `inspect streams` also stops at such a table, so give it a new `--out`.
+  The CRC32 table below has the same rule. The stop at that table is the same
+  line with `crc32` in place of `streams`.
 
   A table without a row needs only the column `path`.
   `plan` and `add` stop at a table out of form. `plan` checks the table when
@@ -4357,6 +4359,7 @@ way.
   the root by device and inode number. It does not find the root by a second
   mount with its own device number, such as of a share, or by a mount of a
   folder below the root.
+  The command tests the open folder again before each save.
 - `no listed folder <folder>; give --path as the save file lists it, such as
   shows/show.x`.
 - `no folder for the streams file <out>; make the folder, or give another
@@ -4372,6 +4375,9 @@ way.
 - `another program changed the streams file: <out>; run the same command
   again, or give another --out`. The command compares the file with its own
   last save before each save.
+- `--out is no longer in the folder that the run opened: <out>; run the same
+  command again; a table that a save wrote stays in that folder`. The command
+  writes the table into the folder that it tested at its start.
 - `the streams table passes 33554432 bytes, the most that plan reads; give
   --path and another --out for each part of the library`.
 - `3 failed reads in a row; act on their causes, then run the same command
@@ -4630,7 +4636,9 @@ The stops, each after `inspect stopped:`:
 - `--out exists: <out>; give a new folder`.
 - `--out lies in the root or holds it: <out>; give a folder outside the root`,
   and `--out lies in the root by another name: <out>; give a folder outside
-  the library`.
+  the library`. A stop at the path or at the folder above `<out>` makes no
+  folder. The command makes the new folder in that folder, and tests the new
+  folder before the first copy. A stop at the new folder leaves it empty.
 - `no root in the save file; give --root <folder>`, also for a listing, and
   the other stops on `--root` of [`identify`](#identify).
 - `root does not open: <root>: <cause>; connect the drive, or fix --root`. For
@@ -5184,9 +5192,9 @@ command again. Each stop line and its remedy:
   add compares only the files.
 - `plan stopped: bad table <file>: more than 1048576 bytes; a table of at
   most 1048576 bytes`: give a smaller streams file.
-- `plan stopped: <stop>`: a stop at a stream table out of form, or at one
-  that another account owns or can write. Do what the line names (see
-  [Inputs](#inputs)).
+- `plan stopped: <stop>`: a stop at a stream table out of form, or at a
+  stream table or a CRC32 table that another account owns or can write. Do
+  what the line names (see [Inputs](#inputs)).
 - `plan stopped: the <name> file names a path that is not a file of an
   arrival: <path>`, with the name `streams`, `damage`, or `crc32`: remove
   the row, or give its arrival folder.
@@ -5782,7 +5790,8 @@ ruling, and 1 on a stop.
 Without a question, the command also writes 3 inputs of `plan` without
 a row: `no-streams.tsv` holds the header `path`, `no-damage.tsv` is an
 empty damage record, and `no-crc32.tsv` holds the CRC32 header. Only the
-account of the run can write `no-streams.tsv`, which has mode 644. `plan`
+account of the run can write `no-streams.tsv` and `no-crc32.tsv`, which
+have the mode 644. `plan`
 carries the stream keys, `damaged`, and the CRC32 value with its date
 from the old `INFO.yaml` entry of each placed video, so a tidy does
 not need a stream read, a damage record, or a CRC32 test. After the
@@ -6137,9 +6146,10 @@ because of that word. To end the question:
 
 2. Run `plan`, `check`, and `apply` with that catalog. With a question, `tidy`
    writes only `listing.tsv`, so write the other 3 inputs of `plan` by hand:
-   `no-streams.tsv` with the line `path` and the mode 644, an empty
-   `no-damage.tsv`, and `no-crc32.tsv` with the line `path`, `size`, `expected`,
-   `actual`, `result`, with a tab between 2 words.
+   `no-streams.tsv` with the line `path`, an empty `no-damage.tsv`, and
+   `no-crc32.tsv` with the line `path`, `size`, `expected`, `actual`,
+   `result`, with a tab between 2 words. Give `no-streams.tsv` and
+   `no-crc32.tsv` the mode 644.
 3. Pin the name with the `lookup pin` command of the line, then run
    `inspect scan` again.
 

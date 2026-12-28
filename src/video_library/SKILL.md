@@ -150,7 +150,8 @@ video-library tidy shows/x --batch batch.json --cache cache --out tidy-x
 - `--crc32 <file>`: the header `path`, `size`, `expected`, `actual`,
   `result`. `inspect crc32` writes a row, `ok` or `mismatch`, per video
   with a CRC32 in its name, such as `[0A1B2C3D]`. A `not read:` video
-  gets no row, and the exit code is 1.
+  gets no row, and the exit code is 1. `plan` and `add` stop at an owner or a
+  mode that they refuse for `--streams`.
 - `--texts <folder>`: the text copies at their old paths. `inspect texts`
   copies each `INFO.yaml` and `.nfo`, and the start of each `.srt`, `.sub`
   and `.smi`; a `refused:` file gets no copy, and the exit code is 1. Copy
