@@ -1058,6 +1058,8 @@ def _tidy(arguments: Namespace) -> int:
             *tidy.image_notes,
         ):
             _print(note)
+        for note in tidy.part_notes:
+            _print_question(note)
         _print(TIDY_NOTE)
         if not tidy.note:
             _print(_plan_command(arguments.out))
@@ -1099,8 +1101,8 @@ def _folder_tidy(arguments: Namespace, cache: Cache) -> Tidy | FilmTidy:
 
 
 def _print_question(line: str) -> None:
-    """Print the question `line` of a tidy: its text, then its fields after
-    tabs, each in the form that `escaped` gives."""
+    """Print the question or the note `line` of a tidy: its text, then its
+    fields after tabs, each in the form that `escaped` gives."""
     print('\t'.join(map(escaped, line.split('\t'))), flush=True)
 
 

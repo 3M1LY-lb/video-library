@@ -64,6 +64,7 @@ from .names import (
     symbol_note,
 )
 from .nfo import NFO_LIMIT, NfoText
+from .parts import HeldParts, PartMark
 from .paths import SHOW_NFO, SUBTITLE_FOLDERS, SubtitlePath, is_video
 from .placement import (
     ACTOR_IMAGES,
@@ -2163,16 +2164,29 @@ class Tidy(_Tidy):
         return held or self._rule_title(path, placement)
 
     def _held_title(self, path: str, placement: Placement) -> str:
-        """Return the held title of the video `path` of `placement`: the
-        words of its file name after the code, without the 3D label
-        (`_unlabelled`) and the `CopyLabel` at their end, or the title of
-        `_held_names`. It is '' for a name out of the library form, and for
-        a code other than the old code of `placement`. It is '' for words
-        with a sign that the name drops (`drops_letter`), and for words
-        without a letter or a digit. It is '' for words with another 3D
-        label, which a title cannot hold beside the key `label`. It is ''
-        for words that make Kodi read another episode or a part of one from
-        the new name, because `plan` or `check` refuses that name."""
+        """Return the held title of the video `path` of `placement`: its
+        `_name_title`, or '' for a part (`_parts`) beside a part without
+        one, because the parts of an episode take 1 title."""
+        code = (placement.season, placement.episode)
+        parts = self._code_videos[code] if path in self._parts else []
+        if not all(
+            self._name_title(part, self._placement(part)) for part in parts
+        ):
+            return ''
+        return self._name_title(path, placement)
+
+    def _name_title(self, path: str, placement: Placement) -> str:
+        """Return the title that the name of the video `path` of
+        `placement` holds: the words after the code, without the 3D label
+        (`_unlabelled`), the `CopyLabel` and the word of a part (`_parts`) at
+        their end, or the title of `_held_names`. It is '' for a name out of
+        the library form, and for a code other than the old code of
+        `placement`. It is '' for words with a sign that the name drops
+        (`drops_letter`), and for words without a letter or a digit. It is
+        '' for words with another 3D label, which a title cannot hold beside
+        the key `label`. It is '' for words that make Kodi read another
+        episode or a part of one from the new name, because `plan` or
+        `check` refuses that name."""
         name = EpisodeName(path.rpartition('/')[2])
         if placement.episode is None or name.codes != placement.old_codes:
             return ''
@@ -2181,28 +2195,27 @@ class Tidy(_Tidy):
             words = self._unlabelled(path, placement, words.lower())
         held = self._held_names.get(path)
         words = held.title if held else CopyLabel(words).before
+        if path in self._parts:
+            words = PartMark(words).before
         if drops_letter(words) or not slug(words):
             return ''
         new = f'{self._show}.{name.code}.{slug(words)}.mkv'
         return words if _gives_codes(new, name.codes) else ''
-
-    def _name_title(self, path: str, placement: Placement) -> str:
-        """Return the title that the name of the video `path` of
-        `placement` holds."""
-        raise NotImplementedError
 
     @cached_property
     def _held_names(self) -> dict[str, HeldName]:
         """The title and the label that the name of a video of
         `_episode_videos` holds beside another copy of its episode
         (`HeldCopies.names`), by its path. The first episode that a video
-        shares gives them, as in the copies case of `plan`."""
+        shares gives them, as in the copies case of `plan`. The files of
+        `_parts` are no copies."""
         names: dict[str, HeldName] = {}
         for _, paths in sorted(self._code_videos.items(), reverse=True):
-            names |= self._copies_of(paths).names
+            if self._parts.keys().isdisjoint(paths):
+                names |= self._copies_of(paths).names
         return names
 
-    @property
+    @cached_property
     def _code_videos(self) -> dict[tuple[int, int], list[str]]:
         """The path of each video of `_episode_videos` that its rule places
         for an episode, by the code of each of its episodes."""
@@ -2218,17 +2231,41 @@ class Tidy(_Tidy):
     def _parts(self) -> dict[str, int]:
         """The part number of each video whose name gives it in a full set
         of parts (`_part_numbers`) of each of its episodes, by its path."""
-        raise NotImplementedError
+        loose = {
+            path
+            for paths, numbers in self._part_sets
+                if not numbers
+            for path in paths
+        }  # fmt: skip
+        return {
+            path: number
+            for _, numbers in self._part_sets
+            for path, number in numbers.items()
+                if path not in loose
+        }  # fmt: skip
 
     @property
     def _part_sets(self) -> list[tuple[list[str], dict[str, int]]]:
         """The videos of each episode, with their `_part_numbers`."""
-        raise NotImplementedError
+        return [
+            (paths, self._part_numbers(paths))
+            for paths in self._code_videos.values()
+        ]
 
     def _part_numbers(self, paths: list[str]) -> dict[str, int]:
         """Return the `HeldParts` of the videos `paths` of 1 episode, or
         none when 1 of them holds another episode too."""
-        raise NotImplementedError
+        placements = {path: self._placement(path) for path in paths}
+        codes = {
+            tuple(episode_codes(placement))
+            for placement in placements.values()
+        }
+        if len(codes) > 1:
+            return {}
+        title = self._rule_title(paths[0], placements[paths[0]])
+        return HeldParts(
+            {path: _other_words(path) for path in paths}, title
+        ).numbers
 
     def _copies_of(self, paths: list[str]) -> HeldCopies:
         """Return the copies `paths` of 1 episode, with the words and the
@@ -2290,8 +2327,11 @@ class Tidy(_Tidy):
 
     def _own_title(self, path: str, placement: Placement) -> str | None:
         """Return the title that the name of the video `path` of `placement`
-        gives beside a copy label or beside another copy (`_held_names`),
-        or None for another name, whose title `plan` reads."""
+        gives beside a copy label, beside another copy (`_held_names`) or
+        as a part (`_parts`), or None for another name, whose title `plan`
+        reads."""
+        if path in self._parts:
+            return PartMark(placement.title).before
         if held := self._held_names.get(path):
             return held.title
         copy = CopyLabel(placement.title)
@@ -2341,10 +2381,12 @@ class Tidy(_Tidy):
 
     def _title_keys(self, path: str, title: str | None) -> str:
         """Return the show keys of the video `path`, with the key `title`
-        when `title` is not None, with the line of `_count_key`, and with the
-        key `label` of `_any_label`."""
+        when `title` is not None, with the key `part` of `_parts`, with the
+        line of `_count_key`, and with the key `label` of `_any_label`."""
         title_key = '' if title is None else f'title = {toml_value(title)}\n'
-        video_keys = f'{title_key}{self._count_key(path)}'
+        part = self._parts.get(path)
+        part_key = f'part = {part}\n' if part else ''
+        video_keys = f'{title_key}{part_key}{self._count_key(path)}'
         label_key = _label_key(self._any_label(path, title))
         return f'{self._show_keys}{video_keys}{label_key}'
 
@@ -2658,9 +2700,9 @@ class Tidy(_Tidy):
         """Return whether the video `path` has no `_held_title` and gets a
         title that lacks a word of its name after the code
         (`ReleaseName.other_words`). For a code that the cache lacks, that is
-        the title of its placement. A word of its `_any_label` and its
-        `CopyLabel` are no lost words, and a video that keeps its name
-        loses no word."""
+        the title of its placement. A word of its `_any_label`, its
+        `CopyLabel` and the word of a part (`_parts`) are no lost words, and
+        a video that keeps its name loses no word."""
         placement = self._placement(path)
         if (
             placement.episode is None
@@ -2670,8 +2712,9 @@ class Tidy(_Tidy):
             return False
         title = self._rule_title(path, placement)
         given = _given_words(placement, title)
-        other = ReleaseName(path.rpartition('/')[2]).other_words
-        words = CopyLabel(other).before
+        words = CopyLabel(_other_words(path)).before
+        if path in self._parts:
+            words = PartMark(words).before
         if symbol_note(words, 'title'):
             return True
         kept = f'{given}.{self._any_label(path, title)}'
@@ -2826,33 +2869,73 @@ class Tidy(_Tidy):
     @property
     def part_notes(self) -> list[str]:
         """The note of the episodes that `tidy` reads as parts, and the note
-        of the part numbers that the new names lose, each with its first
-        example in a field after a tab. Raises as `records` does."""
-        raise NotImplementedError
+        of the part numbers that the new names lose, each with its values
+        in fields after a tab. Raises as `records` does."""
+        notes = (self._part_note, self._loose_part_note)
+        return [note for note in notes if note]
 
     @property
     def _part_note(self) -> str:
         """The note of the episodes of `_part_episodes`, or ''."""
-        raise NotImplementedError
+        if not self._part_episodes:
+            return ''
+        count = len(self._part_episodes)
+        rules = (
+            '1 episode is in parts, and each of its rules'
+            if count == 1
+            else f'{count} episodes are in parts, and each of their rules'
+        )
+        return f'note: {rules} holds the keys title and part:\t' + '\t'.join(
+            self._part_episodes
+        )
 
     @cached_property
     def _part_episodes(self) -> list[str]:
         """The show name and the code of each episode with a file of
         `_parts` whose rule holds the keys `title` and `part` without a
         ruling, in order."""
-        raise NotImplementedError
+        return [
+            f'{self._show}.s{season:02d}e{episode:02d}'
+            for (season, episode), paths in sorted(self._code_videos.items())
+                if any(
+                    path in self._parts and self._steps[path].rule == 'title'
+                    for path in paths
+                )
+        ]  # fmt: skip
 
     @property
     def _loose_part_note(self) -> str:
         """The note of the videos of `_loose_parts`, or ''."""
-        raise NotImplementedError
+        if not self._loose_parts:
+            return ''
+        count = len(self._loose_parts)
+        videos = (
+            '1 video holds a part number, but its episode has'
+            if count == 1
+            else f'{count} videos hold a part number, but their episodes have'
+        )
+        return (
+            f'note: {videos} no full set of parts:'
+            f'\t{escaped(self._loose_parts[0])}'
+        )
 
     @cached_property
     def _loose_parts(self) -> list[str]:
         """The path of each video of an episode, in order, that no `keep`
         rule holds and whose old name holds a part number outside a full set.
         The number of a part in the database title does not count."""
-        raise NotImplementedError
+        videos = {
+            path for paths in self._code_videos.values() for path in paths
+        }
+        return [path for path in sorted(videos) if self._loses_part(path)]
+
+    def _loses_part(self, path: str) -> bool:
+        """Return whether the video `path` is one of `_loose_parts`."""
+        number = PartMark(_other_words(path)).number
+        if not number or path in self._parts or self._steps[path].is_kept:
+            return False
+        title = self._rule_title(path, self._placement(path))
+        return number != PartMark(title or '').number
 
     @cached_property
     def _coded_videos(self) -> dict[str, int]:
@@ -3784,6 +3867,11 @@ class _Step(NamedTuple):
         """Whether a `keep` rule holds the file, with or without a
         ruling."""
         return self.keys == _KEEP
+
+
+def _other_words(path: str) -> str:
+    """Return the `ReleaseName.other_words` of the file name of `path`."""
+    return ReleaseName(path.rpartition('/')[2]).other_words
 
 
 def _given_words(placement: Placement, title: str | None) -> str:

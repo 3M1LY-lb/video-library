@@ -5,7 +5,9 @@ from collections.abc import Callable, Collection
 from functools import cached_property
 
 from .controls import quoted_if_needed
+from .copy_label import CopyLabel
 from .kodi import stacks
+from .names import slug
 
 # The file name of a part: the name of the film or the episode and the number
 # of the part.
@@ -79,12 +81,14 @@ class PartMark:
     @property
     def before(self) -> str:
         """The words before the part word, or each word without one."""
-        raise NotImplementedError
+        return (
+            self._words[: self._found.start()] if self._found else self._words
+        )
 
     @property
     def after(self) -> str:
         """The words after the part word, or '' without one."""
-        raise NotImplementedError
+        return self._words[self._found.end() :] if self._found else ''
 
     @cached_property
     def _found(self) -> re.Match[str] | None:
@@ -106,7 +110,67 @@ class HeldParts:
         """The number of each file by its path, or none without a full set:
         2 or more files with the numbers 1 to n, whose names differ only in
         the part word at their end."""
-        raise NotImplementedError
+        return self._numbers if self._is_full else {}
+
+    @property
+    def _numbers(self) -> dict[str, int]:
+        """The number of the part word of each file, by its path."""
+        return {path: mark.number for path, mark in self._marks.items()}
+
+    @property
+    def _is_full(self) -> bool:
+        """Whether the files are a full set (`numbers`)."""
+        return self._counts_up and self._ends_names and self._fits_title
+
+    @cached_property
+    def _marks(self) -> dict[str, PartMark]:
+        """The part word of each old name, by its path."""
+        return {path: PartMark(words) for path, words in self._words.items()}
+
+    @property
+    def _counts_up(self) -> bool:
+        """Whether the numbers are 1 to n, with n of 2 or more."""
+        return (
+            len(self._marks) > 1
+            and sorted(self._numbers.values()) == self._full_numbers
+        )
+
+    @property
+    def _ends_names(self) -> bool:
+        """Whether only a copy label follows each part word."""
+        return not any(
+            slug(CopyLabel(mark.after).before) for mark in self._marks.values()
+        )
+
+    @property
+    def _fits_title(self) -> bool:
+        """Whether the names have the same words before the part word, and
+        no word `3d`. Beside a database title with a part word of its own,
+        these words are that title, because 2 episodes under 1 wrong code
+        look like 2 parts."""
+        if len(self._befores) > 1:
+            return False
+        if '3d' in '.'.join(self._befores).split('.'):
+            return False
+        return not PartMark(self._known_title).number or self._befores == {
+            slug(self._known_title)
+        }
+
+    @property
+    def _full_numbers(self) -> list[int]:
+        """The numbers of a full set of the files."""
+        return [*range(1, len(self._marks) + 1)]
+
+    @property
+    def _befores(self) -> set[str]:
+        """The words before the part word of each name, as a new name writes
+        them."""
+        return {slug(mark.before) for mark in self._marks.values()}
+
+    @property
+    def _known_title(self) -> str:
+        """The database title, or an empty text."""
+        return self._title or ''
 
 
 class PartSet:
