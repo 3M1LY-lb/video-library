@@ -40,6 +40,10 @@ _NO_ENTRY = (
     'question: no cache entry: lookup take --answer <file> or --id <id>'
 )
 _LINK = 'the arrival is a link'
+_LONG_NAME = (
+    f'question: a name of the new path passes {NAME_LIMIT} bytes: write the '
+    'rule by hand'
+)
 _PARENT_LINK = 'a folder above the arrival is a link'
 SIDES = ('movies', 'shows', '_removed')
 _SURROGATE = re.compile('[\ud800-\udfff]')
@@ -840,6 +844,18 @@ class Identity:
 
     @cached_property
     def _found_questions(self) -> list[list[str]]:
+        """The question of the film name when `_open_questions` is empty or
+        holds only `_LONG_NAME`, which gives no label and no pin. Else
+        `_open_questions`."""
+        if (
+            self._open_questions in ([], [[_LONG_NAME]])
+            and self._misread_question
+        ):
+            return [[self._misread_question]]
+        return self._open_questions
+
+    @cached_property
+    def _open_questions(self) -> list[list[str]]:
         """The questions of the walk, the name, the place, the videos, the
         library, the cache, the show folders, the articles, the rule, the
         pins, the new path, the match, and the other arrivals."""
@@ -860,13 +876,6 @@ class Identity:
             *self._fit_questions,
             *self._clash_questions,
         ]
-
-    @cached_property
-    def _open_questions(self) -> list[list[str]]:
-        """The questions of the walk, the name, the place, the videos, the
-        library, the cache, the show folders, the articles, the rule, the
-        pins, the new path, the match, and the other arrivals."""
-        raise NotImplementedError
 
     @cached_property
     def _walk_questions(self) -> list[list[str]]:
@@ -1427,9 +1436,8 @@ class Identity:
 
     @cached_property
     def _rule_questions(self) -> list[list[str]]:
-        """The question of a cache title without a name form, of a rule that
-        the catalog refuses, or of a film name that Kodi does not read
-        whole."""
+        """The question of a cache title without a name form, or of a rule
+        that the catalog refuses."""
         if self._answer.entry is not None and not self._name_form:
             return [
                 [
@@ -1446,8 +1454,6 @@ class Identity:
                     refusal=self._refusal,
                 )
             ]
-        if self._misread_question:
-            return [[self._misread_question]]
         return []
 
     @cached_property
@@ -1516,14 +1522,7 @@ class Identity:
         and of a film path that the library lists outside a held folder,
         without `--replace`."""
         if self._long_names:
-            return [
-                [
-                    (
-                        'question: a name of the new path passes '
-                        f'{NAME_LIMIT} bytes: write the rule by hand'
-                    )
-                ]
-            ]
+            return [[_LONG_NAME]]
         if (
             self._kind.key == 'movie'
             and self.new_path

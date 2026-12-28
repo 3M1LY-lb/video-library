@@ -4347,8 +4347,11 @@ the rule of the arrival by hand for `plan`, with a
 name that the question describes, and then pin that name. The next arrival
 joins the folder when `tidy` keeps its name. A `--label` that the catalog
 refuses, such as `Extended Cut`, first gives the question `the catalog refuses
-the rule: change the flag`, but only after you answer each question on an
-article or on the year word of a folder.
+the rule: change the flag`. Each question on an article or on the year word of
+a folder comes before that question. Each other question comes before the
+question on a name by hand, except the question on a name of more than 255
+bytes: when no other question is open, the question on a name by hand takes its
+place. Answer each question, then run `identify` again.
 
 When the library holds the film, a question on each of its folders names
 the next step. Before you give `--label`, compare the folder of the `new`
@@ -4365,9 +4368,8 @@ folder. Scan the library again after a step that changes it:
   `tidy` on that folder and answer its question, then run `identify` again.
   `--label` does not end this question. The arrival gets no question of its own
   name once the folder has a name by hand and the pin of that name, because it
-  joins that folder. Before that, `identify` can print a question on the folder
-  and a question on the name of the arrival. Answer the question on the folder
-  first: a name by hand for the arrival gives a second folder of the film.
+  joins that folder. Do not write a name by hand for the arrival before that: it
+  gives a second folder of the film.
   `tidy` stops at a folder in a collection and at a folder of 2 or more videos,
   so it gives such a folder no name by hand.
 - The cache does not tell the film of the folder. This is so for 2 films of 1

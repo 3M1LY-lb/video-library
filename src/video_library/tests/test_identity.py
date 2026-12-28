@@ -2781,7 +2781,6 @@ class IdentityTests(TestCase):
 
     def test__rule_questions(t) -> None:
         entry = Mock(spec=identity.Entry)
-        t.identity._misread_question = ''
         for label, found, form, refusal, expected in (
             (
                 'asks for a rule by hand',
