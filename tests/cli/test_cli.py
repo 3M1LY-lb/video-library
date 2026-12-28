@@ -4387,6 +4387,27 @@ class ApplyCommandTests(TestCase):
             'removed folder: Old\nrun done: 1 step\nverify passed: 2 rows\n',
         )
 
+    def test_commands_refuse_a_linked_preview_of_a_done_row(t) -> None:
+        run('apply', *t.common, *t.scope, '--real')
+        preview = t.out / 'preview/shows/show.one/INFO.yaml'
+        outside = t.out.parent / 'outside.yaml'
+        outside.write_bytes(preview.read_bytes())
+        preview.unlink()
+        preview.symlink_to(outside)
+        before = _contents(t.out.parent)
+
+        for command, *flags in (('verify',), ('undo',), ('undo', '--real')):
+            with t.subTest(command, flags=flags):
+                ret = run(command, *t.common, *flags)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    'run stopped: preview path leaves the preview folder: '
+                    'shows/show.one/INFO.yaml\n',
+                )
+                t.assertEqual(_contents(t.out.parent), before)
+
     def test_drive_commands_stop_at_an_empty_root(t) -> None:
         rmtree(t.root)
         t.root.mkdir()
@@ -4773,21 +4794,25 @@ class ApplyCommandTests(TestCase):
             'check failed: 1 problem\n',
         )
 
-    def test_verify_refuses_a_link_loop_of_the_own_preview(t) -> None:
+    def test_verify_and_undo_refuse_a_link_loop_of_the_own_preview(t) -> None:
         run('apply', *t.common, *t.scope, '--real')
         info = t.out / 'preview/shows/show.one/INFO.yaml'
         info.unlink()
         info.symlink_to(info)
+        before = tree_bytes(t.root)
 
-        ret = run('verify', *t.common)
+        for command, *flags in (('verify',), ('undo',), ('undo', '--real')):
+            with t.subTest(command, flags=flags):
+                ret = run(command, *t.common, *flags)
 
-        t.assertEqual(ret.returncode, 1, ret.stdout)
-        t.assertEqual(ret.stderr, '')
-        t.assertEqual(
-            ret.stdout,
-            'run stopped: preview path leaves the preview folder: '
-            'shows/show.one/INFO.yaml\n',
-        )
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(
+                    ret.stdout,
+                    'run stopped: preview path leaves the preview folder: '
+                    'shows/show.one/INFO.yaml\n',
+                )
+                t.assertEqual(tree_bytes(t.root), before)
 
     def test_verify_refuses_a_preview_folder_that_is_a_link(t) -> None:
         run('apply', *t.common, *t.scope, '--real')
