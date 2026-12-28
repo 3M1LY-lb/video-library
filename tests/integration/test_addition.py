@@ -546,6 +546,19 @@ class AddInputsTests(TestCase):
                 ),
             ),
             (
+                'a rule with a path in the key language',
+                {
+                    '--catalog': t.file(
+                        'language.toml', f"{rule}language = 'en/../ja'\n"
+                    )
+                },
+                (
+                    "bad language in the rule 'notes': 'en/../ja'; write a "
+                    'language code of 2 or 3 lowercase letters that is no '
+                    'role, such as ja'
+                ),
+            ),
+            (
                 'a rule that deletes',
                 {
                     '--catalog': t.file(

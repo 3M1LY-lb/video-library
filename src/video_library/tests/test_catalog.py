@@ -1252,6 +1252,20 @@ class CatalogTests(TestCase):
 
             t.assertEqual(ret[0].episode_offset, -1)
 
+        for language in ('en', 'jpn', 'und', ''):
+            with t.subTest('reads a language code', language=language):
+                rule = {'match': 'x', 'language': language}
+                t.catalog._tables = {'rule': [rule]}
+                t.catalog.__dict__.pop('_rules', None)
+
+                ret = t.catalog._rules
+
+                t.assertEqual(ret[0].language, language)
+
+        language_form = (
+            '; write a language code of 2 or 3 lowercase letters that is no '
+            'role, such as ja'
+        )
         number_form = '; a whole number from 0 to 9999'
         count_form = '; a whole number from 1 to 9999'
         sum_form = '; change episode_offset, so that the sum is from 0 to 9999'
@@ -1317,6 +1331,18 @@ class CatalogTests(TestCase):
              "bad pad in the rule 'x': 1.5; an integer"),
             ([{'match': 'x', 'language': 5}],
              "bad language in the rule 'x': 5; a text"),
+            ([{'match': 'x', 'language': 'en/../ja'}],
+             "bad language in the rule 'x': 'en/../ja'" + language_form),
+            ([{'match': 'x', 'language': 'EN'}],
+             "bad language in the rule 'x': 'EN'" + language_form),
+            ([{'match': 'x', 'language': 'e'}],
+             "bad language in the rule 'x': 'e'" + language_form),
+            ([{'match': 'x', 'language': 'engl'}],
+             "bad language in the rule 'x': 'engl'" + language_form),
+            ([{'match': 'x', 'language': 'en\n'}],
+             "bad language in the rule 'x': 'en\\n'" + language_form),
+            ([{'match': 'x', 'language': 'sdh'}],
+             "bad language in the rule 'x': 'sdh'" + language_form),
             ([{'match': 'x', 'title': 0}],
              "bad title in the rule 'x': 0; a text"),
             ([{'match': 'x', 'season': ''}],
