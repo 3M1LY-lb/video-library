@@ -433,6 +433,10 @@ then reads the file of the own `preview` folder. The test of a key used
 two times also reads each file of the second folder that these two tests
 read. No other test reads the second folder.
 
+`check`, `preflight`, `apply` and `delete` take `--preview` at most one
+time. A second one is a usage error with exit code 2:
+`argument --preview: given more than once; give the option 1 time`.
+
 `check`, `preflight`, `apply` and `delete` test the folder of `--preview`
 before any other test. Each refusal prints its reason after
 `check stopped:` and exits with 1:

@@ -2,7 +2,13 @@
 `inspect`, `lookup` and `skill`."""
 
 import sys
-from argparse import Action, ArgumentParser, ArgumentTypeError, Namespace
+from argparse import (
+    Action,
+    ArgumentError,
+    ArgumentParser,
+    ArgumentTypeError,
+    Namespace,
+)
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import ExitStack
@@ -197,7 +203,9 @@ def _parser() -> ArgumentParser:
     check = commands.add_parser('check', help='check a plan table')
     _add_listing(check)
     check.add_argument('--plan', type=Path, required=True)
-    check.add_argument('--preview', type=Path, help=PREVIEW_HELP)
+    check.add_argument(
+        '--preview', type=Path, action=_SingleUse, help=PREVIEW_HELP
+    )
     check.add_argument('--catalog', type=Path, help=CATALOG_HELP)
     check.add_argument('--library', type=_batch, help=STANDING_HELP)
     for name, text in DRIVE_COMMANDS.items():
@@ -209,7 +217,9 @@ def _parser() -> ArgumentParser:
         if name in REAL:
             command.add_argument('--real', action='store_true')
         if name in CHECKED:
-            command.add_argument('--preview', type=Path, help=PREVIEW_HELP)
+            command.add_argument(
+                '--preview', type=Path, action=_SingleUse, help=PREVIEW_HELP
+            )
             command.add_argument('--catalog', type=Path, help=CATALOG_HELP)
     inspect = commands.add_parser(
         'inspect',
@@ -376,7 +386,11 @@ class _SingleUse(Action):
         ArgumentError
             The command line gives the option again.
         """
-        raise NotImplementedError
+        if getattr(namespace, self.dest) is not None:
+            raise ArgumentError(
+                self, 'given more than once; give the option 1 time'
+            )
+        setattr(namespace, self.dest, values)
 
 
 def _add_listing(command: ArgumentParser) -> None:
