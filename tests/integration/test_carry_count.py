@@ -267,6 +267,26 @@ class EpisodeCountTests(TestCase):
             '  show.x.s01e03.c.avi:\n    source: TV\n',
         )
 
+    def test_two_kept_entries_of_one_name(t) -> None:
+        """No video of the folder has the second key as its file name, so the
+        entry under it does not move."""
+        with t.assertRaises(ValueError) as caught:
+            t.plan(
+                {ONE_CODE: "title = 'b'\n"},
+                f'  {ONE_CODE}:\n{VALUES}{LINE}  show.x.s01e01.b.avi:\n{VALUES}',
+                kept=(ONE_CODE, 'show.x.s01e01.b.avi'),
+            )
+
+        t.assertEqual(
+            str(caught.exception),
+            '2 kept entries take the key show.x.s01e01.b.avi in '
+            'shows/show.x/INFO.yaml: show.x.s01e01.tale.avi, which the plan '
+            'renames, and show.x.s01e01.b.avi; give the renamed video '
+            'another name by its rule, or take show.x.s01e01.b.avi out of '
+            'kept_entries and out of the old file and its copy, then scan '
+            'the drive again',
+        )
+
     def test_ordinary_entry(t) -> None:
         """`plan` carries no kept entry of an `INFO.yaml` in a season folder
         and none under a key with a folder part. When the catalog gains such

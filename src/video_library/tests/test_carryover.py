@@ -1348,9 +1348,13 @@ class CarryoverTests(TestCase):
 
         t.assertEqual(ret, frozenset({'shows/x', 'movies/f1', 'shows/k'}))
 
+    @patch.object(Carryover, '_twin_keys', new_callable=PropertyMock)
     @patch(f'{SRC}.rekeyed', autospec=True)
-    def test__carried_entries(t, rekeyed: Mock) -> None:
+    def test__carried_entries(
+        t, rekeyed: Mock, _twin_keys: PropertyMock
+    ) -> None:
         rekeyed.side_effect = lambda entry, key: f'{entry} as {key}'
+        _twin_keys.return_value = []
 
         with t.subTest('raises ValueError for a kept name of the new folder'):
             t.carryover._kept_entries = {
@@ -1442,7 +1446,25 @@ class CarryoverTests(TestCase):
                 'folder shows/x: key x.s01e01.mkv',
             )
 
+        with t.subTest('raises ValueError for two kept keys of one new name'):
+            _twin_keys.return_value = [('shows/x\ty', 'a\t.mkv', 'b\t.mkv')]
+            t.carryover._kept_entries = {}
+            t.carryover.carried = {}
+
+            with t.assertRaises(ValueError) as caught:
+                t.carryover.carried_entries
+
+            t.assertEqual(
+                str(caught.exception),
+                '2 kept entries take the key b\\t.mkv in shows/x\\ty/INFO.yaml: '
+                'a\\t.mkv, which the plan renames, and b\\t.mkv; give the '
+                'renamed video another name by its rule, or take b\\t.mkv out '
+                'of kept_entries and out of the old file and its copy, then '
+                'scan the drive again',
+            )
+
         t.carryover.__dict__.pop('carried_entries', None)
+        _twin_keys.return_value = []
         t.carryover._kept_entries = {
             'movies/m': {'m.mkv': 'carried', 'kept.mkv': 'kept'},
             'shows/x': {'s01e01-s01e02': 'range', 'x.s01e03.mkv': 'episode'},
@@ -2918,6 +2940,28 @@ class CarryoverTests(TestCase):
                 t.assertEqual(ret, expected)
 
         held_codes.assert_called_once_with('s01e01-s01e02')
+
+    def test__twin_keys(t) -> None:
+        a, b, c = 'shows/x/a.mkv', 'shows/x/b.mkv', 'shows/x/c.mkv'
+        t.carryover._kept_entries = {
+            'shows/x': {'a.mkv': '', 'b.mkv': ''},
+            'shows/y': {'b.mkv': ''},
+        }
+        for name, carried, expected in (
+            ('a kept entry that stays', {a: b},
+             [('shows/x', 'a.mkv', 'b.mkv')]),
+            ('a kept entry that moves on', {a: b, b: c}, []),
+            ('2 entries that change their keys', {a: b, b: a}, []),
+            ('the same name', {'shows/x/s01/a.mkv': a}, []),
+            ('a free name', {a: c}, []),
+            ('another folder', {a: 'shows/y/b.mkv'}, []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.carryover.carried = carried
+
+                ret = t.carryover._twin_keys
+
+                t.assertEqual(ret, expected)
 
     @patch(f'{SRC}.episode_codes', autospec=True)
     @patch(f'{SRC}.episodes_stop', autospec=True)

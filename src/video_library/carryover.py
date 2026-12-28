@@ -409,6 +409,13 @@ class Carryover:
         }
         return {place: paths for place, paths in lacking.items() if paths}
 
+    @property
+    def _twin_keys(self) -> list[tuple[str, str, str]]:
+        """The library folder, the old key, and the new key of each entry of
+        `carried` that takes the key of another kept entry of its folder. A
+        kept entry that follows its own video leaves its old key free."""
+        raise NotImplementedError
+
     def _held_codes(self, path: str) -> list[Code]:
         """Return the episodes that a placed video holds, or none: those of
         the line `episodes` of its old entry, else those of its old name. A
