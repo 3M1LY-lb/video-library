@@ -1823,16 +1823,16 @@ class TidyTests(TestCase):
             t.tidy._folder = 'shows/x'
             t.batch.folders = ['shows/x', 'shows/あ']
             _entry.side_effect = None
-            _entry.return_value = entry_of('Ψ Ω', 2001)
+            _entry.return_value = entry_of('Ψ \\ Ω', 2001)
             _show.return_value = ''
 
             ret = t.tidy.question
 
             t.assertEqual(
                 ret,
-                "question: the title 'Ψ Ω' of the show of shows/x gives no "
-                'folder name, as it holds no Latin letter and no digit: write '
-                'the rule of the show by hand',
+                "question: the title 'Ψ \\\\ Ω' of the show of shows/x gives "
+                'no folder name, as it holds no Latin letter and no digit: '
+                'write the rule of the show by hand',
             )
 
         with t.subTest('asks the question of _Tidy for a show of the cache'):
@@ -3963,7 +3963,6 @@ class TidyTests(TestCase):
             symbol_note.mock_calls, [call('a', '<key>'), call('b', '<key>')]
         )
 
-    @patch(f'{SRC}.escaped', autospec=True, side_effect=lambda v: f'<{v}>')
     @patch(f'{SRC}.Tidy.note', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._renamed', new_callable=PropertyMock)
     @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
@@ -3972,15 +3971,15 @@ class TidyTests(TestCase):
         _steps: PropertyMock,
         _renamed: PropertyMock,
         note: PropertyMock,
-        escaped: Mock,
     ) -> None:
-        whole = tidy._Step('title', KEYS, title='Whole', parts=2)
+        whole = tidy._Step('title', KEYS, title='Whole \\ Tale', parts=2)
         equal = tidy._Step('title', KEYS, title='Equal')
         ruling = tidy._Step('ruling', KEYS, 'two-codes', 'First')
-        moved = ('shows/x/a.mkv',)
+        video = 'shows/x/a\t.mkv'
+        moved = (video,)
         line = (
-            "note: the video '<shows/x/a.mkv>' of 2 episodes takes the title "
-            "'<Whole>', without its part markers"
+            "note: the video 'shows/x/a\\t.mkv' of 2 episodes takes the title "
+            "'Whole \\\\ Tale', without its part markers"
         )
         for label, step, renamed, stop, notes in (
             ('names a video of a new name', whole, moved, '', [line]),
@@ -3996,7 +3995,7 @@ class TidyTests(TestCase):
             ('is empty for a ruling', ruling, moved, '', []),
         ):
             with t.subTest(label):
-                _steps.return_value = {'shows/x/a.mkv': step}
+                _steps.return_value = {video: step}
                 _renamed.return_value = frozenset(renamed)
                 note.return_value = stop
 
@@ -4005,9 +4004,7 @@ class TidyTests(TestCase):
                 t.assertEqual(ret, notes)
 
         with t.subTest('names the line that gives the count'):
-            _steps.return_value = {
-                'shows/x/a.mkv': whole._replace(by_line=True)
-            }
+            _steps.return_value = {video: whole._replace(by_line=True)}
             _renamed.return_value = frozenset(moved)
 
             ret = t.tidy.whole_title_notes
@@ -4016,9 +4013,9 @@ class TidyTests(TestCase):
                 ret,
                 [
                     (
-                        "note: the video '<shows/x/a.mkv>' of 2 episodes by "
-                        "its line episodes takes the title '<Whole>', without "
-                        'its part markers'
+                        "note: the video 'shows/x/a\\t.mkv' of 2 episodes by "
+                        "its line episodes takes the title 'Whole \\\\ Tale', "
+                        'without its part markers'
                     )
                 ],
             )
@@ -5110,26 +5107,26 @@ class FilmTidyTests(TestCase):
         for label, title, movie, other_year, owner, question in (
             (
                 'asks for a cache title that gives no folder name',
-                'Ψ Ω',
+                'Ψ \\ Ω',
                 '',
                 '',
                 '',
                 (
-                    "question: the title 'Ψ Ω' of the film of movies/x gives "
-                    'no folder name, as it holds no Latin letter and no '
+                    "question: the title 'Ψ \\\\ Ω' of the film of movies/x "
+                    'gives no folder name, as it holds no Latin letter and no '
                     'digit: write the rule of the film by hand'
                 ),
             ),
             (
                 'asks for the film of the year of the name',
-                'Film X',
+                'Film \\ X',
                 'film.x',
                 ' of 1990',
                 '',
                 (
                     'question: the cache holds no film of 2003 for movies/x, '
-                    "but the film 'Film X' of 1990: look up the film of 2003 "
-                    "and hand over the answer with 'lookup take', or y"
+                    "but the film 'Film \\\\ X' of 1990: look up the film of "
+                    "2003 and hand over the answer with 'lookup take', or y"
                 ),
             ),
             (
@@ -5664,7 +5661,7 @@ class FilmTidyTests(TestCase):
     @patch(f'{SRC}.FilmTidy._movie', 'tale.2001')
     @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
     def test_title_notes(t, _entry: PropertyMock) -> None:
-        _entry.return_value = entry_of('Tale\t3D', 2001)
+        _entry.return_value = entry_of('Tale\t\\3D', 2001)
         film_folder = Mock(spec=['library_name'])
         t.tidy._film_folder = film_folder
         for label, name, notes in (
@@ -5675,7 +5672,7 @@ class FilmTidyTests(TestCase):
                     (
                         'note: the film keeps the name tale.2001 by hand, because '
                         'Kodi does not read the name of the database title '
-                        "'Tale\\t3D' whole"
+                        "'Tale\\t\\\\3D' whole"
                     )
                 ],
             ),
@@ -5847,7 +5844,7 @@ class FilmTidyTests(TestCase):
                 'names each film',
                 2003,
                 [1991, None],
-                "'Film X' of 1991 and 'Film X' without a year",
+                "'Film \\\\ X' of 1991 and 'Film \\\\ X' without a year",
             ),
             ('is empty beside a film of the year', 2003, [1991, 2003], ''),
             ('is empty without a film', 2003, [], ''),
@@ -5856,7 +5853,7 @@ class FilmTidyTests(TestCase):
             with t.subTest(label):
                 _year.return_value = year
                 _titled_films.return_value = [
-                    entry_of('Film X', film_year) for film_year in years
+                    entry_of('Film \\ X', film_year) for film_year in years
                 ]
 
                 ret = t.tidy._other_films

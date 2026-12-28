@@ -156,12 +156,12 @@ class SymbolNoteTests(TestCase):
         with t.subTest('names the escaped title, each symbol and the key'):
             _lost_symbols.return_value = ['$', '\u221e', '\u1160']
 
-            ret = symbol_note('<title>\u200b', '<key>')
+            ret = symbol_note('<title>\\\u200b', '<key>')
 
             t.assertEqual(
                 ret,
-                "note: the title '<title>\\u200b' loses $, \u221e, \\u1160 in "
-                'its name: to set the words by hand, change the key <key>',
+                "note: the title '<title>\\\\\\u200b' loses $, \u221e, \\u1160 "
+                'in its name: to set the words by hand, change the key <key>',
             )
 
 

@@ -966,6 +966,29 @@ class TidyPlanTests(TestCase):
                 ],
             )  # fmt: skip
 
+    def test_title_without_a_name(t) -> None:
+        document = proof_document()
+        document['facts'] |= {
+            'title': 'Ψ \\ Ω',
+            'original_title': 'Show X',
+        }
+
+        codes, printed, _, _ = proof_run(
+            t.base, SHOW, False, [f'{SHOW}/Show.X.S01E01-GRP.mkv'], document
+        )
+
+        t.assertEqual(codes, [0], printed)
+        t.assertEqual(
+            printed.splitlines(),
+            [
+                (
+                    "question: the title 'Ψ \\\\ Ω' of the show of "
+                    f'{SHOW} gives no folder name, as it holds no Latin '
+                    'letter and no digit: write the rule of the show by hand'
+                )
+            ],
+        )
+
     def test_picture_in_place(t) -> None:
         names = [
             f'{SHOW}/show.x.s01e02.second.mkv',
@@ -3382,6 +3405,81 @@ class TidyFilmPlanTests(TestCase):
             t.assertEqual(run.tables['rule'][-1]['movie'], '3d.tale.2001')
             t.assertNotIn('by hand', run.printed)
 
+        with t.subTest('a title with a backslash'):
+            run = film_run(
+                t.base / 'backslash',
+                'movies/tale.2001',
+                ['movies/tale.2001/tale.2001.mkv'],
+                {},
+                films=[film_document({'title': 'Tale \\ 3D', 'year': 2001})],
+                pins=('tale.2001',),
+            )
+
+            t.assertEqual(run.codes, [0, 0, 0, 0], run.printed)
+            t.assertIn(
+                'note: the film keeps the name tale.2001 by hand, because '
+                'Kodi does not read the name of the database title '
+                "'Tale \\\\ 3D' whole\n",
+                run.printed,
+            )
+
+    def test_question_of_a_title_with_a_backslash(t) -> None:
+        folder = 'movies/Film Q (2003)'
+        for label, films, question in (
+            (
+                '1 film of another year',
+                [film_document({'title': 'Film \\ Q', 'year': 1990})],
+                (
+                    f'question: the cache holds no film of 2003 for {folder}, '
+                    "but the film 'Film \\\\ Q' of 1990: look up the film of "
+                    "2003 and hand over the answer with 'lookup take', or "
+                    'when the folder holds the cached film, rename the folder '
+                    'by hand to film.q.1990'
+                ),
+            ),
+            (
+                '2 films of other years',
+                [
+                    film_document({'title': 'Film \\ Q', 'year': 1990}),
+                    film_document({'title': 'Film Q', 'year': 2005}, 1002),
+                ],
+                (
+                    f'question: the cache holds no film of 2003 for {folder}, '
+                    "but 'Film \\\\ Q' of 1990 and 'Film Q' of 2005: look up "
+                    'the film of 2003 and hand over the answer with '
+                    "'lookup take', or correct the year of the folder name"
+                ),
+            ),
+            (
+                'a title that gives no folder name',
+                [
+                    film_document(
+                        {
+                            'title': 'Ψ \\ Ω',
+                            'original_title': 'Film Q',
+                            'year': 2003,
+                        }
+                    )
+                ],
+                (
+                    "question: the title 'Ψ \\\\ Ω' of the film of "
+                    f'{folder} gives no folder name, as it holds no Latin '
+                    'letter and no digit: write the rule of the film by hand'
+                ),
+            ),
+        ):
+            with t.subTest(label):
+                run = film_run(
+                    t.base / label,
+                    folder,
+                    [f'{folder}/Film.Q.2003.mkv'],
+                    {},
+                    films=films,
+                )
+
+                t.assertEqual(run.codes, [0], run.printed)
+                t.assertEqual(run.printed.splitlines(), [question])
+
     def test_nomedia(t) -> None:
         names = [
             f'{OLD}/{VIDEO}.mkv',
@@ -5150,6 +5248,13 @@ class SymbolNotePlanTests(TestCase):
                 'word.one',
                 [('Word\u0436 One', '\u0436', title_key)],
             ),
+            (
+                'a symbol of a title with a backslash',
+                'Show X',
+                'Word \\ $ One',
+                'word.one',
+                [('Word \\\\ $ One', '$', title_key)],
+            ),
         ):
             with t.subTest(label):
                 base = t.base / label.replace(' ', '-')
@@ -5386,6 +5491,26 @@ class WholeTitlePlanTests(TestCase):
                         for name, title in videos
                     ],
                 )  # fmt: skip
+
+        with t.subTest('a title with a backslash'):
+            base = t.base / 'backslash'
+            base.mkdir()
+            document = proof_document()
+            document['facts']['seasons'][1]['episodes'] = [
+                {'number': 1, 'title': 'A \\ B (1)'},
+                {'number': 2, 'title': 'A \\ B (2)'},
+            ]
+
+            codes, printed, _, _ = proof_run(
+                base, SHOW, False, [f'{SHOW}/{old}'], document
+            )
+
+            t.assertEqual(codes, done, printed)
+            t.assertIn(
+                f"note: the video '{SHOW}/{old}' of 2 episodes takes the "
+                "title 'A \\\\ B', without its part markers",
+                printed.splitlines(),
+            )
 
 
 def noted(printed: str) -> list[str]:
