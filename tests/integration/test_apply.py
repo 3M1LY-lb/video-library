@@ -183,6 +183,22 @@ def reject_flag(*arguments: object) -> int:
     return -1
 
 
+def busy(name: str) -> Callable[..., int]:
+    """Return a stand-in for renameat2 on a drive where another program
+    holds each file of one last name."""
+    renameat2 = CDLL(None, use_errno=True).renameat2
+
+    def stand_in(
+        old_folder: int, old: bytes, new_folder: int, new: bytes, flags: int
+    ) -> int:
+        if Path(os.fsdecode(old)).name == name:
+            set_errno(errno.EBUSY)
+            return -1
+        return renameat2(old_folder, old, new_folder, new, flags)
+
+    return stand_in
+
+
 def before_rename(
     act: Callable[[Path, Path], None],
 ) -> AbstractContextManager[object]:
@@ -1395,6 +1411,55 @@ class DriveRunTests(TestCase):
         t.assertEqual(planted.read_bytes(), b'planted')
         t.assertEqual((t.root / 'Old/a.mkv').read_bytes(), b'aaaa')
 
+    def test_late_change(t) -> None:
+        old, new = t.root / 'Old/a.mkv', t.root / 'shows/x/x.s01e01.mkv'
+        made = Row('mkdir', '', 'shows', '')
+        folder, inner = t.root / 'shows', t.root / 'shows/x'
+        missing = '[Errno 2] No such file or directory'
+        for name, command, state, row, change, expected in (
+            ('the old file is gone', 'apply', 'start', ROWS[0], old.unlink,
+             f"{missing}: '{old}' -> '{new}'"),
+            ('a folder is at the new folder', 'apply', 'start', made,
+             folder.mkdir, f"[Errno 17] File exists: '{folder}'"),
+            ('a file is at the new folder', 'apply', 'start', made,
+             folder.touch, f"[Errno 17] File exists: '{folder}'"),
+            ('the moved file is gone', 'undo', 'undo', ROWS[0], new.unlink,
+             f"{missing}: '{new}' -> '{old}'"),
+            ('the new folder holds a file', 'undo', 'undo',
+             Row('mkdir', '', 'shows/x', ''), (inner / 'late').touch,
+             f"[Errno 39] Directory not empty: '{inner}'"),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                if command == 'undo':
+                    list(t.make(ROWS[:1]).apply(real=True))
+                late = call_after(state, row, change)
+                run = getattr(t.make(ROWS[:1]), command)(real=True)
+
+                with patch.object(
+                    Journal, 'record', autospec=True, side_effect=late
+                ):
+                    _, stop = t.lines_and_stop(run)
+
+                t.assertEqual(stop, expected)
+
+    def test_failed_rename(t) -> None:
+        # The undo needs the drive as the second apply leaves it.
+        old, new = t.root / 'Old/a.mkv', t.root / 'shows/x/x.s01e01.mkv'
+        text = '[Errno 16] Device or resource busy'
+        with t.subTest('a move'):
+            with renames_by(busy('a.mkv')):
+                _, stop = t.lines_and_stop(t.make(ROWS[:1]).apply(real=True))
+            t.assertEqual(stop, f"{text}: '{old}' -> '{new}'")
+
+        with t.subTest('a move back'):
+            list(t.make(ROWS[:1]).apply(real=True))
+
+            with renames_by(busy('x.s01e01.mkv')):
+                _, stop = t.lines_and_stop(t.make(ROWS[:1]).undo(real=True))
+
+            t.assertEqual(stop, f"{text}: '{new}' -> '{old}'")
+
     def test_apply_moved_file_another_size(t) -> None:
         # The step does not test the size again: a later change refuses it.
         run = t.make(ROWS[:1])
@@ -1990,10 +2055,9 @@ class DriveRunTests(TestCase):
         with t.assertRaises(RunStopped) as caught:
             list(run.apply(real=True))
 
-        t.assertTrue(
-            str(caught.exception).startswith(
-                'cannot remove folder Locked/Empty:'
-            )
+        t.assertEqual(
+            str(caught.exception),
+            'cannot remove folder Locked/Empty: Permission denied',
         )
         t.assertTrue((t.root / 'Locked/Empty').is_dir())
 
