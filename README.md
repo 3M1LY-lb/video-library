@@ -900,6 +900,14 @@ search permission, the line ends with `Permission denied; give the folder
 read permission and each folder above it search permission, then run the
 command again`.
 
+Each drive command also stops, before any change and also without `--real`, at
+a root folder that holds no entry, such as the mount folder of a drive that is
+not connected: `run stopped: root folder is empty: <root>; connect the drive,
+then run the command again`. When the drive is connected and empty, such as a
+new drive or a drive that the run itself emptied, first check that the drive is
+mounted at that folder, then put a file in the folder. The closing `verify` of
+`apply` does not make this test.
+
 A run uses only a path below the root that goes through no link and through
 no folder on another device. The root itself can be a link. A run opens each
 folder of a path, so it needs the read and the search permission on each.
@@ -992,11 +1000,8 @@ changes no mode and no owner.
   `new file missing with its folder: <new path>; put the folder back, or make
   it again, then run the command again`. In a folder that you make again, undo
   reports the file as kept, and goes on.
-- A run on an empty root folder, such as the mount folder of a drive that is
-  not connected. Undo stops before a change, also without `--real`, with
-  `run stopped: root folder is empty: <root>; connect the drive, then run the
-  command again`. When the run itself emptied the drive, put a file in the
-  root folder first.
+- A run on an empty root folder. Undo stops there, as each drive command does
+  (see "Stops and refusals").
 - A step that the journal does not record, such as a row that was done on
   the drive before the run.
 

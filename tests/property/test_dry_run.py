@@ -116,7 +116,8 @@ class Work:
         self.folder = folder
         self.root = folder / 'drive'
         self.root.mkdir()
-        # Undo refuses an empty root folder, and a plan can empty this one.
+        # Each command refuses an empty root folder, and a plan can empty
+        # this one.
         self.write('other.txt')
         self.rows: list[tuple[str, str, str]] = []
         self.last_rows: list[tuple[str, str, str]] = []
