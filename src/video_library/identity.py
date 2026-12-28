@@ -1381,6 +1381,18 @@ class Identity:
             ),
         ]  # fmt: skip
 
+    def _held_show_question(self, name: str) -> list[str]:
+        """Return the question of the folder `name` that holds the show, or
+        an empty list: the `ShowFolder.name_question`, except when
+        `_needs_merge`, or else the `_other_name_question` of another name
+        than the rule gives."""
+        raise NotImplementedError
+
+    def _show_name_question(self, name: str) -> list[str]:
+        """Return the `ShowFolder.name_question` of the show folder
+        `name`."""
+        raise NotImplementedError
+
     def _unclear_question(self, name: str) -> str:
         """Return the text of the question of the folder `name` of
         `_unclear_shows`: the question of its year word, or else a pin of
@@ -1415,6 +1427,12 @@ class Identity:
         else:
             way = _year_way(folder.year)
         return f'question: the library holds the show at another name: {way}'
+
+    @property
+    def _needs_merge(self) -> bool:
+        """Whether several folders hold the show, and no year in the arrival
+        name tells them apart."""
+        raise NotImplementedError
 
     @cached_property
     def _own_years(self) -> list[int | None]:
@@ -1515,6 +1533,14 @@ class Identity:
         if holds_sample(self._keys.get('label', '')):
             return [[_SAMPLE_LABEL]]
         return []
+
+    @cached_property
+    def _hand_question(self) -> list[str]:
+        """The question of a name that only a rule by hand gives, or an empty
+        list: the `_misread_question` of a film, or the question of the
+        `_show_title` of a show without a `_show_hand_name`. A folder that
+        holds the show asks first (`_held_show_question`)."""
+        raise NotImplementedError
 
     @cached_property
     def _misread_question(self) -> str:

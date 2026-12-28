@@ -1814,6 +1814,12 @@ class Tidy(_Tidy):
         return ''
 
     @property
+    def _name_question(self) -> str:
+        """The `ShowFolder.name_question` of the target folder, or ''. Raises
+        as `_entry` does."""
+        raise NotImplementedError
+
+    @property
     def _title_question(self) -> str:
         """The question of a show with a video of `_open_titles`, or ''.
         The saved INFO.yaml can hold the choice of the titles. The question

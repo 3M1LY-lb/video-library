@@ -1729,10 +1729,22 @@ class WaysOutTests(TestCase):
         t.assertIn('path=shows/show.x\t', ret.stdout)
 
         store(t.base / 'cache', show(8, 'Show X Extended', 2001))
+        asked = t.identify(*arrival)
+        video = 'shows/show.story/show.story.s01e01.mkv'
+        write_save_file(
+            t.base / 'lib.json',
+            t.base / 'drive',
+            [('d', 'shows/show.story'), ('f', video)],
+        )
+        t.enter('lookup pin --kind tv --name show.story --id 8')
         ret = t.identify(*arrival)
 
+        t.assertIn(
+            '\ttitle=Show X Extended\tname=show.x.extended\treads=show x\n',
+            asked.stdout,
+        )
         t.assert_settled(ret)
-        t.assertIn('path=shows/show.x.extended\t', ret.stdout)
+        t.assertIn('path=shows/show.story\t', ret.stdout)
 
     def test_identify_show_bad_pins(t) -> None:
         write_library(t.base, ['show.x.2001'], [show(7, 'Show X', 2001)])

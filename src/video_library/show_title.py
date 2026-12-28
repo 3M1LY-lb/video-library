@@ -106,6 +106,39 @@ class ShowTitle:
         the year of the show, because the cache entry holds none."""
         return self._ends_in_year and self._year is None
 
+    def question(
+        self, ident: int, path: str | None = None, held: str = ''
+    ) -> list[str]:
+        """Return the question of a name that a show cannot take.
+
+        Parameters
+        ----------
+        ident
+            The TMDb id of the show.
+        path
+            The folder that holds the show, or None for an arrival.
+        held
+            The words of the question on the name of that folder, or an empty
+            text.
+
+        Returns
+        -------
+        list[str]
+            The fields of the question, with the title, the name, and what
+            Kodi reads from the name; empty for a name that a show can take.
+        """
+        raise NotImplementedError
+
+    def _ways(self, ident: int) -> str:
+        """Return the steps that end the question of the show `ident`."""
+        raise NotImplementedError
+
+    @property
+    def _reading(self) -> dict[str, str | None]:
+        """The title and the year that Kodi reads from the name, by the field
+        of each; empty for a name that `check` refuses because of a word."""
+        raise NotImplementedError
+
 
 def show_keys(name: str, entry: Entry) -> dict[str, str | int]:
     """Return the keys that each rule of a show holds.

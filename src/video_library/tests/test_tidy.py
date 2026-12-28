@@ -1958,6 +1958,11 @@ class TidyTests(TestCase):
             t.assertEqual(ret, {'listing.tsv': 'a\nb\n'})
 
     @patch(
+        f'{SRC}.Tidy._name_question',
+        new_callable=PropertyMock,
+        return_value='',
+    )
+    @patch(
         f'{SRC}.Tidy._title_question',
         new_callable=PropertyMock,
         return_value='',
@@ -1980,6 +1985,7 @@ class TidyTests(TestCase):
         _show: PropertyMock,
         base_question: PropertyMock,
         _title_question: PropertyMock,
+        _name_question: PropertyMock,
     ) -> None:
         _undecided.return_value = ''
         t.cache.is_pinned.return_value = False
@@ -2079,6 +2085,13 @@ class TidyTests(TestCase):
 
             t.assertEqual(ret, 'question: t')
 
+        with t.subTest('asks for a name by hand before the titles'):
+            _name_question.return_value = 'question: n'
+
+            ret = t.tidy.question
+
+            t.assertEqual(ret, 'question: n')
+
         with (
             t.subTest('asks for a show name of another show folder'),
             patch.object(tidy.Tidy, '_owner_way', 'w'),
@@ -2095,6 +2108,7 @@ class TidyTests(TestCase):
 
         with t.subTest('asks for the video of a file beside a held 3D copy'):
             t.tidy._folder = 'shows/x'
+            _name_question.return_value = ''
             _title_question.return_value = ''
             t.batch.folders = ['shows/x']
             _undecided.return_value = 'shows/x/a.srt'
@@ -2242,6 +2256,29 @@ class TidyTests(TestCase):
 
                 t.assertIs(ret, expected)
         t.tidy._cache.is_pinned.assert_called_with('tv', 'x')
+
+    @patch(f'{SRC}.Tidy._named_videos', ['v'])
+    @patch(f'{SRC}.Tidy._other_names', ['s2'])
+    @patch(f'{SRC}.Tidy._entry', sentinel.entry)
+    def test__name_question(t) -> None:
+        t.tidy._show_folder = Mock(spec=['name_question'])
+        asked = t.tidy._show_folder.name_question
+        for label, fields, expected in (
+            (
+                'asks',
+                ['question: q', 'path=shows/x'],
+                'question: q\tpath=shows/x',
+            ),
+            ('asks nothing', [], ''),
+        ):
+            with t.subTest(label):
+                asked.return_value = fields
+
+                ret = t.tidy._name_question
+
+                t.assertEqual(ret, expected)
+
+        asked.assert_called_with(sentinel.entry, ['s2'], ['v'])
 
     @patch(f'{SRC}.Tidy._open_titles', new_callable=PropertyMock)
     def test__title_question(t, _open_titles: PropertyMock) -> None:

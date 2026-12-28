@@ -13,6 +13,28 @@ from tests.integration.test_extras import Held, plan_and_check
 from tests.integration.test_tidy import show_document, store, write_save_file
 from video_library.cli import main
 
+HAND_WAY = (
+    'write the rule of the show by hand, with another show name that Kodi '
+    'reads whole and without the word sample, so that the folder and its '
+    'episode files take that name, then pin that name with '
+    "'lookup pin --kind tv --name <show> --id 1001'"
+)
+# The start and the last fields of the question of each show, by its title.
+SAMPLE = (
+    'question: check refuses the word sample in the library name of the show'
+)
+SAMPLE_FIELDS = 'title=Tale Sample\tname=tale.sample'
+CUT = 'question: Kodi does not read the library name of the show whole'
+CUT_FIELDS = 'title=Show 3D\tname=show.3d\treads=show'
+UNDATED = (
+    'question: the cache holds no year of the show, and Kodi takes the last '
+    'word of its library name for the year: look up the show and hand over an '
+    "answer that holds its year with 'lookup take', or "
+)
+UNDATED_FIELDS = (
+    'title=Some Show 2021\tname=some.show.2021\treads=some show\tyear=2021'
+)
+
 
 def show(ident: int, title: str, year: int | None) -> dict[str, Any]:
     """Return the cache entry of the show `ident`; without a year for
@@ -223,6 +245,64 @@ class IdentityShowTests(TestCase):
             ret = identified(base, 'Tale.Sample.2011.S02', '--id', '1001')
 
             t.assertEqual(ret, 'tale.specimen.2011')
+
+    def test__hand_question(t) -> None:
+        for title, year, arrival, start, fields in (
+            ('Tale Sample', 2001, 'Tale.Sample', f'{SAMPLE}: ', SAMPLE_FIELDS),
+            ('Show 3D', 2001, 'Show.3D', f'{CUT}: ', CUT_FIELDS),
+            (
+                'Some Show 2021',
+                None,
+                'Some.Show.2021',
+                UNDATED,
+                UNDATED_FIELDS,
+            ),
+        ):
+            with t.subTest('asks for the name of an arrival', title=title):
+                base = t.base / arrival
+                base.mkdir()
+                write_library(base, ['show.x'], [show(1001, title, year)])
+
+                ret = identified(base, f'{arrival}.S02', '--id', '1001')
+
+                t.assertEqual(
+                    ret.splitlines()[1:], [f'{start}{HAND_WAY}\t{fields}']
+                )
+
+    def test__held_show_question(t) -> None:
+        for folder in ('Tale Sample (2001)', 'tale.sample'):
+            with t.subTest('asks what tidy asks', folder=folder):
+                base = t.base / folder
+                base.mkdir()
+                write_library(
+                    base, [folder], [show(1001, 'Tale Sample', 2001)]
+                )
+
+                ret = identified(base, 'Tale.Sample.S02')
+
+                t.assertEqual(
+                    ret,
+                    f'{SAMPLE}: {HAND_WAY}\tpath=shows/{folder}\t'
+                    f'{SAMPLE_FIELDS}',
+                )
+                t.assertIn(f'{ret}\n', tidied(base, folder))
+
+        with t.subTest('asks for the merge of 2 folders first'):
+            base = t.base / 'merge'
+            base.mkdir()
+            write_library(
+                base,
+                ['tale.sample', 'tale.sample.2001'],
+                [show(1001, 'Tale Sample', 2001)],
+            )
+
+            ret = identified(base, 'Tale.Sample.S02')
+
+            t.assertEqual(
+                ret,
+                'question: the library holds the show at another name: merge '
+                'its 2 folders by hand\tpath=shows/tale.sample.2001',
+            )
 
     def test_hand_note(t) -> None:
         held = show(1001, 'Tale Sample', 2001)
@@ -453,17 +533,14 @@ class IdentityShowTests(TestCase):
             base.mkdir()
             write_library(base, ['show.2001'], [show(1007, 'Show 2001', None)])
 
-            ret = (
+            for ret in (
                 tidied(base, 'show.2001'),
                 identified(base, 'Show.2001.S02'),
                 identified(base, 'Show.2001.S02', '--id', '1007'),
-            )
-
-            t.assertEqual(ret, ('show.2001', 'show.2001', 'show.2001'))
-
-            ret = identified(base, 'Show.2001.2001.S02', '--id', '1007')
-
-            t.assertEqual(ret, 'show.2001')
+                identified(base, 'Show.2001.2001.S02', '--id', '1007'),
+            ):
+                t.assertIn(UNDATED, ret)
+                t.assertIn('\tpath=shows/show.2001\t', ret)
 
         with t.subTest('a second year word on the folder of such a show'):
             base = t.base / 'second-year-word'
@@ -472,13 +549,11 @@ class IdentityShowTests(TestCase):
                 base, ['show.2001.2001'], [show(1007, 'Show 2001', None)]
             )
 
-            # Two cycles, because the remedy changes the cache.
-            question = identified(base, 'Show.2001.S02', '--id', '1007')
+            asked = identified(base, 'Show.2001.S02', '--id', '1007')
             pin(base, 'show.2001.2001', 1007)
-            ret = tidied(base, 'show.2001.2001')
-
-            t.assertIn('run tidy on it first', question)
-            t.assertEqual(ret, 'show.2001')
+            for ret in (asked, tidied(base, 'show.2001.2001')):
+                t.assertIn(UNDATED, ret)
+                t.assertIn('\tpath=shows/show.2001.2001\t', ret)
 
         with t.subTest('such a title that holds a season word'):
             base = t.base / 'season-title-without-year'
@@ -489,7 +564,7 @@ class IdentityShowTests(TestCase):
 
             ret = identified(base, 'Agents.S5.2004.S01')
 
-            t.assertEqual(ret, 'agents.s5.2004')
+            t.assertIn('\tname=agents.s5.2004\t', ret)
 
         with t.subTest('a pin of the words to a show of another year'):
             base = t.base / 'words-pin'
@@ -677,6 +752,75 @@ class TidyShowTests(TestCase):
 
     def setUp(t) -> None:
         t.base = scratch(t)
+
+    def test_question(t) -> None:
+        for title, year, folder, start, fields in (
+            (
+                'Tale Sample',
+                2001,
+                'Tale Sample (2001)',
+                f'{SAMPLE}: ',
+                SAMPLE_FIELDS,
+            ),
+            ('Show 3D', 2001, 'show.3d', f'{CUT}: ', CUT_FIELDS),
+            (
+                'Some Show 2021',
+                None,
+                'some.show.2021',
+                UNDATED,
+                UNDATED_FIELDS,
+            ),
+        ):
+            with t.subTest('asks at the library name', title=title):
+                base = t.base / folder
+                base.mkdir()
+                write_library(base, [folder], [show(1001, title, year)])
+
+                ret = tidied(base, folder)
+
+                t.assertEqual(
+                    ret.splitlines()[0],
+                    f'{start}{HAND_WAY}\tpath=shows/{folder}\t{fields}',
+                )
+
+        for folder, own_names, fault in (
+            ('Tale Specimen', True, 'it is not dotted words of a-z and 0-9'),
+            ('tale.1080p', True, 'Kodi does not read it whole'),
+            ('other.sample', True, 'check refuses the word sample in it'),
+            ('show.x', True, 'it is the library name of another show'),
+            (
+                'tale.specimen.1999',
+                True,
+                'its year word is not the year of the show',
+            ),
+            (
+                'tale.specimen',
+                False,
+                'no episode file name starts with it and an episode code',
+            ),
+        ):
+            with t.subTest('names the fault of a name by hand', folder=folder):
+                base = t.base / f'fault-{folder}'
+                base.mkdir()
+                write_library(
+                    base,
+                    [folder],
+                    [
+                        show(1001, 'Tale Sample', 2001),
+                        show(1002, 'Show X', 2011),
+                    ],
+                    own_names=own_names,
+                )
+                pin(base, folder, 1001)
+
+                ret = tidied(base, folder)
+
+                t.assertEqual(
+                    ret.splitlines()[0],
+                    f'{SAMPLE}; tidy does not keep the folder name, because '
+                    f'{fault}: {HAND_WAY}\tpath=shows/{folder}\t'
+                    f'{SAMPLE_FIELDS}',
+                )
 
     def test_held_label_with_sample(t) -> None:
         video = 'show.x.s01e01.pilot.one.sample.3d.hsbs.mkv'

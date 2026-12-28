@@ -1526,7 +1526,7 @@ class IdentityTests(TestCase):
             with t.subTest(label):
                 vars(t.identity).pop('_found_questions', None)
                 t.identity._open_questions = opened
-                t.identity._misread_question = misread
+                t.identity._hand_question = [misread] if misread else []
 
                 ret = t.identity._found_questions
 
@@ -2386,9 +2386,11 @@ class IdentityTests(TestCase):
 
     @patch.object(
         identity.Identity,
-        '_other_name_question',
+        '_held_show_question',
         autospec=True,
-        side_effect=lambda _, name: f'question: other name {name}',
+        side_effect=lambda _, name: (
+            [] if name == 's1' else [f'question: held {name}']
+        ),
     )
     @patch.object(
         identity.Identity,
@@ -2397,18 +2399,18 @@ class IdentityTests(TestCase):
         side_effect=lambda _, name: f'question: unclear {name}',
     )
     def test__show_questions(
-        t, unclear_question: Mock, other_name_question: Mock
+        t, unclear_question: Mock, held_show_question: Mock
     ) -> None:
         t.identity._name_form = 's1'
         t.identity._other_year_shows = []
         for label, folders, unclear, expected in (
-            ('asks nothing for the name of the rule', {'s1': True}, [], []),
+            ('asks nothing for a folder that fits', {'s1': True}, [], []),
             ('asks nothing for another show', {'s1.2011': False}, [], []),
             (
-                'asks about a folder of the show at another name',
+                'asks about a folder of the show',
                 {'s1.2001': True},
                 [],
-                [['question: other name s1.2001', 'path=shows/s1.2001']],
+                [['question: held s1.2001']],
             ),
             (
                 'asks for a rule by hand at the name of another show',
@@ -2479,6 +2481,69 @@ class IdentityTests(TestCase):
             ret = t.identity._show_questions
 
             t.assertEqual(ret, [])
+
+    @patch(f'{SRC}.Identity._other_name_question', autospec=True)
+    @patch(f'{SRC}.Identity._show_name_question', autospec=True)
+    @patch(f'{SRC}.Identity._needs_merge', new_callable=PropertyMock)
+    def test__held_show_question(
+        t,
+        _needs_merge: PropertyMock,
+        show_name_question: Mock,
+        other_name_question: Mock,
+    ) -> None:
+        t.identity._name_form = 's1'
+        other_name_question.return_value = 'question: o'
+        other = ['question: o', 'path=shows/s1.2001']
+        for label, needs_merge, name, asked, expected in (
+            ('a name by hand first', False, 's1.2001', ['q'], ['q']),
+            ('it also at the name of the rule', False, 's1', ['q'], ['q']),
+            ('another name than the rule', False, 's1.2001', [], other),
+            ('nothing at the name of the rule', False, 's1', [], []),
+            ('the merge first', True, 's1.2001', ['q'], other),
+            ('nothing beside the merge', True, 's1', ['q'], []),
+        ):
+            with t.subTest(label):
+                _needs_merge.return_value = needs_merge
+                show_name_question.return_value = asked
+
+                ret = t.identity._held_show_question(name)
+
+                t.assertEqual(ret, expected)
+
+        show_name_question.assert_called_with(t.identity, 's1')
+        other_name_question.assert_called_with(t.identity, 's1.2001')
+
+    @patch(f'{SRC}.film_videos', autospec=True, return_value=['v'])
+    @patch(f'{SRC}.ShowFolder', autospec=True)
+    def test__show_name_question(
+        t, show_folder: Mock, film_videos: Mock
+    ) -> None:
+        entry = Mock(spec=identity.Entry)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._listed_paths = ['shows/a']
+        t.identity._library_shows = ['s1', 's2']
+        name_question = show_folder.return_value.name_question
+
+        ret = t.identity._show_name_question('s1')
+
+        t.assertIs(ret, name_question.return_value)
+        show_folder.assert_called_once_with('s1', t.cache)
+        name_question.assert_called_once_with(entry, ['s2'], ['v'])
+        film_videos.assert_called_once_with('shows/s1', ['shows/a'])
+
+    def test__needs_merge(t) -> None:
+        for label, years, tells, expected in (
+            ('1 folder', [2001], False, False),
+            ('2 folders', [2001, None], False, True),
+            ('2 folders that a year tells apart', [2001, 2011], True, False),
+        ):
+            with t.subTest(label):
+                t.identity._own_years = years
+                t.identity._year_tells = tells
+
+                ret = t.identity._needs_merge
+
+                t.assertIs(ret, expected)
 
     @patch(f'{SRC}.Identity._folder_hand_name', autospec=True)
     @patch(f'{SRC}.ShowFolder', autospec=True)
@@ -2933,6 +2998,31 @@ class IdentityTests(TestCase):
                 ret = t.identity._label_questions
 
                 t.assertEqual(ret, expected)
+
+    def test__hand_question(t) -> None:
+        entry = Mock(spec=identity.Entry, id=7)
+        t.identity._show_title = Mock(spec=['question'])
+        t.identity._show_title.question.return_value = ['question: s']
+        show, none = ['question: s'], []
+        for label, kind, found, misread, hand, expected in (
+            ('a film', FILM, entry, 'question: m', '', ['question: m']),
+            ('a film that Kodi reads whole', FILM, entry, '', '', none),
+            ('a show', SERIES, entry, '', '', show),
+            ('a show with a name by hand', SERIES, entry, '', 'hand', none),
+            ('no cache entry', SERIES, None, '', '', none),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_hand_question', None)
+                t.identity._kind = kind
+                t.identity._answer = identity._Answer([], found, '')
+                t.identity._misread_question = misread
+                t.identity._show_hand_name = hand
+
+                ret = t.identity._hand_question
+
+                t.assertEqual(ret, expected)
+
+        t.identity._show_title.question.assert_called_once_with(7)
 
     @patch(f'{SRC}.misread_question', autospec=True)
     def test__misread_question(t, misread_question: Mock) -> None:

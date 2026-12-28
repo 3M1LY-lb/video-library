@@ -170,6 +170,95 @@ class ShowTitleTests(TestCase):
 
                 t.assertIs(ret, expected)
 
+    @patch(f'{SRC}.ShowTitle._reading', new_callable=PropertyMock)
+    @patch(f'{SRC}.ShowTitle._ways', autospec=True, return_value='ways')
+    @patch(f'{SRC}.ShowTitle._cause', new_callable=PropertyMock)
+    @patch(f'{SRC}.ShowTitle.name', new_callable=PropertyMock)
+    def test_question(
+        t,
+        name: PropertyMock,
+        _cause: PropertyMock,
+        ways: Mock,
+        _reading: PropertyMock,
+    ) -> None:
+        name.return_value = 'x'
+        _cause.return_value = 'cause'
+        _reading.return_value = {'reads': 's1', 'year': None}
+        fields = ['title=Show X', 'name=x', 'reads=s1']
+        with t.subTest('asks about an arrival'):
+            ret = t.show_title.question(7)
+
+            t.assertEqual(ret, ['question: cause: ways', *fields])
+            ways.assert_called_once_with(t.show_title, 7)
+
+        with t.subTest('asks about a folder'):
+            ret = t.show_title.question(7, 'shows/x', '; held')
+
+            t.assertEqual(
+                ret, ['question: cause; held: ways', 'path=shows/x', *fields]
+            )
+
+        with t.subTest('asks nothing of a name that fits'):
+            _cause.return_value = ''
+
+            ret = t.show_title.question(7)
+
+            t.assertEqual(ret, [])
+
+    @patch(f'{SRC}.ShowTitle._cause', new_callable=PropertyMock)
+    def test__ways(t, _cause: PropertyMock) -> None:
+        hand = (
+            'write the rule of the show by hand, with another show name that '
+            'Kodi reads whole and without the word sample, so that the folder '
+            'and its episode files take that name, then pin that name with '
+            "'lookup pin --kind tv --name <show> --id 7'"
+        )
+        lookup = (
+            'look up the show and hand over an answer that holds its year '
+            "with 'lookup take', or "
+        )
+        for label, cause, expected in (
+            ('a name that Kodi cuts', show_title._MISREAD, hand),
+            ('a year first', show_title._NO_YEAR, f'{lookup}{hand}'),
+        ):
+            with t.subTest(label):
+                _cause.return_value = cause
+
+                ret = t.show_title._ways(7)
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.clean_title', autospec=True)
+    @patch(f'{SRC}.ShowTitle.name', new_callable=PropertyMock)
+    @patch(f'{SRC}.ShowTitle._cause', new_callable=PropertyMock)
+    def test__reading(
+        t, _cause: PropertyMock, name: PropertyMock, clean_title: Mock
+    ) -> None:
+        for label, cause, read, expected in (
+            (
+                'the title and the year',
+                show_title._NO_YEAR,
+                ('s', '2021'),
+                {'reads': 's', 'year': '2021'},
+            ),
+            (
+                'the title alone',
+                show_title._MISREAD,
+                ('s', ''),
+                {'reads': 's', 'year': None},
+            ),
+            ('nothing for the word sample', show_title._SAMPLE, None, {}),
+        ):
+            with t.subTest(label):
+                _cause.return_value = cause
+                clean_title.return_value = read
+
+                ret = t.show_title._reading
+
+                t.assertEqual(ret, expected)
+
+        clean_title.assert_called_with(name.return_value)
+
 
 class ShowKeysTests(TestCase):
     """Unit tests for video_library.show_title.show_keys."""

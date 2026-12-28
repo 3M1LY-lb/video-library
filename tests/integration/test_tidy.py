@@ -1814,9 +1814,9 @@ class TidyPlanTests(TestCase):
         for label, show, names, stems in (
             (
                 'a layout word of the show title',
-                'Tab 3D',
-                ['hand.s01e01.tab.3d'],
-                ['tab.3d.s01e01.pilot'],
+                '3D Tab',
+                ['hand.s01e01.3d.tab'],
+                ['3d.tab.s01e01.pilot'],
             ),
             (
                 'an edition label beside a plain copy',

@@ -316,6 +316,57 @@ class ShowFolderTests(TestCase):
             [call('tv', 's1'), call('tv', 'S1 (1999)')],
         )
 
+    @patch(f'{SRC}.ShowFolder._held_words', autospec=True)
+    @patch(f'{SRC}.ShowFolder.hand_name', autospec=True)
+    @patch(f'{SRC}.ShowFolder._show_title', autospec=True)
+    def test_name_question(
+        t, show_title: Mock, hand_name: Mock, held_words: Mock
+    ) -> None:
+        entry = Mock(spec=show_folder.Entry, id=1001)
+        title = Mock(spec=show_folder.ShowTitle)
+        show_title.return_value = title
+        for label, unfit, hand, expected in (
+            ('a library name that fits', False, '', []),
+            ('a name by hand', True, 'hand', []),
+            ('no name by hand', True, '', title.question.return_value),
+        ):
+            with t.subTest(label):
+                title.is_unfit = unfit
+                hand_name.return_value = hand
+
+                ret = t.show_folder.name_question(entry, ['s2'], ['v'])
+
+                t.assertEqual(ret, expected)
+
+        show_title.assert_called_with(t.show_folder, entry, ['s2'])
+        hand_name.assert_called_with(t.show_folder, entry, ['s2'], ['v'])
+        held_words.assert_called_once_with(t.show_folder, entry, ['s2'], ['v'])
+        title.question.assert_called_once_with(
+            1001, 'shows/S1 (1999)', held_words.return_value
+        )
+
+    @patch(
+        f'{SRC}.ShowFolder._hand_fault', autospec=True, return_value='fault'
+    )
+    @patch(f'{SRC}.ShowFolder.library_name', autospec=True)
+    def test__held_words(t, library_name: Mock, hand_fault: Mock) -> None:
+        entry = Mock(spec=show_folder.Entry)
+        words = '; tidy does not keep the folder name, because fault'
+        for label, name, expected in (
+            ('the library name', 's1.1999', ''),
+            ('the library name with the year word', 's1', ''),
+            ('another name', 's2', words),
+        ):
+            with t.subTest(label):
+                library_name.return_value = name
+
+                ret = t.show_folder._held_words(entry, ['s3'], ['v'])
+
+                t.assertEqual(ret, expected)
+
+        library_name.assert_called_with(t.show_folder, entry, ['s3'])
+        hand_fault.assert_called_once_with(t.show_folder, entry, ['s3'], ['v'])
+
     def test_question(t) -> None:
         with t.subTest('names the pin of each of 2 readings'):
             t.show_folder._ids = {'s1': 1001, 's1 1999': 1002}

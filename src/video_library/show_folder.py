@@ -2,7 +2,7 @@
 folder."""
 
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from functools import cached_property, partial
 
 from .controls import quoted
@@ -266,6 +266,44 @@ class ShowFolder:
             *self._cache.named('tv', self._folder_name.words),
             *self._cache.named('tv', self._name),
         ]
+
+    def name_question(
+        self, entry: Entry, others: list[str], videos: Collection[str]
+    ) -> list[str]:
+        """Return the question of a show that cannot take its library name
+        and keeps no name by hand.
+
+        Parameters
+        ----------
+        entry
+            The cache entry of the show.
+        others
+            The name of each other folder directly in `shows/`.
+        videos
+            The paths of the episode files of the folder.
+
+        Returns
+        -------
+        list[str]
+            The fields of the `ShowTitle.question` with the path of the
+            folder; empty without a question.
+
+        Raises
+        ------
+        OSError
+            The cache cannot be read.
+        ValueError
+            The cache folder is a symbolic link.
+        """
+        raise NotImplementedError
+
+    def _held_words(
+        self, entry: Entry, others: list[str], videos: Collection[str]
+    ) -> str:
+        """Return the words of the question on the `_hand_fault` of the name
+        of the folder; an empty text for the library name of the show, with or
+        without the year word of the folder."""
+        raise NotImplementedError
 
     @property
     def question(self) -> str:
