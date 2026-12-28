@@ -341,7 +341,7 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
 
 - `preflight` tests the root, the journal, and each step of the run.
 - `apply` prints `make folder: <folder>` for each folder that it makes, and
-  counts it as a step. The count of `preflight` leaves the folders out.
+  counts it as a step. `preflight` counts only rows.
 - A real `apply` or `undo` first tests its rename on two scratch files
   under the root. A rename never replaces a file.
 - `apply --real` runs `verify` at its end, also after a stop.
@@ -349,7 +349,9 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
   delete, a created file that changed, or a new folder that holds a file
   that the run did not put there.
 - `delete` prints each delete row with its size, then `delete has no undo.`
-  With `--real`, it deletes only when each row passes.
+  `--real` deletes only when each row passes.
+  With a `move`, `remove`, or `create` row in the plan, the journal must
+  show one done.
 
 ## Stops and next steps
 

@@ -679,7 +679,7 @@ video: such a folder still needs the rules above.
 ## Apply an approved plan
 
 Each drive command takes the same four options. The journal file must lie
-outside the drive, and one journal serves every run against one drive:
+outside the drive, and one journal serves every run of one plan:
 
 ```bash
 python3 -I bin/video-library <command> \
@@ -791,6 +791,21 @@ python3 -I bin/video-library <command> \
   path later. The folders that the deletes empty stay until `apply --real`
   runs again, and that run takes only the folder steps that remain.
   `delete` does not list or count a `keep` row.
+  When the plan has a `move`, `remove` or `create` row, `delete` needs a
+  journal that shows one of these rows done, also for a dry run of `delete`.
+  When the journal shows none of them done, for example before the first
+  `apply --real`, or after `undo` reversed each done one, `delete` changes
+  nothing and gives
+  `run stopped: journal shows no done step of the plan: <journal.tsv>; give
+  the journal of the apply run, or run apply --real first`. `apply --real`
+  writes no journal line for a row that the drive already shows done at its
+  turn, unless the last journal line of the row is `start`. When the drive
+  shows each of these rows done and the journal still shows none of them done,
+  `delete` also stops after `apply --real`: make a new listing and a new plan.
+  When the last journal line of such a row is `undo`, from a stopped `undo`,
+  you can also run `undo --real` and then `apply --real`. A plan without a
+  `move`, `remove` or `create` row does not get this test, so give `delete`
+  the same journal at each run of that plan.
 
 Each drive command first tests the preview file of each `create` row that the
 journal holds, also without `--real` and outside the scope of the run. A file
@@ -899,7 +914,13 @@ later `undo` does not reverse it. A new `undo` leaves the step as it is and
 can still exit with 0. `verify` counts only the done rows that the journal
 holds, so `verify passed` alone does not show that the journal is whole. When
 you cannot put back a line, do not run the command again. Compare the drive
-with the plan, and reverse that step by hand.
+with the plan, and reverse that step by hand. When `delete` stops because the
+journal shows no done step of the plan, the item `delete` of "Apply an approved
+plan" gives the way out.
+
+An older copy of the journal can also lack lines of `delete`. Put each of them
+back before you run a command again, because only the journal shows that a
+`delete` row is done.
 
 ### Stops and refusals
 
