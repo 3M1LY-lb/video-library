@@ -49,6 +49,7 @@ decision, grouped as the folders are.
 | [0069](0000-foundational/0019-untrusted-input/0069-value-out-of-the-words.md) | Keep an outside value out of the words of the tool | Accepted | 2026-12-24 |
 | [0074](0000-foundational/0019-untrusted-input/0074-no-key-calls-in-the-reader.md) | Refuse the 3 key calls of the kernel in the stream reader | Accepted | 2026-12-24 |
 | [0086](0000-foundational/0019-untrusted-input/0086-escape-each-input-text.md) | Escape each output line that holds a text of an input | Accepted | 2026-12-27 |
+| [0092](0000-foundational/0019-untrusted-input/0092-crc32-table-by-a-command.md) | Make the CRC32 table by a command of its own | Accepted | 2026-12-28 |
 | [0024](0000-foundational/0024-library-format/) | **Library format** | | |
 | [0025](0000-foundational/0024-library-format/0025-episode-width-by-folder.md) | Give episode numbers one width per folder | Accepted | 2026-11-30 |
 | [0026](0000-foundational/0024-library-format/0026-numbers-follow-the-database.md) | Number a file by the episodes that the database lists | Accepted, superseded in part by 0083 | 2026-11-28 |

@@ -16,3 +16,4 @@ run inside its root.
 | 0069 | [Keep an outside value out of the words of the tool](0069-value-out-of-the-words.md) |
 | 0074 | [Refuse the 3 key calls of the kernel in the stream reader](0074-no-key-calls-in-the-reader.md) |
 | 0086 | [Escape each output line that holds a text of an input](0086-escape-each-input-text.md) |
+| 0092 | [Make the CRC32 table by a command of its own](0092-crc32-table-by-a-command.md) |
