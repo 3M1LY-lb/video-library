@@ -2730,6 +2730,13 @@ class SubtitleTagsTests(TestCase):
              {'language': 'en', 'number': '2', 'role': 'singalong.sdh'}),
             ('.it.singalong.sdh',
              {'code': 'it', 'role': 'singalong.sdh'}),
+            ('.sdh.en', {'role': 'sdh', 'language': 'en'}),
+            ('-SDH_ENG', {'role': 'sdh', 'language': 'eng'}),
+            ('.singalong.sdh.en',
+             {'role': 'singalong.sdh', 'language': 'en'}),
+            ('.forced.es.latam.2',
+             {'role': 'forced', 'language': 'es', 'region': 'latam',
+              'number': '2'}),
         ):  # fmt: skip
             with t.subTest(tail):
                 ret = subtitle_tags(tail)
@@ -2742,7 +2749,6 @@ class SubtitleTagsTests(TestCase):
             '.it',
             '.it.2',
             '.sdh.forced',
-            '.sdh.en',
             '.sdh.2',
             '.en.sdh.2',
             '.en-singalong',
