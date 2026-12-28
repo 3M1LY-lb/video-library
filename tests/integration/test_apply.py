@@ -1613,15 +1613,12 @@ class DriveRunTests(TestCase):
         scratch = f'{folder}/.{name}.video-library-partial'
         t.root = link
         run = t.make([row])
-        with (
-            patch(
-                'video_library.apply.rename',
-                autospec=True,
-                # The probe takes the first rename.
-                side_effect=[FileExistsError, PowerCut],
-            ),
-            t.assertRaises(PowerCut),
-        ):
+
+        def cut(old: Path, new: Path) -> None:
+            if new.name == name:
+                raise PowerCut
+
+        with before_rename(cut), t.assertRaises(PowerCut):
             list(run.apply(real=True))
         t.assertIn(scratch, tree(link))
         entries = journal.read_text()
@@ -1736,14 +1733,12 @@ class DriveRunTests(TestCase):
         entry.write_bytes(b'fil')
         t.paths['journal'].write_text(entry_line('start', ROWS[4]))
 
-        def link(run: DriveRun) -> None:
+        def link(old: Path, new: Path) -> None:
             entry.unlink()
             entry.symlink_to('none')
 
-        with (
-            patch.object(DriveRun, '_probe', autospec=True, side_effect=link),
-            t.assertRaises(RunStopped) as caught,
-        ):
+        # The run makes 1 rename, the one of the probe, before the stop.
+        with before_rename(link), t.assertRaises(RunStopped) as caught:
             list(t.make(ROWS).apply(real=True))
 
         t.assertEqual(
@@ -3097,15 +3092,16 @@ class DriveRunTests(TestCase):
         with t.subTest('undo, after the parent folder of a moved file'):
             t.reset()
             list(t.make(ROWS[:1]).apply(real=True))
-            mkdir = Path.mkdir
+            rmtree(t.root / 'Old')
+            mkdir = os.mkdir
 
-            def mkdir_then_change(folder: Path, **options: bool) -> None:
-                mkdir(folder, **options)
+            def mkdir_then_change(*place: object, **options: object) -> None:
+                mkdir(*place, **options)
                 change()
 
             with (
                 patch.object(
-                    Path, 'mkdir', autospec=True, side_effect=mkdir_then_change
+                    os, 'mkdir', autospec=True, side_effect=mkdir_then_change
                 ),
                 t.assertRaises(JournalError) as caught,
             ):
