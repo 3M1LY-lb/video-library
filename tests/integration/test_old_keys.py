@@ -149,6 +149,22 @@ class KeyNumberTests(TestCase):
                     'in the planned file',
                 )
 
+    def test_repeated_crc32_of_a_planned_file(t) -> None:
+        _, _, preview, check = Plans(t).write(
+            f'files:\n{block("x.s01e01.mkv")}',
+            removed() + placed('shows/x/'),
+            (INFO, ONE, TWO),
+        )
+        line = "  x.s01e01.mkv: 'AAAAAAA1'\n"
+        (preview / INFO).write_text(
+            f'files:\n{block("x.s01e01.mkv")}{block("x.s01e02.mkv")}'
+            f'crc32:\n{line}{line}crc32_verified: 2001-01-01\n'
+        )
+
+        problems = check().problems
+
+        t.assertEqual(problems, [])
+
 
 class KeptRangeTests(TestCase):
     """Integration tests for video_library.lib.write_plan: a copy of an

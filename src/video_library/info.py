@@ -1228,7 +1228,7 @@ class InfoText:
                     f'{escaped(self._path)} holds a number outside 0 to '
                     f'{_KEY_NUMBERS[-1]} or of over {NAME_LIMIT} digits: '
                     'correct the key, or put the file name of each of its '
-                    f'videos in its place, in {OLD_FILES}'
+                    f'videos in its place, in {place}'
                 )
 
     @property

@@ -304,7 +304,11 @@ two times or more, with one line per key, such as
 reads each planned `INFO.yaml` that the test below reads, and the
 planned file of each `create` row of an `INFO.yaml` from the `preview`
 folder, under the same path tests, also without `--catalog`. A missing
-planned file does not add a problem or a note.
+planned file does not add a problem or a note. `check` stops at a key of
+such a file with a number that `plan` refuses in an old key (see Inputs):
+`key s01-s10000 of shows/x/INFO.yaml holds a number outside 0 to 9999 or of
+over 255 digits: correct the key, or put the file name of each of its videos
+in its place, in the planned file`.
 
 `check` refuses the line `held_titles` in a planned `INFO.yaml` below
 `movies/`: `held_titles in the INFO.yaml of a film folder: <path>; take the

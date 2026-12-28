@@ -1699,7 +1699,8 @@ def _read_info(file: Path, path: str) -> InfoText:
     ------
     ValueError
         The file holds more than `NFO_LIMIT` bytes, or is not UTF-8. The
-        tool cannot read the file.
+        tool cannot read the file. The text is one that
+        `InfoText.refuse_wide_numbers` refuses.
     """
     try:
         with file.open('rb') as stream:
@@ -1718,7 +1719,9 @@ def _read_info(file: Path, path: str) -> InfoText:
         text = data.decode('utf-8')
     except UnicodeDecodeError as error:
         raise ValueError(f'cannot read {escaped(path)}: not UTF-8') from error
-    return InfoText(text, path)
+    info = InfoText(text, path)
+    info.refuse_wide_numbers('the planned file')
+    return info
 
 
 def _info_item(path: str, folder: str) -> InfoItem:
