@@ -571,6 +571,11 @@ class Placement:
         return self._rule.film_folder if self._rule else ''
 
     @property
+    def part(self) -> int | None:
+        """The part number that the rule gives, or None."""
+        raise NotImplementedError
+
+    @property
     def show_artwork_path(self) -> str:
         """The path of a show image or a season image in the show folder,
         in the lower-case name that Kodi reads, such as
@@ -1188,6 +1193,7 @@ class ShowFile(Protocol):
     episode_digits: int | None
     rule_match: str
     film_folder: str
+    part: int | None
 
 
 class Show:
@@ -1558,6 +1564,13 @@ class StagedCopy(NamedTuple):
     def codes(self) -> list[tuple[int | None, int]]:
         """The season and the number of each episode of the video."""
         return episode_codes(self.placement)
+
+    @property
+    def part(self) -> int | None:
+        """The number of the video in an episode in parts, or None: the
+        part of the rule for a new video, and the part of the name for a
+        kept one."""
+        raise NotImplementedError
 
 
 def extra_path(folder: str, placement: ShowFile) -> str:

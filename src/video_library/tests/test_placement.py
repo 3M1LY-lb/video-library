@@ -23,6 +23,7 @@ PLACEMENT_FACTS = [
     'kind', 'season', 'episode', 'episode_count', 'title', 'extra_name',
     'held_path',
     'film_folder',
+    'part',
 ]  # fmt: skip
 
 
@@ -1115,6 +1116,17 @@ class PlacementTests(TestCase):
             ret = t.placement.rule_match
             t.assertEqual(ret, '')
 
+    def test_part(t) -> None:
+        with t.subTest('returns the part of the rule'):
+            t.placement._rule = rule(part=2)
+            ret = t.placement.part
+            t.assertEqual(ret, 2)
+
+        with t.subTest('returns None without a rule'):
+            t.placement._rule = None
+            ret = t.placement.part
+            t.assertIsNone(ret)
+
     def test_film_folder(t) -> None:
         with t.subTest('returns the film_folder of the rule'):
             t.placement._rule = rule(film_folder='s01.film.one')
@@ -2107,6 +2119,7 @@ class ShowTests(TestCase):
                     held_path='',
                     extension='mkv',
                     film_folder='',
+                    part=None,
                 )
                 ret = t.show.path(placement, '', '')
                 t.assertEqual(ret, expected)
@@ -2125,6 +2138,7 @@ class ShowTests(TestCase):
                 held_path='',
                 extension='mkv',
                 film_folder='',
+                part=None,
             )
 
             ret = t.show.path(placement, '', '')
@@ -2153,9 +2167,33 @@ class ShowTests(TestCase):
                     held_path='',
                     extension='mkv',
                     film_folder='',
+                    part=None,
                 )
 
                 ret = t.show.path(placement, 'ja', '')
+
+                t.assertEqual(ret, expected)
+
+        for title, expected in (
+            ('pilot', 'shows/show.one/show.one.s01e05.pilot.cd2.mkv'),
+            ('', 'shows/show.one/show.one.s01e05.cd2.mkv'),
+        ):
+            with t.subTest('puts the part after the title', title=title):
+                t.show._regular_seasons = 1
+                t.show._media.numbers.return_value = []
+                placement = Mock(
+                    spec=[*PLACEMENT_FACTS, 'extension'],
+                    kind='episode',
+                    season=1,
+                    episode=5,
+                    episode_count=1,
+                    title=title,
+                    extension='mkv',
+                    film_folder='',
+                    part=2,
+                )
+
+                ret = t.show.path(placement, '', '')
 
                 t.assertEqual(ret, expected)
 
@@ -2179,6 +2217,7 @@ class ShowTests(TestCase):
                     held_path='',
                     extension='mkv',
                     film_folder='',
+                    part=None,
                 )
 
                 ret = t.show.path(placement, label, '3d.hsbs')
@@ -2199,6 +2238,7 @@ class ShowTests(TestCase):
                 held_path='',
                 extension='mkv',
                 film_folder='s01.film.one',
+                part=None,
             )
 
             ret = t.show.path(placement, '', '')
@@ -2605,6 +2645,26 @@ class StagedCopyTests(TestCase):
 
         t.assertIs(ret, episode_codes.return_value)
         episode_codes.assert_called_once_with(copy.placement)
+
+    def test_part(t) -> None:
+        for label, kind, source, expected in (
+            ('the part of the rule', 'episode', 'in/f.s01e01.cd2.mkv', 3),
+            ('the part of a kept name', 'keep', 'x.d/x.s01e01.cd2.mkv', 2),
+            ('none in a kept name', 'keep', 'x.cd1.d/x.s01e01.mkv', None),
+        ):
+            with t.subTest(label):
+                copy = StagedCopy(
+                    source=source,
+                    show='x',
+                    folder='shows/x',
+                    label='',
+                    labelled=False,
+                    placement=Mock(spec=['kind', 'part'], kind=kind, part=3),
+                )
+
+                ret = copy.part
+
+                t.assertEqual(ret, expected)
 
     def test_new(t) -> None:
         copy = StagedCopy(

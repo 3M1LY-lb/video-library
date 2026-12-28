@@ -27,6 +27,7 @@ PLACEMENT_FACTS = [
     'title_holds_code',
     'label_reads_as_part',
     'film_folder',
+    'part',
     'other_path',
     'in_actors',
 ]  # fmt: skip
@@ -39,7 +40,7 @@ def placement(kind: str, **facts: object) -> Mock:
         'role': '', 'region': '', 'track': 0, 'number': 0,
         'title_holds_label': False, 'title_holds_code': False,
         'label_reads_as_part': False,
-        'film_folder': '', 'in_actors': False,
+        'film_folder': '', 'part': None, 'in_actors': False,
         'subtitle_extension': facts.get('extension', 'mkv'),
     } | facts  # fmt: skip
     return Mock(spec=PLACEMENT_FACTS, kind=kind, **values)
@@ -94,7 +95,7 @@ def staged(
     source: str, show: str, codes: list[object], **fields: object
 ) -> Mock:
     """Return a staged copy double of one show with its episode codes."""
-    values = {'label': '', 'kept': False} | fields
+    values = {'label': '', 'kept': False, 'part': None} | fields
     return Mock(
         spec=library.StagedCopy,
         source=source,
@@ -3404,6 +3405,21 @@ class LibraryTests(TestCase):
             )
             case_twin.assert_called_once_with(t.library, path, new)
 
+        with t.subTest('stops at 2 parts that differ in letter case'):
+            t.library._rules[path] = rule(show='x', part=1)
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._target(
+                    path, placement('episode', season=1, episode=1)
+                )
+
+            t.assertEqual(
+                str(caught.exception),
+                'copies whose names differ only in letter case: x/A\\t.mkv '
+                'and x/T\\t.mkv; give each of them a rule with another title, '
+                'the same for each part',
+            )
+
         with t.subTest('stops at a film label that reads as a part'):
             t.library._rules['x/f2.mkv'] = rule(movie='f2', label='cd1')
             part = placement('movie', label_reads_as_part=True)
@@ -5462,7 +5478,8 @@ class LibraryTests(TestCase):
 
     def test__copy_cases(t) -> None:
         # A narrow copy comes before (f) and after (e) a wide copy of its
-        # case. The kept copy j is wide, and its case stays narrow.
+        # case. The kept copy j is wide, and its case stays narrow. An
+        # episode with the part p opens no case, also for its copy q.
         files = {
             'f.mkv': ('x', [(1, 1)], ['s01e01']),
             'a.mkv': ('x', [(1, 1)], ['s01e001']),
@@ -5473,6 +5490,10 @@ class LibraryTests(TestCase):
             'o.mkv': ('x', [(1, 4)], ['s01e04']),
             'j.mkv': ('x', [(1, 4)], ['s01e004']),
             'y.mkv': ('y', [(1, 1)], ['s01e01']),
+            'p.mkv': ('y', [(1, 2)], ['s01e02']),
+            'q.mkv': ('y', [(1, 2), (1, 3)], ['s01e02', 's01e03']),
+            'r.mkv': ('y', [(1, 3)], ['s01e03']),
+            's.mkv': ('y', [(1, 2)], ['s01e02']),
         }
         t.library._copies = {
             path: staged(
@@ -5480,6 +5501,7 @@ class LibraryTests(TestCase):
                 show,
                 codes,
                 kept=path in {'j.mkv', 'k.mkv'},
+                part=1 if path == 'p.mkv' else None,
                 placement=placement('episode'),
             )
             for path, (show, codes, _) in files.items()
@@ -5506,6 +5528,8 @@ class LibraryTests(TestCase):
                 'e.mkv': 'copies-x.s01e003',
                 'f.mkv': 'copies-x.s01e001',
                 'o.mkv': 'copies-x.s01e04',
+                'q.mkv': 'copies-y.s01e03',
+                'r.mkv': 'copies-y.s01e03',
             },
         )
 
@@ -7251,7 +7275,9 @@ class LibraryTests(TestCase):
                             'in the catalog. tidy writes the 3D label of '
                             'an old name by itself. The words of a label '
                             'stand after the title, and the 3D part of '
-                            'the label ends the file name.'
+                            'the label ends the file name. If the files '
+                            'are the parts of 1 episode, give each rule the '
+                            'key part in place of a label, and no case opens.'
                         ),
                     ),
                     recommendation='b, because it keeps every file.',

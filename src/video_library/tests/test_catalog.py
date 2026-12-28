@@ -788,10 +788,10 @@ class CatalogTests(TestCase):
                     'a whole number from 1 to 999999999',
                 )
 
-        for part in (1, 9):
-            with t.subTest('takes the part of a film', part=part):
+        for key, part in (('movie', 1), ('movie', 9), ('show', 2)):
+            with t.subTest('takes a part', key=key, part=part):
                 t.catalog._tables = {
-                    'rule': [{'match': 'x', 'movie': 'film.x', 'part': part}]
+                    'rule': [{'match': 'x', key: 'x', 'part': part}]
                 }
                 t.catalog.__dict__.pop('_rules', None)
 
@@ -824,19 +824,21 @@ class CatalogTests(TestCase):
                 )
 
         for table, message in (
-            ({'show': 'x'}, "part without movie in the rule 'x'"),
+            ({}, "part without movie or show in the rule 'x'"),
             (
                 {'movie': 'film.x', 'label': 'extended'},
                 (
-                    "part with label in the rule 'x': a film in parts takes "
-                    'no label; take 1 of the 2 keys out of the rule'
+                    "part with label in the rule 'x': a film or an episode "
+                    'in parts takes no label; take 1 of the 2 keys out of '
+                    'the rule'
                 ),
             ),
             (
                 {'movie': 'film.x', 'extra': True},
                 (
                     "part with extra in the rule 'x': an extra is no part of "
-                    'the film; take 1 of the 2 keys out of the rule'
+                    'the film or the episode; take 1 of the 2 keys out of '
+                    'the rule'
                 ),
             ),
         ):
@@ -1475,7 +1477,7 @@ class CatalogTests(TestCase):
              (f'bad tmdb in the rule {SHOWN}: {SHOWN}; a whole number from 1 '
               'to 999999999')),
             ({'tmdb': 7}, f'tmdb without show or movie in the rule {SHOWN}'),
-            ({'part': 1}, f'part without movie in the rule {SHOWN}'),
+            ({'part': 1}, f'part without movie or show in the rule {SHOWN}'),
             ({**film, 'season': 0, 'tmdb': 7},
              f'tmdb with film_folder in the rule {SHOWN}'),
             ({'held_titles': True},
