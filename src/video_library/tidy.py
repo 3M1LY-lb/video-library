@@ -2862,9 +2862,12 @@ class FilmTidy(_Tidy):
     def _actor_images(self) -> dict[str, list[str]]:
         """The sorted paths of the images in the `.actors/` folders below
         the target folder, by their name without its extension, letter case
-        ignored."""
+        ignored. An image below `sample/` or `extras/` is not an image of
+        the film itself."""
         images: dict[str, list[str]] = {}
         for path in sorted(self._files):
+            if _in_folder(path, ('sample', 'extras')):
+                continue
             placement = self._placement(path)
             if placement.in_actors and placement.extension in ACTOR_IMAGES:
                 name = path.rpartition('/')[2].rpartition('.')[0]
