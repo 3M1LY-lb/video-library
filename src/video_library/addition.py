@@ -20,7 +20,7 @@ from .files import catalog_text, table_lines
 from .health import CRC32_HEADER, Crc32Table, DamageRecord
 from .identity import SIDES, Identity
 from .library import Row
-from .listing import DriveListing, Listing
+from .listing import DriveListing, Listing, path_problem
 from .nfo import NFO_LIMIT
 from .reading import DriveScan, RootFolder
 from .records import record_fields
@@ -443,8 +443,9 @@ class Addition:
         Raises
         ------
         ValueError
-            A row deletes a file, or a `move` or `create` row has its new
-            path outside the film folders of the arrivals.
+            A row deletes a file, or has a new path that `path_problem`
+            reports. A `move` or `create` row has its new path outside the
+            film folders of the arrivals.
         """
         for row in rows:
             if row.action == 'delete':
@@ -452,6 +453,12 @@ class Addition:
                     'add deletes nothing, and the plan deletes '
                     f'{shown(row.old, SHOWN_PATH)}; give its rule in the '
                     '--catalog file the action remove'
+                )
+            if path_problem(row.new):
+                raise ValueError(
+                    'the plan gives a file a path that check refuses: '
+                    f'{shown(row.new, SHOWN_PATH)}; correct its rule in the '
+                    '--catalog file'
                 )
             if row.action in ('move', 'create') and not row.new.startswith(
                 self._film_starts
