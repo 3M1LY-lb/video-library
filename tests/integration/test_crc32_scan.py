@@ -401,3 +401,14 @@ class Crc32ScanTests(TestCase):
         t.assertEqual(ret, 0)
         t.assertEqual(t.lines[1], 'videos: 3; tested before: 1; to read: 2')
         t.assertEqual(t.rows(), list(ROWS.values()))
+
+    def test_keeps_its_progress_beside_a_missing_video(t) -> None:
+        t.scan('shows')
+        t.write('movies/film.two.2001/film.two.[E8B7BE43].mkv', b'a')
+        t.change(A, DIGITS)
+        (t.root / C).unlink()
+        t.interrupt()
+
+        t.scan()
+
+        t.assertEqual(t.lines[1], 'videos: 4; tested before: 2; to read: 2')

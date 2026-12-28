@@ -154,7 +154,7 @@ class Crc32ScanTests(TestCase):
                 t.assertEqual(t.crc32_scan._unchecked, {A})
 
     def test__untested(t) -> None:
-        t.crc32_scan._videos = [listed(A), listed(B), listed('c')]
+        t.crc32_scan._videos = [listed(A), listed('c'), listed(B)]
         t.crc32_scan._rows = {A: row(A), B: row(B)}
         t.crc32_scan._unchecked = {B}
 
