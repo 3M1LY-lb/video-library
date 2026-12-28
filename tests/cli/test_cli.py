@@ -5439,28 +5439,34 @@ class InspectCommandTests(TestCase):
                 'writes a new save file only\n',
             )
 
+        listing = t.root / 'bad.tsv'
         for label, rows, line in (
             (
                 'stops at a path listed 2 times',
                 'f\t7\ta\nf\t9\ta\n',
-                'files entry 2: path listed 2 times: a; one entry per path',
+                (
+                    f'bad listing {listing}: files entry 2: path listed 2 '
+                    'times: a; one entry per path'
+                ),
             ),
             (
                 'stops at a file and a folder on one path',
                 'd\t4096\ta\nf\t7\ta\n',
-                'files entry 2: path listed 2 times: a; one entry per path',
+                (
+                    f'bad listing {listing}: files entry 2: path listed 2 '
+                    'times: a; one entry per path'
+                ),
             ),
             (
                 'stops at a size below 0',
                 'f\t-1\ta\n',
                 (
-                    'files entry 1: size of a: -1; a whole number of bytes, '
-                    '0 or more'
+                    "bad --listing line 2: size '-1'; a whole number of "
+                    'bytes, 0 or more'
                 ),
             ),
         ):
             with t.subTest(label):
-                listing = t.root / 'bad.tsv'
                 listing.write_text(f'd\t4096\t\n{rows}')
                 batch = t.root / 'bad.json'
 
@@ -5470,10 +5476,7 @@ class InspectCommandTests(TestCase):
                 )  # fmt: skip
 
                 t.assertEqual(ret.returncode, 1, ret.stderr)
-                t.assertEqual(
-                    ret.stdout,
-                    f'inspect stopped: bad listing {listing}: {line}\n',
-                )
+                t.assertEqual(ret.stdout, f'inspect stopped: {line}\n')
                 t.assertFalse(batch.exists())
 
     def test_status(t) -> None:

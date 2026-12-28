@@ -112,6 +112,19 @@ class ListingTests(TestCase):
 
                 t.assertEqual(str(caught.exception), message)
 
+        with t.subTest('raises ValueError on a size below 0'):
+            t.listing._lines = ['d\t4096\t', 'f\t-1\tname']
+            t.listing.__dict__.pop('rows', None)
+
+            with t.assertRaises(ValueError) as caught:
+                t.listing.rows
+
+            t.assertEqual(
+                str(caught.exception),
+                "bad --listing line 2: size '-1'; a whole number of bytes, 0 "
+                'or more',
+            )
+
 
 class PathProblemTests(TestCase):
     """Unit tests for video_library.listing.path_problem."""

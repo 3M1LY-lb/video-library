@@ -254,28 +254,34 @@ class SaveFileTests(TestCase):
                 t.assertEqual(link.readlink(), Path(target))
                 t.assertFalse(t.path.with_name('missing.json').exists())
 
+        bad = t.path.with_name('bad.tsv')
         for label, rows, line in (
             (
                 'refuses a path listed 2 times',
                 'f\t7\ta\nf\t9\ta\n',
-                'files entry 2: path listed 2 times: a; one entry per path',
+                (
+                    f'bad listing {bad}: files entry 2: path listed 2 times: '
+                    'a; one entry per path'
+                ),
             ),
             (
                 'refuses a file and a folder on one path',
                 'd\t4096\ta\nf\t7\ta\n',
-                'files entry 2: path listed 2 times: a; one entry per path',
+                (
+                    f'bad listing {bad}: files entry 2: path listed 2 times: '
+                    'a; one entry per path'
+                ),
             ),
             (
                 'refuses a size below 0',
                 'f\t-1\ta\n',
                 (
-                    'files entry 1: size of a: -1; a whole number of bytes, '
-                    '0 or more'
+                    "bad --listing line 2: size '-1'; a whole number of "
+                    'bytes, 0 or more'
                 ),
             ),
         ):
             with t.subTest(label):
-                bad = t.path.with_name('bad.tsv')
                 bad.write_text(f'd\t4096\t\n{rows}')
                 folder = t.path.with_name('new')
                 folder.mkdir(exist_ok=True)
@@ -283,9 +289,7 @@ class SaveFileTests(TestCase):
                 with t.assertRaises(ValueError) as caught:
                     SaveFile(folder / 'batch.json').make(ListingFile(bad))
 
-                t.assertEqual(
-                    str(caught.exception), f'bad listing {bad}: {line}'
-                )
+                t.assertEqual(str(caught.exception), line)
                 t.assertEqual([*folder.iterdir()], [])
         with t.subTest('writes the save file for its owner only'):
             t.addCleanup(os.umask, os.umask(0))
