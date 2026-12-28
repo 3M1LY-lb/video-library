@@ -1806,14 +1806,21 @@ def _covered_error(
     names: list[str], keys: dict[str, set[str]], word: str
 ) -> ValueError:
     """Return the stop for new files that kept keys cover: the names, then
-    the keys of each library folder after the word of their section."""
+    the keys of each library folder after the word of their section, and the
+    way out for a CRC32 value."""
     listed = ', '.join(names)
     parts = '; '.join(
         f'folder {folder}: {word} {", ".join(sorted(keys[folder]))}'
         for folder in sorted(keys)
     )
+    way = (
+        f'; take each of these crc32 lines out of {OLD_FILES}'
+        if word == 'crc32'
+        else ''
+    )
     return ValueError(
         f'kept entries cover new files: {escaped(listed)}; {escaped(parts)}'
+        f'{way}'
     )
 
 
