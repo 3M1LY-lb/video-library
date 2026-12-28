@@ -69,12 +69,12 @@ decision, grouped as the folders are.
 | [0057](0000-foundational/0024-library-format/0057-one-name-object-per-title.md) | Give each name of a film and of a show 1 builder | Accepted | 2026-12-22 |
 | [0058](0000-foundational/0024-library-format/0058-break-a-word-at-a-symbol.md) | Break a word at a symbol, and note a title that loses one | Accepted, changed in part by 0084 | 2026-12-22 |
 | [0059](0000-foundational/0024-library-format/0059-held-extras-stay.md) | Keep a held extra in `extras/` under its own name | Accepted | 2026-12-22 |
-| [0060](0000-foundational/0024-library-format/0060-title-of-a-whole-video.md) | Give a video of 2 episodes the title that they share | Accepted | 2026-12-22 |
+| [0060](0000-foundational/0024-library-format/0060-title-of-a-whole-video.md) | Give a video of 2 episodes the title that they share | Accepted, superseded in part by 0093 | 2026-12-22 |
 | [0061](0000-foundational/0024-library-format/0061-tidy-places-held-extras.md) | Let `tidy` place each held extra by a rule, without a ruling | Accepted | 2026-12-23 |
-| [0062](0000-foundational/0024-library-format/0062-no-placeholder-title.md) | Keep a placeholder title out of the name | Accepted | 2026-12-23 |
+| [0062](0000-foundational/0024-library-format/0062-no-placeholder-title.md) | Keep a placeholder title out of the name | Accepted, superseded in part by 0093 | 2026-12-23 |
 | [0063](0000-foundational/0024-library-format/0063-held-titles-per-show.md) | Record in the `INFO.yaml` of a show that it keeps its held titles | Accepted | 2026-12-23 |
 | [0066](0000-foundational/0024-library-format/0066-tidy-writes-the-3d-label.md) | Let `tidy` write the 3D label, and let an open copies case show option b | Accepted, superseded in part by 0091 | 2026-12-23 |
-| [0067](0000-foundational/0024-library-format/0067-database-title-wins.md) | Let the title of the database win, except in a show that keeps its held titles | Accepted | 2026-12-23 |
+| [0067](0000-foundational/0024-library-format/0067-database-title-wins.md) | Let the title of the database win, except in a show that keeps its held titles | Accepted, superseded in part by 0093 | 2026-12-23 |
 | [0070](0000-foundational/0024-library-format/0070-find-each-held-folder.md) | Find a held folder by each name of its title, and drop none for a year | Accepted | 2026-12-23 |
 | [0072](0000-foundational/0024-library-format/0072-stems-that-meet-in-extras.md) | Accept 2 videos of `extras/` whose stems meet | Accepted | 2026-12-23 |
 | [0076](0000-foundational/0024-library-format/0076-film-name-by-hand.md) | Keep a film name by hand when Kodi does not read the name of the title whole | Accepted, superseded in part by 0077 and 0085 | 2026-12-24 |
@@ -88,6 +88,7 @@ decision, grouped as the folders are.
 | [0088](0000-foundational/0024-library-format/0088-name-the-parts-of-a-film.md) | Name the parts of a film by a rule key | Accepted, superseded in part by 0095 | 2026-12-27 |
 | [0089](0000-foundational/0024-library-format/0089-show-name-by-hand.md) | Ask for a name by hand for a show that Kodi does not read whole | Accepted | 2026-12-28 |
 | [0091](0000-foundational/0024-library-format/0091-keep-the-labels-of-a-pair.md) | Keep the labels of a held pair, and open no case for it | Accepted | 2026-12-28 |
+| [0093](0000-foundational/0024-library-format/0093-database-titles-of-an-arrival.md) | Give an arrival of a show the titles of the database | Accepted | 2026-12-28 |
 | [0095](0000-foundational/0024-library-format/0095-name-the-parts-of-an-episode.md) | Name the parts of an episode by the rule key of a film part | Accepted | 2026-12-28 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |

@@ -24,12 +24,12 @@ that gives each name.
 | 0057 | [Give each name of a film and of a show 1 builder](0057-one-name-object-per-title.md) |
 | 0058 | [Break a word at a symbol, and note a title that loses one](0058-break-a-word-at-a-symbol.md), changed in part by 0084 |
 | 0059 | [Keep a held extra in `extras/` under its own name](0059-held-extras-stay.md) |
-| 0060 | [Give a video of 2 episodes the title that they share](0060-title-of-a-whole-video.md) |
+| 0060 | [Give a video of 2 episodes the title that they share](0060-title-of-a-whole-video.md), superseded in part by 0093 |
 | 0061 | [Let `tidy` place each held extra by a rule, without a ruling](0061-tidy-places-held-extras.md) |
-| 0062 | [Keep a placeholder title out of the name](0062-no-placeholder-title.md) |
+| 0062 | [Keep a placeholder title out of the name](0062-no-placeholder-title.md), superseded in part by 0093 |
 | 0063 | [Record in the `INFO.yaml` of a show that it keeps its held titles](0063-held-titles-per-show.md) |
 | 0066 | [Let `tidy` write the 3D label, and let an open copies case show option b](0066-tidy-writes-the-3d-label.md), superseded in part by 0091 |
-| 0067 | [Let the title of the database win, except in a show that keeps its held titles](0067-database-title-wins.md) |
+| 0067 | [Let the title of the database win, except in a show that keeps its held titles](0067-database-title-wins.md), superseded in part by 0093 |
 | 0070 | [Find a held folder by each name of its title, and drop none for a year](0070-find-each-held-folder.md) |
 | 0072 | [Accept 2 videos of `extras/` whose stems meet](0072-stems-that-meet-in-extras.md) |
 | 0076 | [Keep a film name by hand when Kodi does not read the name of the title whole](0076-film-name-by-hand.md), superseded in part by 0077 and 0085 |
@@ -43,4 +43,5 @@ that gives each name.
 | 0088 | [Name the parts of a film by a rule key](0088-name-the-parts-of-a-film.md), superseded in part by 0095 |
 | 0089 | [Ask for a name by hand for a show that Kodi does not read whole](0089-show-name-by-hand.md) |
 | 0091 | [Keep the labels of a held pair, and open no case for it](0091-keep-the-labels-of-a-pair.md) |
+| 0093 | [Give an arrival of a show the titles of the database](0093-database-titles-of-an-arrival.md) |
 | 0095 | [Name the parts of an episode by the rule key of a film part](0095-name-the-parts-of-an-episode.md) |
