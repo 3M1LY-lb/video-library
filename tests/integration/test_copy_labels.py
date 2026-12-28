@@ -134,6 +134,38 @@ class CopyLabelTests(TestCase):
                     ],
                 )  # fmt: skip
 
+    def test_key_folder_beside_a_plain_copy(t) -> None:
+        pair = [f'{SHOW}/{CODE}.tale.extended.mkv', f'{SHOW}/{CODE}.tale.mkv']
+        subtitle = f'{SHOW}/Subs/{CODE}/2_English.srt'
+        stop = (
+            f'plan stopped: cannot choose a copy for the subtitle: {subtitle}; '
+            f'{", ".join(pair)}; give the subtitle alone a rule'
+        )
+        base = t.base / 'plain'
+        base.mkdir()
+        document = proof_document()
+        document['facts']['seasons'][1]['episodes'][0]['title'] = 'Tale'
+
+        codes, printed, _, _ = proof_run(
+            base, SHOW, False, [*pair, subtitle], document
+        )
+
+        with t.subTest('stops beside a settled pair'):
+            t.assertEqual(codes[1], 1)
+            t.assertIn(stop, printed)
+
+        with t.subTest('joins the plain copy of a ruled pair'):
+            catalog = base / 'tidy/catalog.toml'
+            catalog.write_text(f'{catalog.read_text()}\n{RULED}')
+
+            with redirect_stdout(StringIO()) as printed:
+                codes = plan_check(base, base / 'ruled')
+
+            table = (base / 'ruled/plan.tsv').read_text()
+            new = f'{SHOW}/{CODE}.tale.en.srt'
+            t.assertEqual(codes, [0, 0], printed.getvalue())
+            t.assertIn(f'move\t{subtitle}\t{new}\t\n', table)
+
     def test_settled_note(t) -> None:
         with t.subTest('names the case and the ways back'):
             _, printed, _, _ = t.result('note', PAIR)
@@ -258,7 +290,8 @@ class CopyLabelTests(TestCase):
             f'cannot choose a copy for the subtitle: {subtitle}; '
             f'{", ".join(PAIR)}; give the subtitle alone a rule with the '
             "label or the part of its copy, or with action = 'keep' or "
-            "'remove', above each rule that fits it\n"
+            "'remove', above each rule that fits it, or give the case of the "
+            'copies an outcome\n'
         )
         base = t.base / 'key'
         base.mkdir()

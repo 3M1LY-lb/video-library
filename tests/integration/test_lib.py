@@ -3571,7 +3571,8 @@ class WritePlanTests(TestCase):
                 f'{", ".join(videos)}; give the subtitle alone a rule with '
                 'the label or the part of its copy, or with action = '
                 "'keep' or 'remove', "
-                'above each rule that fits it'
+                'above each rule that fits it, or give the case of the '
+                'copies an outcome'
             )
 
             with t.subTest('takes the copy that the key names', title=title):

@@ -5864,6 +5864,8 @@ class LibraryTests(TestCase):
             two: rule(show='x', label='two'),
             three: rule(show='x', label='two'),
         }
+        t.library._copy_cases = {}
+        t.library._settled_cases = frozenset()
 
         for name, key, copies, own, plain, expected in (
             ('returns no copy of 1 video', 'X\t', [one], None, '', ''),
@@ -5896,6 +5898,27 @@ class LibraryTests(TestCase):
                 t.library, rule(show='x'), [one, two]
             )
 
+        with t.subTest('raises ValueError beside a settled plain copy'):
+            t.library._rules[path] = None
+            t.library._copy_cases = {one: 'settled', two: 'settled'}
+            t.library._settled_cases = frozenset({'settled'})
+            key_copies.return_value = [one, two]
+            plain_copy.return_value = one
+
+            with t.assertRaises(ValueError):
+                t.library._key_copy(path, 'X\t', [one, two])
+
+        with t.subTest('returns the settled copy that the key names'):
+            t.library._rules[path] = None
+            t.library._copy_cases = {one: 'settled', two: 'settled'}
+            t.library._settled_cases = frozenset({'settled'})
+            key_copies.return_value = [one, two]
+            plain_copy.return_value = two
+
+            ret = t.library._key_copy(path, 'X\t.one', [one, two])
+
+            t.assertEqual(ret, one)
+
         for name, key, copies, own, plain in (
             ('no label and no plain copy', 'X\t', [one, two], None, ''),
             ('a key that names no copy', 'Z', [one, two], None, one),
@@ -5905,6 +5928,8 @@ class LibraryTests(TestCase):
         ):  # fmt: skip
             with t.subTest('raises ValueError', name=name):
                 t.library._rules[path] = own
+                t.library._copy_cases = {}
+                t.library._settled_cases = frozenset()
                 key_copies.return_value = copies
                 plain_copy.return_value = plain
 
@@ -5917,7 +5942,8 @@ class LibraryTests(TestCase):
                     'F/Subs/X\\t/a.srt; '
                     f'{", ".join(copies)}; give the subtitle alone a rule '
                     'with the label or the part of its copy, or with action '
-                    "= 'keep' or 'remove', above each rule that fits it".replace(
+                    "= 'keep' or 'remove', above each rule that fits it, or "
+                    'give the case of the copies an outcome'.replace(
                         '\t', '\\t'
                     ),
                 )
