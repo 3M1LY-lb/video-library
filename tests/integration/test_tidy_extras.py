@@ -206,6 +206,7 @@ class TidyExtrasTests(TestCase):
             with t.subTest(label):
                 clutter = f'{folder}/extras/x.sfv'
                 nfo = f'{folder}/extras/Making Of.nfo'
+                lone = f'{folder}/extras/other.nfo'
                 kept = [
                     f'{folder}/{name}'
                     for name in ['INFO.yaml', *videos, *EXTRAS]
@@ -223,7 +224,7 @@ class TidyExtrasTests(TestCase):
 
                 codes, printed, rows, new = info_run(
                     t.base / label,
-                    [*kept, *unnamed, nfo, clutter],
+                    [*kept, *unnamed, nfo, lone, clutter],
                     old_info(title),
                     title.document,
                 )
@@ -232,16 +233,21 @@ class TidyExtrasTests(TestCase):
                 # The rule of the extras holds in a folder of the new name.
                 t.assertEqual(
                     ruled(printed),
-                    [(path, 'held-extra') for path in unnamed]
-                    if folder == title.folder
-                    else [],
+                    [
+                        (path, 'held-extra')
+                        for path in (
+                            sorted([*unnamed, lone])
+                            if folder == title.folder
+                            else [lone]
+                        )
+                    ],
                 )
                 t.assertCountEqual(
                     rows_below(rows, folder),
                     [
                         *(
                             ['keep', path, path]
-                            for path in [*kept, *unnamed, nfo]
+                            for path in [*kept, *unnamed, nfo, lone]
                         ),
                         ['remove', clutter, f'_removed/{clutter}'],
                     ],
@@ -327,6 +333,7 @@ class TidyExtrasTests(TestCase):
             'extras/Disc 1/Intro.en.srt',
             'extras/Disc 1/Intro.mkv',
             'extras/Disc 2/Intro.mkv',
+            'extras/other.nfo',
             'extras/other.srt',
         ]
         for title in (SHOW, FILM):
@@ -440,6 +447,21 @@ class TidyExtrasTests(TestCase):
                     [],
                     ['other.srt'],
                 ),
+                '2 subtitles of 1 name': (
+                    ['a.en.SRT', 'a.en.srt', 'a.mkv'],
+                    ['a.en.SRT', 'a.en.srt'],
+                    [],
+                ),
+                '2 .nfo files of 1 name': (
+                    ['a.NFO', 'a.mkv', 'a.nfo'],
+                    ['a.NFO', 'a.nfo'],
+                    [],
+                ),
+                'an .nfo file without its video': (
+                    ['a.mkv', 'b.nfo'],
+                    [],
+                    ['b.nfo'],
+                ),
                 'a hidden character': (
                     ['\u200b.mkv'],
                     [r'\u200b.mkv'],
@@ -473,6 +495,23 @@ class TidyExtrasTests(TestCase):
                     [path.name for path in (base / 'tidy').iterdir()],
                     ['listing.tsv'],
                 )
+
+    def test_question_of_a_tvshow_nfo_in_a_film_folder(t) -> None:
+        folder = 'movies/Film X (2001)'
+
+        codes, printed, _, _ = info_run(
+            t.base / 'film',
+            [
+                f'{folder}/INFO.yaml',
+                f'{folder}/{FILM.video}',
+                f'{folder}/extras/tvshow.nfo',
+            ],
+            info_of([FILM.video], []),
+            FILM.document,
+        )
+
+        t.assertEqual(codes, [0], printed)
+        t.assertEqual(printed, question_of(folder, [], ['tvshow.nfo']))
 
     def test_subtitles_of_1_name_in_a_folder_that_keeps_its_name(t) -> None:
         for title in (SHOW, FILM):

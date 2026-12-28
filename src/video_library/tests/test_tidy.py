@@ -1194,12 +1194,21 @@ class _TidyTests(TestCase):
         new_callable=PropertyMock,
         return_value=frozenset(
             f'shows/Show.X/extras/{name}'
-            for name in ('a.mkv', 'b/a.pdf', 'a.sfv', 'INFO.yaml', 'a.jpg')
+            for name in (
+                'a.mkv',
+                'b/a.pdf',
+                'a.sfv',
+                'INFO.yaml',
+                'a.jpg',
+                'a.nfo',
+                'a.srt',
+            )
         ),
     )
     @patch.object(
         tidy._Tidy, '_keeps_extra', autospec=True, return_value=False
     )
+    @patch.object(tidy._Tidy, '_is_lone', autospec=True, return_value=False)
     @patch.object(tidy._Tidy, '_stem_video', autospec=True, return_value='')
     @patch.object(tidy._Tidy, '_subtitle_video', autospec=True)
     @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
@@ -1208,11 +1217,12 @@ class _TidyTests(TestCase):
         _extra_placement: Mock,
         _subtitle_video: Mock,
         _stem_video: Mock,
+        _is_lone: Mock,
         _keeps_extra: Mock,
         _named_extras: Mock,
     ) -> None:
         extras = 'shows/Show.X/extras'
-        kinds = {'srt': 'subtitle', 'yaml': 'unplanned'}
+        kinds = {'srt': 'subtitle', 'SRT': 'subtitle', 'yaml': 'unplanned'}
         _extra_placement.side_effect = lambda _, path: placement_of(
             kinds.get(path.rpartition('.')[2], 'extra')
         )
@@ -1258,11 +1268,16 @@ class _TidyTests(TestCase):
 
             t.assertEqual(ret, False)
 
-        with t.subTest('passes a subtitle without its video'):
-            _subtitle_video.return_value = ''
+        with t.subTest('passes a subtitle without its own name'):
+            _subtitle_video.return_value = f'{extras}/a.mkv'
 
-            ret = t.tidy._is_extra(f'{extras}/b.srt')
+            ret = t.tidy._is_extra(f'{extras}/a.SRT')
 
+            t.assertEqual(ret, False)
+
+        _is_lone.return_value = True
+        with t.subTest('passes a file without its video'):
+            ret = t.tidy._is_extra(f'{extras}/a.nfo')
             t.assertEqual(ret, False)
 
         _keeps_extra.return_value = True
@@ -1337,8 +1352,13 @@ class _TidyTests(TestCase):
     @patch(f'{SRC}.rule_folder', autospec=True)
     @patch(f'{SRC}.extra_path', autospec=True)
     @patch.object(tidy._Tidy, '_extra_placement', autospec=True)
+    @patch.object(tidy._Tidy, '_stem_video', autospec=True, return_value='')
     def test__extra_key(
-        t, _extra_placement: Mock, extra_path: Mock, rule_folder: Mock
+        t,
+        _stem_video: Mock,
+        _extra_placement: Mock,
+        extra_path: Mock,
+        rule_folder: Mock,
     ) -> None:
         t.tidy._extras_rule = sentinel.rule
         old = 'shows/Show.X/extras/b/Old 1.mkv'
@@ -1398,6 +1418,33 @@ class _TidyTests(TestCase):
             extra_path.side_effect = ValueError
             ret = t.tidy._extra_key('shows/Show.X/extras/$.pdf')
             t.assertEqual(ret, '')
+
+        for label, kind, name, stays, key in (
+            ('folds the extension of a subtitle', 'subtitle', 'A.en.SRT',
+             False, 'A.en.srt'),
+            ('folds the extension of an .nfo file', 'remove', 'A.NFO', False,
+             'A.nfo'),
+            ('takes the path of a held subtitle', 'subtitle', 'A.en.SRT',
+             True, 'A.en.SRT'),
+            ('takes the path of a held .nfo file', 'remove', 'A.NFO', True,
+             'A.NFO'),
+        ):  # fmt: skip
+            with t.subTest(label):
+                _extra_placement.return_value = placement_of(kind)
+                t.tidy._stays = stays
+
+                ret = t.tidy._extra_key(f'shows/Show.X/extras/{name}')
+
+                t.assertEqual(ret, f'shows/Show.X/extras/{key}')
+
+        with t.subTest('takes the stem of the video of an .nfo file'):
+            _extra_placement.return_value = placement_of('remove')
+            _stem_video.return_value = 'shows/Show.X/extras/A.mkv'
+            t.tidy._stays = False
+
+            ret = t.tidy._extra_key('shows/Show.X/extras/A.en.nfo')
+
+            t.assertEqual(ret, 'shows/Show.X/extras/A.nfo')
 
         with t.subTest('takes the old path of clutter'):
             _extra_placement.return_value = placement_of('remove')
@@ -6720,6 +6767,20 @@ class FilmTidyTests(TestCase):
 
         t.assertEqual(ret, {'a': images})
 
+    @patch.object(tidy._Tidy, '_stem_video', autospec=True)
+    @patch.object(
+        tidy.FilmTidy, '_subtitle_video', autospec=True, return_value='<name>'
+    )
+    def test__stem_video(t, _subtitle_video: Mock, _stem_video: Mock) -> None:
+        _stem_video.return_value = '<stem>'
+        for label, path, video in (
+            ('takes the video of a subtitle name', 'x/a.en.NFO', '<name>'),
+            ('takes the video of the stem of an image', 'x/a.jpg', '<stem>'),
+        ):
+            with t.subTest(label):
+                ret = t.tidy._stem_video(path)
+                t.assertEqual(ret, video)
+
 
 class SharedWayTests(TestCase):
     """Unit tests for video_library.tidy._shared_way."""
@@ -6984,13 +7045,13 @@ class RulingTableTests(TestCase):
             'name of its sub folder holds no Latin letter and no digit, or '
             'holds the word sample; its '
             'extension holds a sign outside a-z and 0-9; it is an INFO.yaml; '
-            'it is a subtitle without its video; it follows a video that has '
-            'a ruling. '
+            'it is a subtitle or an .nfo file without its video; it '
+            'follows a video that has a ruling. '
             'To place the file, act before you apply the plan: take the word '
             'sample out of its path, give 1 of the '
             'files a name with another start or another extension, or put '
-            "the video beside the subtitle. Then run 'inspect scan' and "
-            "'tidy' again. "
+            'the video beside the subtitle or the .nfo file. Then run '
+            "'inspect scan' and 'tidy' again. "
             'The option keep leaves the file at its path. '
             'When the old INFO.yaml holds an entry of a video with a ruling, '
             'plan can stop. Then give the video and its key there another '
