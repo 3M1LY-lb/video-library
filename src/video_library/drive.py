@@ -5,7 +5,12 @@ device of the root.
 
 import os
 from collections.abc import Iterator
-from contextlib import ExitStack, contextmanager, nullcontext
+from contextlib import (
+    AbstractContextManager,
+    ExitStack,
+    contextmanager,
+    nullcontext,
+)
 from os.path import realpath
 from pathlib import Path, PurePosixPath
 from stat import S_ISDIR, S_ISLNK, S_ISREG
@@ -180,12 +185,8 @@ class Drive:
         or None when the path or a folder of it is missing. The read walks
         from the root when the caller gives no open folder of the path."""
         place = PurePosixPath(path)
-        if folder is None:
-            parent = folder_below(self._descriptor, place.parent)
-        else:
-            parent = nullcontext(folder)
         try:
-            with parent as opened:
+            with self._parent(place, folder) as opened:
                 check_search(opened, place.parent)
                 return os.stat(
                     # The path of the root itself has no last name.
@@ -195,6 +196,16 @@ class Drive:
                 )
         except (FileNotFoundError, NotADirectoryError):
             return None
+
+    def _parent(
+        self, path: PurePosixPath, folder: int | None
+    ) -> AbstractContextManager[int]:
+        """Return a block that gives the open folder of a path: the folder
+        of the caller, which stays open, or the end of a walk from the
+        root."""
+        if folder is None:
+            return folder_below(self._descriptor, path.parent)
+        return nullcontext(folder)
 
     @property
     def _device(self) -> int:
@@ -218,13 +229,11 @@ class Drive:
         OSError
             A call of the system fails.
         """
-        if folder is not None:
-            raise NotImplementedError
         try:
             with self._refusals(path):
                 if self.is_long_name(path):
                     raise self._long_name(path)
-                status = self._status(path)
+                status = self._status(path, folder)
         except DriveRefusal as refusal:
             return str(refusal)
         if status is None or S_ISREG(status.st_mode):
@@ -288,12 +297,10 @@ class Drive:
         OSError
             The file does not open, or the read fails.
         """
-        if folder is not None:
-            raise NotImplementedError
         place = PurePosixPath(path)
         with (
             self._refusals(path),
-            folder_below(self._descriptor, place.parent) as opened,
+            self._parent(place, folder) as opened,
         ):
             try:
                 with regular_file(place.name, os.O_NOFOLLOW, opened) as file:
@@ -433,9 +440,9 @@ class DriveEntry(NamedTuple):
 class HeldFolders:
     """The reads of a drive that holds folders open.
 
-    `entry` reads a path directly in a held folder from that folder, also
-    after another folder takes its path. Each other read walks from the
-    root.
+    `entry`, `content`, and `scratch_refusal` read a path directly in a held
+    folder from that folder, also after another folder takes its path. Each
+    other read walks from the root.
 
     Parameters
     ----------
@@ -481,8 +488,12 @@ class HeldFolders:
 
     def entry(self, path: str) -> DriveEntry | None:
         """As `Drive.entry`."""
-        folder = self._held.get(PurePosixPath(path).parent)
-        return self._drive.entry(path, folder)
+        return self._drive.entry(path, self._folder(path))
+
+    def _folder(self, path: str) -> int | None:
+        """Return the descriptor of the held folder that a path is directly
+        in, or None."""
+        return self._held.get(PurePosixPath(path).parent)
 
     def names(self, folder: str) -> list[str]:
         """As `Drive.names`."""
@@ -490,8 +501,8 @@ class HeldFolders:
 
     def content(self, path: str, most: int) -> bytes:
         """As `Drive.content`."""
-        return self._drive.content(path, most)
+        return self._drive.content(path, most, self._folder(path))
 
     def scratch_refusal(self, path: str) -> str:
         """As `Drive.scratch_refusal`."""
-        return self._drive.scratch_refusal(path)
+        return self._drive.scratch_refusal(path, self._folder(path))

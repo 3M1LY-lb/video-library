@@ -441,7 +441,7 @@ class DriveTests(TestCase):
             ret = t.drive.scratch_refusal('new/scratch')
 
             t.assertEqual(ret, '')
-            status.assert_called_with(t.drive, 'new/scratch')
+            status.assert_called_with(t.drive, 'new/scratch', None)
 
         with t.subTest('reads in the open folder of the caller'):
             ret = t.drive.scratch_refusal('new/scratch', 9)
@@ -672,13 +672,27 @@ class HeldFoldersTests(TestCase):
         t.drive.names.assert_called_once_with('a')
 
     def test_content(t) -> None:
-        ret = t.held.content('a/b', 4)
+        for name, path, folder in (
+            ('reads in a held folder', 'a/b', 5),
+            ('walks to each other path', 'a/b/c', None),
+        ):
+            with t.subTest(name):
+                t.drive.content.reset_mock()
 
-        t.assertIs(ret, t.drive.content.return_value)
-        t.drive.content.assert_called_once_with('a/b', 4)
+                ret = t.held.content(path, 4)
+
+                t.assertIs(ret, t.drive.content.return_value)
+                t.drive.content.assert_called_once_with(path, 4, folder)
 
     def test_scratch_refusal(t) -> None:
-        ret = t.held.scratch_refusal('a/b')
+        for name, path, folder in (
+            ('reads in a held folder', 'a/b', 5),
+            ('walks to each other path', 'a/b/c', None),
+        ):
+            with t.subTest(name):
+                t.drive.scratch_refusal.reset_mock()
 
-        t.assertIs(ret, t.drive.scratch_refusal.return_value)
-        t.drive.scratch_refusal.assert_called_once_with('a/b')
+                ret = t.held.scratch_refusal(path)
+
+                t.assertIs(ret, t.drive.scratch_refusal.return_value)
+                t.drive.scratch_refusal.assert_called_once_with(path, folder)
