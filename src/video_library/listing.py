@@ -5,6 +5,9 @@ from typing import NamedTuple, Protocol
 
 from .controls import CONTROLS, quoted, quoted_if_needed
 
+CHANGED = 'changed since the listing; make a new listing'
+"""The cause at a file that is no longer the listed file."""
+
 
 class ListedFile(NamedTuple):
     path: str

@@ -14,7 +14,7 @@ from .controls import quoted_if_needed
 from .drive import Drive, DriveRefusal
 from .files import check_below, folder_below, named, open_folder
 from .library import SUBTITLE_START
-from .listing import DriveListing, ListedFile
+from .listing import CHANGED, DriveListing, ListedFile
 from .nfo import NFO_LIMIT
 from .paths import in_removed
 from .placement import is_text_subtitle
@@ -25,7 +25,6 @@ from .wholefile import write_new
 _FOLDER_MODE = 0o700
 _FILE_MODE = 0o600
 _OTHERS = S_IRWXG | S_IRWXO
-_CHANGED = 'changed since the listing; make a new listing'
 
 
 class TextCopy:
@@ -222,7 +221,7 @@ class TextCopy:
         except OSError as error:
             raise _NoCopy(error.strerror) from error
         if len(data) != min(file.size, most):
-            raise _NoCopy(_CHANGED)
+            raise _NoCopy(CHANGED)
         return data
 
     def _check(self, file: ListedFile) -> None:
@@ -231,7 +230,7 @@ class TextCopy:
         the root, or passes the limit of `plan`."""
         entry = self._drive.entry(file.path)
         if entry is None or entry.size != file.size:
-            raise _NoCopy(_CHANGED)
+            raise _NoCopy(CHANGED)
         if entry.other_device:
             raise _NoCopy(
                 'on another device than the root; put the file on the device '
