@@ -28,7 +28,7 @@ from .health import Crc32Table, DamageRecord
 from .info import KEY_COUNT, OLD_FILES, first_of, shown_key
 from .kodi import holds_sub_episode
 from .listing import DriveListing, ListedFile
-from .names import NAME
+from .names import NAME, symbol_note
 from .nfo import NFO_LIMIT, FilmNfo, NfoText, NfoValues
 from .paths import (
     REMOVED,
@@ -406,7 +406,8 @@ class Library:
         decode, and one line for those with a source that does not decode
         after its byte order mark. Then one line for the videos that take
         only the first code of their old name. Then one line for the late
-        files that join a kept video."""
+        files that join a kept video. Then the lines for the rules whose
+        `title` loses a sign in the new name."""
         return (
             [
                 f'no Kodi .nfo file in {folder}: Kodi reads the folder name, '
@@ -422,6 +423,7 @@ class Library:
             + self._undecoded_notes
             + self._code_notes
             + self._late_notes
+            + self._title_notes
         )
 
     @cached_property
@@ -1500,14 +1502,27 @@ class Library:
     def _title_notes(self) -> list[str]:
         """The note of each rule of `_lossy_titles`: 1 line for each rule
         (`symbol_note`), or 1 line in all for 3 rules or more."""
-        raise NotImplementedError
+        if len(self._lossy_titles) > 2:
+            return [_lossy_note(self._lossy_titles)]
+        return [
+            symbol_note(
+                title, f"title of the rule '{escaped(match)}' in catalog.toml"
+            )
+            for match, title in self._lossy_titles.items()
+        ]
 
     @cached_property
     def _lossy_titles(self) -> dict[str, str]:
         """The title of each rule that places an episode and whose title
         loses a sign in the name (`symbol_note`), by the `match` of the
         rule, in the order of the old paths."""
-        raise NotImplementedError
+        return {
+            self._placements[path].rule_match: title
+            for path in sorted(self._videos)
+                if self._placements[path].kind == 'episode'
+                and (title := self._rules[path].title)
+                and symbol_note(title, 'title')
+        }  # fmt: skip
 
     @cached_property
     def _late_joins(self) -> list[tuple[str, str]]:
@@ -2869,7 +2884,15 @@ def _lossy_note(titles: dict[str, str]) -> str:
     """Return the note of 3 or more rules whose `titles`, by the `match` of
     the rule, lose a sign in their names: the first 3, and the count of the
     others."""
-    raise NotImplementedError
+    names = [
+        f"'{escaped(title)}' of the rule '{escaped(match)}'"
+        for match, title in titles.items()
+    ]
+    return (
+        f'note: the titles of {len(titles)} rules lose a letter, a digit or '
+        f'a symbol in their names: {first_of(names, 3)}: to set the words by '
+        'hand, change the key title of each such rule in catalog.toml'
+    )
 
 
 def _starts_ass_script(text: str) -> bool:

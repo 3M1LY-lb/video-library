@@ -3137,6 +3137,12 @@ note: the source of <count> README.md files holds text after its byte order
 mark that does not decode, such as <old path>
 note: <count> late files join kept videos, such as <old path> with the video
 <path of the video>; plan.tsv holds the full list
+note: the title '<title>' loses <signs> in its name: to set the words by hand,
+change the key title of the rule '<match>' in catalog.toml
+note: the titles of <count> rules lose a letter, a digit or a symbol in their
+names: '<title>' of the rule '<match>', '<title>' of the rule '<match>',
+'<title>' of the rule '<match>' and <count> more: to set the words by hand,
+change the key title of each such rule in catalog.toml
 ```
 
 - The first note names a film folder with an order tag that the plan
@@ -3224,12 +3230,17 @@ note: <count> late files join kept videos, such as <old path> with the video
 - The fifteenth note is 1 line in all with that count for the copies with a byte
   order mark, and with the first such copy. The mark overrules the key
   `encoding`, so the key does not end this note.
-- The last note is 1 line in all with the count of the late files (see "A
+- The sixteenth note is 1 line in all with the count of the late files (see "A
   plain copy beside a labelled copy") that join a video that the library
   holds already and that a rule keeps, and with the first such file. A late
   file also joins an episode that the batch does not bring, because its own
   name or its rule gives the episode. A file that already lies in the
   library folder of its video does not count.
+- The last 2 notes name the rules that place an episode and whose key `title`
+  loses a letter, a digit or a symbol in the new name (see "The library name
+  of a title"). 1 or 2 such rules give 1 line each, with the lost signs. 3 or
+  more give 1 line in all, with the first 3 rules in the order of the old
+  paths. The keys `show` and `movie` hold library names, so they lose nothing.
 - The text of an element ends at its first child element.
 - Each comparison ignores the white space at the ends of a value.
 - A note shows at most 80 characters of a value of the file: a longer
