@@ -1747,6 +1747,18 @@ class PinCommandTests(TestCase):
                 ret, 'lookup pin --kind tv --name x --replace --id 7'
             )
 
+        with t.subTest('removes a pin'):
+            ret = tmdb.pin_command('x', kind='film', remove=True)
+            t.assertEqual(ret, 'lookup pin --kind film --name x --remove')
+
+        for kind, placeholder in (('tv', '<show>'), ('film', '<movie>')):
+            with t.subTest('leaves the name to give', kind=kind):
+                ret = tmdb.pin_command(None, 7, kind=kind)
+                t.assertEqual(
+                    ret,
+                    f'lookup pin --kind {kind} --id 7 --name {placeholder}',
+                )
+
 
 class MissTests(TestCase):
     """Unit tests for video_library.tmdb.Miss."""

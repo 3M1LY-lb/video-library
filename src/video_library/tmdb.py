@@ -354,11 +354,11 @@ class Cache:
                     stated = self._stored(kind, pinned).year
                     if stated not in (None, year):
                         shown = 'film' if kind == 'movie' else kind
+                        remove = pin_command(wanted, kind=shown, remove=True)
                         raise OtherYear(
                             f'pin {kind}:{wanted} holds id {pinned} of year '
                             f'{stated}, not {year}; remove the pin with '
-                            f"'lookup pin --kind {shown} --name {wanted} "
-                            "--remove'"
+                            f"'{remove}'"
                         )
             self.pinned.append(
                 record('pin', kind=kind, name=wanted, id=pinned)
@@ -1099,18 +1099,26 @@ class Pins:
 
 
 def pin_command(
-    name: str,
+    name: str | None,
     ident: int | str = '<id>',
     kind: str = 'tv',
     *,
     replace: bool = False,
+    remove: bool = False,
 ) -> str:
     """Return the `lookup pin` command of the title `name` of the kind `kind`,
     `tv` or `film`, and the TMDb id `ident`; without an id, `<id>` stands for
-    the id to give. `replace` adds the flag that a held pin of the name
-    needs."""
+    the id to give. For the name None, `<show>` or `<movie>` stands last for
+    the name to give. `replace` adds the flag that a held pin of the name
+    needs, and `remove` gives the command that removes the pin."""
+    command = f'lookup pin --kind {kind}'
+    if name is None:
+        given = '<movie>' if kind == 'film' else '<show>'
+        return f'{command} --id {ident} --name {given}'
+    if remove:
+        return f'{command} --name {slug(name)} --remove'
     flag = ' --replace' if replace else ''
-    return f'lookup pin --kind {kind} --name {slug(name)}{flag} --id {ident}'
+    return f'{command} --name {slug(name)}{flag} --id {ident}'
 
 
 class Miss(ValueError):

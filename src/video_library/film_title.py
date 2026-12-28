@@ -2,7 +2,7 @@
 
 from .folder_name import FolderName
 from .names import holds_sample, slug
-from .tmdb import Entry
+from .tmdb import Entry, pin_command
 
 
 class FilmTitle:
@@ -72,12 +72,13 @@ def misread_question(entry: Entry, name: str, label: str) -> str:
         return ''
     cause = ', because of the word sample' if holds_sample(name) else ''
     label_key = f'label = "{label}" and ' if label else ''
+    pin = pin_command(None, entry.id, kind='film')
     return (
         f"question: the database title '{entry.title}' gives the film the "
         f'name {name}, and Kodi reads {reading} from it{cause}: write the rule '
         f'of the film by hand, with {label_key}a movie name that holds the '
         'year and no 3D part, and that Kodi reads whole, then pin that name '
-        f"with 'lookup pin --kind film --id {entry.id} --name <movie>'"
+        f"with '{pin}'"
     )
 
 

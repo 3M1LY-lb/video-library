@@ -5871,6 +5871,14 @@ class FilmTidyTests(TestCase):
             ret, 'lookup pin --kind film --name x --replace --id 1002'
         )
 
+    @patch(f'{SRC}.FilmTidy._entry', new_callable=PropertyMock)
+    def test__hand_pin(t, _entry: PropertyMock) -> None:
+        _entry.return_value = Mock(spec=['id'], id=1002)
+
+        ret = t.tidy._hand_pin
+
+        t.assertEqual(ret, 'lookup pin --kind film --id 1002 --name <movie>')
+
     @patch(f'{SRC}.FilmTidy._entry', sentinel.entry)
     def test__name_film(t) -> None:
         t.tidy._film_folder = Mock(spec=['other_film'])

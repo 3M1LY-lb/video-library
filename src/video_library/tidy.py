@@ -2954,8 +2954,7 @@ class FilmTidy(_Tidy):
             f"'{self._name_film.title}'{year_words(self._name_film)}: when "
             f"the folder holds '{self._name_film.title}', give the name to it "
             f"with '{self._name_pin}'; else {self._hand_rule}, pin that name "
-            f"with 'lookup pin --kind film --id {self._entry.id} --name "
-            "<movie>', and then run the first command"
+            f"with '{self._hand_pin}', and then run the first command"
         )
         return printed(record_fields(question, path=self._folder))
 
@@ -2975,6 +2974,12 @@ class FilmTidy(_Tidy):
         return pin_command(
             self._name, self._name_film.id, kind='film', replace=True
         )
+
+    @property
+    def _hand_pin(self) -> str:
+        """The command that pins a name by hand to the film. Raises as
+        `_entry` does."""
+        return pin_command(None, self._entry.id, kind='film')
 
     @cached_property
     def _name_film(self) -> Entry | None:
@@ -3010,10 +3015,7 @@ class FilmTidy(_Tidy):
     def _hand_way(self) -> str:
         """The steps that give the film another name by hand. Raises as
         `_entry` does."""
-        return (
-            f"{self._hand_rule}, and pin that name with 'lookup pin --kind "
-            f"film --id {self._entry.id} --name <movie>'"
-        )
+        return f"{self._hand_rule}, and pin that name with '{self._hand_pin}'"
 
     @property
     def _misread_question(self) -> str:
