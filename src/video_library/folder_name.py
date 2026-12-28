@@ -12,8 +12,8 @@ from .names import YEAR_WORD, holds_sample, joined, slug, without_article
 # The slug of a folder name: the words, then a year word or nothing.
 _FORM = re.compile(rf'(.*?)(?:\.({YEAR_WORD}))?')
 _ORDER_TAG = re.compile(rf'({ORDER.pattern})\.')
-# A 3D part at the end of a title, in words joined by dots.
-_PART_3D = re.compile(rf'\.(?:3d\.?{LAYOUT}|{LAYOUT}\.3d)$')
+# A 3D part at the end of words joined by dots.
+PART_3D = re.compile(rf'\.(?:3d\.?{LAYOUT}|{LAYOUT}\.3d)$')
 
 
 class FolderName:
@@ -178,7 +178,7 @@ def read_title(text: str) -> TitleRead:
     """
     kept, whole = kept_title(text), spaced(text)
     words, kept_words = slug(whole), slug(kept)
-    part = _PART_3D.search(words.replace('-', '.'))
+    part = PART_3D.search(words.replace('-', '.'))
     if (
         part
         and part.start() >= len(kept_words)
