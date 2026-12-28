@@ -371,7 +371,7 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
     Python writes. Between the quote signs, `\\` is 1 backslash, `\'` is a
     quote sign, and `\u202e` is a hidden character.
   - `<key> without <key> in the rule '<match>'`: add the second key, or
-    remove the first. `film_folder with extra in the rule '<match>'`:
+    remove the first. `<key> with <key> in the rule '<match>'`:
     remove one of the two keys.
   - `unknown ruling: '<id>'; rule '<match>'`, `bad ruling id: <value>`,
     `ruling table <n> without id`: add or correct the `[[ruling]]` table.
@@ -387,9 +387,9 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
     `Subs/<key>/` folder names no video, and an `other` video lies beside
     it. Add a rule of the hint.
   - `cannot choose a copy for the subtitle: <path>; <copies>; <hint>`: a
-    `Subs/<key>/` folder fits 2 copies. Give the subtitle the `label` of its
-    copy by a rule for it alone.
-  - Follow the fix of each other line, such as `episode <n> without a season`.
+    `Subs/<key>/` folder fits 2 copies. Give the subtitle the `label` or
+    `part` of its copy by a rule for it alone.
+  - Follow the fix of each other line.
 - `check stopped: <reason>`: `check` cannot read an input, such as a
   plan folder in place of `plan.tsv`, a missing `--preview` folder, or a
   catalog fault. Correct that input.

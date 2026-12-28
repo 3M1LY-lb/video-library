@@ -1777,7 +1777,8 @@ class Library:
         places for the episode also counts.
 
         A `movie.nfo` file takes the one placed or kept video in the film
-        folder of its rule. A file with another name takes the video of
+        folder of its rule. With `part` in the rule, only the video of that
+        part counts. A file with another name takes the video of
         its name, as a subtitle does. When a rule moves the video
         with the name of the file in its folder to `_removed` or deletes
         it, the file takes the video of the film folder of its rule, as a
@@ -1801,12 +1802,16 @@ class Library:
         ):
             return self._video_of(path)
         else:
-            folder = Film.of(self._rules[path]).folder
-            media = self._film_media.get(folder)
+            film = Film.of(self._rules[path])
+            media = self._film_media.get(film.folder)
             videos = [
                 copy.source
                 for copy in (media.videos if media else [])
-                    if copy.folder == folder
+                    if copy.folder == film.folder
+                    and (
+                        self._rules[path].part is None
+                        or PurePosixPath(copy.new).stem == film.stem
+                    )
             ]  # fmt: skip
         if len(videos) > 1:
             names = sorted(videos)
@@ -2649,26 +2654,27 @@ class Library:
         `path` in the folder `key`, or '' without 2 copies. No video of
         `videos` has the key as its stem.
 
-        The `label` of the rule of the subtitle names the copy. Without
-        `label`, only a copy whose stem starts with the key counts: the
-        plain copy beside labelled copies (`_plain_copy`), or else the one
-        copy of that kind.
+        The `label` or the `part` of the rule of the subtitle names the
+        copy. Without them, only a copy whose stem starts with the key
+        counts: the plain copy beside labelled copies (`_plain_copy`), or
+        else the one copy of that kind.
 
         Raises
         ------
         ValueError
-            The label is not the label of exactly 1 copy, or the rule has
-            no label and the key gives no copy.
+            The label or the part is not the one of exactly 1 copy, or the
+            rule has neither and the key gives no copy.
         """
         copies = self._key_copies(key, videos)
         if len(copies) < 2:
             return ''
         rule = self._rules[path]
-        if rule and rule.label:
+        if rule and (rule.label or rule.part):
             found = [
                 copy
                 for copy in copies
                     if self._rules[copy].label == rule.label
+                    and self._rules[copy].part == rule.part
             ]  # fmt: skip
         else:
             named = _named_videos(copies, key)
@@ -2679,8 +2685,8 @@ class Library:
             raise ValueError(
                 f'cannot choose a copy for the subtitle: {escaped(path)}; '
                 f'{escaped(", ".join(copies))}; give the subtitle alone a '
-                "rule with the label of its copy, or with action = 'keep' or "
-                "'remove', above each rule that fits it"
+                'rule with the label or the part of its copy, or with action '
+                "= 'keep' or 'remove', above each rule that fits it"
             )
         return found[0]
 
@@ -2739,7 +2745,8 @@ class Library:
                 for copy in (media.videos if media else [])
                     if placed or copy.kept
                     if not self._tree.place(copy.new).in_extras
-                    if not rule.label or PurePosixPath(copy.new).stem == stem
+                    if not (rule.label or rule.part)
+                    or PurePosixPath(copy.new).stem == stem
             ]  # fmt: skip
         if rule and rule.show:
             code = self._episode_code(path)
