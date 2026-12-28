@@ -2508,6 +2508,13 @@ changes no mode and no owner.
   new `INFO.yaml` for another reason, such as a new video or a kept entry
   that moves out. That new file keeps the entry but drops its CRC32 value
   without a report.
+  A video whose kept entry follows it can take the key of another kept entry
+  of its folder, one that does not follow a video of its own. `plan` then stops
+  with `2 kept entries take the key show.x.s01e01.b.avi in
+  shows/show.x/INFO.yaml: show.x.s01e01.a.avi, which the plan renames, and
+  show.x.s01e01.b.avi; give the renamed video another name by its rule, or take
+  show.x.s01e01.b.avi out of kept_entries and out of the old file and its copy,
+  then scan the drive again`.
 - When the plan moves a listed video to another library folder, and the
   old file holds an entry of `kept_entries` under the old file name of
   that video, the new `INFO.yaml` of the new folder holds that entry under

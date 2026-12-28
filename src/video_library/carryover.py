@@ -210,7 +210,18 @@ class Carryover:
         ValueError
             A kept entry of another library folder, or a second carried
             entry, has the new file name of a carried entry as its key.
+            Another kept entry of the same folder has it (`_twin_keys`).
         """
+        if twins := self._twin_keys:
+            folder, old_key, new_key = twins[0]
+            twin = escaped(new_key)
+            raise ValueError(
+                f'2 kept entries take the key {twin} in '
+                f'{escaped(Layout.of(folder).info)}: {escaped(old_key)}, '
+                f'which the plan renames, and {twin}; give the renamed video '
+                f'another name by its rule, or take {twin} out of '
+                f'kept_entries and out of {OLD_FILES}'
+            )
         entries = {
             folder: dict(kept) for folder, kept in self._kept_entries.items()
         }
@@ -414,7 +425,21 @@ class Carryover:
         """The library folder, the old key, and the new key of each entry of
         `carried` that takes the key of another kept entry of its folder. A
         kept entry that follows its own video leaves its old key free."""
-        raise NotImplementedError
+        places = [
+            [
+                (self._tree.place(path).folder, path.rpartition('/')[2])
+                for path in move
+            ]
+            for move in self.carried.items()
+        ]
+        followed = [old for old, _ in places]
+        return [
+            (folder, key, name)
+            for (folder, key), (new, name) in places
+                if new == folder
+                and (new, name) not in followed
+                and name in self._kept_entries[folder]
+        ]  # fmt: skip
 
     def _held_codes(self, path: str) -> list[Code]:
         """Return the episodes that a placed video holds, or none: those of
