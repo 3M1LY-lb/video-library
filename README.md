@@ -1206,7 +1206,10 @@ changes no mode and no owner.
   `plan` stops at release notes without a text copy, with `no file <path>,
   or no text copy of it: copy the file from the drive to that path below
   the folder of --texts, or scan the drive again when it does not hold the
-  file`.
+  file`. It also stops at a copy of release notes with another size than the
+  listed file, such as a copy of the start alone, with `text copy of
+  4096 bytes, where the listing holds 5000: <path>; copy the file from the
+  drive again, or scan the drive again when the file changed`.
   A rule with `readme` and without `action` puts the `README.md` in the
   folder of its `show`, `movie` or `other`. `plan` stops at such a rule
   without the 3 keys, such as with `readme without show, movie or other in

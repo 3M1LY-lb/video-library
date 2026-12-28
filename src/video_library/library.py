@@ -2502,7 +2502,9 @@ class Library:
         """Return the release note at `path`, from 1 read."""
         codec = self._note_codec(path)
         try:
-            text = self._read_text(path, encoding=codec, errors='strict')
+            text = self._read_text(
+                path, size=self._sizes[path], encoding=codec, errors='strict'
+            )
         except FileNotFoundError:
             raise missing_copy(path) from None
         except UnicodeDecodeError as error:
