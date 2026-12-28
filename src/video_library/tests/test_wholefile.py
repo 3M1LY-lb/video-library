@@ -352,6 +352,20 @@ class WriteNewTests(TestCase):
         )
 
     @patch(f'{SRC}.os', autospec=True)
+    def test_flushes_the_file_on_request(t, os: Mock) -> None:
+        write_new('x.nfo', b'data', 0o600, 3, flush=True)
+
+        t.assertEqual(
+            os.mock_calls[-4:],
+            [
+                call.fdopen().__enter__().write(b'data'),
+                call.fdopen().__enter__().flush(),
+                call.fsync(os.open.return_value),
+                call.fdopen().__exit__(None, None, None),
+            ],
+        )
+
+    @patch(f'{SRC}.os', autospec=True)
     def test_removes_the_file_of_a_failed_write(t, os: Mock) -> None:
         file = os.fdopen.return_value.__enter__.return_value
         file.write.side_effect = OSError('no space')

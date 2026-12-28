@@ -12,6 +12,7 @@ from signal import SIGALRM, alarm, signal
 from socket import AF_UNIX, socket
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
 import video_library
 from video_library.wholefile import (
@@ -87,6 +88,13 @@ class WriteNewTests(TestCase):
             most_file_bytes(100),
         ):
             write_new('file', b'x' * 200, 0o600, t.descriptor)
+
+        t.assertEqual(list(t.folder.iterdir()), [])
+
+    @patch.object(os, 'fsync', autospec=True, side_effect=OSError('no flush'))
+    def test_leaves_no_file_of_a_failed_flush(t, fsync: MagicMock) -> None:
+        with t.assertRaisesRegex(OSError, 'no flush'):
+            write_new('file', b'data', 0o600, t.descriptor, flush=True)
 
         t.assertEqual(list(t.folder.iterdir()), [])
 

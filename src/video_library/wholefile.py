@@ -138,7 +138,9 @@ def write_whole(
         os.close(folder)
 
 
-def write_new(name: str, data: bytes, mode: int, folder: int) -> None:
+def write_new(
+    name: str, data: bytes, mode: int, folder: int, flush: bool = False
+) -> None:
     """Write `data` to a new file in an open folder. The file takes no
     temporary name, so each name that the folder can hold passes, and a
     kill leaves a part of the file.
@@ -153,14 +155,19 @@ def write_new(name: str, data: bytes, mode: int, folder: int) -> None:
         The mode of the file, less the bits of the umask.
     folder
         The descriptor of the open folder. It stays open.
+    flush
+        Whether the bytes of the file are on the disk at the return.
 
     Raises
     ------
     FileExistsError
         An entry stands at `name`, also a link to nothing.
     OSError
-        The open or a write fails. A failed write removes the file.
+        The open, a write, or the flush fails. A failed write or flush
+        removes the file.
     """
+    if flush:
+        raise NotImplementedError
     descriptor = os.open(name, _NEW_FLAGS, mode, dir_fd=folder)
     try:
         with os.fdopen(descriptor, 'wb') as file:
