@@ -1781,15 +1781,14 @@ class Tidy(_Tidy):
         `_entry` does."""
         return (
             'write the rule of the show by hand, with another show name, and '
-            "pin that name with 'lookup pin --kind tv --name <show> --id "
-            f"{self._entry.id}'"
+            f"pin that name with '{self._hand_pin}'"
         )
 
     @property
     def _hand_pin(self) -> str:
         """The command that pins a name by hand to the show. Raises as
         `_entry` does."""
-        raise NotImplementedError
+        return pin_command(None, self._entry.id)
 
     @property
     def _undecided(self) -> str:
