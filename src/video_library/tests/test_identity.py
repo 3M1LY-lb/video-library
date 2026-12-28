@@ -1063,6 +1063,21 @@ class IdentityTests(TestCase):
         t.assertEqual(ret, {'title', 'original', 'pinx'})
         joined.assert_called_once_with('pin.x')
 
+    def test__dated_names(t) -> None:
+        t.identity._known_names = {'f1', 'pinx'}
+        for label, year, expected in (
+            ('puts the year behind each name', 1895, {'f11895', 'pinx1895'}),
+            ('gives no name for an entry without a year', None, set()),
+        ):
+            with t.subTest(label):
+                entry = Mock(spec=['year'], year=year)
+                t.identity._answer = identity._Answer([], entry, '')
+                vars(t.identity).pop('_dated_names', None)
+
+                ret = t.identity._dated_names
+
+                t.assertEqual(ret, expected)
+
     def test__pin_names(t) -> None:
         t.identity._kind = SERIES
         entry = Mock(spec=identity.Entry, id=1001)
@@ -1218,12 +1233,16 @@ class IdentityTests(TestCase):
         t.assertEqual(ret, t.tree.titles[:2])
 
     @patch(f'{SRC}.FilmFolder', autospec=True)
+    @patch.object(identity.Identity, '_has_dated_name', autospec=True)
     @patch.object(identity.Identity, '_has_name', autospec=True)
-    def test__film_folders(t, has_name: Mock, film_folder: Mock) -> None:
+    def test__film_folders(
+        t, has_name: Mock, has_dated_name: Mock, film_folder: Mock
+    ) -> None:
         t.identity._kind = FILM
         entry = Mock(spec=identity.Entry)
         t.identity._answer = identity._Answer([], entry, '')
         has_name.side_effect = lambda _, name: name == 'f1'
+        has_dated_name.side_effect = lambda _, name: name == 'f1 (1895)'
         t.tree.titles = [
             Mock(
                 spec=['path', 'place', 'untagged'],
@@ -1233,6 +1252,7 @@ class IdentityTests(TestCase):
             )
             for side, name in (
                 ('movies', 'f1'),
+                ('movies', 'f1 (1895)'),
                 ('movies', 'f2'),
                 ('shows', 'f1'),
             )
@@ -1241,9 +1261,34 @@ class IdentityTests(TestCase):
         ret = t.identity._film_folders
 
         holds = film_folder.return_value.holds
-        t.assertEqual(ret, {'movies/f1': holds.return_value})
-        film_folder.assert_called_once_with('f1', t.cache)
-        holds.assert_called_once_with(entry)
+        t.assertEqual(
+            ret,
+            {
+                'movies/f1': holds.return_value,
+                'movies/f1 (1895)': holds.return_value,
+            },
+        )
+        t.assertEqual(
+            film_folder.call_args_list,
+            [call('f1', t.cache), call('f1 (1895)', t.cache)],
+        )
+        t.assertEqual(holds.call_args_list, [call(entry), call(entry)])
+
+    @patch(f'{SRC}.FolderName', autospec=True)
+    def test__has_dated_name(t, folder_name: Mock) -> None:
+        t.identity._dated_names = {'f11895', 'pinx1895'}
+        for label, forms, expected in (
+            ('finds a name with the year', {'x', 'pinx1895'}, True),
+            ('finds no name of another year', {'f11896'}, False),
+            ('finds no name without the year', {'f1'}, False),
+        ):
+            with t.subTest(label):
+                folder_name.return_value.forms = forms
+
+                ret = t.identity._has_dated_name('F1 (1895)')
+
+                t.assertIs(ret, expected)
+                folder_name.assert_called_with('F1 (1895)')
 
     def test__new_records(t) -> None:
         for label, path, free, expected in (

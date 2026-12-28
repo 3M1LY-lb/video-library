@@ -691,6 +691,12 @@ class Identity:
         return self._answer.entry.joined_names.union(pins)
 
     @cached_property
+    def _dated_names(self) -> set[str]:
+        """Each of `_known_names` with the year of the cache entry behind it;
+        none for an entry without a year."""
+        raise NotImplementedError
+
+    @cached_property
     def _pin_names(self) -> list[str]:
         """The name form of each pin of the cache entry."""
         return self._cache.pin_names(self._kind.cache, self._answer.entry.id)
@@ -758,6 +764,12 @@ class Identity:
             for path, name in self._side_folders.items()
                 if self._has_name(name)
         }  # fmt: skip
+
+    def _has_dated_name(self, name: str) -> bool:
+        """Return whether the film folder name `name` has a form of 1 of
+        `_known_names` with the year of the cache entry behind it: Kodi
+        reads a year such as 1895 as a word of the title."""
+        raise NotImplementedError
 
     @cached_property
     def _new_records(self) -> list[list[str]]:

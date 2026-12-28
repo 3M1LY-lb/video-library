@@ -6166,6 +6166,80 @@ class IdentifyCommandTests(TestCase):
                 },
             )
 
+    def test_held_film_of_1895(t) -> None:
+        for year in (1895, 1896):
+            store(
+                t.cache,
+                {
+                    **tmdb_film(t.fetched),
+                    'id': year,
+                    'pages': [f'https://www.themoviedb.org/movie/{year}'],
+                    'facts': {'title': 'f6', 'year': year, 'runtime': 90},
+                },
+            )
+        other_name = (
+            'question: the library holds the film at another name: run tidy '
+            'on it first\tpath=movies/F6 (1895)\tholds=F6 (1895)\n'
+        )
+        same_name = (
+            'question: the library holds the title: --label <word>\t'
+            'path=movies/f6.1895\tholds=f6.1895\n'
+        )
+        for held, year, free, question in (
+            ('F6 (1895)', 1895, 'yes', other_name),
+            ('f6.1895', 1895, 'no', same_name),
+            ('F6 (1895)', 1896, 'yes', ''),
+            ('f6.1895', 1896, 'yes', ''),
+        ):
+            with t.subTest(held, year=year):
+                base = t.root / f'{held} {year}'
+                arrival = base / 'lib' / 'arrive' / 'F6.1080p-GRP'
+                for folder in (base / 'lib' / 'movies' / held, arrival):
+                    folder.mkdir(parents=True)
+                    (folder / f'{folder.name}.mkv').write_bytes(b'x')
+                t.batch = base / 'lib.json'
+                run(
+                    'inspect', 'scan', '--root', str(base / 'lib'),
+                    '--batch', str(t.batch),
+                )  # fmt: skip
+                node = (
+                    f'node\tpath=movies/{held}\tkind=film\tname={held}\t'
+                    'folders=0\tcopies=1\n'
+                    f'folder\tpath=movies/{held}\tkind=film\tcopies=1\n'
+                    f'copy\tpath=movies/{held}/{held}.mkv\tsize=1\t'
+                    'followers=0\n'
+                )
+                rule = (
+                    '\n[[rule]]\n'
+                    'match = "^arrive/F6\\\\.1080p\\\\-GRP/"\n'
+                    f'movie = "f6.{year}"\ntmdb = {year}\n'
+                )
+                records = (
+                    f'folder\tpath={arrival}\ttitle=F6\tvideos=1\n'
+                    'none\tname=F6\tscope=lib.json\tfolders=1\n'
+                    f'{node if question else ""}'
+                    f'film\tid={year}\ttitle=f6\tyear={year}\truntime=90\t'
+                    f'fetched={t.fetched}\n'
+                    f'new\tpath=movies/f6.{year}/f6.{year}.mkv\tfree={free}\n'
+                    f'{question}'
+                )
+                choice = (str(arrival), '--id', str(year))
+                out = base / 'plan'
+
+                ret = t.identify(*choice)
+                added = run(
+                    'add', '--plan', *choice, '--batch', str(t.batch),
+                    '--cache', str(t.cache), '--out', str(out),
+                )  # fmt: skip
+
+                t.assertEqual(
+                    (ret.returncode, ret.stdout),
+                    (1, records) if question else (0, records + rule),
+                )
+                t.assertTrue(added.stdout.startswith(records), added.stdout)
+                t.assertEqual(added.returncode, 1 if question else 0)
+                t.assertEqual(out.exists(), not question)
+
     def identify(t, *arguments: str) -> subprocess.CompletedProcess[str]:
         """Run identify on the save file and the cache of the test."""
         return run(
