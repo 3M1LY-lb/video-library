@@ -357,9 +357,9 @@ class DriveRun:
     def _check_previews(self) -> None:
         """Raise RunStopped when the tool refuses the preview file of a
         journal step. The journal check of a command refuses a step that is
-        not in the plan."""
+        not in the plan, and a path that holds a NUL."""
         for entry in self._journal.entries:
-            if not self._known(entry.row):
+            if '\0' in entry.row.new or not self._known(entry.row):
                 continue
             if refusal := self._preview_refusal(entry.row):
                 raise RunStopped(refusal)
