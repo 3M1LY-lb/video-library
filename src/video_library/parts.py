@@ -91,6 +91,12 @@ class PartMark:
         )
 
     @property
+    def lead(self) -> str:
+        """The text before the part word with each sign, or the whole text
+        without one."""
+        raise NotImplementedError
+
+    @property
     def after(self) -> str:
         """The words after the part word, or '' without one."""
         return self._words[self._found.end() :] if self._found else ''

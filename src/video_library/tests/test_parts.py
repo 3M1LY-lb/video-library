@@ -78,6 +78,19 @@ class PartMarkTests(TestCase):
                 ret = mark.before
                 t.assertEqual(ret, expected)
 
+    def test_lead(t) -> None:
+        for words, expected in (
+            ('Tale (Part 3)', 'Tale ('),
+            ('tale+.cd1', 'tale+.'),
+            ('tale.part1.cd2', 'tale.part1.'),
+            ('cd9', ''),
+            ('tale', 'tale'),
+        ):
+            with t.subTest(words):
+                mark = PartMark(words)
+                ret = mark.lead
+                t.assertEqual(ret, expected)
+
     def test_after(t) -> None:
         for words, expected in (
             ('Tale (Part 3)', ')'),
@@ -131,6 +144,13 @@ class HeldPartsTests(TestCase):
              False),
             ('a symbol that a name drops', ['a\u2605.cd1', 'a.cd2'], None,
              False),
+            ('a sign in 1 of the names', ['a+.cd1', 'a.cd2'], None, False),
+            ('an apostrophe in 1 of the names', ["a's.cd1", 'as.cd2'], None,
+             False),
+            ('a hyphen in 1 of the names', ['a-b.cd1', 'a.b.cd2'], None,
+             False),
+            ('other signs between the words', ['a.b.cd1', 'A_(b) [cd2]'],
+             None, True),
             ('2 letters before the part word', ['\u00c5.cd1', '\u00d6.cd2'],
              None, False),
             ('2 digits before the part word', ['\uff11.cd1', '\uff12.cd2'],
