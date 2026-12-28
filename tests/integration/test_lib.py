@@ -1821,6 +1821,19 @@ def drive_files(root: Path) -> dict[str, tuple[bytes, int]]:
     }  # fmt: skip
 
 
+def film_rules(films: dict[str, tuple[str, str]]) -> str:
+    """Return a catalog with a rule for each old path of `films`, which gives
+    the key movie and the key label of the rule. A film without a rule in
+    `movies/` keeps its path."""
+    rules = [
+        f"[[rule]]\nmatch = '^{path}$'\nmovie = '{movie}'\n"
+        + (f"label = '{label}'\n" if label else '')
+        for path, (movie, label) in films.items()
+    ]
+    keep = "[[rule]]\nmatch = '^movies/'\naction = 'keep'\n"
+    return '\n'.join([*rules, keep])
+
+
 def listing_of(files: list[str]) -> str:
     """Return the listing of the files and of each folder above them."""
     parts = [path.split('/') for path in files]
@@ -5980,6 +5993,91 @@ class WritePlanTests(TestCase):
 
                 t.assertEqual(ret, message)
                 t.assertEqual(problems, [])
+
+    def test_film_labels_that_check_refuses(t) -> None:
+        name = (
+            'film copy whose new name starts the new name of another copy: {} '
+            'beside {}; give each file of a pair a rule whose key movie ends '
+            'in the year, and the first file of each pair a key label whose '
+            'first word has 4 letters or more; that label must not start '
+            'another label of the film, and no other label may start it'
+        )
+        read = (
+            'film copy whose label changes the title or the year that Kodi '
+            "reads: {} with the label '{}' beside {}; give each file of a "
+            'pair a rule whose key movie ends in the year, and the first file '
+            'of each pair a key label without a year'
+        )
+        film = 'film.2001'
+        kept = f'movies/{film}/{film}'
+        plain, one, two = 'in/plain.mkv', 'in/one.mkv', 'in/two.mkv'
+        for case, kept_files, films, message, way_out in (
+            ('a language and two languages', [],
+             {one: (film, 'ja'), two: (film, 'ja.en')},
+             name.format(one, two), {one: (film, 'restored')}),
+            ('a language and a word that it starts', [],
+             {one: (film, 'ja'), two: (film, 'japanese')},
+             name.format(one, two), {one: (film, 'restored')}),
+            ('two labels of a film without a year', [],
+             {one: ('film', 'ja'), two: ('film', 'ja.en')},
+             name.format(one, two),
+             {one: (film, 'restored'), two: (film, 'ja.en')}),
+            ('two labels and the plain copy', [],
+             {plain: (film, ''), one: (film, 'extended'),
+              two: (film, 'extended.ja')},
+             name.format(one, two), {one: (film, 'restored')}),
+            ('a kept label', [f'{kept}.extended.mkv'],
+             {two: (film, 'extended.ja')},
+             name.format(f'{kept}.extended.mkv', two),
+             {f'{kept}.extended.mkv': (film, 'restored')}),
+            ('a year', [],
+             {plain: (film, ''), two: (film, 'extended.1999')},
+             read.format(two, 'extended.1999', plain),
+             {two: (film, 'extended')}),
+            ('a year beside a kept plain copy', [f'{kept}.mkv'],
+             {two: (film, '1999')}, read.format(two, '1999', f'{kept}.mkv'),
+             {two: (film, 'extended')}),
+            ('a year beside a label', [],
+             {one: (film, 'extended'), two: (film, 'extended.1999')},
+             read.format(two, 'extended.1999', one),
+             {two: (film, 'restored')}),
+            ('a film without a year', [],
+             {plain: ('film', ''), two: ('film', 'japanese')},
+             read.format(two, 'japanese', plain),
+             {plain: (film, ''), two: (film, 'japanese')}),
+            ('two labels that stand together', [],
+             {one: (film, 'extended'), two: (film, 'extended.restored')}, '',
+             {}),
+            ('two kept labels', [f'{kept}.ja.mkv', f'{kept}.ja.en.mkv'], {},
+             '', {}),
+        ):  # fmt: skip
+            files = [*kept_files, *films]
+            t.inputs['listing'].write_text(listing_of(files))
+            for step, rules, expected in (
+                ('as planned', films, message),
+                ('with the way out', films | way_out, ''),
+            ):
+                with t.subTest(case, step=step):
+                    t.inputs['catalog'].write_text(film_rules(rules))
+                    out = t.root.parent / f'{case} {step}'.replace(' ', '-')
+
+                    try:
+                        write_plan(
+                            **t.inputs, verified_on='2001-02-03', out=out
+                        )
+                        ret = ''
+                    except ValueError as error:
+                        ret = str(error)
+                    problems = (
+                        []
+                        if ret
+                        else check_plan(
+                            t.inputs['listing'], out / 'plan.tsv'
+                        ).problems
+                    )
+
+                    t.assertEqual(ret, expected)
+                    t.assertEqual(problems, [])
 
     def test_kept_copy_without_its_label(t) -> None:
         t.inputs['catalog'].write_text(FALSE_LABEL_CATALOG)

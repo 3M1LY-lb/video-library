@@ -569,6 +569,20 @@ class Library:
         ]  # fmt: skip
 
     @cached_property
+    def _read_labels(self) -> list[str]:
+        """Each film copy whose name gives Kodi another title or another year
+        than the name of a copy that starts it, beside that copy, as a stop
+        line shows them."""
+        raise NotImplementedError
+
+    @cached_property
+    def _prefix_films(self) -> list[str]:
+        """Each labelled film copy whose new name starts the new name of
+        another copy, where the rest of the longer name can start a subtitle
+        tag, and that copy, as a stop line shows them."""
+        raise NotImplementedError
+
+    @cached_property
     def _film_pairs(self) -> list[tuple[StagedCopy, StagedCopy]]:
         """Each two copies of one film whose new names `check` refuses
         (`_starts_name`), the copy with the shorter name first. A kept video

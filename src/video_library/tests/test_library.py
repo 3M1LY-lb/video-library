@@ -146,6 +146,8 @@ class LibraryTests(TestCase):
             t.library._split_files = {}
             t.library._prefix_copies = []
             t.library._tag_labels = []
+            t.library._read_labels = []
+            t.library._prefix_films = []
 
             ret = t.library.rows
 
@@ -214,6 +216,72 @@ class LibraryTests(TestCase):
                 'with a word of 4 letters or more',
             )
 
+        with t.subTest('stops at a film label that changes what Kodi reads'):
+            t.library.__dict__.pop('rows', None)
+            t.library._tag_labels = []
+            t.library._read_labels = ["b with the label '1999' beside a", 'c']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library.rows
+
+            t.assertEqual(
+                str(caught.exception),
+                'film copy whose label changes the title or the year that '
+                "Kodi reads: b with the label '1999' beside a, c; give each "
+                'file of a pair a rule whose key movie ends in the year, and '
+                'the first file of each pair a key label without a year',
+            )
+
+        with t.subTest('stops at a film label that starts another label'):
+            t.library.__dict__.pop('rows', None)
+            t.library._read_labels = []
+            t.library._prefix_films = ['a.mkv beside b.mkv', 'c beside d']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library.rows
+
+            t.assertEqual(
+                str(caught.exception),
+                'film copy whose new name starts the new name of another '
+                'copy: a.mkv beside b.mkv, c beside d; give each file of a '
+                'pair a rule whose key movie ends in the year, and the first '
+                'file of each pair a key label whose first word has 4 letters '
+                'or more; that label must not start another label of the '
+                'film, and no other label may start it',
+            )
+
+        with t.subTest('the stops come in one order, each with 20 pairs'):
+            stops = {
+                '_split_names': 'keep rule of a file whose video takes a new '
+                'name',
+                '_prefix_copies': 'copy whose new name starts the new name '
+                'of another copy of its episode',
+                '_tag_labels': 'film copy whose label reads as a subtitle tag',
+                '_read_labels': 'film copy whose label changes the title or '
+                'the year that Kodi reads',
+                '_prefix_films': 'film copy whose new name starts the new '
+                'name of another copy',
+            }
+            pairs = [f'p{number}' for number in range(22)]
+            t.library._shared_problems = pairs
+            for member in stops:
+                setattr(t.library, member, pairs)
+
+            with t.assertRaises(ValueError) as caught:
+                t.library.rows
+
+            t.assertEqual(str(caught.exception), '; '.join(pairs))
+            t.library._shared_problems = []
+            for member, stop in stops.items():
+                t.library.__dict__.pop('rows', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.library.rows
+
+                lead = f'{stop}: {", ".join(pairs[:20])} and 2 more; '
+                t.assertEqual(str(caught.exception)[: len(lead)], lead)
+                setattr(t.library, member, [])
+
     @patch.object(Library, '_starts_name', autospec=True)
     def test__prefix_copies(t, starts_name: Mock) -> None:
         one = staged('one\t.mkv', 'x', [1, 2])
@@ -253,6 +321,31 @@ class LibraryTests(TestCase):
         t.assertEqual(
             ret, ["'f.ja.b\\t.old' with the label 'ja.b\\t' beside f.old"]
         )
+
+    @patch(f'{SRC}._stands_beside_plain', autospec=True)
+    def test__read_labels(t, stands_beside: Mock) -> None:
+        plain, tag, year = film_copies(['f', 'f.ja', 'f.b\t.1999'])
+        t.library._film_pairs = [(plain, tag), (plain, year), (tag, year)]
+        stands_beside.side_effect = lambda label: label == '.b\t.1999'
+
+        ret = t.library._read_labels
+
+        t.assertEqual(
+            ret,
+            ["'f.b\\t.1999.old' with the label 'b\\t.1999' beside f.old"],
+        )
+
+    @patch(f'{SRC}._stands_beside_plain', autospec=True)
+    def test__prefix_films(t, stands_beside: Mock) -> None:
+        plain, one, both, year = film_copies(
+            ['f', 'f.b\t', 'f.b\t.ja', 'f.b\t.1999']
+        )
+        t.library._film_pairs = [(plain, one), (one, both), (one, year)]
+        stands_beside.side_effect = lambda label: label == '.1999'
+
+        ret = t.library._prefix_films
+
+        t.assertEqual(ret, ["'f.b\\t.old' beside 'f.b\\t.ja.old'"])
 
     @patch.object(Library, '_starts_name', autospec=True)
     def test__film_pairs(t, starts_name: Mock) -> None:
