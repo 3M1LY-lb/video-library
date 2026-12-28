@@ -113,13 +113,15 @@ VIDEO_EXTENSIONS = frozenset((
     '.sub', '.text', '.rt', '.iso', '.img', '.bin', '.dat', '.url', '.rec',
     '.mod', '.wmv', '.flv',
 ))  # fmt: skip
+# The words of a part, such as `cd` in `cd2`.
+PART_WORDS = r'(?:cd|dvd|p(?:(?:ar)?t)|dis[ck])'
 STACK_EXPRESSIONS = (
     _compiled(
-        r'(.*?)([ _.-]*(?:cd|dvd|p(?:(?:ar)?t)|dis[ck])[ _.-]*[0-9]+)(.*?)',
+        rf'(.*?)([ _.-]*{PART_WORDS}[ _.-]*[0-9]+)(.*?)',
         r'(\.[^.]+)$',
     ),
     _compiled(
-        r'(.*?)([ _.-]*(?:cd|dvd|p(?:(?:ar)?t)|dis[ck])[ _.-]*[a-d])(.*?)',
+        rf'(.*?)([ _.-]*{PART_WORDS}[ _.-]*[a-d])(.*?)',
         r'(\.[^.]+)$',
     ),
     _compiled(r'(.*?)([ ._-]*[a-d])(.*?)(\.[^.]+)$'),
