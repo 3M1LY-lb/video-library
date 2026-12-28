@@ -85,6 +85,7 @@ class Crc32Scan:
             self._say(f'root: {quoted_if_needed(self._root)}')
             self._check_rows(root)
             untested = self._untested
+            kept = self._rows.keys() - {video.path for video in untested}
             self._say(
                 f'videos: {total}; tested before: {total - len(untested)}; '
                 f'to read: {len(untested)}'
@@ -98,6 +99,11 @@ class Crc32Scan:
         self._say(f'crc32 file written to {quoted_if_needed(str(self._out))}')
         self._say(f'rows: {len(self._rows)}')
         self._say(self._counts)
+        if kept:
+            self._say(
+                f'note: rows of an earlier run: {len(kept)}; --verified-on '
+                'gives them the date of this run; a new --out tests each video'
+            )
         return self._missing
 
     @cached_property
