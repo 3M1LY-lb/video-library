@@ -4,11 +4,7 @@ the copy of each one in a new folder.
 
 import os
 from collections.abc import Callable, Iterator
-from contextlib import (
-    AbstractContextManager,
-    contextmanager,
-    suppress,
-)
+from contextlib import contextmanager, suppress
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 from shutil import disk_usage
@@ -16,7 +12,7 @@ from stat import S_IRWXG, S_IRWXO
 
 from .controls import quoted_if_needed
 from .drive import Drive, DriveRefusal
-from .files import check_below, folder_below, named, open_folder
+from .files import check_below, folder_below, named
 from .library import SUBTITLE_START
 from .listing import CHANGED, DriveListing, ListedFile
 from .nfo import NFO_LIMIT
@@ -29,6 +25,8 @@ from .wholefile import write_new
 _FOLDER_MODE = 0o700
 _FILE_MODE = 0o600
 _OTHERS = S_IRWXG | S_IRWXO
+# The new folder does not need read permission of its parent.
+_PARENT_FLAGS = os.O_PATH | os.O_DIRECTORY
 
 
 class TextCopy:
@@ -131,39 +129,43 @@ class TextCopy:
             holds an entry or lies in the root. A write fails, or an
             interrupt from the keyboard comes during the copies.
         """
-        self._make_folder()
-        with open_folder(self._out, os.O_NOFOLLOW) as out:
-            self._check_opened(out)
-            with self._unfinished():
-                refused = sum(
-                    not self._copy(file, out) for file in self._files
-                )
-                root = quoted_if_needed(str(self._drive.root))
-                self._say(f'text copies of {root} written to {self._shown}')
-                self._say(
-                    f'copies: {len(self._files) - refused}; refused: {refused}'
-                )
+        with self._opened_parent() as parent:
+            self._make_folder(parent)
+            with folder_below(parent, PurePosixPath(self._out.name)) as out:
+                self._check_opened(out)
+                with self._unfinished():
+                    refused = sum(
+                        not self._copy(file, out) for file in self._files
+                    )
+                    root = quoted_if_needed(str(self._drive.root))
+                    self._say(
+                        f'text copies of {root} written to {self._shown}'
+                    )
+                    self._say(
+                        f'copies: {len(self._files) - refused}; '
+                        f'refused: {refused}'
+                    )
         return refused
 
-    def _opened_parent(self) -> AbstractContextManager[int]:
+    @contextmanager
+    def _opened_parent(self) -> Iterator[int]:
         """Open the parent of the new folder for the length of a `with`
         block. Raise ValueError when it is the root of the drive or lies
         below it."""
-        raise NotImplementedError
-
-    def _no_new_folder(self) -> AbstractContextManager[None]:
-        """Name a way out in each OSError of the `with` block."""
-        raise NotImplementedError
-
-    def _check_outside(self, folder: int) -> None:
-        """Raise ValueError when the open folder `folder` is the root of the
-        drive or lies below it."""
-        raise NotImplementedError
-
-    def _make_folder(self) -> None:
-        """Make the new folder. The error of a failure names a way out."""
+        with self._no_new_folder():
+            parent = os.open(self._out.parent, _PARENT_FLAGS)
         try:
-            os.mkdir(self._out, _FOLDER_MODE)
+            with self._no_new_folder():
+                self._check_outside(parent)
+            yield parent
+        finally:
+            os.close(parent)
+
+    @contextmanager
+    def _no_new_folder(self) -> Iterator[None]:
+        """Name a way out in each OSError of the `with` block."""
+        try:
+            yield
         except FileNotFoundError as error:
             raise FileNotFoundError(
                 f'no folder {self._shown_parent} for --out; make the folder, '
@@ -175,15 +177,29 @@ class TextCopy:
                 'another --out'
             ) from error
 
+    def _check_outside(self, folder: int) -> None:
+        """Raise ValueError when the open folder `folder` is the root of the
+        drive or lies below it."""
+        if self._drive.holds_folder(folder):
+            raise ValueError(
+                f'--out lies in the root or holds it: {self._shown}; give a '
+                'folder outside the root'
+            )
+
     @property
     def _shown(self) -> str:
         """The path of the new folder for a printed line."""
         return quoted_if_needed(str(self._out))
 
+    def _make_folder(self, parent: int) -> None:
+        """Make the new folder in its open parent."""
+        with self._no_new_folder():
+            os.mkdir(self._out.name, _FOLDER_MODE, dir_fd=parent)
+
     def _check_opened(self, out: int) -> None:
         """Raise ValueError unless only the account of the run owns and can
-        use the open folder `out`, the folder is empty, and no folder above it
-        is the root of the drive."""
+        use the open folder `out`, the folder is empty, and it lies outside
+        the root of the drive."""
         status = os.fstat(out)
         if status.st_uid != os.geteuid() or status.st_mode & _OTHERS:
             raise ValueError(
@@ -195,11 +211,8 @@ class TextCopy:
                 f'another folder took the place of --out: {self._shown}; '
                 'give a new folder'
             )
-        if self._drive.holds_folder(out):
-            raise ValueError(
-                f'--out lies in the root or holds it: {self._shown}; give a '
-                'folder outside the root'
-            )
+        with named(self._out):
+            self._check_outside(out)
 
     @contextmanager
     def _unfinished(self) -> Iterator[None]:
