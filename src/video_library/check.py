@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from collections.abc import Container
+from errno import ENAMETOOLONG
 from functools import cached_property
 from json import dumps
 from os import X_OK, access
@@ -30,6 +31,7 @@ from .library import (
     Row,
     count_3d_parts,
     emptied_folders,
+    leaves_folder,
     resolves_inside,
     stems_collide,
 )
@@ -1594,7 +1596,7 @@ class _PreviewFolder:
         return [
             path
             for path in self._paths
-                if not resolves_inside(self._folder, path)
+                if leaves_folder(self._folder, path)
         ]  # fmt: skip
 
     @property
@@ -1616,7 +1618,8 @@ class _PreviewFolder:
         ]  # fmt: skip
 
     def _holds_file(self, path: str) -> bool:
-        """Return whether the folder holds a file at `path`.
+        """Return whether the folder holds a file at `path`. A path too
+        long for the file system holds no file.
 
         Raises
         ------
@@ -1630,6 +1633,10 @@ class _PreviewFolder:
                 f'cannot read {escaped(path)}: permission denied; '
                 'let the tool enter each folder of the path'
             ) from error
+        except OSError as error:
+            if error.errno != ENAMETOOLONG:
+                raise
+            return False
 
 
 def resolve_preview(path: Path, own: Path) -> Path:

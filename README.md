@@ -387,6 +387,12 @@ count as the folder of the plan: `check` refuses each `create` row, and
 `undo` stops with `run stopped: preview folder of the plan is a link:
 <folder>; make it a folder with the files of the plan`. To
 clear it, make `preview` a folder with the files of the plan.
+A path that does not resolve in full, such as a link loop, does not count
+as a path of the folder, and a path too long for the file system holds no
+file. `check` refuses both with a line of its own. `verify` and `undo` stop
+at a preview file that does not resolve inside the folder: `run stopped:
+preview path leaves the preview folder: <path>`. `verify` also stops at a
+`preview` folder that is a link.
 `preflight`, `apply` and `delete` make the same refusal for each `create`
 row of the plan, also for a row outside `--scope`. `verify` and `undo`
 need the `preview` folder too. So keep it until `delete`, `verify` and

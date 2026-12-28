@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from collections.abc import Collection, Iterable
+from errno import ELOOP
 from functools import cached_property
 from itertools import count, permutations
 from operator import attrgetter
@@ -2802,9 +2803,35 @@ def folders_of(path: str) -> list[str]:
     return ['/'.join(parts[:end]) for end in range(1, len(parts) + 1)]
 
 
+def leaves_folder(folder: Path, path: str) -> bool:
+    """Return whether the entry at a relative path is not under a folder,
+    by the test of `resolves_inside`. A path without an entry does not leave
+    the folder.
+
+    Parameters
+    ----------
+    folder
+        The folder that must hold the path.
+    path
+        A path relative to `folder`.
+
+    Returns
+    -------
+    bool
+        Whether `path` holds an entry, or a link loop, that is not under
+        `folder`.
+    """
+    try:
+        (folder / path).lstat()
+    except OSError as error:
+        return error.errno == ELOOP
+    return not resolves_inside(folder, path)
+
+
 def resolves_inside(folder: Path, path: str) -> bool:
     """Return whether a relative path resolves under a folder. Each link
-    resolves, but a folder that is itself a link holds no path.
+    resolves, but a folder that is itself a link holds no path. A path that
+    does not resolve in full is not under the folder.
 
     Parameters
     ----------
@@ -2819,7 +2846,11 @@ def resolves_inside(folder: Path, path: str) -> bool:
         Whether `path` resolves to a path under `folder`.
     """
     base = folder.parent.resolve() / folder.name
-    return (folder / path).resolve().is_relative_to(base)
+    try:
+        return (folder / path).resolve(strict=True).is_relative_to(base)
+    except (OSError, RuntimeError):
+        # On Python 3.12, Path.resolve raises RuntimeError at a link loop.
+        return False
 
 
 def removed_files(files: list[ListedFile]) -> frozenset[str]:

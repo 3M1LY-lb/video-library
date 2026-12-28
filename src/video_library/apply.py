@@ -15,7 +15,7 @@ from tempfile import mkstemp
 from .drive import Drive, DriveRefusal
 from .drive_model import DriveModel
 from .journal import Entry, Journal
-from .library import Row, folders_of, resolves_inside
+from .library import Row, folders_of, leaves_folder
 from .noreplace import rename
 from .steps import (
     UNLISTED,
@@ -392,11 +392,13 @@ class DriveRun:
         Raises
         ------
         RunStopped
-            The journal cannot serve the run.
+            The journal cannot serve the run, or a preview file leaves the
+            preview folder.
         DriveRefusal
             The drive refuses a path of a row.
         """
         self._check_journal()
+        self._check_previews()
         return self._problems
 
     @property
@@ -832,7 +834,7 @@ class DriveRun:
     def _preview_refusal(self, row: Row) -> str:
         """Return why the tool refuses the preview file of a create row,
         or ''."""
-        if row.action != 'create' or resolves_inside(self._preview, row.new):
+        if row.action != 'create' or not leaves_folder(self._preview, row.new):
             return ''
         if self._preview.is_symlink():
             return (
