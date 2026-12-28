@@ -1016,7 +1016,8 @@ class PlanCheck:
                 problems.append(
                     f'no video fits the folder name: {folder}; give the '
                     'video of the film the folder name, or give the folder '
-                    'the name of the video'
+                    'the name of the video, alone or after an order tag '
+                    f'of {ORDER_FORM}'
                 )
             elif tag is None:
                 problems.append(

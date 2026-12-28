@@ -2953,7 +2953,8 @@ files:
   `movies/x/the.film.one.2001/` with the video `film.one.2001.mkv` gets
   `no video fits the folder name: movies/x/the.film.one.2001; give the
   video of the film the folder name, or give the folder the name of the
-  video` in place of the line of a wrong order tag, and its collection
+  video, alone or after an order tag of 3 digits, a dot and 1 digit, such
+  as 090.0` in place of the line of a wrong order tag, and its collection
   gets no `films with and without an order tag` line.
 - `check` refuses one order tag on two films of one collection, such as
   with `order tag 020.0 names 2 films in movies/x: <film folder>,
