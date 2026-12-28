@@ -13,9 +13,10 @@ from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 
+from .catalog import Catalog
 from .catalog_text import toml_value
 from .controls import escaped
-from .files import table_lines
+from .files import catalog_text, table_lines
 from .health import CRC32_HEADER, Crc32Table, DamageRecord
 from .identity import SIDES, Identity
 from .listing import DriveListing, Listing
@@ -255,18 +256,27 @@ class Addition:
     @cached_property
     def catalog(self) -> str:
         """The catalog as TOML text: the rule that removes each replaced
-        film folder, a rule that keeps each touched folder, then the rule
-        of each arrival. The first rule that fits a path wins.
+        film folder, a rule that keeps each touched folder, the text of
+        the catalog file, then the rule of each arrival. The first rule
+        that fits a path wins, so no rule of the file moves a file of a
+        touched folder.
 
         Raises
         ------
         OSError
-            A call of the system fails on a walk.
+            A call of the system fails on a walk, or the read of the
+            catalog file fails.
         ValueError
-            A name is not UTF-8, or a walk refuses its start folder.
+            A name is not UTF-8, a walk refuses its start folder, or the
+            catalog file is out of form.
         """
         return '\n'.join(
-            [*self._remove_tables, *self._keep_tables, *self._arrival_tables]
+            [
+                *self._remove_tables,
+                *self._keep_tables,
+                *self._file_tables,
+                *self._arrival_tables,
+            ]
         )
 
     @cached_property
@@ -288,12 +298,15 @@ class Addition:
         """The text of the catalog file, or no text without one. The test
         reads the file alone, because a key above its first table would
         join the last `keep` rule."""
-        raise NotImplementedError
+        if self._inputs.catalog is None:
+            return []
+        Catalog(self._file_text).check_tables()
+        return [self._file_text]
 
     @cached_property
     def _file_text(self) -> str:
         """The text of the catalog file."""
-        raise NotImplementedError
+        return catalog_text(self._inputs.catalog)
 
     @cached_property
     def _arrival_tables(self) -> list[str]:

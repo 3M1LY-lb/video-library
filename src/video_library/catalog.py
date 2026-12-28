@@ -12,7 +12,7 @@ from collections.abc import Collection, Sequence
 from functools import cached_property
 from typing import Any, NamedTuple
 
-from .controls import quoted, typed
+from .controls import SHOWN_VALUE, quoted, typed
 from .names import NAME, TMDB_IDS
 
 ROLES = frozenset(
@@ -77,6 +77,7 @@ ORDER = re.compile('[0-9]{3}[.][0-9]')
 # The keys that place a film in a collection, with the form of each value.
 FILM_KEYS = {'collection': NAME, 'order': ORDER}
 FILM_NEEDS = ('collection', 'movie')
+_TABLE_KEYS = ('rule', 'ruling', 'collection')
 # The rule keys that give the folder of a README.md, one of which a readme
 # rule without action needs.
 _README_NEEDS = ('show', 'movie', 'other')
@@ -329,7 +330,15 @@ class Catalog:
             A top-level key is not `rule`, `ruling` or `collection`, or its
             value is not an array of tables.
         """
-        raise NotImplementedError
+        for key, value in self._tables.items():
+            if key not in _TABLE_KEYS:
+                raise ValueError(
+                    'unknown top-level key in the catalog: '
+                    f'{quoted(key, SHOWN_VALUE)}; the top level takes only '
+                    '[[rule]], [[ruling]] and [[collection]] tables'
+                )
+            if not _is_array_of_tables(value):
+                raise ValueError(_tables_problem(key, value, SHOWN_VALUE))
 
     @cached_property
     def rulings(self) -> dict[str, Ruling]:
@@ -779,6 +788,15 @@ def _label_3d_problem(label: str, match: str, action: str | None) -> str:
             f'{quoted(match)}: {quoted(label)}'
         )
     return ''
+
+
+def _is_array_of_tables(value: object) -> bool:
+    """Return whether `value` is a list of 1 or more tables."""
+    return (
+        isinstance(value, list)
+        and bool(value)
+        and all(isinstance(table, dict) for table in value)
+    )
 
 
 def _is_ruling_id(value: object) -> bool:
