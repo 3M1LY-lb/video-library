@@ -20,6 +20,7 @@ class FilmTests(TestCase):
             # Default: label='',
             # Default: collection='',
             # Default: order='',
+            # Default: part=None,
         )
 
     def test___init__(t) -> None:
@@ -27,12 +28,18 @@ class FilmTests(TestCase):
             ret = Film('f1')
             t.assertEqual(
                 vars(ret),
-                {'_name': 'f1', '_label': '', '_collection': '', '_order': ''},
+                {
+                    '_name': 'f1',
+                    '_label': '',
+                    '_collection': '',
+                    '_order': '',
+                    '_part': None,
+                },
             )
 
     def test_of(t) -> None:
         ret = Film.of(
-            rule(movie='f1', label='hd', collection='c', order='010.0')
+            rule(movie='f1', label='hd', part=2, collection='c', order='010.0')
         )
 
         t.assertEqual(
@@ -42,6 +49,7 @@ class FilmTests(TestCase):
                 '_label': 'hd',
                 '_collection': 'c',
                 '_order': '010.0',
+                '_part': 2,
             },
         )
 
@@ -85,6 +93,14 @@ class FilmTests(TestCase):
             t.film._label = 'hd'
             ret = t.film.stem
             t.assertEqual(ret, 'f1.hd')
+
+        with t.subTest('the name and the part of the film'):
+            t.film._label = ''
+            t.film._part = 2
+
+            ret = t.film.stem
+
+            t.assertEqual(ret, 'f1.cd2')
 
     def test_picture_path(t) -> None:
         t.film._label = 'hd'
