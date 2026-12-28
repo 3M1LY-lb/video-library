@@ -1754,6 +1754,11 @@ class Tidy(_Tidy):
             is_certain=self._is_one_show,
         )
 
+    def _show_pin(self, name: str) -> str:
+        """Return the command that pins the show name `name`, where `<id>`
+        stands for the TMDb id to give. It replaces a pin of that name."""
+        raise NotImplementedError
+
     @property
     def _namesake_show(self) -> ShowFolder:
         """The show that the cache finds by the name of `_namesake`."""

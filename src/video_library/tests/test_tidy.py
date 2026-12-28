@@ -2181,9 +2181,11 @@ class TidyTests(TestCase):
     @patch(f'{SRC}.Tidy._show', 'show.x')
     @patch(f'{SRC}.Tidy._entry', sentinel.entry)
     @patch(f'{SRC}._shared_way', autospec=True)
+    @patch(f'{SRC}.Tidy._show_pin', autospec=True)
     def test__owner_way(
-        t, shared_way: Mock, _namesake_show: PropertyMock
+        t, _show_pin: Mock, shared_way: Mock, _namesake_show: PropertyMock
     ) -> None:
+        _show_pin.side_effect = lambda _, name: f'pin {name}'
         _namesake_show.return_value = Mock(spec=['holds'])
         holds = _namesake_show.return_value.holds
 
@@ -2193,13 +2195,23 @@ class TidyTests(TestCase):
         holds.assert_called_once_with(sentinel.entry)
         shared_way.assert_called_once_with(
             'show',
-            (
-                'lookup pin --kind tv --name x --id <id>',
-                'lookup pin --kind tv --name show.x --id <id>',
-            ),
+            ('pin x', 'pin show.x'),
             holds.return_value,
             is_certain=sentinel.certain,
         )
+
+    def test__show_pin(t) -> None:
+        for is_pinned, flag in ((False, ''), (True, ' --replace')):
+            with t.subTest(is_pinned=is_pinned):
+                t.cache.is_pinned.return_value = is_pinned
+
+                ret = t.tidy._show_pin('Show X')
+
+                t.assertEqual(
+                    ret,
+                    f'lookup pin --kind tv --name show.x{flag} --id <id>',
+                )
+        t.cache.is_pinned.assert_called_with('tv', 'Show X')
 
     @patch(f'{SRC}.Tidy._namesake', 'shows/Show.X')
     @patch(f'{SRC}.ShowFolder', autospec=True)

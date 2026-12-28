@@ -2465,6 +2465,30 @@ class WaysOutTests(TestCase):
                 t.assertIn(f'--name {pinned} --replace --id', commands[-1])
                 t.assertNotIn(commands[-1], ret.stdout)
 
+    def test_tidy_show_pin_of_a_pinned_name(t) -> None:
+        for folders, pinned, year in (
+            (['Show X', 'show.x.2001'], 'show.x.2001', 2001),
+            (['old.name', 'show.x'], 'old.name', None),
+        ):
+            with t.subTest(pinned=pinned):
+                rmtree(t.base / 'cache', ignore_errors=True)
+                write_library(t.base, folders, [show(7, 'Show X', year)])
+                t.enter(f'lookup pin --kind tv --name {pinned} --id 7')
+
+                asked = t.tidy(folders[0])
+                commands = pins(asked.stdout)
+                typed = [
+                    t.enter(command.replace('<id>', '8')).returncode
+                    for command in commands
+                ]
+
+                t.assertEqual(typed, [0, 0], commands)
+                t.assertIn(
+                    f"'lookup pin --kind tv --name {pinned} --replace "
+                    "--id <id>'",
+                    asked.stdout,
+                )
+
     def test_tidy_film_cut_title(t) -> None:
         folder = 'tale.extended.2001'
         tale = film_document({'title': 'Tale', 'year': 2001}, 1002)
