@@ -1867,7 +1867,7 @@ class Tidy(_Tidy):
             return text
         return (
             f'{text}, or for such a code the words of the old name before its '
-            'first release word'
+            'first release word or its label'
         )
 
     @cached_property
@@ -2236,7 +2236,8 @@ class Tidy(_Tidy):
         code = (placement.season, placement.episode)
         if None in code:
             return _Step('ruling', _REMOVE, 'no-code')
-        title = self._episodes.get(code)
+        cached = self._episodes.get(code)
+        title = self._own_title(path, placement) if cached is None else cached
         whole = self._whole_title(path, placement)
         given = self._rule_title(path, placement)
         case = self._label_case(path, given)
@@ -2246,24 +2247,27 @@ class Tidy(_Tidy):
             return self._held_step(path, case)
         count = len(self._held_codes(path, placement))
         if whole is not None and count > 1:
-            parts = 0 if whole == title else count
+            parts = 0 if whole == cached else count
             keys = self._title_keys(path, whole)
             by_line = path in self._episode_lines
             return _Step(
                 'title', keys, title=whole, parts=parts, by_line=by_line
             )
+        keys = self._title_keys(path, title)
         if count > 1:
-            keys = self._title_keys(path, title)
             return _Step('ruling', keys, 'two-codes', title or '')
-        if title is None:
-            return _Step('ruling', self._show_keys, 'missing-code')
-        return _Step('title', self._title_keys(path, title), title=title)
+        if cached is None:
+            return _Step('ruling', keys, 'missing-code', title or '')
+        return _Step('title', keys, title=cached)
 
     def _own_title(self, path: str, placement: Placement) -> str | None:
         """Return the title that the name of the video `path` of `placement`
         gives beside a copy label or beside another copy (`_held_names`),
         or None for another name, whose title `plan` reads."""
-        raise NotImplementedError
+        if held := self._held_names.get(path):
+            return held.title
+        copy = CopyLabel(placement.title)
+        return copy.before if copy.number else None
 
     def _is_sub_episode(self, placement: Placement, title: str | None) -> bool:
         """Return whether Kodi reads the new name of the video of `placement`
@@ -2318,9 +2322,8 @@ class Tidy(_Tidy):
 
     def _any_label(self, path: str, title: str | None) -> str:
         """Return the 3D label of the video `path` beside `title`
-        (`_label`), or else the label of `_held_names`, or ''. It is ''
-        when `title` is None, as in `_label`."""
-        held = None if title is None else self._held_names.get(path)
+        (`_label`), or else the label of `_held_names`, or ''."""
+        held = self._held_names.get(path)
         return self._label(path, title) or (held.label if held else '')
 
     def _count_key(self, path: str) -> str:
