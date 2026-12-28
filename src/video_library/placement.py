@@ -174,6 +174,7 @@ class Placement:
         movie_nfo: bool = False,
         listed_videos: frozenset[str] = frozenset(),
         ass_script: bool = False,
+        new_video_stem: str = '',
     ) -> None:
         self._path = path
         self._rule = rule
@@ -181,6 +182,7 @@ class Placement:
         self._movie_nfo = movie_nfo
         self._listed_videos = listed_videos
         self._ass_script = ass_script
+        self._new_video_stem = new_video_stem
 
     @property
     def kind(self) -> str:
@@ -617,6 +619,11 @@ class Placement:
         empty text."""
         found = LATE_TAGS.search(self._stem)
         return found.group() if found else ''
+
+    @property
+    def _video_words(self) -> set[str]:
+        """The words of the old stem and of the new stem of the video."""
+        raise NotImplementedError
 
     @property
     def _language_name(self) -> re.Match[str] | None:

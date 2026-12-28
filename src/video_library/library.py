@@ -1865,6 +1865,10 @@ class Library:
             for path, video in self._subtitle_videos.items()
         }
 
+    def _new_stem(self, video: str) -> str:
+        """Return the stem of the new file name of `video`."""
+        raise NotImplementedError
+
     def _held_number(self, key: _SubtitleKey) -> int:
         """Return the highest number of a subtitle group that a held path
         takes, or 0."""

@@ -7292,6 +7292,9 @@ class WritePlanTests(TestCase):
              'movies/no.forced.2001/no.forced.2001.en'),
             ('two-roles', new_video, 'Show.X.S01E01.forced.sdh.en', new_show,
              f'{episode}.en'),
+            ('new-title-word', 'New/old.stem.mkv', 'No.Forced.German',
+             film.replace('late', '(New|late)').replace('tale', 'no.forced'),
+             'movies/no.forced.2001/no.forced.2001.de'),
         ):  # fmt: skip
             with t.subTest(name):
                 folder = t.root.parent / name

@@ -4942,6 +4942,10 @@ class LibraryTests(TestCase):
             'F/Film.2001.en.srt': sentinel.rule_f,
             'G/Subs/2_English.srt': sentinel.rule_g,
         }
+        t.library._video_targets = {
+            'F/Film.2001.1080p.mkv': 'movies/film.2001/film.2001.mkv',
+            'G/Show.S01E01.mkv': 'shows/show/show.s01e01.mkv',
+        }
         t.library._ass_scripts = frozenset({'G/Subs/2_English.srt'})
         placement_class.side_effect = [sentinel.film_en, sentinel.show_en]
 
@@ -4961,16 +4965,25 @@ class LibraryTests(TestCase):
                     'F/Film.2001.en.srt',
                     sentinel.rule_f,
                     'Film.2001.1080p',
+                    new_video_stem='film.2001',
                     ass_script=False,
                 ),
                 call(
                     'G/Subs/2_English.srt',
                     sentinel.rule_g,
                     'Show.S01E01',
+                    new_video_stem='show.s01e01',
                     ass_script=True,
                 ),
             ],
         )
+
+    def test__new_stem(t) -> None:
+        t.library._video_targets = {'F/old.mkv': 'movies/film/new.stem.mkv'}
+
+        ret = t.library._new_stem('F/old.mkv')
+
+        t.assertEqual(ret, 'new.stem')
 
     def test__held_number(t) -> None:
         key = ('F/Film.mkv', 'en', '', '', 'srt')

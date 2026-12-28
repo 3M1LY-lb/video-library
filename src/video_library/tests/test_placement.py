@@ -42,6 +42,7 @@ class PlacementTests(TestCase):
             # Default: movie_nfo=False,
             # Default: listed_videos=frozenset(),
             # Default: ass_script=False,
+            # Default: new_video_stem='',
         )
 
     def test_kind(t) -> None:
@@ -1194,6 +1195,15 @@ class PlacementTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        with t.subTest('a language of the new title'):
+            t.placement._path = 'late/Learn.German.Forced.srt'
+            t.placement._video_stem = 'old.stem'
+            t.placement._new_video_stem = 'learn.german.2001'
+
+            ret = t.placement._late_tail
+
+            t.assertEqual(ret, '')
+
     def test__end_tags(t) -> None:
         for stem, expected in (
             ('x.en.forced', '.en.forced'),
@@ -1223,6 +1233,19 @@ class PlacementTests(TestCase):
                 t.placement._path = f'late/{stem}.srt'
                 ret = t.placement._end_tags
                 t.assertEqual(ret, expected)
+
+    def test__video_words(t) -> None:
+        with t.subTest('default parameters'):
+            ret = t.placement._video_words
+            t.assertEqual(ret, set())
+
+        with t.subTest('both stems'):
+            t.placement._video_stem = 'old.stem'
+            t.placement._new_video_stem = 'new.stem'
+
+            ret = t.placement._video_words
+
+            t.assertEqual(ret, {'old', 'new', 'stem'})
 
     def test__video_artwork(t) -> None:
         name = 'film.one-www.x.example'
