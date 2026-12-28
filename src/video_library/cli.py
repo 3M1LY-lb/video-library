@@ -890,12 +890,13 @@ def _add(arguments: Namespace) -> int:
 def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     """Write the plan of the addition of the arrivals `found` and print it,
     or report a stop without a traceback. Each identity of `found` holds
-    the root folder of the call. The note of the removed text files with a
-    web address in their names and the symbol note of each identity follow
-    the plan. A call without a streams file prints a note. The lines of
-    `_next_commands` come last. A note replaces them when a line holds a
-    backslash or a hidden character. A shell that reads a backslash inside
-    single quotes as an escape splits such a word."""
+    the root folder of the call. The note of each arrival without a placed
+    video, the note of the removed text files with a web address in their
+    names, and the symbol note of each identity follow the plan. A call
+    without a streams file prints a note. The lines of `_next_commands` come
+    last. A note replaces them when a line holds a backslash or a hidden
+    character. A shell that reads a backslash inside single quotes as an
+    escape splits such a word."""
     try:
         inputs = AdditionInputs(
             streams=arguments.streams,
@@ -912,6 +913,8 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     except PLAN_STOPS as stop:
         _print_stop(stop)
         return 1
+    for fields in addition.unplaced_notes(library.rows):
+        print_fields(fields)
     if library.web_text_note:
         _print(library.web_text_note)
     for identity in found:

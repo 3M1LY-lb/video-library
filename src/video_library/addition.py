@@ -22,7 +22,7 @@ from .identity import SIDES, Identity
 from .library import Row
 from .listing import DriveListing, Listing, path_problem
 from .nfo import NFO_LIMIT
-from .paths import REMOVED
+from .paths import REMOVED, is_video
 from .reading import DriveScan, RootFolder
 from .records import record_fields
 from .streams import COLUMNS, StreamTable, trusted_lines
@@ -506,7 +506,11 @@ class Addition:
             The text and the place of each such arrival, in the order of
             the arrivals.
         """
-        raise NotImplementedError
+        return [
+            record_fields(_UNPLACED, place=identity.place)
+            for identity in self._identities
+                if not _places_video(identity, rows)
+        ]  # fmt: skip
 
     def read_text(
         self,
@@ -649,7 +653,12 @@ def _is_twin(row: Row) -> bool:
 def _places_video(identity: Identity, rows: list[Row]) -> bool:
     """Return whether a row of `rows` gives a video of the arrival of
     `identity` a path in its film folder."""
-    raise NotImplementedError
+    return any(
+        is_video(row.new)
+        and row.old.startswith(f'{identity.place}/')
+        and row.new.startswith(f'{identity.film_folder}/')
+        for row in rows
+    )
 
 
 _REFUSED = (
