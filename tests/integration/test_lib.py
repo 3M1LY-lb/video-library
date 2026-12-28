@@ -7991,7 +7991,8 @@ collection = 'film.x.collection'
                         'no video fits the folder name: '
                         'movies/x/the.film.one.2001; give the video of the '
                         'film the folder name, or give the folder the name '
-                        'of the video'
+                        'of the video, alone or after an order tag of 3 '
+                        'digits, a dot and 1 digit, such as 090.0'
                     ),
                 ],
             )

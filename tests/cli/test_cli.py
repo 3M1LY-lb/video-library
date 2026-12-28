@@ -4023,7 +4023,8 @@ class PlanCommandTests(TestCase):
         t.assertIn(
             'no video fits the folder name: movies/c/e.1999; give the video '
             'of the film the folder name, or give the folder the name of the '
-            'video\n',
+            'video, alone or after an order tag of 3 digits, a dot and 1 '
+            'digit, such as 090.0\n',
             ret.stdout,
         )
 

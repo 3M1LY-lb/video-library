@@ -3238,7 +3238,8 @@ class PlanCheckTests(TestCase):
                         'no video fits the folder name: '
                         'movies/plain/film.2001; give the video of the film '
                         'the folder name, or give the folder the name of the '
-                        'video'
+                        'video, alone or after an order tag of 3 digits, a '
+                        'dot and 1 digit, such as 090.0'
                     ),
                 ],
             )
@@ -3275,7 +3276,8 @@ class PlanCheckTests(TestCase):
                     'no video fits the folder name: '
                     'movies/x/the.film.2001; give the video of the '
                     'film the folder name, or give the folder the name of '
-                    'the video'
+                    'the video, alone or after an order tag of 3 '
+                    'digits, a dot and 1 digit, such as 090.0'
                 ),
             ),
             (
@@ -3285,7 +3287,8 @@ class PlanCheckTests(TestCase):
                     'no video fits the folder name: '
                     'movies/x/2a.film.2001; give the video of the '
                     'film the folder name, or give the folder the name of '
-                    'the video'
+                    'the video, alone or after an order tag of 3 '
+                    'digits, a dot and 1 digit, such as 090.0'
                 ),
             ),
             (
@@ -3295,7 +3298,8 @@ class PlanCheckTests(TestCase):
                     'no video fits the folder name: '
                     'movies/x/10.film.one.2001; give the video of the '
                     'film the folder name, or give the folder the name of '
-                    'the video'
+                    'the video, alone or after an order tag of 3 '
+                    'digits, a dot and 1 digit, such as 090.0'
                 ),
             ),
         ):
