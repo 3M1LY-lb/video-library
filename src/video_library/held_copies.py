@@ -143,3 +143,9 @@ def _is_label(label: str) -> bool:
         and '3d' not in label.split('.')
         and not holds_sample(label)
     )
+
+
+def _names_no_copy(label: str) -> bool:
+    """Return whether `label` holds the words of a part, of an extra or of an
+    episode, such as `cd2`, `trailer` or `e02`."""
+    raise NotImplementedError

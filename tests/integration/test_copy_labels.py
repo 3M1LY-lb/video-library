@@ -207,6 +207,10 @@ class CopyLabelTests(TestCase):
             ('1 name of 2 formats', ('tale.mkv', 'tale.avi')),
             ('1 label of 2 formats', ('tale.copy1.mkv', 'tale.copy1.avi')),
             ('a language label', ('tale.mkv', 'tale.ja.mkv')),
+            ('a part word', ('tale.mkv', 'tale.part2.mkv')),
+            ('a part numeral', ('tale.mkv', 'tale.part.ii.mkv')),
+            ('an extra word', ('tale.mkv', 'tale.trailer.mkv')),
+            ('an episode word', ('tale.mkv', 'tale.e02.mkv')),
         ):  # fmt: skip
             with t.subTest(name):
                 files = [f'{SHOW}/{CODE}.{word}' for word in words]

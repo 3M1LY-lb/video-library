@@ -198,8 +198,30 @@ class IsLabelTests(TestCase):
             ('extended-cut', False),
             ('extended.3d', False),
             ('sample', False),
+            ('cut.part2', False),
         ):
             with t.subTest(label):
                 ret = held_copies._is_label(label)
 
                 t.assertIs(ret, expected)
+
+
+class NamesNoCopyTests(TestCase):
+    """Unit tests for video_library.held_copies._names_no_copy."""
+
+    def test_label(t) -> None:
+        for names, expected in (
+            (('part2', 'cd2', 'pt2', 'disc1', 'cut.dvd.1'), True),
+            (('trailer', 'samples', 'behind.the.scenes', 'cut.trailer'), True),
+            (('part.ii', 'cdiv', 'cut.pt.two', 'disc.three'), True),
+            (('e02', 'cut.e02', '1x02', 's01e02'), True),
+            (('ep02', 'episode.2', 'cut.episode2', 'e02a'), True),
+            (('extended', 'ja', 'copy2', '1080p', 'take2', 'cut.2001'), False),
+            (('dvd.commentary', 'trailers.cut', 'the.scenes'), False),
+            (('pt.br', 'cd.video', 'part.of.it', 'excerpt.two'), False),
+        ):
+            for name in names:
+                with t.subTest(name):
+                    ret = held_copies._names_no_copy(name)
+
+                    t.assertIs(ret, expected)
