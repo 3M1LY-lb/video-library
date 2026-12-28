@@ -334,6 +334,11 @@ class DriveRun:
             if refusal := self._preview_refusal(entry.row):
                 raise RunStopped(refusal)
 
+    def _check_root(self) -> None:
+        """Raise RunStopped when the root folder is empty, such as the mount
+        folder of a drive that is not connected."""
+        raise NotImplementedError
+
     def _check_undo(self) -> None:
         """Raise RunStopped with the first problem that a real run meets at
         a step, before the run changes anything."""

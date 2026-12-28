@@ -415,6 +415,7 @@ class DriveRunTests(TestCase):
     @patch.object(apply.DriveRun, '_resume', autospec=True)
     @patch.object(apply.DriveRun, '_probe', autospec=True)
     @patch.object(apply.DriveRun, '_undo_rows', new_callable=PropertyMock)
+    @patch.object(apply.DriveRun, '_check_root', autospec=True)
     @patch.object(apply.DriveRun, '_check_previews', autospec=True)
     @patch.object(apply.DriveRun, '_check_journal', autospec=True)
     @patch.object(apply.DriveRun, '_leftovers', new_callable=PropertyMock)
@@ -423,6 +424,7 @@ class DriveRunTests(TestCase):
         leftovers: MagicMock,
         check_journal: MagicMock,
         check_previews: MagicMock,
+        check_root: MagicMock,
         undo_rows: MagicMock,
         probe: MagicMock,
         resume: MagicMock,
@@ -441,6 +443,7 @@ class DriveRunTests(TestCase):
         doubles = {
             'check_journal': check_journal,
             'check_previews': check_previews,
+            'check_root': check_root,
             'probe': probe,
             'resume': resume,
             'refuse': refuse,
@@ -479,6 +482,7 @@ class DriveRunTests(TestCase):
                 [
                     call.check_journal(t.drive_run),
                     call.check_previews(t.drive_run),
+                    call.check_root(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, False),
                     call.drive.take(BACK),
@@ -509,6 +513,7 @@ class DriveRunTests(TestCase):
                 [
                     call.check_journal(t.drive_run),
                     call.check_previews(t.drive_run),
+                    call.check_root(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, False),
                     call.drive.take(BACK),
@@ -544,6 +549,7 @@ class DriveRunTests(TestCase):
                 [
                     call.check_journal(t.drive_run),
                     call.check_previews(t.drive_run),
+                    call.check_root(t.drive_run),
                     call.check_undo(t.drive_run),
                     call.probe(t.drive_run),
                     call.resume(t.drive_run),
@@ -569,6 +575,7 @@ class DriveRunTests(TestCase):
                 [
                     call.check_journal(t.drive_run),
                     call.check_previews(t.drive_run),
+                    call.check_root(t.drive_run),
                     call.check_undo(t.drive_run),
                     call.probe(t.drive_run),
                     call.resume(t.drive_run),
@@ -591,6 +598,7 @@ class DriveRunTests(TestCase):
                 [
                     call.check_journal(t.drive_run),
                     call.check_previews(t.drive_run),
+                    call.check_root(t.drive_run),
                     call.check_undo(t.drive_run),
                     call.probe(t.drive_run),
                     call.resume(t.drive_run),
@@ -611,6 +619,7 @@ class DriveRunTests(TestCase):
                 [
                     call.check_journal(t.drive_run),
                     call.check_previews(t.drive_run),
+                    call.check_root(t.drive_run),
                     call.check_undo(t.drive_run),
                 ],
             )
@@ -641,6 +650,29 @@ class DriveRunTests(TestCase):
                 t.drive_run._check_previews()
 
             t.assertEqual(str(caught.exception), 'preview refusal')
+
+    def test__check_root(t) -> None:
+        names = t.drive_run._drive.names
+
+        with t.subTest('passes a root folder that holds an entry'):
+            names.return_value = ['movies']
+
+            ret = t.drive_run._check_root()
+
+            t.assertIsNone(ret)
+            names.assert_called_once_with('.')
+
+        with t.subTest('stops at an empty root folder'):
+            names.return_value = []
+
+            with t.assertRaises(apply.RunStopped) as caught:
+                t.drive_run._check_root()
+
+            t.assertEqual(
+                str(caught.exception),
+                'root folder is empty: root; connect the drive, then run the '
+                'command again',
+            )
 
     @patch.object(apply, 'DriveModel', autospec=True)
     @patch.object(apply.DriveRun, '_kept_text', autospec=True)
