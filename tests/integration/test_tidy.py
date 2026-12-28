@@ -1609,7 +1609,7 @@ class TidyPlanTests(TestCase):
             ruling['options'][0],
             'keep the name until its rule holds the keys of the show rule, a '
             'title by hand that does not start with such a digit, and for a '
-            '3D copy the label by hand; each of 2 or more 3D copies of an '
+            '3D copy the label by hand. Each of 2 or more 3D copies of an '
             'episode in 1 layout needs a label of its own, such as '
             'copy1.3d.hsbs',
         )

@@ -6873,6 +6873,47 @@ class RulingTableTests(TestCase):
         autospec=True,
         side_effect=lambda text: f'<{text}>',
     )
+    def test_own_label(t, toml_value: Mock) -> None:
+        for case, option in (
+            (
+                'label-title',
+                (
+                    'keep the name until its rule holds the keys of the show '
+                    'rule, a title and the label by hand. Each of 2 or more '
+                    '3D copies of an episode in 1 layout needs a label of its '
+                    'own, such as copy1.3d.hsbs'
+                ),
+            ),
+            (
+                'label-part',
+                (
+                    'keep the name until its rule holds the keys of the show '
+                    'rule, a show without a 3D part, a title without the word '
+                    '3D that does not start with 1 digit from 1 to 9 (and no '
+                    'second digit), and the label by hand. Each of 2 or more '
+                    '3D copies of an episode in 1 layout needs a label of its '
+                    'own, such as copy1.3d.hsbs'
+                ),
+            ),
+            (
+                'label-form',
+                (
+                    'keep the name until its rule holds the keys of the show '
+                    'rule, the title of the cache and the label by hand, such '
+                    'as 3d.hsbs. Each of 2 or more 3D copies of an episode in '
+                    '1 layout needs a label of its own, such as copy1.3d.hsbs'
+                ),
+            ),
+        ):
+            with t.subTest(case):
+                ret = tidy._ruling_table('<id>', '<path>', case, '<option>')
+                t.assertIn(f'options = [<{option}>, <remove>]\n', ret)
+
+    @patch(
+        f'{SRC}.toml_value',
+        autospec=True,
+        side_effect=lambda text: f'<{text}>',
+    )
     def test_film_file(t, toml_value: Mock) -> None:
         for case, text in (
             ('picture', 'a folder picture that the film leaves behind'),
