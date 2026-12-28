@@ -3926,9 +3926,11 @@ class DriveRunTests(TestCase):
         t.assertEqual(tree(t.root / 'Old'), ['a.mkv', 'a.srt', 'junk.nfo'])
 
     def test_delete_folder_swap(t) -> None:
-        # The step does not test its folder again: a later change refuses it.
-        ret = t.swap_folder('delete', 'start', ROWS[3], 'Bad')
-        t.assertEqual(ret, (['deleted: Bad/bad.mkv'], []))
+        with t.assertRaises(DriveRefusal) as caught:
+            t.swap_folder('delete', 'start', ROWS[3], 'Bad')
+
+        t.assertEqual(str(caught.exception), folder_link('Bad'))
+        t.assertEqual(tree(t.base / 'outside'), ['bad.mkv'])
 
     def test_delete_step(t) -> None:
         row, path, held = ROWS[3], t.root / 'Bad/bad.mkv', t.base / 'held'
@@ -4060,9 +4062,7 @@ class DriveRunTests(TestCase):
             ):
                 ret = t.lines_and_stop(t.make([row]).delete())
 
-            t.assertEqual(
-                ret, ([], f"[Errno 2] No such file or directory: '{path}'")
-            )
+            t.assertEqual(ret, ([], 'old path missing: Bad/bad.mkv'))
 
         with t.subTest('counts a file that is gone with its folder as done'):
             t.reset()

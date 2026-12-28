@@ -49,6 +49,7 @@ class DriveWriter:
         self._drive = drive
         self._journal = journal
         self._is_proved = False
+        self._is_flushed = False
 
     def take(self, step: DriveStep) -> None:
         """Take one step of the run between its two journal lines.
@@ -66,10 +67,10 @@ class DriveWriter:
         NotImplementedError
             The writer does not take a step of this kind.
         RunStopped
-            The step refuses the drive or its preview file, the proof of
-            `prove` fails, another program takes the new path or replaces
-            the file to remove, the system keeps an old folder, or the flush
-            of a folder fails.
+            The step refuses the drive or its preview file, the test of
+            `prove` or `check_flush` fails, another program takes the new
+            path or replaces the file to remove, the system keeps an old
+            folder, or the flush of a folder fails.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the step.
@@ -81,8 +82,7 @@ class DriveWriter:
         if not isinstance(step, _KnownStep):
             raise NotImplementedError(step)
         _check(step, self._drive)
-        if not self._is_proved:
-            self.prove()
+        self._test_root(step)
         begun, ended = ('undo', 'undone') if step.undoes else ('start', 'done')
         self._drive.check_root()
         self._journal.record(begun, step.row)
@@ -90,6 +90,15 @@ class DriveWriter:
         if not self._is_gone(step):
             self._change(step)
         self._journal.record(ended, step.row)
+
+    def _test_root(self, step: _KnownStep) -> None:
+        """Test the root folder 1 time for the steps that need the same
+        test."""
+        if _is_delete(step):
+            if not self._is_flushed:
+                self.check_flush()
+        elif not self._is_proved:
+            self.prove()
 
     def prove(self) -> None:
         """Prove that a rename under the root refuses to replace a file.
@@ -133,7 +142,11 @@ class DriveWriter:
         DriveRefusal
             The root is no longer the folder that the run opened.
         """
-        raise NotImplementedError
+        self._drive.check_root()
+        with self._drive.hold('.') as held:
+            [root] = held.descriptors
+            _check_flush(root)
+        self._is_flushed = True
 
     @contextmanager
     def _scratch_file(
@@ -203,13 +216,13 @@ class DriveWriter:
     @contextmanager
     def _errors(self, step: _KnownStep) -> Iterator[None]:
         """Name the full path of each path of a step in each OSError of the
-        `with` block. An error that names the preview file of a removal
+        `with` block. An error that names the preview file of a new file
         keeps its path. An old folder that the system keeps gives
         RunStopped."""
         try:
             yield
         except OSError as error:
-            is_removal = isinstance(step, RemoveFile)
+            is_removal = isinstance(step, RemoveFile) and step.undoes
             if is_removal and error.filename == str(step.known):
                 raise
             if isinstance(step, RemoveFolder) and not step.undoes:
@@ -247,6 +260,11 @@ class DriveWriter:
             rename(scratch, new, folder, folder)
         except FileExistsError as error:
             raise RunStopped(f'new path exists: {step.path}') from error
+
+
+def _is_delete(step: _KnownStep) -> bool:
+    """Return whether a step removes a listed file."""
+    return isinstance(step, RemoveFile) and not step.undoes
 
 
 def _check(step: DriveStep, view: DriveView) -> None:

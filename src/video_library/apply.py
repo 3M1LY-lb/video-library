@@ -271,8 +271,9 @@ class DriveRun:
         ------
         RunStopped
             The journal cannot serve the run, the plan has a move, remove
-            or create row and the journal shows none of these rows done, or
-            a delete row fails the check.
+            or create row and the journal shows none of these rows done, a
+            delete row fails the check, a file changes during its step, or
+            the root or the folder of a file does not flush.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
@@ -284,6 +285,8 @@ class DriveRun:
             raise RunStopped(
                 f'delete not started: {_failing_rows_text(failures)}'
             )
+        writer = DriveWriter(self._drive, self._journal)
+        writer.check_flush()
         self._resume()
         for row in self._delete_rows:
             if self._deleted(row):
@@ -291,9 +294,7 @@ class DriveRun:
             failure = self._delete_failure(row)
             if failure:
                 raise RunStopped(failure)
-            self._begin('start', row)
-            self._path(row.old).unlink()
-            self._journal.record('done', row)
+            writer.take(self._removal(row))
             yield f'deleted: {row.old}'
 
     def undo(self, real: bool) -> Iterator[str]:
