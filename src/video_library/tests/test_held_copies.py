@@ -14,9 +14,9 @@ def copies_of(
     keeps_titles: bool = False,
 ) -> held_copies.HeldCopies:
     """Return the copies with the words `words`, each with the rule title
-    `title`."""
+    `title`. `plan` reads the same words as their titles."""
     return held_copies.HeldCopies(
-        words, dict.fromkeys(words, title), keeps_titles=keeps_titles
+        words, dict.fromkeys(words, title), words, keeps_titles=keeps_titles
     )
 
 
@@ -165,19 +165,65 @@ class HeldCopiesTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
-    def test__shared_words(t) -> None:
+    @patch.object(held_copies.HeldCopies, '_own_words', autospec=True)
+    def test__shared_words(t, own_words: Mock) -> None:
+        own_words.side_effect = lambda _, path: path
         for label, words, expected in (
             ('the first words', ['a.tale.cut', 'a.tale', 'a.tale.b'],
              'a.tale'),
             ('whole words', ['tale', 'tales'], ''),
             ('no words of 2 titles', ['story.cut', 'tale.cut'], ''),
-            ('the words of library names', ['tale.cut', '', 'tale'], 'tale'),
-            ('no words of 1 library name', ['tale.cut', ''], ''),
+            ('the words of 2 copies', ['tale.cut', '', 'tale'], 'tale'),
+            ('no words of 1 copy', ['tale.cut', ''], ''),
         ):  # fmt: skip
             with t.subTest(label):
-                copies = copies_of(dict(enumerate(words)))
+                copies = copies_of(dict.fromkeys(words, 'held'))
 
                 ret = copies._shared_words
+
+                t.assertEqual(ret, expected)
+
+    def test__own_words(t) -> None:
+        for label, words, read, title, keeps, expected in (
+            ('the title that plan reads', 'tale.cut', 'tale', None, False,
+             'tale'),
+            ('the words of a held title', 'tale.cut', 'tale', None, True,
+             'tale.cut'),
+            ('the title that plan reads from another name', '', 'tale', None,
+             True, 'tale'),
+            ('the words beside the title of the rule', 'story.cut', 'story',
+             'Tale', False, 'story.cut'),
+            ('nothing for another name beside the title of the rule', '',
+             'tale.two', 'Tale', False, ''),
+            ('the words before a 3D label', 'tale.3d.hou', 'tale.3d.hou',
+             None, False, 'tale'),
+            ('nothing before a 3D label alone', '3d.hou', '3d.hou', None,
+             False, ''),
+            ('a word 3d without a layout', 'tale.3d.cut', 'tale.3d', None,
+             False, 'tale.3d'),
+            ('a word 3d before a 3D label', 'tale.3d.two.3d.hou',
+             'tale.3d.two.3d.hou', None, False, 'tale.3d.two'),
+            ('a word that starts with 3d before a 3D label',
+             'tale.3days.3d.hou', 'tale.3days.3d.hou', None, False,
+             'tale.3days'),
+            ('the words before a 3D label beside the title of the rule',
+             'story.3d.hou', 'story.3d.hou', 'Tale', False, 'story'),
+            ('the words of a held title before a 3D label', 'tale.3d.hou',
+             'tale.3d.hou', None, True, 'tale'),
+            ('nothing for a held title before a 3D label', 'story.3d.hou',
+             'story.3d.hou', 'Tale', True, ''),
+            ('no copy label', 'tale.copy2', 'tale.copy2', None, False,
+             'tale'),
+            ('nothing for a copy label alone', 'copy2', 'copy2', None, False,
+             ''),
+            ('nothing for the title of the rule', 'tale.copy2', 'tale.copy2',
+             'Tale', True, ''),
+        ):  # fmt: skip
+            with t.subTest(label):
+                copies = copies_of({'a': words}, title, keeps_titles=keeps)
+                copies._read_titles = {'a': read}
+
+                ret = copies._own_words('a')
 
                 t.assertEqual(ret, expected)
 

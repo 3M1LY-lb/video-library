@@ -37,18 +37,21 @@ class HeldName(NamedTuple):
 class HeldCopies:
     """The copies of 1 episode. `words` holds the words after the code of
     each copy by its path, '' for a name that is no library name, and
-    `titles` holds the title of its rule, or None. With `keeps_titles`, a new
+    `titles` holds the title of its rule, or None. `read_titles` holds the
+    title that `plan` reads from the name of each. With `keeps_titles`, a new
     name takes the title of the old name, not the title of the rule."""
 
     def __init__(
         self,
         words: dict[str, str],
         titles: dict[str, str | None],
+        read_titles: dict[str, str],
         *,
         keeps_titles: bool,
     ) -> None:
         self._words = words
         self._titles = titles
+        self._read_titles = read_titles
         self._keeps_titles = keeps_titles
 
     @cached_property
@@ -144,6 +147,14 @@ class HeldCopies:
             lambda words: len(set(words)) == 1, zip(*names, strict=False)
         )
         return '.'.join(words[0] for words in same)
+
+    def _own_words(self, path: str) -> str:
+        """Return the words of a copy that `_shared_words` compares: the
+        words of its name beside a title of its rule or as a held title, or
+        else the title that `plan` reads. A copy label does not count, and
+        neither does the title of the rule alone, because a first round can
+        add both. The words end before a 3D label, so no split cuts it."""
+        raise NotImplementedError
 
 
 def _is_release(words: str) -> bool:

@@ -3736,13 +3736,18 @@ class TidyTests(TestCase):
 
     @patch(f'{SRC}.HeldCopies', autospec=True)
     @patch(f'{SRC}.Tidy._keeps_titles', new_callable=PropertyMock)
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
     @patch.object(tidy.Tidy, '_copy_words', autospec=True)
     def test__copies_of(
         t,
         _copy_words: Mock,
+        _placement: Mock,
         _keeps_titles: PropertyMock,
         HeldCopies: Mock,
     ) -> None:
+        _placement.side_effect = lambda _, path: Mock(
+            spec=['title'], title=f'{path}.read'
+        )
         _copy_words.side_effect = lambda _, path: f'{path}.words'
         t.rules.title.side_effect = '{} title'.format
 
@@ -3752,6 +3757,7 @@ class TidyTests(TestCase):
         HeldCopies.assert_called_once_with(
             {'a': 'a.words', 'b': 'b.words'},
             {'a': 'a title', 'b': 'b title'},
+            {'a': 'a.read', 'b': 'b.read'},
             keeps_titles=_keeps_titles.return_value,
         )
 

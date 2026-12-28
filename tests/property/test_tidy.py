@@ -105,6 +105,24 @@ class CopyNamesTests(TestCase):
         title='Tale',
         choice='database',
     )
+    @example(
+        names=[
+            'show.x.s01e09.mkv',
+            'show.x.s01e09.tale.3d.hou.mkv',
+            'show.x.s01e09.tale.3d.hsbs.mkv',
+        ],
+        title='Tale',
+        choice='database',
+    )
+    @example(
+        names=[
+            'show.x.s01e01.tale.mkv',
+            'show.x.s01e01.tale.two.copy3.mkv',
+            'show.x.s01e01.story.3d.hou.mkv',
+        ],
+        title='Other',
+        choice='held',
+    )
     def test_second_round(
         t, names: list[str], title: str, choice: str
     ) -> None:
@@ -112,7 +130,8 @@ class CopyNamesTests(TestCase):
         new names. Each round gives as many names in the show folder as files,
         each name 1 time. A round in which `plan` stops on kept videos without
         kept entries takes the hand step of the note of `tidy`. The second
-        round can give a copy another name or open a copies case."""
+        round keeps each name and the INFO.yaml of the first, and it opens no
+        copies case."""
         document = proof_document()
         document['facts']['seasons'][1]['episodes'][0]['title'] = title
         files = [f'{SHOW}/{name}' for name in names]
@@ -121,23 +140,31 @@ class CopyNamesTests(TestCase):
             # Two cycles, because the second round reads the new names and
             # the INFO.yaml of the first.
             for place in ('first', 'second'):
-                codes, printed, rows, info = settled_run(
+                old_text = info
+                codes, printed, rows, new_text = settled_run(
                     work / place,
                     [f'{SHOW}/INFO.yaml', *files],
-                    info,
+                    old_text,
                     document,
                     choice,
                 )
-                files = [
-                    row[2]
+                # A plan that keeps the INFO.yaml writes no new text.
+                info = new_text or old_text
+                videos = [
+                    row
                     for row in rows
                         if row[2].startswith(f'{SHOW}/')
                         and row[2].endswith('.mkv')
                 ]  # fmt: skip
+                files = [row[2] for row in videos]
 
                 t.assertEqual(codes, [0, 0, 0], printed)
                 t.assertEqual(len(files), len(names), printed)
                 t.assertEqual(len(set(files)), len(names), printed)
+            cases = [row[3] for row in rows if row[3].startswith('copies-')]
+            t.assertEqual(files, [row[1] for row in videos], printed)
+            t.assertEqual(info, old_text)
+            t.assertEqual(cases, [], printed)
 
 
 def settled_run(

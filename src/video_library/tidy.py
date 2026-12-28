@@ -2268,11 +2268,12 @@ class Tidy(_Tidy):
         ).numbers
 
     def _copies_of(self, paths: list[str]) -> HeldCopies:
-        """Return the copies `paths` of 1 episode, with the words and the
-        title of the rule of each."""
+        """Return the copies `paths` of 1 episode, with the words, the title
+        of the rule, and the title of the `_placement` of each."""
         return HeldCopies(
             {path: self._copy_words(path) for path in paths},
             {path: self._episode_rules.title(path) for path in paths},
+            {},
             keeps_titles=self._keeps_titles,
         )
 
