@@ -191,8 +191,8 @@ class ScanTable:
             The write fails.
         ValueError
             The table holds more bytes than `plan` reads, the path of the
-            file does not give the open folder, or the file is not the file
-            of the load or of the last save.
+            file does not give the open folder, this folder lies in the root,
+            or the file is not the file of the load or of the last save.
         """
         data = ''.join(f'{line}\n' for line in (self._header, *lines)).encode()
         if len(data) > TABLE_LIMIT:
@@ -222,13 +222,14 @@ class ScanTable:
 
     def _check_folder(self) -> None:
         """Raise ValueError unless the path of the file gives a file in the
-        open folder."""
+        open folder, and this folder lies outside the root folder."""
         if not is_folder_at(self._path.parent, self._folder):
             raise ValueError(
                 '--out is no longer in the folder that the run opened: '
                 f'{self._shown_path}; run the same command again; a table '
                 'that a save wrote stays in that folder'
             )
+        self._check_open_folder()
 
 
 def _state_of(status: os.stat_result) -> tuple[int, int, int]:
