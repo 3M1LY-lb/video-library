@@ -22,6 +22,13 @@ from .catalog_text import entries_line, key_lines, rule_table, toml_value
 from .controls import escaped, visible
 from .copy_label import CopyLabel
 from .episode_name import EpisodeName, episode_words, key_codes
+from .episode_rules import (
+    hand_keys,
+    label_beside,
+    label_key,
+    library_words,
+    untitled,
+)
 from .film import Film
 from .film_folder import FilmFolder, film_videos
 from .film_title import misread_question, year_words
@@ -297,11 +304,6 @@ _CASES = {
 }
 # The placement kinds of a file that follows the video of its episode.
 _FOLLOWERS = frozenset(('subtitle', 'thumb'))
-# The stem of a library name of an episode with words after its code, which
-# group 1 holds.
-_LIBRARY_STEM = re.compile(
-    r'[a-z0-9.-]+?\.s[0-9]+e[0-9]+(?:-?e[0-9]+)*\.([a-z0-9.-]+)'
-)
 # The name of an `.nfo` file that follows no video: the `.nfo` file of a
 # show or of a season.
 _FOLDER_NFO = re.compile(
@@ -1364,7 +1366,7 @@ class _Tidy:
                 f'note: {lack} a layout word that stands without 3D in the '
                 f'old name: {first_of(videos, KEY_COUNT)}; to keep such a '
                 f'word as a 3D label, set the key label of {self._LABEL_RULE} '
-                f'in catalog.toml, such as {_label_key(label).strip()}, then '
+                f'in catalog.toml, such as {label_key(label).strip()}, then '
                 'run plan'
             )
         ]
@@ -2282,20 +2284,20 @@ class Tidy(_Tidy):
         )
 
     def _copy_words(self, path: str) -> str:
-        """Return the `_library_words` of the video `path`, or '' when Kodi
+        """Return the `library_words` of the video `path`, or '' when Kodi
         reads a part or another code from its name."""
         codes = self._placement(path).old_codes
         reads = _gives_codes(path.rpartition('/')[2], codes)
-        return _library_words(path) if reads else ''
+        return library_words(path) if reads else ''
 
     def _unlabelled(self, path: str, placement: Placement, words: str) -> str:
         """Return the title in the `words` of the video `path` of
         `placement` with a 3D label: the words of `_rule_title` when only its
-        `_label` follows them, or else the title of `_hand_keys`."""
+        `_label` follows them, or else the title of `hand_keys`."""
         title = self._rule_title(path, placement)
         if title and words == f'{slug(title)}.{self._label(path, title)}':
             return slug(title)
-        return _hand_keys(words)[0]
+        return hand_keys(words)[0]
 
     def _video_step(self, path: str, placement: Placement) -> '_Step':
         """Return the step of the video `path` from its `placement` under
@@ -2389,8 +2391,8 @@ class Tidy(_Tidy):
         part = self._parts.get(path)
         part_key = f'part = {part}\n' if part else ''
         video_keys = f'{title_key}{part_key}{self._count_key(path)}'
-        label_key = _label_key(self._any_label(path, title))
-        return f'{self._show_keys}{video_keys}{label_key}'
+        label = self._any_label(path, title)
+        return f'{self._show_keys}{video_keys}{label_key(label)}'
 
     def _any_label(self, path: str, title: str | None) -> str:
         """Return the 3D label of the video `path` beside `title`
@@ -2417,7 +2419,7 @@ class Tidy(_Tidy):
             return ''
         label = self._label(path, title)
         titles = (self._entry.title, title)
-        words = _untitled(path, titles).split('.')
+        words = untitled(path, titles).split('.')
         if not label and '3d' not in words and not _hides_label(path, titles):
             return ''
         if not slug(title):
@@ -2436,7 +2438,7 @@ class Tidy(_Tidy):
         fault, a library name that holds a title and a label by hand gives
         the keys of its rule, without a ruling. Beside a show name with a 3D
         part, such a name of the target folder gets `keep` alone."""
-        title, label = _hand_keys(_library_words(path))
+        title, label = hand_keys(library_words(path))
         ruling = _Step('ruling', _KEEP, case)
         if case not in ('label-title', 'label-part') or not label:
             return ruling
@@ -2444,7 +2446,7 @@ class Tidy(_Tidy):
             title_key = f'title = {toml_value(title)}\n'
             video_keys = f'{title_key}{self._count_key(path)}'
             return _Step(
-                'title', f'{self._show_keys}{video_keys}{_label_key(label)}'
+                'title', f'{self._show_keys}{video_keys}{label_key(label)}'
             )
         own = path.rpartition('/')[2].startswith(f'{self._name}.')
         if own and not count_3d_parts(self._name):
@@ -2465,13 +2467,13 @@ class Tidy(_Tidy):
 
     def _label(self, path: str, title: str | None) -> str:
         """Return the 3D label of the name of the video `path`
-        (`_label_beside`), after the words that a library name holds between
+        (`label_beside`), after the words that a library name holds between
         `title` and its 3D part. It is '' when `title` is None: the new name
         then holds the words of the old name."""
         if title is None:
             return ''
-        label = _label_beside(path, (self._entry.title, title))
-        lead = _label_lead(_library_words(path), slug(title))
+        label = label_beside(path, (self._entry.title, title))
+        lead = _label_lead(library_words(path), slug(title))
         return f'{lead}.{label}' if lead else label
 
     def _labelled_code(self, path: str) -> _LabelledCode:
@@ -3481,7 +3483,7 @@ class FilmTidy(_Tidy):
         outside the title and the film name, and gives no label. Raises as
         `_entry` does."""
         titles = (self._movie, self._entry.title)
-        words = _untitled(self._copies[0], titles).split('.')
+        words = untitled(self._copies[0], titles).split('.')
         return not self._label and '3d' in words
 
     @property
@@ -3643,7 +3645,7 @@ class FilmTidy(_Tidy):
         `_entry` does."""
         return (
             f'[[rule]]\nmatch = {self._pattern(self._folder)}\n'
-            f'{self._folder_keys}{_label_key(self._label)}'
+            f'{self._folder_keys}{label_key(self._label)}'
         )
 
     @property
@@ -3655,8 +3657,8 @@ class FilmTidy(_Tidy):
     @property
     def _label(self) -> str:
         """The 3D label of the name of the video of the film
-        (`_hand_label`, or else `_label_beside`)."""
-        return self._hand_label or _label_beside(
+        (`_hand_label`, or else `label_beside`)."""
+        return self._hand_label or label_beside(
             self._copies[0], (self._entry.title,)
         )
 
@@ -3878,9 +3880,9 @@ def _other_words(path: str) -> str:
 
 def _name_words(path: str) -> str:
     """Return the words after the code of the old name of the video `path`:
-    the `_library_words`, which keep a label after the part word, or else
+    the `library_words`, which keep a label after the part word, or else
     the `_other_words`."""
-    return _library_words(path) or _other_words(path)
+    return library_words(path) or _other_words(path)
 
 
 def _start_words(path: str) -> str:
@@ -3901,64 +3903,27 @@ def _gives_codes(name: str, codes: list[_Code]) -> bool:
     return read == [(*code, 0) for code in codes]
 
 
-def _label_beside(path: str, titles: tuple[str, ...]) -> str:
-    """Return the 3D label of the name of the file `path`. A word of a
-    title of `titles` is no word of a label (`_untitled`)."""
-    return label_3d(_untitled(path, titles))
-
-
-def _untitled(path: str, titles: tuple[str, ...]) -> str:
-    """Return the words of the name of the file `path`, joined by dots, with
-    the word `x` in place of each title of `titles` (`_without_title`)."""
-    name = re.sub(r'[\[\](){},;]', ' ', path.rpartition('/')[2])
-    words = slug(name).replace('-', '.')
-    for title in filter(None, map(slug, titles)):
-        words = _without_title(words, title.replace('-', '.'))
-    return words
-
-
-def _without_title(words: str, title: str) -> str:
-    """Return `words` with the word `x` in place of the first copy of the
-    words `title`, or, without a copy, of each layout word of `title`. Such a
-    word gives no label by itself."""
-    copy = rf'(?<![^.]){re.escape(title)}(?![^.])'
-    if re.search(copy, words):
-        return re.sub(copy, 'x', words, count=1)
-    layouts = {word for word in title.split('.') if label_3d(f'3d.{word}')}
-    return '.'.join(
-        'x' if word in layouts else word for word in words.split('.')
-    )
-
-
 def _loose_layout(path: str, titles: tuple[str, ...], entry: Entry) -> str:
     """Return the first layout word of the name of the file `path`, with a
     word `half` before it, or '' for a name with a 3D label. A word of a
-    title of `titles` or of `entry` does not count (`_untitled`)."""
+    title of `titles` or of `entry` does not count (`untitled`)."""
     others = sorted(entry.names - {slug(entry.title)})
-    words = _untitled(path, (*titles, entry.title, *others))
+    words = untitled(path, (*titles, entry.title, *others))
     found = None if label_3d(words) else LAYOUT_FORM.search(words)
     return found[0] if found else ''
 
 
 def _hides_label(path: str, titles: tuple[str, ...]) -> bool:
-    """Return whether `_untitled` takes the label by hand of the video
+    """Return whether `untitled` takes the label by hand of the video
     `path` for a title of `titles`: the library name gives a hand title and
-    a label (`_hand_keys`), and the label holds each word of a title of
+    a label (`hand_keys`), and the label holds each word of a title of
     `titles`."""
-    hand_title, label = _hand_keys(_library_words(path))
+    hand_title, label = hand_keys(library_words(path))
     label_words = set(label.split('.'))
     return bool(hand_title) and any(
         label_words.issuperset(slug(title).replace('-', '.').split('.'))
         for title in titles
     )
-
-
-def _library_words(path: str) -> str:
-    """Return the words after the episode code of the name of the video
-    `path`, or '' for a name that is no library name (`_LIBRARY_STEM`)."""
-    stem = path.rpartition('/')[2].rpartition('.')[0]
-    found = _LIBRARY_STEM.fullmatch(stem)
-    return found[1] if found else ''
 
 
 def _label_lead(words: str, title: str) -> str:
@@ -3972,23 +3937,6 @@ def _label_lead(words: str, title: str) -> str:
     ):
         return ''
     return '.'.join(tail.split('.')[:-2])
-
-
-def _hand_keys(words: str) -> tuple[str, str]:
-    """Return the title and the label that a rule by hand gives for the
-    `words` of a library name, or 2 empty texts. `plan` takes no 3D label
-    without a title, and no title that starts with `3d`."""
-    if words.startswith('3d'):
-        return '', ''
-    if count_3d_parts(words) != 1 or not is_3d_label(f'.{words}'):
-        return '', ''
-    title = '.'.join(words.split('.')[:-2])
-    return (title, label_3d(words)) if title else ('', '')
-
-
-def _label_key(label: str) -> str:
-    """Return the line of the key `label`, or '' for an empty label."""
-    return key_lines({'label': label}) if label else ''
 
 
 def _ruling_table(
