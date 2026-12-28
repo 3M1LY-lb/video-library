@@ -780,6 +780,69 @@ class CatalogTests(TestCase):
                     'a whole number from 1 to 999999999',
                 )
 
+        for part in (1, 9):
+            with t.subTest('takes the part of a film', part=part):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', 'movie': 'film.x', 'part': part}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                ret = t.catalog._rules
+
+                t.assertEqual([rule.part for rule in ret], [part])
+
+        for value, shown in (
+            (0, '0'),
+            (10, '10'),
+            (-1, '-1'),
+            (1.0, '1.0'),
+            ('1', "'1'"),
+            ('', "''"),
+            (True, 'True'),
+        ):
+            with t.subTest('raises ValueError on a bad part', value=value):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', 'movie': 'film.x', 'part': value}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f"bad part in the rule 'x': {shown}; "
+                    'a whole number from 1 to 9',
+                )
+
+        for table, message in (
+            ({'show': 'x'}, "part without movie in the rule 'x'"),
+            (
+                {'movie': 'film.x', 'label': 'extended'},
+                (
+                    "part with label in the rule 'x': a film in parts takes "
+                    'no label; take 1 of the 2 keys out of the rule'
+                ),
+            ),
+            (
+                {'movie': 'film.x', 'extra': True},
+                (
+                    "part with extra in the rule 'x': an extra is no part of "
+                    'the film; take 1 of the 2 keys out of the rule'
+                ),
+            ),
+        ):
+            with t.subTest('raises ValueError on part', message=message):
+                t.catalog._tables = {
+                    'rule': [{'match': 'x', 'part': 2, **table}]
+                }
+                t.catalog.__dict__.pop('_rules', None)
+
+                with t.assertRaises(ValueError) as caught:
+                    t.catalog._rules
+
+                t.assertEqual(str(caught.exception), message)
+
         for table, message in (
             (
                 {'collection': 'c', 'extra': True},
@@ -1375,6 +1438,7 @@ class CatalogTests(TestCase):
              (f'bad tmdb in the rule {SHOWN}: {SHOWN}; a whole number from 1 '
               'to 999999999')),
             ({'tmdb': 7}, f'tmdb without show or movie in the rule {SHOWN}'),
+            ({'part': 1}, f'part without movie in the rule {SHOWN}'),
             ({**film, 'season': 0, 'tmdb': 7},
              f'tmdb with film_folder in the rule {SHOWN}'),
             ({'held_titles': True},
