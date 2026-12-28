@@ -695,6 +695,29 @@ class AdditionTests(TestCase):
 
         t.assertEqual(ret, ('movies/a/', 'movies/c/b/'))
 
+    @patch(f'{SRC}.record_fields', autospec=True)
+    @patch(f'{SRC}._places_video', autospec=True, side_effect=[True, False])
+    def test_unplaced_notes(
+        t, places_video: Mock, record_fields: Mock
+    ) -> None:
+        placed = identity_of('in/a', [], 'movies/a')
+        unplaced = identity_of('in/b', [], 'movies/b')
+        t.addition._identities = [placed, unplaced]
+
+        ret = t.addition.unplaced_notes([sentinel.row])
+
+        t.assertEqual(ret, [record_fields.return_value])
+        record_fields.assert_called_once_with(
+            'note: the plan places no video of the arrival in its film '
+            'folder: if the film belongs there, correct the rules of the '
+            '--catalog file, then run add again with a new --out',
+            place='in/b',
+        )
+        t.assertEqual(
+            places_video.mock_calls,
+            [call(placed, [sentinel.row]), call(unplaced, [sentinel.row])],
+        )
+
     @patch(f'{SRC}.RootFolder', autospec=True)
     def test_read_text(t, root_folder: MagicMock) -> None:
         t.addition._readable = ('in/a/', 'm/x/')
@@ -892,6 +915,34 @@ class IsTwinTests(TestCase):
             with t.subTest(label):
                 row = addition.Row('remove', 'in/a/n.txt', new, '')
                 ret = addition._is_twin(row)
+                t.assertIs(ret, expected)
+
+
+class PlacesVideoTests(TestCase):
+    """Unit tests for video_library.addition._places_video."""
+
+    def test__places_video(t) -> None:
+        identity = identity_of('in/a', [], 'movies/x')
+        for label, old, new, expected in (
+            ('finds a video in the film folder', 'in/a/a.mkv',
+             'movies/x/x.mkv', True),
+            ('skips a removed video', 'in/a/a.mkv', '_removed/in/a/a.mkv',
+             False),
+            ('skips another file', 'in/a/a.srt', 'movies/x/x.en.srt', False),
+            ('skips a held video', 'movies/x/x.mkv', 'movies/x/x.mkv', False),
+            ('skips a video of another arrival', 'in/ab/a.mkv',
+             'movies/x/x.mkv', False),
+            ('skips a video in another film folder', 'in/a/a.mkv',
+             'movies/xy/xy.mkv', False),
+        ):  # fmt: skip
+            with t.subTest(label):
+                rows = [
+                    addition.Row('remove', 'in/a/n', '_removed/in/a/n', ''),
+                    addition.Row('move', old, new, ''),
+                ]
+
+                ret = addition._places_video(identity, rows)
+
                 t.assertIs(ret, expected)
 
 

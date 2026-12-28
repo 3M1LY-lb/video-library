@@ -2013,6 +2013,8 @@ class AddPlanTests(TestCase):
         ]
         t.next_commands.return_value = []
         t.plan_addition.return_value.web_text_note = ''
+        t.plan_addition.return_value.rows = [sentinel.row]
+        t.Addition.return_value.unplaced_notes.return_value = []
 
     def test__add_plan(t) -> None:
         note = (
@@ -2078,9 +2080,30 @@ class AddPlanTests(TestCase):
             t.assertEqual(ret, 0)
             t.assertEqual(t.stdout.getvalue(), f'note: w\nnote: s\n{note}')
 
+        with t.subTest('prints the note of each unplaced arrival first'):
+            t.stdout.seek(0)
+            t.stdout.truncate()
+            unplaced_notes = t.Addition.return_value.unplaced_notes
+            unplaced_notes.reset_mock()
+            unplaced_notes.return_value = [
+                ['note: a', 'place=in/a\x1b'],
+                ['note: a', 'place=in/b'],
+            ]
+
+            ret = cli._add_plan(t.arguments, t.found)
+
+            t.assertEqual(ret, 0)
+            t.assertEqual(
+                t.stdout.getvalue(),
+                'note: a\tplace=in/a\\x1b\nnote: a\tplace=in/b\n'
+                f'note: w\nnote: s\n{note}',
+            )
+            unplaced_notes.assert_called_once_with([sentinel.row])
+
         with t.subTest('prints the next commands after the note'):
             t.stdout.seek(0)
             t.stdout.truncate()
+            t.Addition.return_value.unplaced_notes.return_value = []
             t.plan_addition.return_value.web_text_note = ''
             t.found[0].symbol_note = ''
             t.arguments.streams = None

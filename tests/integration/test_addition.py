@@ -483,6 +483,31 @@ class AddInputsTests(TestCase):
                 for file, text in facts:
                     t.assertIn(text, files[file])
 
+    def test_unplaced_note(t) -> None:
+        note = (
+            'note: the plan places no video of the arrival in its film '
+            'folder: if the film belongs there, correct the rules of the '
+            '--catalog file, then run add again with a new --out\tplace=in/f1'
+        )
+        remove = t.file(
+            'remove.toml', "[[rule]]\nmatch = '^in/f1/'\naction = 'remove'\n"
+        )
+        for label, options, expected in (
+            ('prints the note of a removed film', {'--catalog': remove},
+             [note]),
+            ('prints no note of a placed film', {}, []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                code, printed = t.add(t.base / f'out{len(options)}', options)
+
+                found = [
+                    line
+                    for line in printed.splitlines()
+                        if 'places no video' in line
+                ]  # fmt: skip
+                t.assertEqual(code, 0, printed)
+                t.assertEqual(found, expected)
+
     def test_stops(t) -> None:
         crc32 = f'{CRC32_HEADER}{CRC32_ROW}'
         rule = "[[rule]]\nmatch = 'notes'\n"

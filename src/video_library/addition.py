@@ -30,6 +30,11 @@ from .wholefile import SHOWN_PATH, shown
 
 _STREAMS_LIMIT = 1_048_576
 """The most bytes that the read of a streams file takes: 1 MiB."""
+_UNPLACED = (
+    'note: the plan places no video of the arrival in its film folder: if '
+    'the film belongs there, correct the rules of the --catalog file, then '
+    'run add again with a new --out'
+)
 
 
 class AdditionInputs(NamedTuple):
@@ -486,6 +491,23 @@ class Addition:
             f'{identity.film_folder}/' for identity in self._identities
         )
 
+    def unplaced_notes(self, rows: list[Row]) -> list[list[str]]:
+        """Return the fields of the note of each arrival without a video in
+        its film folder.
+
+        Parameters
+        ----------
+        rows
+            The rows of the plan.
+
+        Returns
+        -------
+        list[list[str]]
+            The text and the place of each such arrival, in the order of
+            the arrivals.
+        """
+        raise NotImplementedError
+
     def read_text(
         self,
         path: str,
@@ -622,6 +644,12 @@ def _is_twin(row: Row) -> bool:
     twin of its old folder."""
     old, new = (path.rpartition('/')[0] for path in (row.old, row.new))
     return new == f'{REMOVED}{old}'
+
+
+def _places_video(identity: Identity, rows: list[Row]) -> bool:
+    """Return whether a row of `rows` gives a video of the arrival of
+    `identity` a path in its film folder."""
+    raise NotImplementedError
 
 
 _REFUSED = (
