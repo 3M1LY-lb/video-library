@@ -8178,6 +8178,30 @@ class TidyCommandTests(TestCase):
         command = ret.stdout.splitlines()[-1]
         return out, shlex.split(command.replace('<texts>', str(texts)))
 
+    def test_apply_of_settled_copies(t) -> None:
+        pair = [f'shows/x/x.s01e01.x.one.copy{n}.mkv' for n in (1, 2)]
+        drive = t.base / 'drive'
+        (drive / 'shows/x').mkdir(parents=True)
+        for path in pair:
+            (drive / path).write_bytes(b'0123456789')
+        entries = [('d', 'shows'), ('d', 'shows/x'), *(('f', p) for p in pair)]
+        out, command = t.tidied('copies', entries, '')
+        planned = run(*command[1:])
+        plan = out / 'plan/plan.tsv'
+
+        ret = run(
+            'apply', '--listing', str(out / 'listing.tsv'),
+            '--plan', str(plan), '--root', str(drive),
+            '--journal', str(t.base / 'journal.tsv'),
+        )  # fmt: skip
+
+        t.assertEqual(planned.returncode, 0, planned.stdout)
+        t.assertEqual(ret.returncode, 0, ret.stdout)
+        t.assertTrue(
+            ret.stdout.endswith('dry run: 1 step, nothing changed\n'),
+            ret.stdout,
+        )
+
     def test_question(t) -> None:
         out = t.base / 'tidy'
 

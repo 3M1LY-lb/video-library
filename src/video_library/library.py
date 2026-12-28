@@ -2029,6 +2029,31 @@ class Library:
         }  # fmt: skip
 
     @cached_property
+    def _asked_copies(self) -> dict[str, str]:
+        """The case of each copy of `_open_copies` whose case is not one
+        of `_settled_cases`."""
+        raise NotImplementedError
+
+    @cached_property
+    def _settled_cases(self) -> frozenset[str]:
+        """The cases of `_open_copies` that the names of the copies
+        settle: no case of `_moved_cases`, and no case with a table of its
+        own in the catalog."""
+        raise NotImplementedError
+
+    @property
+    def _moved_cases(self) -> frozenset[str]:
+        """The cases of `_open_copies` with a placed copy for which
+        `_keeps_names` does not hold."""
+        raise NotImplementedError
+
+    def _keeps_names(self, path: str) -> bool:
+        """Return whether the placed copy at `path` and each other copy of
+        its episodes keep their paths, and no other copy has its stem, letter
+        case ignored."""
+        raise NotImplementedError
+
+    @cached_property
     def _copy_cases(self) -> dict[str, str]:
         """The copies case of each placed episode file that shares an
         episode with another episode file of its show, placed or kept.

@@ -4278,7 +4278,7 @@ class LibraryTests(TestCase):
         ):  # fmt: skip
             with t.subTest(label):
                 t.library.__dict__.pop('_cases_of', None)
-                t.library._open_copies = copies
+                t.library._asked_copies = copies
                 t.streams.row.return_value = stream
 
                 ret = t.library._cases_of
@@ -4289,7 +4289,7 @@ class LibraryTests(TestCase):
 
         with t.subTest('a thumb of a video without a case has no case'):
             t.library.__dict__.pop('_cases_of', None)
-            t.library._open_copies = {}
+            t.library._asked_copies = {}
             t.streams.row.return_value = None
 
             ret = t.library._cases_of
@@ -4306,7 +4306,7 @@ class LibraryTests(TestCase):
                 t.library._placements, rule(movie='f')
             )
             t.library._followed_videos = {'v-poster.jpg': 'v.mkv'}
-            t.library._open_copies = {}
+            t.library._asked_copies = {}
             t.streams.row.return_value = unreadable
 
             ret = t.library._cases_of
@@ -4338,7 +4338,7 @@ class LibraryTests(TestCase):
                 t.library._subtitles = {
                     'v.en.srt': (sentinel.subtitle, 'labels-x')
                 }
-                t.library._open_copies = {}
+                t.library._asked_copies = {}
                 t.library._ruled_ids = ruled
                 t.streams.row.return_value = unreadable
 
@@ -5270,7 +5270,7 @@ class LibraryTests(TestCase):
             'f.srt': rule(show='x', ruling='case'),
             'g.mkv': rule(show='x'),
         }
-        t.library._open_copies = {
+        t.library._asked_copies = {
             'f.mkv': 'copies-x.s01e01',
             'g.mkv': 'copies-x.s01e02',
         }
@@ -5307,6 +5307,69 @@ class LibraryTests(TestCase):
         ret = t.library._open_copies
 
         t.assertEqual(ret, {'a.mkv': 'copies-x.s01e01'})
+
+    def test__asked_copies(t) -> None:
+        t.library._open_copies = {'a.mkv': 'open', 'b.mkv': 'settled'}
+        t.library._settled_cases = frozenset({'settled'})
+
+        ret = t.library._asked_copies
+
+        t.assertEqual(ret, {'a.mkv': 'open'})
+
+    @patch.object(Library, '_moved_cases', new_callable=PropertyMock)
+    def test__settled_cases(t, moved_cases: PropertyMock) -> None:
+        t.library._open_copies = {
+            'a.mkv': 'settled',
+            'b.mkv': 'settled',
+            'c.mkv': 'moved',
+            'd.mkv': 'asked',
+        }
+        t.catalog.rulings = {'asked': sentinel.ruling}
+        moved_cases.return_value = frozenset({'moved'})
+
+        ret = t.library._settled_cases
+
+        t.assertEqual(ret, frozenset({'settled'}))
+
+    @patch.object(Library, '_keeps_names', autospec=True)
+    def test__moved_cases(t, keeps_names: Mock) -> None:
+        keeps_names.side_effect = lambda _, path: path != 'moved.mkv'
+        t.library._open_copies = {
+            'a.mkv': 'settled',
+            'b.mkv': 'half',
+            'moved.mkv': 'half',
+        }
+
+        ret = t.library._moved_cases
+
+        t.assertEqual(ret, frozenset({'half'}))
+
+    def test__keeps_names(t) -> None:
+        copies = [
+            staged(path, 'x', codes, kept=path == 'x/kept.mkv')
+            for path, codes in (
+                ('x/a.mkv', ['s01e01']), ('x/b.mkv', ['s01e01']),
+                ('x/twin.mkv', ['s01e02']), ('x/Twin.avi', ['s01e02']),
+                ('x/kept.mkv', ['s01e03']), ('x/kept.avi', ['s01e03']),
+                ('x/c.mkv', ['s01e04']), ('x/moved.mkv', ['s01e04', 's01e05']),
+            )
+        ]  # fmt: skip
+        t.library._copies = {copy.source: copy for copy in copies}
+        t.library._media = staged_media(t.library._copies)
+        t.library._video_targets = {
+            copy.source: copy.source for copy in copies
+        } | {'x/moved.mkv': 'x/new.mkv'}
+        for label, path, expected in (
+            ('copies at their own paths', 'x/a.mkv', True),
+            ('not a moved copy', 'x/moved.mkv', False),
+            ('not a copy beside a moved copy', 'x/c.mkv', False),
+            ('not a copy with the stem of another one', 'x/twin.mkv', False),
+            ('not a copy with the stem of a kept one', 'x/kept.avi', False),
+        ):
+            with t.subTest(label):
+                ret = t.library._keeps_names(path)
+
+                t.assertIs(ret, expected)
 
     def test__copy_cases(t) -> None:
         # A narrow copy comes before (f) and after (e) a wide copy of its
@@ -5798,10 +5861,13 @@ class LibraryTests(TestCase):
         videos = [one, two, three]
         ruled = dict.fromkeys(videos, 'copies-x.s01e02')
         t.library._ruled_ids = frozenset({'copies-x.s01e02'})
+        t.library._settled_cases = frozenset({'settled'})
 
         for name, key, kind, title, cases, expected in (
             ('ruled copies of the episode', 'X.S01E02', 'episode',
              {'show': 'x'}, ruled, [one, two]),
+            ('copies of a settled case', 'X.S01E02', 'episode',
+             {'show': 'x'}, dict.fromkeys(videos, 'settled'), [one, two]),
             ('no copies of an open case', 'X.S01E02', 'episode',
              {'show': 'x'}, dict.fromkeys(videos, 'open'), []),
             ('no copies of a show without an episode', 'X', 'episode',

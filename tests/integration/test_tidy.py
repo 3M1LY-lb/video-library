@@ -1783,10 +1783,11 @@ class TidyPlanTests(TestCase):
     def test_label_beside_plain(t) -> None:
         stem = f'{SHOW}/show.x.s00e01.f1'
         targets = [f'{stem}.3d.hsbs.mkv', f'{stem}.mkv']
-        for label, names in (
-            ('a held pair keeps its names', targets),
+        for label, case, names in (
+            ('a held pair keeps its names', '', targets),
             (
                 'an old pair takes 1 label',
+                'copies-show.x.s00e01',
                 [
                     f'{SHOW}/Show.X.S00E01.3D.HSBS-GRP.mkv',
                     f'{SHOW}/Show.X.S00E01.1080p-GRP.mkv',
@@ -1805,7 +1806,7 @@ class TidyPlanTests(TestCase):
                 t.assertEqual(
                     sorted(row[1:] for row in rows if row[1] in names),
                     sorted(
-                        [name, target, 'copies-show.x.s00e01']
+                        [name, target, case]
                         for name, target in zip(names, targets, strict=True)
                     ),
                 )
