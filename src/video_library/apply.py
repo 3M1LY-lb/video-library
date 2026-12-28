@@ -339,11 +339,11 @@ class DriveRun:
                 line = _undo_text(row, drive)
                 if not real:
                     drive.take(self._step(row).reversal)
-                elif row.action in MOVES:
+                elif row.action != 'create':
                     writer.take(self._step(row).reversal)
                 else:
                     self._begin('undo', row)
-                    self._reverse(row, drive)
+                    self._path(row.new).unlink()
                     self._journal.record('undone', row)
                 yield line
         if problems:
@@ -900,17 +900,10 @@ class DriveRun:
             yield line
             return
         if row.action == 'rmdir':
-            self._begin('start', row)
-            try:
-                self._path(row.old).rmdir()
-            except OSError as error:
-                raise RunStopped(
-                    f'cannot remove folder {row.old}: {error.strerror}'
-                ) from error
-            self._journal.record('done', row)
+            writer.take(self._step(row))
             yield f'removed folder: {row.old}'
             return
-        yield from self._make_folders(row)
+        yield from self._make_folders(row, writer)
         # Test the row again after its folder lines.
         self._check_row(row)
         if row.action != 'create':
@@ -980,9 +973,8 @@ class DriveRun:
         """Return the step of a create row."""
         return CreateFile(row.new, self._preview_file(row))
 
-    def _make_folders(self, row: Row) -> Iterator[str]:
-        """Make each missing new folder of a step, with journal entries, and
-        give its line.
+    def _make_folders(self, row: Row, writer: DriveWriter) -> Iterator[str]:
+        """Make each missing new folder of a step, and give its line.
 
         Raises
         ------
@@ -990,11 +982,9 @@ class DriveRun:
             A new folder is not fit for the step.
         """
         for folder in self._new_folders(row):
-            made = MakeFolder(folder).row
-            self._begin('start', made)
-            self._path(folder).mkdir()
-            self._journal.record('done', made)
-            yield _step_text(made)
+            made = MakeFolder(folder)
+            writer.take(made)
+            yield _step_text(made.row)
 
     def _new_folders(self, row: Row) -> Iterator[str]:
         """Give each missing new folder of a step, after its test. The test
@@ -1004,20 +994,6 @@ class DriveRun:
                 raise RunStopped(problem)
             if not self._exists(folder):
                 yield folder
-
-    def _reverse(self, row: Row, drive: DriveModel) -> None:
-        """Reverse one done step."""
-        refusal = self._step(row).reversal.target_refusal(drive)
-        if refusal:
-            raise RunStopped(refusal)
-        if _is_gone(row, drive):
-            return
-        if row.action == 'mkdir':
-            self._path(row.new).rmdir()
-        elif row.action == 'rmdir':
-            self._path(row.old).mkdir(parents=True, exist_ok=True)
-        else:
-            self._path(row.new).unlink()
 
     def _expected_size(self, row: Row) -> int:
         """Return the size that the new path of a step must have."""

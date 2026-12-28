@@ -59,7 +59,8 @@ class DriveWriter:
             The writer does not take a step of this kind.
         RunStopped
             The step refuses the drive, the proof of `prove` fails, another
-            program takes the new path, or the flush of a folder fails.
+            program takes the new path, the system keeps an old folder, or
+            the flush of a folder fails.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the step.
@@ -77,7 +78,8 @@ class DriveWriter:
         self._drive.check_root()
         self._journal.record(begun, step.row)
         self._journal.check()
-        self._change(step)
+        if not self._is_gone(step):
+            self._change(step)
         self._journal.record(ended, step.row)
 
     def prove(self) -> None:
@@ -134,16 +136,25 @@ class DriveWriter:
                 if not missing_ok:
                     raise
 
+    def _is_gone(self, step: _KnownStep) -> bool:
+        """Return whether a step removes a new folder that has left the
+        drive. The step then counts as taken."""
+        return (
+            isinstance(step, RemoveFolder)
+            and step.undoes is not None
+            and self._drive.entry(step.path) is None
+        )
+
     def _change(self, step: _KnownStep) -> None:
         """Test a step in the held folders of its paths, change the drive
         there, and flush each folder. A reversal first makes the missing
         folders of its old path."""
-        if step.undoes:
+        if step.undoes and not isinstance(step, RemoveFolder):
             _check(step, self._drive)
             self._make_folders(_paths(step)[-1])
         with self._errors(step), self._hold(step) as held:
             _check(step, held)
-            _move(step, held)
+            _act(step, held)
             _flush(_paths(step)[-1], held)
 
     def _make_folders(self, path: str) -> None:
@@ -163,10 +174,15 @@ class DriveWriter:
     @contextmanager
     def _errors(self, step: _KnownStep) -> Iterator[None]:
         """Name the full path of each path of a step in each OSError of the
-        `with` block."""
+        `with` block. An old folder that the system keeps gives
+        RunStopped."""
         try:
             yield
         except OSError as error:
+            if isinstance(step, RemoveFolder) and not step.undoes:
+                raise RunStopped(
+                    f'cannot remove folder {step.path}: {error.strerror}'
+                ) from error
             path, *other = (self._drive.root / path for path in _paths(step))
             raise OSError(
                 error.errno, error.strerror, str(path), None, *map(str, other)
@@ -197,7 +213,20 @@ def _paths(step: _KnownStep) -> list[str]:
     it fills."""
     if isinstance(step, MoveFile):
         return [step.old, step.new]
-    raise NotImplementedError(step)
+    return [step.path]
+
+
+def _act(step: _KnownStep, held: HeldFolders) -> None:
+    """Change the drive in the held folders as a step says."""
+    if isinstance(step, MoveFile):
+        _move(step, held)
+        return
+    folder, name = held.place(step.path)
+    if isinstance(step, RemoveFolder):
+        os.rmdir(name, dir_fd=folder)
+    # An old folder can be there again.
+    elif not step.undoes or held.entry(step.path) is None:
+        os.mkdir(name, dir_fd=folder)
 
 
 def _move(step: MoveFile, held: HeldFolders) -> None:

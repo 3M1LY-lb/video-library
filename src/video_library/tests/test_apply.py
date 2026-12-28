@@ -404,9 +404,9 @@ class DriveRunTests(TestCase):
 
             t.assertIs(caught.exception, stop)
 
+    @patch.object(apply.DriveRun, '_path', autospec=True)
     @patch.object(apply.DriveRun, '_kept_text', autospec=True)
     @patch.object(apply, 'DriveModel', autospec=True)
-    @patch.object(apply.DriveRun, '_reverse', autospec=True)
     @patch.object(apply.DriveRun, '_check_undo', autospec=True)
     @patch.object(apply.DriveRun, '_undo_failures', autospec=True)
     @patch.object(apply.DriveRun, '_refuse', autospec=True)
@@ -427,9 +427,9 @@ class DriveRunTests(TestCase):
         refuse: MagicMock,
         undo_failures: MagicMock,
         check_undo: MagicMock,
-        reverse: MagicMock,
         drive_model: MagicMock,
         kept_text: MagicMock,
+        path: MagicMock,
     ) -> None:
         drive = drive_model.return_value
         kept_text.return_value = ''
@@ -446,7 +446,6 @@ class DriveRunTests(TestCase):
             'check_undo': check_undo,
             'drive': drive,
             'record': t.drive_run._journal.record,
-            'reverse': reverse,
         }
 
         with t.subTest('a dry run lists each problem, then stops'):
@@ -549,6 +548,23 @@ class DriveRunTests(TestCase):
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive),
                     call.writer().take(BACK),
+                ],
+            )
+
+        with t.subTest('a real run removes a new file between its 2 lines'):
+            steps = _steps({**doubles, 'path': path})
+            undo_rows.return_value = [CREATED]
+
+            ret = list(t.drive_run.undo(real=True))
+
+            t.assertEqual(ret, ['remove new file: new/INFO.yaml'])
+            t.assertEqual(
+                steps.mock_calls[-4:],
+                [
+                    call.record('undo', CREATED),
+                    call.path(t.drive_run, 'new/INFO.yaml'),
+                    call.path().unlink(),
+                    call.record('undone', CREATED),
                 ],
             )
 
@@ -1179,32 +1195,6 @@ class DriveRunTests(TestCase):
                 entry.side_effect = found.get
                 ret = t.drive_run._undone(MOVE)
                 t.assertIs(ret, expected)
-
-    @patch.object(apply.DriveRun, '_step', autospec=True)
-    def test__reverse_refusal(t, step: MagicMock) -> None:
-        drive = create_autospec(apply.DriveModel, instance=True)
-        back = create_autospec(apply.MoveFile, instance=True)
-        step.return_value = create_autospec(
-            apply.MoveFile, instance=True, reversal=back
-        )
-        target_refusal = back.target_refusal
-        target_refusal.return_value = 'old path problem'
-
-        with t.assertRaises(apply.RunStopped) as caught:
-            t.drive_run._reverse(MOVE, drive)
-
-        t.assertEqual(str(caught.exception), 'old path problem')
-        target_refusal.assert_called_once_with(drive)
-
-    @patch.object(apply.DriveRun, '_path', autospec=True)
-    def test__reverse_missing_folder(t, path: MagicMock) -> None:
-        drive = create_autospec(apply.DriveModel, instance=True)
-        drive.entry.side_effect = {}.get
-
-        ret = t.drive_run._reverse(MADE, drive)
-
-        t.assertIsNone(ret)
-        path.assert_not_called()
 
     @patch.object(apply.DriveRun, '_moved_out', autospec=True)
     def test__old_failures(t, moved_out: MagicMock) -> None:
