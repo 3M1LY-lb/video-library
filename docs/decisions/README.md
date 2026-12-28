@@ -54,7 +54,7 @@ decision, grouped as the folders are.
 | [0026](0000-foundational/0024-library-format/0026-numbers-follow-the-database.md) | Number a file by the episodes that the database lists | Accepted, superseded in part by 0083 | 2026-11-28 |
 | [0027](0000-foundational/0024-library-format/0027-film-of-a-show.md) | Place a film of a show in a folder of the show, numbered from 900 | Accepted | 2026-12-09 |
 | [0028](0000-foundational/0024-library-format/0028-year-only-when-needed.md) | Give a folder a year only to tell 2 equal names apart | Superseded by 0053 | 2026-12-01 |
-| [0029](0000-foundational/0024-library-format/0029-labelled-copies.md) | Keep two copies of a title; the listed copy keeps the plain name | Accepted, superseded in part by 0072 | 2026-11-29 |
+| [0029](0000-foundational/0024-library-format/0029-labelled-copies.md) | Keep two copies of a title; the listed copy keeps the plain name | Accepted, superseded in part by 0072 and 0091 | 2026-11-29 |
 | [0030](0000-foundational/0024-library-format/0030-label-grammar.md) | Put the label after the title: edition, language, then 3D last | Accepted | 2026-12-01 |
 | [0031](0000-foundational/0024-library-format/0031-subtitle-grammar.md) | Name each subtitle by language, region, and role | Accepted | 2026-11-28 |
 | [0032](0000-foundational/0024-library-format/0032-film-collections.md) | Group the films of a set in a collection folder | Accepted | 2026-11-30 |
@@ -71,7 +71,7 @@ decision, grouped as the folders are.
 | [0061](0000-foundational/0024-library-format/0061-tidy-places-held-extras.md) | Let `tidy` place each held extra by a rule, without a ruling | Accepted | 2026-12-23 |
 | [0062](0000-foundational/0024-library-format/0062-no-placeholder-title.md) | Keep a placeholder title out of the name | Accepted | 2026-12-23 |
 | [0063](0000-foundational/0024-library-format/0063-held-titles-per-show.md) | Record in the `INFO.yaml` of a show that it keeps its held titles | Accepted | 2026-12-23 |
-| [0066](0000-foundational/0024-library-format/0066-tidy-writes-the-3d-label.md) | Let `tidy` write the 3D label, and let an open copies case show option b | Accepted | 2026-12-23 |
+| [0066](0000-foundational/0024-library-format/0066-tidy-writes-the-3d-label.md) | Let `tidy` write the 3D label, and let an open copies case show option b | Accepted, superseded in part by 0091 | 2026-12-23 |
 | [0067](0000-foundational/0024-library-format/0067-database-title-wins.md) | Let the title of the database win, except in a show that keeps its held titles | Accepted | 2026-12-23 |
 | [0070](0000-foundational/0024-library-format/0070-find-each-held-folder.md) | Find a held folder by each name of its title, and drop none for a year | Accepted | 2026-12-23 |
 | [0072](0000-foundational/0024-library-format/0072-stems-that-meet-in-extras.md) | Accept 2 videos of `extras/` whose stems meet | Accepted | 2026-12-23 |
@@ -85,6 +85,7 @@ decision, grouped as the folders are.
 | [0087](0000-foundational/0024-library-format/0087-one-rule-for-a-lost-letter.md) | Let 1 rule decide whether a name loses a letter | Accepted | 2026-12-27 |
 | [0088](0000-foundational/0024-library-format/0088-name-the-parts-of-a-film.md) | Name the parts of a film by a rule key | Accepted | 2026-12-27 |
 | [0089](0000-foundational/0024-library-format/0089-show-name-by-hand.md) | Ask for a name by hand for a show that Kodi does not read whole | Accepted | 2026-12-28 |
+| [0091](0000-foundational/0024-library-format/0091-keep-the-labels-of-a-pair.md) | Keep the labels of a held pair, and open no case for it | Accepted | 2026-12-28 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |
