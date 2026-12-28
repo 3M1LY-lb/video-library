@@ -41,6 +41,7 @@ from .paths import (
     read_path,
 )
 from .placement import (
+    ACTOR_IMAGES,
     LANGUAGE_NAME,
     TEXT_SUBTITLES,
     TOOL_TAGS,
@@ -78,7 +79,8 @@ _JOIN_WAYS = (
     'new file with readme = true, which joins {} texts, above each rule '
     'that fits it'
 )
-# The ways out for old README.md files that take one path without a new one.
+# The ways out for images, or for old README.md files without a new one,
+# that take one path.
 _APART_WAYS = (
     "; give each of these files but 1 a rule with action = 'remove'{} above "
     'each rule that fits it'
@@ -429,7 +431,7 @@ class Library:
     def _shared_problems(self) -> list[str]:
         """Each new path that more than one row takes, in new path order,
         with the old path of each of the rows, what gave the row its new
-        path, and the ways out of `_readme_ways`."""
+        path, and the ways out of `_readme_ways` and `_image_ways`."""
         problems = []
         for path, rows in sorted(self._new_path_rows.items()):
             if len(rows) > 1:
@@ -437,7 +439,7 @@ class Library:
                 problems.append(
                     f'new path used {len(rows)} times: {escaped(path)}; '
                     f'{escaped(" and ".join(sources))}'
-                    f'{self._readme_ways(rows)}'
+                    f'{self._readme_ways(rows)}{_image_ways(rows)}'
                 )
         return problems
 
@@ -1185,7 +1187,8 @@ class Library:
                 copies = escaped(', '.join(found))
                 raise ValueError(
                     f'cannot choose a copy for the {placement.kind}: '
-                    f'{escaped(path)}; {copies}'
+                    f'{escaped(path)}; {copies}; '
+                    'give it an action rule above each rule that fits it'
                 )
             if not found:
                 raise ValueError(
@@ -2723,8 +2726,16 @@ def rule_folder(rule: Rule) -> str:
 
 def _image_ways(rows: list[Row]) -> str:
     """Return the way out for the `rows` of one new path, or an empty text
-    when that path is not the path of an image."""
-    raise NotImplementedError
+    when that path is not the path of an image, or when a row changes only
+    the case of its path, because `check` refuses such a row."""
+    extension = rows[0].new.rpartition('.')[2].lower()
+    case_only = any(
+        row.old != row.new and row.old.casefold() == row.new.casefold()
+        for row in rows
+    )
+    if case_only or extension not in ACTOR_IMAGES:
+        return ''
+    return _APART_WAYS.format('')
 
 
 def _in_collection_film(path: str) -> bool:

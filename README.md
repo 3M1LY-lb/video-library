@@ -1330,8 +1330,9 @@ changes no mode and no owner.
   the video and its thumb. The image of an episode whose own name ends in
   `-thumb`, in lower case, stops in the same way.
 - `plan` stops with `cannot choose a copy for the thumb: <old path>;
-  <old path>, <old path>` when two placed videos have the stem of the
-  thumb, such as `a.mkv` and `a.mp4`, and names each video. A rule with
+  <old path>, <old path>; give it an action rule above each rule that fits
+  it` when two placed videos have the stem of the thumb, such as `a.mkv`
+  and `a.mp4`, and names each video. A rule with
   `action = 'remove'` for the thumb, or a rule with `action` for one of the
   two videos, ends the stop. With a rule for a video, the thumb follows the
   video that the plan places.
@@ -1356,7 +1357,13 @@ changes no mode and no owner.
   order of their new paths, joined by a semicolon. An example:
   `plan stopped: new path used 2 times: shows/some.show/poster.jpg;
   shows/some.show/poster.jpg kept by rule '^shows/' and staging/poster.jpg
-  by rule '^staging/'`. `check` refuses such rows in a plan that a hand
+  by rule '^staging/'; give each of these files but 1 a rule with
+  action = 'remove' above each rule that fits it`. The line ends with that
+  way out when the new path is the path of an image. It names no way out
+  when an old path differs from the new path only in letter case, such as a
+  kept `Poster.jpg` beside a new `poster.jpg`, because a rename in letter
+  case alone is not planned: `check` refuses it. `check` refuses such
+  rows in a plan that a hand
   edits, with `new path used <n> times: <new path>; rows of <old path>
   and <old path>`.
 - The key `label` names one copy of a film or of an episode: an audio
@@ -1423,7 +1430,8 @@ changes no mode and no owner.
   with `image without a video: <old path>; give it an action rule above
   each rule that fits it` when it places no video of that stem. It stops
   with `cannot choose a copy for the image: <old path>; <old path>, <old
-  path>` when two placed videos have that stem.
+  path>; give it an action rule above each rule that fits it` when two
+  placed videos have that stem.
 - Under a rule with `show`, a late thumb joins the kept video of its
   episode, or else the 1 video that the same run places for that episode,
   as a late subtitle does. A late thumb is an image
@@ -2088,7 +2096,9 @@ changes no mode and no owner.
   removed image stays in `_removed/` until you empty that folder. An
   image of another size takes the same new path, and `plan` stops with
   `new path used 2 times: movies/<movie>/.actors/<Actor_Name>.jpg;
-  <old path> by rule '<match>' and <old path> by rule '<match>'`. Give
+  <old path> by rule '<match>' and <old path> by rule '<match>'; give
+  each of these files but 1 a rule with action = 'remove' above each rule
+  that fits it`. Give
   one of the two images a rule with `action = 'remove'`. A show folder
   and the season folders of a show release merge their actor images in
   the same way.
