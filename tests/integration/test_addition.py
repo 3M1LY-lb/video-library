@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 from tests.integration.test_show_title import scratch
 from tests.integration.test_tidy import film_document, store
-from video_library.addition import Addition
+from video_library.addition import Addition, AdditionInputs
 from video_library.catalog import Catalog
 from video_library.cli import main
 from video_library.identity import Identity
@@ -67,7 +67,9 @@ class AdditionTests(TestCase):
             identity_of(F1, [], 'movies/g.1999/f1.2001', F1_TABLE),
             identity_of(X, ['movies/x.2001'], 'movies/x.2001', X_TABLE),
         ]
-        t.addition = Addition(Listing(scan.lines), t.identities, t.root, None)
+        t.addition = Addition(
+            Listing(scan.lines), t.identities, t.root, AdditionInputs()
+        )
 
     def test_listing(t) -> None:
         folders = (
@@ -109,7 +111,7 @@ class AdditionTests(TestCase):
             with t.subTest(label):
                 saved = Listing(DriveScan(str(t.root)).lines)
                 change(t.root / path)
-                added = Addition(saved, t.identities, t.root, None)
+                added = Addition(saved, t.identities, t.root, AdditionInputs())
 
                 with t.assertRaises(ValueError) as caught:
                     added.listing
@@ -125,7 +127,7 @@ class AdditionTests(TestCase):
             (t.root / 'movies/x.2001/sub/e.mkv').write_bytes(b'e')
             lines = DriveScan(str(t.root)).lines
             saved = Listing([line for line in lines if line.startswith('f')])
-            added = Addition(saved, t.identities, t.root, None)
+            added = Addition(saved, t.identities, t.root, AdditionInputs())
 
             ret = added.listing
 
@@ -164,7 +166,7 @@ class AdditionTests(TestCase):
             Listing(DriveScan(str(t.root)).lines),
             [identity_of(X, ['movies/x.2001'], 'movies/x.2001', X_TABLE)],
             t.root,
-            None,
+            AdditionInputs(),
         )
         with t.subTest('gives a folder outside the sides no keep rule'):
             ret = added.catalog

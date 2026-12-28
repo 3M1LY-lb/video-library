@@ -1986,7 +1986,9 @@ class AddPlanTests(TestCase):
         t.stdout = patcher.start()
         t.addCleanup(patcher.stop)
         t.arguments = Namespace(
-            batch=sentinel.batch, out=sentinel.out, streams=sentinel.streams
+            batch=sentinel.batch,
+            out=sentinel.out,
+            streams=sentinel.streams,
         )
         t.found = [
             Mock(
@@ -2012,7 +2014,12 @@ class AddPlanTests(TestCase):
 
             t.assertEqual(ret, 0)
             t.Addition.assert_called_once_with(
-                t.arguments.batch, t.found, sentinel.root, sentinel.streams
+                t.arguments.batch,
+                t.found,
+                sentinel.root,
+                cli.AdditionInputs(
+                    streams=sentinel.streams,
+                ),
             )
             t.plan_addition.assert_called_once_with(
                 t.Addition.return_value, sentinel.out

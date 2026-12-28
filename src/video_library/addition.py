@@ -9,6 +9,7 @@ device of the root folder. The addition writes nothing.
 import re
 from functools import cached_property
 from pathlib import Path
+from typing import NamedTuple
 
 from .catalog_text import toml_value
 from .controls import escaped
@@ -24,13 +25,20 @@ _STREAMS_LIMIT = 1_048_576
 """The most bytes that the read of a streams file takes: 1 MiB."""
 
 
+class AdditionInputs(NamedTuple):
+    """The inputs that an addition can go without: a file that is None is
+    not given."""
+
+    streams: Path | None = None
+
+
 class Addition:
     """The plan inputs of the addition of identified arrival folders.
 
     `save_file` lists the files and folders of the library. `identities`
     holds the identity of each arrival folder, each without an open
     question. `root` is the absolute root folder of the listed paths.
-    `streams_file` is the streams file of the arrival files, or None.
+    `inputs` holds the optional inputs.
     """
 
     def __init__(
@@ -38,12 +46,12 @@ class Addition:
         save_file: DriveListing,
         identities: list[Identity],
         root: Path,
-        streams_file: Path | None,
+        inputs: AdditionInputs,
     ) -> None:
         self._save_file = save_file
         self._identities = identities
         self.root = root
-        self._raw_streams = streams_file
+        self._inputs = inputs
 
     @cached_property
     def listing(self) -> list[str]:
@@ -306,9 +314,9 @@ class Addition:
     @cached_property
     def _stream_lines(self) -> list[str]:
         """The lines of the streams file, or the header line alone."""
-        if self._raw_streams is None:
+        if self._inputs.streams is None:
             return ['\t'.join(COLUMNS)]
-        return trusted_lines(self._raw_streams, _STREAMS_LIMIT)
+        return trusted_lines(self._inputs.streams, _STREAMS_LIMIT)
 
     @cached_property
     def _arrival_files(self) -> set[str]:

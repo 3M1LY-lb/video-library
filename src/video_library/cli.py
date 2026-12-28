@@ -22,7 +22,7 @@ from re import error as PatternError
 from shlex import join
 from typing import NoReturn
 
-from .addition import Addition, Arrival
+from .addition import Addition, AdditionInputs, Arrival
 from .apply import DriveRun, RunStopped, counted
 from .batch import SaveFile
 from .controls import escaped
@@ -877,9 +877,10 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     backslash or a hidden character. A shell that reads a backslash inside
     single quotes as an escape splits such a word."""
     try:
-        addition = Addition(
-            arguments.batch, found, found[0].root, arguments.streams
+        inputs = AdditionInputs(
+            streams=arguments.streams,
         )
+        addition = Addition(arguments.batch, found, found[0].root, inputs)
         library = plan_addition(addition, arguments.out)
         for line in addition.skipped:
             _print(line)

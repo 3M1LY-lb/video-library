@@ -43,7 +43,9 @@ class AdditionTests(TestCase):
         t.drive_scan = patcher.start()
         t.addCleanup(patcher.stop)
         t.save_file = Mock(spec=addition.DriveListing)
-        t.addition = addition.Addition(t.save_file, [], Path('/r'), None)
+        t.addition = addition.Addition(
+            t.save_file, [], Path('/r'), addition.AdditionInputs()
+        )
 
     @patch(f'{SRC}.escaped', autospec=True, return_value='e')
     def test_listing(t, escaped: Mock) -> None:
@@ -417,7 +419,10 @@ class AdditionTests(TestCase):
     def test__stream_lines(t, trusted_lines: Mock) -> None:
         with t.subTest('reads the streams file up to 1 MiB'):
             added = addition.Addition(
-                t.save_file, [], Path('/r'), Path('s.tsv')
+                t.save_file,
+                [],
+                Path('/r'),
+                addition.AdditionInputs(streams=Path('s.tsv')),
             )
 
             ret = added._stream_lines
