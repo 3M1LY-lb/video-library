@@ -869,10 +869,19 @@ with the plan, and reverse that step by hand.
 ### Stops and refusals
 
 A real run stops at the first step that it must not take. It prints the steps
-that it took and the reason, and exits with 1. A stopped `apply` then
-verifies the done rows. A step whose result is already on the drive counts
-as done. When the drive refuses a path of a journal line after the stop,
-`apply` prints a second `run stopped` line and verifies no row.
+that it took and the reason, and exits with 1. A stopped `apply` then prints
+`to reverse the steps in the journal, run undo with --journal=<journal.tsv>`,
+and verifies the done rows. The option is quoted for a shell. A hidden character
+of the path shows in its escape form: give the option the path itself. A step
+whose result is already on the drive counts as done. When the drive refuses a
+path of a journal line after the stop, `apply` prints a second `run stopped`
+line and verifies no row.
+
+A `create` row comes after each move of the plan, so a show folder can hold no
+`INFO.yaml` after a stop. When the plan itself needs a correction, run
+`undo --real` first. The old `INFO.yaml` is then back in its folder for the new
+listing and the new plan. Give the new plan a new journal, because a journal
+fits only the plan that wrote it.
 
 A file that another program writes again at its old path during a run, such
 as `.DS_Store`, can keep a later start from its first step, until the user

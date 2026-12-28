@@ -3,4 +3,5 @@ make folder: _removed
 make folder: _removed/in
 remove: in/film.x.sample.mkv -> _removed/in/film.x.sample.mkv
 run stopped: scratch path exists: movies/film.x.2001/.INFO.yaml.video-library-partial
+to reverse the steps in the journal, run undo with --journal=<work>/journal.tsv
 verify passed: 2 rows

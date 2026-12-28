@@ -402,8 +402,8 @@ video-library delete --listing listing.tsv --plan out/plan.tsv \
   and nothing changed. Correct each cause, then run the command again.
 - `scope selects no row: <folder>`: no row has that new folder. Give a
   new folder from `plan.tsv`.
-- `run stopped: <reason>`: the run stopped at a step, or the journal has
-  a fault. A stopped `apply` then prints its verify result.
+- `run stopped: <reason>`: a journal fault, or a stop at a step, where
+  `apply` names `undo`. A stopped `apply` also runs `verify`.
   - `[Errno 16] Device or resource busy`: another program holds a file
     open, such as a media player over a share. Close it.
   - `journal line <n> has no line end: <text>; journal <file>`,
