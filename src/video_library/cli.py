@@ -110,7 +110,7 @@ STREAMS_HELP = (
     'write the streams table of plan: read each listed video with mediainfo '
     'in a sandbox'
 )
-STREAMS_PATH_HELP = (
+SCOPE_HELP = (
     'A listed folder that limits the run to the videos below it. Give it '
     'more than once for more folders.'
 )
@@ -125,6 +125,10 @@ COPY_ROOT_HELP = (
 )
 READER_HELP = 'The absolute path of mediainfo.'
 ROOT_HELP = 'the root folder of the listed paths for a save file without one'
+_INTERRUPTED = (
+    'inspect stopped: an interrupt from the keyboard; run the same command '
+    'again to go on'
+)
 _NO_HOME = 'no home folder; give --cache <folder>'
 LOOKUP_KINDS = {'show': 'tv', 'film': 'movie'}
 PIN_KINDS = {'tv': 'tv', 'film': 'movie'}
@@ -272,13 +276,7 @@ def _parser() -> ArgumentParser:
     streams = actions.add_parser('streams', help=STREAMS_HELP)
     streams.add_argument('--batch', type=_batch, required=True)
     streams.add_argument('--out', type=Path, required=True)
-    streams.add_argument(
-        '--path',
-        action='append',
-        default=[],
-        dest='folders',
-        help=STREAMS_PATH_HELP,
-    )
+    _add_scope(streams)
     streams.add_argument('--root', type=Path, help=ROOT_HELP)
     streams.add_argument(
         '--reader', default='/usr/bin/mediainfo', help=READER_HELP
@@ -438,6 +436,17 @@ def _add_listing(command: ArgumentParser) -> None:
         dest='listing',
         metavar='BATCH',
         help=BATCH_HELP,
+    )
+
+
+def _add_scope(command: ArgumentParser) -> None:
+    """Add the option `--path`, which limits a run to listed folders."""
+    command.add_argument(
+        '--path',
+        action='append',
+        default=[],
+        dest='folders',
+        help=SCOPE_HELP,
     )
 
 
@@ -674,15 +683,19 @@ def _streams(arguments: Namespace) -> int:
             _print,
         )
     except KeyboardInterrupt:
-        _print(
-            'inspect stopped: an interrupt from the keyboard; run the same '
-            'command again to go on'
-        )
+        _print(_INTERRUPTED)
         return 1
     except CHECK_STOPS as stop:
         _print(f'inspect stopped: {stop}')
         return 1
     return 0
+
+
+def _splits(line: str) -> bool:
+    """Return whether a shell can split a quoted word of `line`, or a hidden
+    character of it does not print: a shell can read a backslash inside
+    single quotes as an escape."""
+    return '\\' in line or escaped(line) != line
 
 
 def _texts(arguments: Namespace) -> int:
@@ -895,8 +908,7 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
     names, and the symbol note of each identity follow the plan. A call
     without a streams file prints a note. The lines of `_next_commands` come
     last. A note replaces them when a line holds a backslash or a hidden
-    character. A shell that reads a backslash inside single quotes as an
-    escape splits such a word."""
+    character (`_splits`)."""
     try:
         inputs = AdditionInputs(
             streams=arguments.streams,
@@ -928,8 +940,7 @@ def _add_plan(arguments: Namespace, found: list[Identity]) -> int:
             '--streams <file> and a new --out'
         )
     commands = _next_commands(arguments.out, found[0].root)
-    unsafe = any('\\' in line or escaped(line) != line for line in commands)
-    if unsafe:
+    if any(map(_splits, commands)):
         _print(
             'note: --out or the root holds a backslash or a hidden '
             'character: add prints no next command'
