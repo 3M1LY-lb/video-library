@@ -1781,6 +1781,7 @@ class TidyTests(TestCase):
         ]
         t.cache = Mock(spec=['find', 'entry', 'is_pinned'])
         t.tidy = tidy.Tidy('shows/x', t.batch, t.cache)
+        t.tidy._parts = {}
 
     @patch(f'{SRC}.write_whole', autospec=True)
     @patch.object(tidy.Tidy, '_inside_root', autospec=True, return_value=False)
@@ -3084,6 +3085,14 @@ class TidyTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+        with t.subTest('the words before the word of a part'):
+            t.tidy._parts = {'b.mkv': 1}
+            placement.title = 'b.cd1'
+
+            ret = t.tidy._own_title('b.mkv', placement)
+
+            t.assertEqual(ret, 'b')
+
     @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock)
     @patch(f'{SRC}.holds_sub_episode', autospec=True)
     def test__is_sub_episode(
@@ -3180,6 +3189,14 @@ class TidyTests(TestCase):
                 t.assertEqual(ret, keys)
                 _any_label.assert_called_once_with(t.tidy, path, title)
         _count_key.assert_called_with(t.tidy, path)
+
+        with t.subTest('a title and a part'):
+            t.tidy._parts = {path: 2}
+            _any_label.return_value = ''
+
+            ret = t.tidy._title_keys(path, 'A')
+
+            t.assertEqual(ret, f'{KEYS}title = "A"\npart = 2\ncount\n')
 
     @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='x')
     @patch.object(tidy.Tidy, '_label', autospec=True, return_value='')
@@ -3762,7 +3779,7 @@ class TidyTests(TestCase):
     @patch(f'{SRC}.episodes', autospec=True)
     @patch(f'{SRC}.EpisodeName', autospec=True)
     @patch.object(tidy.Tidy, '_unlabelled', autospec=True)
-    def test__held_title(
+    def test__name_title(
         t, _unlabelled: Mock, EpisodeName: Mock, episodes: Mock
     ) -> None:
         name = EpisodeName.return_value
@@ -3787,7 +3804,7 @@ class TidyTests(TestCase):
                 name.codes = codes
                 name.words = words
 
-                ret = t.tidy._held_title(
+                ret = t.tidy._name_title(
                     'shows/x/x.s01e01.mkv', placement_of('episode', *code)
                 )
 
@@ -3800,7 +3817,7 @@ class TidyTests(TestCase):
             name.codes = [(1, 1)]
             name.words = 'A.Tale.3D.HSBS'
 
-            ret = t.tidy._held_title('shows/x/x.s01e01.mkv', placement)
+            ret = t.tidy._name_title('shows/x/x.s01e01.mkv', placement)
 
             t.assertEqual(ret, 'a.tale')
             _unlabelled.assert_called_once_with(
@@ -3824,7 +3841,7 @@ class TidyTests(TestCase):
                 name.codes = [(1, 1)]
                 name.words = words
 
-                ret = t.tidy._held_title(
+                ret = t.tidy._name_title(
                     'shows/x/x.s01e01.mkv', placement_of('episode', 1, 1)
                 )
 
@@ -3836,14 +3853,22 @@ class TidyTests(TestCase):
             name.words = 'a.tale.extended'
             t.tidy._held_names = {'a.mkv': tidy.HeldName('a.tale', 'extended')}
 
-            ret = t.tidy._held_title('a.mkv', placement_of('episode', 1, 1))
+            ret = t.tidy._name_title('a.mkv', placement_of('episode', 1, 1))
 
             t.assertEqual(ret, 'a.tale')
+
+        with t.subTest('gives the words before the word of a part'):
+            name.words = 'A Tale (Part 1)'
+            t.tidy._parts = {'b.mkv': 1}
+
+            ret = t.tidy._name_title('b.mkv', placement_of('episode', 1, 1))
+
+            t.assertEqual(ret, 'A Tale')
 
         with t.subTest('reads the file name'):
             EpisodeName.reset_mock()
 
-            t.tidy._held_title(
+            t.tidy._name_title(
                 'shows/x/x.s01e01.mkv', placement_of('episode', 1, 1)
             )
 
@@ -3862,6 +3887,100 @@ class TidyTests(TestCase):
         ret = t.tidy._held_names
 
         t.assertEqual(ret, {'a': 'a', 'b': 'a', 'c': 'b'})
+
+        with t.subTest('leaves out the parts of an episode'):
+            del t.tidy._held_names
+            t.tidy._parts = {'c': 1}
+
+            ret = t.tidy._held_names
+
+            t.assertEqual(ret, {'a': 'a', 'b': 'a'})
+
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    @patch.object(tidy.Tidy, '_name_title', autospec=True)
+    @patch(f'{SRC}.Tidy._code_videos', new_callable=PropertyMock)
+    def test__held_title(
+        t, _code_videos: PropertyMock, _name_title: Mock, _placement: Mock
+    ) -> None:
+        _code_videos.return_value = {(1, 1): ['a', 'b'], (1, 2): ['c']}
+        t.tidy._parts = {'a': 1, 'b': 2}
+        for name, path, titles, expected in (
+            ('gives the title of a part', 'a',
+             {'a': 'tale', 'b': 'Tale', 'c': ''}, 'tale'),
+            ('is empty for a part beside a part without a title', 'a',
+             {'a': 'tale', 'b': ''}, ''),
+            ('gives the title of a file that is no part', 'c',
+             {'b': '', 'c': 'yarn'}, 'yarn'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                _name_title.side_effect = lambda _, path, __, titles=titles: (
+                    titles[path]
+                )
+
+                ret = t.tidy._held_title(path, placement_of('episode', 1, 1))
+
+                t.assertEqual(ret, expected)
+
+        with t.subTest('reads each part under its own placement'):
+            _name_title.reset_mock()
+            _name_title.side_effect = None
+            _name_title.return_value = 'tale'
+
+            ret = t.tidy._held_title('a', placement_of('episode', 1, 1))
+
+            t.assertEqual(ret, 'tale')
+            _name_title.assert_any_call(t.tidy, 'b', _placement.return_value)
+
+    @patch.object(tidy.Tidy, '_part_numbers', autospec=True)
+    @patch(f'{SRC}.Tidy._code_videos', new_callable=PropertyMock)
+    def test__parts(
+        t, _code_videos: PropertyMock, _part_numbers: Mock
+    ) -> None:
+        sets = {'ab': {'a': 1, 'b': 2}, 'abc': {}, 'de': {'d': 2, 'e': 1}}
+        _part_numbers.side_effect = lambda _, paths: sets[''.join(paths)]
+        for name, groups, expected in (
+            ('each full set', ['ab', 'de'], {'a': 1, 'b': 2, 'd': 2, 'e': 1}),
+            ('no set beside a whole file of 1 of its episodes',
+             ['ab', 'abc', 'de'], {'d': 2, 'e': 1}),
+        ):  # fmt: skip
+            with t.subTest(name):
+                del t.tidy._parts
+                _code_videos.return_value = dict(enumerate(map(list, groups)))
+
+                ret = t.tidy._parts
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.HeldParts', autospec=True)
+    @patch.object(tidy.Tidy, '_rule_title', autospec=True)
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    def test__part_numbers(
+        t, _placement: Mock, _rule_title: Mock, HeldParts: Mock
+    ) -> None:
+        paths = ['x/S01E01.A.CD1.mkv', 'x/S01E01.A.CD2.mkv']
+        HeldParts.return_value = Mock(spec=['numbers'], numbers={'a': 1})
+        with t.subTest('gives the numbers of the files'):
+            _placement.return_value = placement_of('episode', 1, 1)
+
+            ret = t.tidy._part_numbers(paths)
+
+            t.assertEqual(ret, {'a': 1})
+            HeldParts.assert_called_once_with(
+                {paths[0]: '.A.CD1', paths[1]: '.A.CD2'},
+                _rule_title.return_value,
+            )
+            _rule_title.assert_called_once_with(
+                t.tidy, paths[0], _placement.return_value
+            )
+
+        with t.subTest('gives none for a file of 2 episodes beside 1'):
+            _placement.side_effect = [
+                placement_of('episode', 1, 1), placement_of('episode', 1, 1, 2)
+            ]  # fmt: skip
+
+            ret = t.tidy._part_numbers(paths)
+
+            t.assertEqual(ret, {})
 
     @patch.object(tidy.Tidy, '_placement', autospec=True)
     @patch(f'{SRC}.Tidy._episode_videos', new_callable=PropertyMock)
@@ -4245,6 +4364,19 @@ class TidyTests(TestCase):
         named.title = 'c'
         step = tidy._Step('title', KEYS)
         kept = tidy._Step('ruling', KEEP, 'label-form')
+        t.tidy._parts = {'shows/x/part.mkv': 1}
+        with t.subTest('the word of a part'):
+            _placement.return_value = named
+            _held_title.return_value = ''
+            _step.return_value = step
+            _rule_title.return_value = 'A'
+            ReleaseName.return_value.other_words = '.cd1'
+            _any_label.return_value = ''
+
+            ret = t.tidy._loses_words('shows/x/part.mkv')
+
+            t.assertIs(ret, False)
+
         for label, placement, held, a_step, title, words, name_label, ret_ in (
             ('other words', named, '', step, 'A', 'b', '', True),
             ('words before no title', named, '', step, '', 'b', '', True),
@@ -4278,6 +4410,112 @@ class TidyTests(TestCase):
                 t.assertIs(ret, ret_)
 
         ReleaseName.assert_called_with('a.mkv')
+
+    @patch(f'{SRC}.Tidy._loose_part_note', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._part_note', new_callable=PropertyMock)
+    def test_part_notes(t, *members: PropertyMock) -> None:
+        for notes in (['note: p', 'note: l'], []):
+            with t.subTest(notes):
+                for member, note in zip(members, notes or [''] * 2):
+                    member.return_value = note
+
+                ret = t.tidy.part_notes
+
+                t.assertEqual(ret, notes)
+
+    @patch(f'{SRC}.Tidy._part_episodes', new_callable=PropertyMock)
+    def test__part_note(t, _part_episodes: PropertyMock) -> None:
+        end = 'holds the keys title and part:\tx.s01e01'
+        for episodes, expected in (
+            ([], ''),
+            (['x.s01e01'],
+             f'note: 1 episode is in parts, and each of its rules {end}'),
+            (['x.s01e01', 'x.s01e02'],
+             ('note: 2 episodes are in parts, and each of their rules '
+             f'{end}\tx.s01e02')),
+        ):  # fmt: skip
+            with t.subTest(episodes):
+                _part_episodes.return_value = episodes
+
+                ret = t.tidy._part_note
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.Tidy._show', new_callable=PropertyMock, return_value='x')
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    @patch(f'{SRC}.Tidy._code_videos', new_callable=PropertyMock)
+    def test__part_episodes(
+        t, _code_videos: PropertyMock, _steps: PropertyMock, _show: Mock
+    ) -> None:
+        titled = tidy._Step('title', KEYS)
+        kept = tidy._Step('keep', KEEP)
+        _steps.return_value = {
+            'a1': titled, 'a2': kept, 'b1': kept, 'b2': kept, 'c1': titled,
+            'd1': tidy._Step('ruling', KEYS, 'missing-code'),
+        }  # fmt: skip
+        t.tidy._parts = dict.fromkeys(('a1', 'a2', 'b1', 'b2', 'd1'), 1)
+        _code_videos.return_value = {
+            (1, 12): ['a2', 'a1'], (1, 3): ['a1'], (1, 4): ['b1', 'b2'],
+            (1, 5): ['c1'], (1, 6): ['d1'],
+        }  # fmt: skip
+
+        ret = t.tidy._part_episodes
+
+        t.assertEqual(ret, ['x.s01e03', 'x.s01e12'])
+
+    @patch(f'{SRC}.Tidy._loose_parts', new_callable=PropertyMock)
+    def test__loose_part_note(t, _loose_parts: PropertyMock) -> None:
+        end = 'no full set of parts:\tshows/x/a\\t.mkv'
+        for paths, expected in (
+            ([], ''),
+            (['shows/x/a\t.mkv'],
+             ('note: 1 video holds a part number, but its episode has '
+             f'{end}')),
+            (['shows/x/a\t.mkv', 'b'],
+             ('note: 2 videos hold a part number, but their episodes have '
+             f'{end}')),
+        ):  # fmt: skip
+            with t.subTest(paths):
+                _loose_parts.return_value = paths
+
+                ret = t.tidy._loose_part_note
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.Tidy._steps', new_callable=PropertyMock)
+    @patch.object(tidy.Tidy, '_rule_title', autospec=True)
+    @patch.object(tidy.Tidy, '_placement', autospec=True)
+    @patch(f'{SRC}.Tidy._code_videos', new_callable=PropertyMock)
+    def test__loose_parts(
+        t,
+        _code_videos: PropertyMock,
+        _placement: Mock,
+        _rule_title: Mock,
+        _steps: PropertyMock,
+    ) -> None:
+        titled, kept = tidy._Step('title', KEYS), tidy._Step('keep', KEEP)
+        for name, title, step, parts, expected in (
+            ('a lost number', 'A', titled, {}, True),
+            ('a lost number without a title', None, titled, {}, True),
+            ('another number in the title', 'A, Part 1', titled, {}, True),
+            ('the number in the title', 'A, Part 2', titled, {}, False),
+            ('a kept name', 'A', kept, {}, False),
+            ('a part of a full set', 'A', titled, {'s/S01E01.CD2.mkv': 2},
+             False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                path = 's/S01E01.CD2.mkv'
+                _code_videos.return_value = {
+                    (1, 1): ['s/S01E01.mkv', path], (1, 2): [path]
+                }  # fmt: skip
+                _steps.return_value = {path: step, 's/S01E01.mkv': titled}
+                t.tidy.__dict__.pop('_loose_parts', None)
+                _rule_title.return_value = title
+                t.tidy._parts = parts
+
+                ret = t.tidy._loose_parts
+
+                t.assertEqual(ret, [path] if expected else [])
 
     def test__unlisted_note(t) -> None:
         for folder, name in (

@@ -2536,9 +2536,14 @@ class TidyTests(TestCase):
             tidy.code_notes = ['note: j']
             tidy.actor_notes = ['note: k']
             tidy.image_notes = ['note: l']
+            tidy.part_notes = ['note: p\tshow.x.s01e01']
 
-            ret = cli._tidy(arguments)
+            with patch(
+                f'{SRC}._print_question', autospec=True
+            ) as print_question:
+                ret = cli._tidy(arguments)
 
+            print_question.assert_called_once_with('note: p\tshow.x.s01e01')
             t.assertEqual(ret, 0)
             t.assertEqual(
                 _print.mock_calls,

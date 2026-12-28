@@ -5,7 +5,17 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from tests.integration.test_film_parts import checked, planned, write_listing
+from tests.integration.test_film_parts import (
+    checked,
+    command,
+    planned,
+    write_listing,
+)
+from tests.integration.test_tidy import (
+    proof_document,
+    store,
+    write_save_file,
+)
 
 FOLDER = 'shows/show.x'
 STEM = f'{FOLDER}/show.x.s01e01'
@@ -93,6 +103,140 @@ class EpisodePartsTests(TestCase):
                 code, text = checked(work, work / 'out' / 'plan.tsv')
 
                 t.assertEqual(code, 0, text)
+
+    def tidied(
+        t, work: Path, names: list[str], *options: str, title: str = 'Yarn'
+    ) -> tuple[str, list[list[str]]]:
+        """Return the printed text of `tidy` for the videos `names` of a
+        show, and the rows of the plan of its catalog, or no row when `tidy`
+        prints no plan command. The database title of the first episode is
+        `title`."""
+        document = proof_document()
+        document['facts']['seasons'][1]['episodes'][0]['title'] = title
+        store(work / 'cache', document)
+        folder = names[0].rpartition('/')[0]
+        entries = [('d', folder), *(('f', name) for name in names)]
+        write_save_file(work / 'lib.json', work / 'drive', entries)
+        code, text = command(
+            'tidy', folder, '--batch', str(work / 'lib.json'),
+            '--cache', str(work / 'cache'), '--out', str(work / 'tidy'),
+            *options,
+        )  # fmt: skip
+        t.assertEqual(code, 0, text)
+        if '\nvideo-library plan ' not in text:
+            return text, []
+        catalog = (work / 'tidy' / 'catalog.toml').read_text()
+        code, stop = planned(work, names, catalog)
+        t.assertEqual(code, 0, stop)
+        table = work / 'out' / 'plan.tsv'
+        code, stop = checked(work, table)
+        t.assertEqual(code, 0, stop)
+        rows = [row.split('\t') for row in table.read_text().splitlines()]
+        return text, [row for row in rows if row[2].endswith('.mkv')]
+
+    def test_tidy_writes_the_parts(t) -> None:
+        held = ('--titles', 'held')
+        note = (
+            'note: 1 episode is in parts, and each of its rules holds the '
+            'keys title and part:\tshow.x.s01e01\n'
+        )
+        lower = 'show.x.s01e01'
+        for name, stems, options, title, new in (
+            ('part words', ['tale.part1', 'tale.part2'], (), 'Yarn', 'yarn'),
+            ('held titles', ['tale.part1', 'tale.part2'], held, 'Yarn',
+             'tale'),
+            ('no words', ['cd1', 'cd2'], held, 'Yarn', 'yarn'),
+            ('old copies', ['tale.cd1.copy1', 'tale.cd2.copy2'], (), 'Yarn',
+             'yarn'),
+            ('a part in the title', ['tale.part.1.pt1', 'tale.part.1.pt2'],
+             (), 'Tale Part 1', 'tale.part.1'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                names = [f'{FOLDER}/{lower}.{stem}.mkv' for stem in stems]
+
+                text, rows = t.tidied(
+                    t.work(name), names, *options, title=title
+                )
+
+                t.assertIn(note, text)
+                t.assertNotIn('part number', text)
+                t.assertNotIn('words that tidy cannot keep', text)
+                parts = [f'{STEM}.{new}.cd{part}.mkv' for part in (1, 2)]
+                t.assertEqual(
+                    sorted(rows),
+                    [['move', old, part, '']
+                     for old, part in zip(names, parts, strict=True)],
+                )  # fmt: skip
+
+                # The second cycle tidies the names of the first cycle.
+                text, rows = t.tidied(
+                    t.work(f'{name} again'), parts, *options, title=title
+                )
+
+                t.assertIn('\nrenamed: 0\n', text)
+                t.assertEqual([row[0] for row in rows], ['keep', 'keep'])
+
+        with t.subTest('a release name beside a held title'):
+            names = [
+                f'{FOLDER}/{lower}.tale.cd1.mkv',
+                f'{FOLDER}/Show.X.S01E01.Tale.CD2.mkv',
+            ]
+
+            text, rows = t.tidied(t.work('mixed'), names, *held)
+
+            t.assertIn(note, text)
+            t.assertCountEqual(
+                [row[2] for row in rows],
+                [f'{STEM}.yarn.cd1.mkv', f'{STEM}.yarn.cd2.mkv'],
+            )
+
+        with t.subTest('release names'):
+            names = [
+                f'{FOLDER}/Show.X.S01E01.Tale.CD{part}.1080p.WEB-GRP.mkv'
+                for part in (1, 2)
+            ]
+
+            text, rows = t.tidied(t.work('release'), names)
+
+            t.assertIn(note, text)
+            t.assertEqual(
+                [row[2] for row in sorted(rows)],
+                [f'{STEM}.yarn.cd1.mkv', f'{STEM}.yarn.cd2.mkv'],
+            )
+
+    def test_tidy_notes_a_part_number_without_a_full_set(t) -> None:
+        for name, stems, new, count in (
+            ('a lone part', ['cd2'], [''], '1 video holds'),
+            ('a gap', ['cd1', 'cd3'], ['.copy1', '.copy2'], '2 videos hold'),
+            ('2 files of 1 part', ['cd1', 'pt1'], ['.copy1', '.copy2'],
+             '2 videos hold'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                names = [f'{STEM}.tale.{stem}.mkv' for stem in stems]
+
+                text, rows = t.tidied(t.work(name), names)
+
+                first = next(old for old in names if '.cd' in old)
+                t.assertIn(f'note: {count} a part number, but ', text)
+                t.assertIn(f' no full set of parts:\t{first}\n', text)
+                t.assertEqual(
+                    [row[2] for row in rows],
+                    [f'{STEM}.yarn{word}.mkv' for word in new],
+                )
+
+        with t.subTest('a held title whose plan stops'):
+            old = 'shows/Show X/show.x.s01e01.tale.cd2.mkv'
+
+            text, rows = t.tidied(t.work('stop'), [old], '--titles', 'held')
+
+            t.assertEqual(rows, [])
+            t.assertIn('\nnote: 1 video holds a part number, but ', text)
+            t.assertIn(
+                'the plan of the catalog stops: only 1 part of an episode in '
+                f'{FOLDER}: show.x.s01e01.tale.cd2.mkv; add its other parts'
+                f'{NO_PART}\n',
+                text,
+            )
 
     def test_plan_joins_a_follower_by_its_rule(t) -> None:
         one, two = 'in/S01E01.CD1.mkv', 'in/S01E01.CD2.mkv'

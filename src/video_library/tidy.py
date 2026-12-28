@@ -1389,6 +1389,12 @@ class _Tidy:
         return []
 
     @property
+    def part_notes(self) -> list[str]:
+        """The notes of the parts of an episode, each with its values in
+        fields after a tab: none for a film."""
+        return []
+
+    @property
     def actor_notes(self) -> list[str]:
         """The notes on the actor images of a film, or no note."""
         return []
@@ -2180,6 +2186,11 @@ class Tidy(_Tidy):
         new = f'{self._show}.{name.code}.{slug(words)}.mkv'
         return words if _gives_codes(new, name.codes) else ''
 
+    def _name_title(self, path: str, placement: Placement) -> str:
+        """Return the title that the name of the video `path` of
+        `placement` holds."""
+        raise NotImplementedError
+
     @cached_property
     def _held_names(self) -> dict[str, HeldName]:
         """The title and the label that the name of a video of
@@ -2202,6 +2213,22 @@ class Tidy(_Tidy):
                 for code in episode_codes(placement):
                     videos.setdefault(code, []).append(path)
         return videos
+
+    @cached_property
+    def _parts(self) -> dict[str, int]:
+        """The part number of each video whose name gives it in a full set
+        of parts (`_part_numbers`) of each of its episodes, by its path."""
+        raise NotImplementedError
+
+    @property
+    def _part_sets(self) -> list[tuple[list[str], dict[str, int]]]:
+        """The videos of each episode, with their `_part_numbers`."""
+        raise NotImplementedError
+
+    def _part_numbers(self, paths: list[str]) -> dict[str, int]:
+        """Return the `HeldParts` of the videos `paths` of 1 episode, or
+        none when 1 of them holds another episode too."""
+        raise NotImplementedError
 
     def _copies_of(self, paths: list[str]) -> HeldCopies:
         """Return the copies `paths` of 1 episode, with the words and the
@@ -2795,6 +2822,37 @@ class Tidy(_Tidy):
             'line into the entry of that file name when the INFO.yaml holds '
             f'one, in {OLD_FILES}'
         )
+
+    @property
+    def part_notes(self) -> list[str]:
+        """The note of the episodes that `tidy` reads as parts, and the note
+        of the part numbers that the new names lose, each with its first
+        example in a field after a tab. Raises as `records` does."""
+        raise NotImplementedError
+
+    @property
+    def _part_note(self) -> str:
+        """The note of the episodes of `_part_episodes`, or ''."""
+        raise NotImplementedError
+
+    @cached_property
+    def _part_episodes(self) -> list[str]:
+        """The show name and the code of each episode with a file of
+        `_parts` whose rule holds the keys `title` and `part` without a
+        ruling, in order."""
+        raise NotImplementedError
+
+    @property
+    def _loose_part_note(self) -> str:
+        """The note of the videos of `_loose_parts`, or ''."""
+        raise NotImplementedError
+
+    @cached_property
+    def _loose_parts(self) -> list[str]:
+        """The path of each video of an episode, in order, that no `keep`
+        rule holds and whose old name holds a part number outside a full set.
+        The number of a part in the database title does not count."""
+        raise NotImplementedError
 
     @cached_property
     def _coded_videos(self) -> dict[str, int]:

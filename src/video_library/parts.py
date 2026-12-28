@@ -76,10 +76,37 @@ class PartMark:
         """The number of the part, or 0 without a part word."""
         return int(self._found[1]) if self._found else 0
 
+    @property
+    def before(self) -> str:
+        """The words before the part word, or each word without one."""
+        raise NotImplementedError
+
+    @property
+    def after(self) -> str:
+        """The words after the part word, or '' without one."""
+        raise NotImplementedError
+
     @cached_property
     def _found(self) -> re.Match[str] | None:
         """The last part word, or None."""
         return next(reversed([*_PART_MARK.finditer(self._words)]), None)
+
+
+class HeldParts:
+    """The files of 1 episode, read as its parts. `words` holds the words
+    after the code of the old name of each file by its path, and `title` is
+    the database title of the episode, or None."""
+
+    def __init__(self, words: dict[str, str], title: str | None) -> None:
+        self._words = words
+        self._title = title
+
+    @property
+    def numbers(self) -> dict[str, int]:
+        """The number of each file by its path, or none without a full set:
+        2 or more files with the numbers 1 to n, whose names differ only in
+        the part word at their end."""
+        raise NotImplementedError
 
 
 class PartSet:

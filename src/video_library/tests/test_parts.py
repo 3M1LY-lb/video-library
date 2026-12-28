@@ -3,7 +3,7 @@
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from video_library.parts import PartMark, PartName, PartSet
+from video_library.parts import HeldParts, PartMark, PartName, PartSet
 
 SRC = 'video_library.parts'
 # The end of each line on the parts of an episode.
@@ -61,6 +61,67 @@ class PartMarkTests(TestCase):
                 mark = PartMark(words)
                 ret = mark.number
                 t.assertEqual(ret, expected)
+
+    def test_before(t) -> None:
+        for words, expected in (
+            ('Tale (Part 3)', 'Tale'),
+            ('tale.part1.cd2', 'tale.part1'),
+            ('cd9', ''),
+            ('tale', 'tale'),
+        ):
+            with t.subTest(words):
+                mark = PartMark(words)
+                ret = mark.before
+                t.assertEqual(ret, expected)
+
+    def test_after(t) -> None:
+        for words, expected in (
+            ('Tale (Part 3)', ')'),
+            ('tale.cd1.copy1', '.copy1'),
+            ('tale.cd1', ''),
+            ('tale', ''),
+        ):
+            with t.subTest(words):
+                mark = PartMark(words)
+                ret = mark.after
+                t.assertEqual(ret, expected)
+
+
+class HeldPartsTests(TestCase):
+    """Unit tests for video_library.parts.HeldParts."""
+
+    def test_numbers(t) -> None:
+        for name, words, title, full in (
+            ('a full set', ['tale.cd1', '.Tale.CD2. . '], None, True),
+            ('3 spellings', ['a (Part 1)', 'a.pt.2', 'A cd3'], 'B', True),
+            ('no title', ['cd1', 'cd2'], '', True),
+            ('old copies', ['a.cd1.copy1', 'a.cd2.copy2'], 'B', True),
+            ('a part in the title', ['a.part.1.cd1', 'a.part.1.cd2'],
+             'A, Part 1', True),
+            ('2 episodes under 1 code', ['a.part.1', 'a.part.2'],
+             'A, Part 1', False),
+            ('no first part', ['a.cd2', 'a.cd3'], None, False),
+            ('a lone part', ['a.cd1'], None, False),
+            ('2 files of 1 part', ['a.cd1', 'a.part1'], None, False),
+            ('a whole file', ['a.cd1', 'a.cd2', 'a'], None, False),
+            ('2 titles', ['a.cd1', 'b.cd2'], None, False),
+            ('words after the number', ['a.cd1.b', 'a.cd2.c'], None, False),
+            ('a word 3d', ['a.3d.hsbs.cd1', 'a.3d.hsbs.cd2'], None, False),
+            ('no part', ['a', 'b'], None, False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                files = {
+                    f'{index}.mkv': text
+                    for index, text in enumerate(words, start=1)
+                }
+                held = HeldParts(files, title)
+
+                ret = held.numbers
+
+                numbers = {
+                    f'{index}.mkv': index for index in range(1, len(words) + 1)
+                }
+                t.assertEqual(ret, numbers if full else {})
 
 
 class PartSetTests(TestCase):
