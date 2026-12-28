@@ -5860,6 +5860,46 @@ class WritePlanTests(TestCase):
             )
             t.assertEqual(problems, [])
 
+    def test_numbers_of_copies(t) -> None:
+        stem = 'shows/x/x.s01e01.pilot'
+        place = (
+            "[[rule]]\nmatch = '^in/'\nshow = 'x'\ntitle = 'pilot'\n"
+            'regular_seasons = 1\n'
+        )
+        keep = "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n"
+        ten = [
+            f'in/X.S01E01.Pilot.copy{number}.mkv' for number in range(1, 11)
+        ]
+        for name, files, rules, targets in (
+            (
+                'the order of the numbers', ten, place,
+                [f'{stem}.copy{number}.mkv' for number in range(1, 11)],
+            ),
+            (
+                'the number of a kept copy',
+                ['in/X.S01E01.mkv', f'{stem}.copy1.mkv'], place + keep,
+                [f'{stem}.copy2.mkv', f'{stem}.copy1.mkv'],
+            ),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.inputs['listing'].write_text(listing_of(files))
+                t.inputs['catalog'].write_text(rules)
+
+                write_plan(**t.inputs, verified_on='2001-02-03', out=t.out)
+                rows = [
+                    line.split('\t')
+                    for line in (t.out / 'plan.tsv').read_text().splitlines()
+                ]
+                problems = check_plan(
+                    t.inputs['listing'],
+                    t.out / 'plan.tsv',
+                    catalog=t.inputs['catalog'],
+                ).problems
+
+                found = {row[1]: row[2] for row in rows}
+                t.assertEqual([found[path] for path in files], targets)
+                t.assertEqual(problems, [])
+
     def test_copy_without_a_label(t) -> None:
         with t.subTest('a ruled case stops at a copy without a label'):
             folder = t.root.parent / 'unlabelled-copies'

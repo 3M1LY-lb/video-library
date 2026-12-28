@@ -3588,31 +3588,75 @@ class LibraryTests(TestCase):
                 ret = t.library._removed_path(path)
                 t.assertEqual(ret, expected)
 
+    @patch.object(Library, '_held_numbers', autospec=True)
     @patch.object(Library, '_beside_labelled_copies', autospec=True)
-    def test__provisional_labels(t, beside_labelled_copies: Mock) -> None:
+    def test__provisional_labels(
+        t, beside_labelled_copies: Mock, held_numbers: Mock
+    ) -> None:
         beside_labelled_copies.side_effect = lambda _, path: (
             path == 'plain.mkv'
+        )
+        held_numbers.side_effect = lambda _, path: (
+            {0, 1, 3} if path.startswith('held') else {0}
         )
         t.library._open_copies = {
             'c.mkv': 'copies-x.s01e01',
             'b.mkv': 'copies-x.s01e01',
             'a.mkv': 'copies-x.s01e01',
+            'a.copy10.mkv': 'copies-x.s01e01',
+            'a.copy9.mkv': 'copies-x.s01e01',
             'd.mkv': 'copies-x.s01e02',
             'plain.mkv': 'copies-x.s01e03',
+            'held.a.mkv': 'copies-x.s01e04',
+            'held.b.mkv': 'copies-x.s01e04',
         }
         t.library._rules = {
             'a.mkv': rule(show='x'),
             'b.mkv': rule(show='x', label='ja'),
             'c.mkv': rule(show='x'),
+            'a.copy10.mkv': rule(show='x'),
+            'a.copy9.mkv': rule(show='x'),
             'd.mkv': rule(show='x'),
             'plain.mkv': rule(show='x'),
+            'held.a.mkv': rule(show='x'),
+            'held.b.mkv': rule(show='x'),
         }
 
         ret = t.library._provisional_labels
 
         t.assertEqual(
-            ret, {'a.mkv': 'copy1', 'c.mkv': 'copy2', 'd.mkv': 'copy1'}
+            ret,
+            {
+                'a.copy9.mkv': 'copy1',
+                'a.copy10.mkv': 'copy2',
+                'a.mkv': 'copy3',
+                'c.mkv': 'copy4',
+                'd.mkv': 'copy1',
+                'held.a.mkv': 'copy2',
+                'held.b.mkv': 'copy4',
+            },
         )
+
+    def test__held_numbers(t) -> None:
+        copies = [
+            staged('in/a.copy7.mkv', 'x', ['s01e01']),
+            staged('in/t.copy5.mkv', 'x', ['s01e03']),
+            staged('in/T.copy5.mkv', 'x', ['s01e03']),
+            staged('in/b.mkv', 'x', ['s01e01'], label='cut.copy2'),
+            staged('k/a.copy3.mkv', 'x', ['s01e01'], kept=True),
+            staged('in/c.mkv', 'x', ['s01e02'], label='copy4'),
+        ]
+        t.library._copies = {copy.source: copy for copy in copies}
+        t.library._media = staged_media(t.library._copies)
+
+        for label, path, expected in (
+            ('of the other copies', 'in/a.copy7.mkv', {0, 2, 3}),
+            ('of a name in another letter case', 'in/t.copy5.mkv', {0, 5}),
+        ):
+            with t.subTest(label):
+                ret = t.library._held_numbers(path)
+
+                t.assertEqual(ret, expected)
 
     def test__ruled_episodes(t) -> None:
         files = {
@@ -7344,6 +7388,19 @@ class HoldsLabelTests(TestCase):
             with t.subTest(name):
                 ret = library._holds_label(path, label)
                 t.assertIs(ret, expected)
+
+
+class CopyOrderTests(TestCase):
+    """Unit tests for video_library.library._copy_order."""
+
+    def test_order(t) -> None:
+        paths = ['a.mkv', 'z/a.copy2.mkv', 'b.copy10.mkv', 'b.copy2.mkv']
+
+        ret = sorted(paths, key=library._copy_order)
+
+        t.assertEqual(
+            ret, ['b.copy2.mkv', 'z/a.copy2.mkv', 'b.copy10.mkv', 'a.mkv']
+        )
 
 
 class Split3dTests(TestCase):

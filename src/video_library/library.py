@@ -2418,6 +2418,13 @@ class Library:
                 labels[path] = f'copy{numbers[case]}'
         return labels
 
+    def _held_numbers(self, path: str) -> set[int]:
+        """Return the number of the `CopyLabel` of each copy of the
+        episodes of the copy at `path`: at the end of the name of a kept
+        copy or of a copy whose old path differs from `path` only in letter
+        case, and at the end of the label of a placed copy."""
+        raise NotImplementedError
+
     @cached_property
     def _ruled_episodes(self) -> frozenset[tuple[str, str]]:
         """The show folder and the code of each episode of each placed copy
@@ -3242,6 +3249,13 @@ def _holds_label(path: str, label: str) -> bool:
         or follows_code(stem, label)
         or (part_3d != '' and head != stem and follows_code(head, lead))
     )
+
+
+def _copy_order(path: str) -> tuple[bool, int, str]:
+    """Return the sort key that puts the copies of an episode in the order
+    of the number of the `CopyLabel` in their old names. A name without a
+    number goes last."""
+    raise NotImplementedError
 
 
 def _split_3d(label: str) -> tuple[str, str]:
