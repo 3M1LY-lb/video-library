@@ -186,6 +186,120 @@ class DriveWriterTests(TestCase):
 
                 t.assertEqual(str(caught.exception), expected)
 
+    def make_folder_step(t, kind: type, undoes: object = None) -> Mock:
+        """Return a double of a folder step that passes each test."""
+        step = create_autospec(
+            kind,
+            instance=True,
+            path='a/b',
+            row=sentinel.row,
+            undoes=undoes,
+        )
+        step.refusal.return_value = ''
+        return step
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_take_folder_steps(t, os: Mock) -> None:
+        make, remove = drive_writer.MakeFolder, drive_writer.RemoveFolder
+        t.writer._is_proved = True
+        mkdir, rmdir = call.mkdir('b', dir_fd=5), call.rmdir('b', dir_fd=5)
+        for name, kind, undoes, entry, act in (
+            ('makes a new folder', make, None, None, [mkdir]),
+            ('makes an old folder again', make, sentinel.removal,
+             None, [mkdir]),
+            ('passes an old folder that is there again', make,
+             sentinel.removal, sentinel.folder, []),
+            ('removes an old folder', remove, None, None, [rmdir]),
+            ('removes a new folder', remove, sentinel.made,
+             sentinel.folder, [rmdir]),
+        ):  # fmt: skip
+            with t.subTest(name):
+                held = t.hold({'a/b': (5, 'b')})
+                held.entry.return_value = entry
+                t.drive.entry.return_value = sentinel.folder
+                t.drive.hold.reset_mock()
+                step = t.make_folder_step(kind, undoes)
+                calls = Mock(spec=[])
+                for double, mock in (
+                    ('refusal', step.refusal), ('record', t.journal.record),
+                    ('mkdir', os.mkdir), ('rmdir', os.rmdir),
+                    ('fsync', os.fsync),
+                ):  # fmt: skip
+                    calls.attach_mock(mock, double)
+                begun, ended = (
+                    ('undo', 'undone') if undoes else ('start', 'done')
+                )
+
+                # A reversal tests the drive before it makes a folder.
+                is_again = kind is make and undoes
+                again = [call.refusal(t.drive)] if is_again else []
+
+                ret = t.writer.take(step)
+
+                t.assertIsNone(ret)
+                t.drive.hold.assert_called_once_with('a')
+                t.assertEqual(
+                    calls.mock_calls,
+                    [
+                        call.refusal(t.drive),
+                        call.record(begun, sentinel.row),
+                        *again,
+                        call.refusal(held),
+                        *act,
+                        call.fsync(5),
+                        call.record(ended, sentinel.row),
+                    ],
+                )
+
+        with t.subTest('counts a new folder that is gone as removed'):
+            t.journal.record.reset_mock()
+            t.drive.hold.reset_mock()
+            t.drive.entry.return_value = None
+
+            ret = t.writer.take(t.make_folder_step(remove, sentinel.made))
+
+            t.assertIsNone(ret)
+            t.drive.hold.assert_not_called()
+            t.assertEqual(
+                t.journal.record.call_args_list,
+                [call('undo', sentinel.row), call('undone', sentinel.row)],
+            )
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_take_folder_steps_stop(t, os: Mock) -> None:
+        make, remove = drive_writer.MakeFolder, drive_writer.RemoveFolder
+        t.writer._is_proved = True
+        t.drive.entry.return_value = sentinel.folder
+        gone = OSError(ENOENT, 'gone', 'a')
+        busy = OSError(EBUSY, 'busy', 'b')
+        for name, kind, undoes, hold, act, error, expected in (
+            ('at a new folder that the system refuses', make, None,
+             None, busy, OSError, "[Errno 16] busy: '/drive/a/b'"),
+            ('at an old folder that the system keeps', remove, None,
+             None, busy, drive_writer.RunStopped,
+             'cannot remove folder a/b: busy'),
+            ('at an old folder whose parent is gone', remove, None,
+             gone, None, drive_writer.RunStopped,
+             'cannot remove folder a/b: gone'),
+            ('at a new folder that the system keeps', remove,
+             sentinel.made, None, busy, OSError,
+             "[Errno 16] busy: '/drive/a/b'"),
+            ('at a new folder whose parent is gone', remove,
+             sentinel.made, gone, None, OSError,
+             "[Errno 2] gone: '/drive/a/b'"),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.journal.record.reset_mock()
+                t.hold({'a/b': (5, 'b')})
+                t.drive.hold.side_effect = hold
+                os.mkdir.side_effect = os.rmdir.side_effect = act
+
+                with t.assertRaises(error) as caught:
+                    t.writer.take(t.make_folder_step(kind, undoes))
+
+                t.assertEqual(str(caught.exception), expected)
+                t.journal.record.assert_called_once()
+
     @patch(f'{SRC}.rename', autospec=True)
     @patch(f'{SRC}.os', autospec=True)
     def test_take_missing_folders(t, os: Mock, rename: MagicMock) -> None:

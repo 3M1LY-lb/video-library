@@ -12,11 +12,18 @@ from .files import named
 from .journal import Journal
 from .library import folders_of
 from .noreplace import rename
-from .steps import DriveStep, DriveView, MoveFile, RunStopped
+from .steps import (
+    DriveStep,
+    DriveView,
+    MakeFolder,
+    MoveFile,
+    RemoveFolder,
+    RunStopped,
+)
 
 _PROBE_PREFIX = '.video-library-probe-'
 # Each kind of step that the writer takes.
-_KnownStep = MoveFile
+_KnownStep = MoveFile | MakeFolder | RemoveFolder
 
 
 class DriveWriter:
@@ -188,7 +195,9 @@ def _check(step: DriveStep, view: DriveView) -> None:
 def _paths(step: _KnownStep) -> list[str]:
     """Return each path that a step changes. The last one is the path that
     it fills."""
-    return [step.old, step.new]
+    if isinstance(step, MoveFile):
+        return [step.old, step.new]
+    raise NotImplementedError(step)
 
 
 def _move(step: MoveFile, held: HeldFolders) -> None:

@@ -1,8 +1,10 @@
 import os
+from contextlib import AbstractContextManager
 from ctypes import set_errno
 from errno import EEXIST
 from os.path import samestat
 from pathlib import Path
+from shutil import rmtree
 from stat import S_ISDIR
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -17,7 +19,13 @@ from tests.integration.test_apply import (
 from video_library.drive import Drive, DriveRefusal
 from video_library.drive_writer import DriveWriter
 from video_library.journal import Journal, JournalError
-from video_library.steps import MoveFile, Row, RunStopped
+from video_library.steps import (
+    MakeFolder,
+    MoveFile,
+    RemoveFolder,
+    Row,
+    RunStopped,
+)
 
 
 class DriveWriterTests(TestCase):
@@ -90,6 +98,30 @@ class DriveWriterTests(TestCase):
 
             t.assertEqual(os.listdir(held), ['b.mkv'])
             t.assertEqual(os.listdir(new.parent), [])
+
+    def test_take_folder_steps(t) -> None:
+        parent, held = t.root / 'a', t.base / 'held'
+        make, remove = MakeFolder('a/b'), RemoveFolder('a/b')
+        for name, step, before, after in (
+            ('makes a new folder', make, [], ['b']),
+            ('removes a new folder', make.reversal, ['b'], []),
+            ('removes an old folder', remove, ['b'], []),
+            ('makes an old folder again', remove.reversal, [], ['b']),
+        ):
+            with t.subTest(f'{name} in the folder that it tested'):
+                rmtree(held, ignore_errors=True)
+                rmtree(parent, ignore_errors=True)
+                parent.mkdir()
+                for folder in before:
+                    (parent / folder).mkdir()
+                act = 'mkdir' if after else 'rmdir'
+
+                with replaced_before(act, parent, held):
+                    ret = t.writer.take(step)
+
+                t.assertIsNone(ret)
+                t.assertEqual(os.listdir(held), after)
+                t.assertEqual(os.listdir(parent), [])
 
     def test_take_missing_folders(t) -> None:
         moved = t.root / 'new/b.mkv'
@@ -215,3 +247,18 @@ class DriveWriterTests(TestCase):
 
             t.assertEqual(os.listdir(t.root), [])
             t.assertEqual(os.listdir(t.base / 'opened'), [])
+
+
+def replaced_before(
+    act: str, folder: Path, moved: Path
+) -> AbstractContextManager[object]:
+    """Return a patch of one function of os that first moves `folder` to
+    `moved` and puts an empty folder in its place."""
+    mkdir, call = os.mkdir, getattr(os, act)
+
+    def stand_in(name: str, **options: object) -> None:
+        folder.rename(moved)
+        mkdir(folder)
+        call(name, **options)
+
+    return patch.object(os, act, autospec=True, side_effect=stand_in)

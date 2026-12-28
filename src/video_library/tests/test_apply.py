@@ -526,8 +526,8 @@ class DriveRunTests(TestCase):
 
             t.assertEqual(ret, ['new folder missing, counts as reversed: new'])
             t.assertEqual(
-                steps.record.mock_calls,
-                [call('undo', MADE), call('undone', MADE)],
+                steps.writer.mock_calls[1:],
+                [call().prove(), call().take(UNMAKE)],
             )
 
         with t.subTest('a real run gives the reversal to the writer'):

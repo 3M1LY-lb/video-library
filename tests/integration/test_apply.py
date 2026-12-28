@@ -1451,7 +1451,12 @@ class DriveRunTests(TestCase):
             ('a folder is at the new folder', 'apply', 'start', made,
              folder.mkdir, f"[Errno 17] File exists: '{folder}'"),
             ('a file is at the new folder', 'apply', 'start', made,
-             folder.touch, f"[Errno 17] File exists: '{folder}'"),
+             folder.touch, 'new folder is a file: shows'),
+            ('a file is at the new folder of an undo', 'undo', 'undo',
+             Row('mkdir', '', 'shows/x', ''),
+             lambda: (inner.rmdir(), inner.touch()),
+             ('new folder is a file: shows/x; move the file away, then run '
+              'the command again')),
             ('the moved file is gone', 'undo', 'undo', ROWS[0], new.unlink,
              ('new path missing, put the file of Old/a.mkv back there: '
               'shows/x/x.s01e01.mkv')),
@@ -1472,6 +1477,23 @@ class DriveRunTests(TestCase):
                     _, stop = t.lines_and_stop(run)
 
                 t.assertEqual(stop, expected)
+
+    def test_late_file_at_old_folder(t) -> None:
+        old, folder = Row('rmdir', 'Full/Empty', '', ''), t.root / 'Full/Empty'
+        folder.mkdir()
+        late = call_after(
+            'start', old, lambda: (folder.rmdir(), folder.touch())
+        )
+
+        with patch.object(Journal, 'record', autospec=True, side_effect=late):
+            ret = t.lines_and_stop(t.make([old]).apply(real=True))
+
+        line = (
+            'old folder is a file: Full/Empty; move the file away, then run '
+            'the command again'
+        )
+        t.assertEqual(ret, ([], line))
+        t.assertTrue(folder.is_file())
 
     def test_failed_rename(t) -> None:
         # The undo needs the drive as the second apply leaves it.
@@ -1958,6 +1980,23 @@ class DriveRunTests(TestCase):
                 t.assertEqual(str(caught.exception), folder_link(folder))
                 t.assertEqual(tree(t.base / 'outside'), before)
                 t.assertTrue((t.root / 'Old/a.mkv').is_file())
+
+        for name, row, plan, folder, before in (
+            ('a new folder refuses a link', Row('mkdir', '', 'shows/x', ''),
+             ROWS[0], 'shows', []),
+            ('the removal of a folder refuses a link',
+             Row('rmdir', 'Full/Empty', '', ''), None, 'Full',
+             ['Empty/', 'k']),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.reset()
+                (t.root / 'Full/Empty').mkdir()
+
+                with t.assertRaises(DriveRefusal) as caught:
+                    t.swap_folder('apply', 'start', row, folder, plan)
+
+                t.assertEqual(str(caught.exception), folder_link(folder))
+                t.assertEqual(tree(t.base / 'outside'), before)
 
         with t.subTest('a new file goes into the folder outside'):
             # The step does not test its folder again: a later change
