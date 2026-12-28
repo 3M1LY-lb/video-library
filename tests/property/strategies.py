@@ -1022,19 +1022,32 @@ class FilmCopies(NamedTuple):
         )
 
 
-def film_parts() -> st.SearchStrategy['FilmParts']:
+def film_parts() -> st.SearchStrategy['Parts']:
     """Draw a film in 2 to 9 parts, with or without a year."""
-    return st.builds(
-        FilmParts,
-        st.sampled_from(('tale.2001', 'tale.part.two.1999', 'tale')),
-        st.integers(2, 9),
-    )
+    movies = st.sampled_from(('tale.2001', 'tale.part.two.1999', 'tale'))
+    return st.builds(Parts, movies.map("movie = '{}'\n".format), _COUNTS)
 
 
-class FilmParts(NamedTuple):
-    """The parts 1 to `count` of the film `movie` in the folder `in`."""
+def episode_parts() -> st.SearchStrategy['Parts']:
+    """Draw an episode in 2 to 9 parts, with or without a title."""
+    titles = st.sampled_from(('', 'tale', 'tale part 2', 'yarn 13'))
+    return st.builds(Parts, titles.map(_EPISODE_KEYS.format), _COUNTS)
 
-    movie: str
+
+# The count of the files of a film or an episode in parts.
+_COUNTS = st.integers(2, 9)
+# The keys of each rule of an episode in parts.
+_EPISODE_KEYS = (
+    "show = 'show.x'\nregular_seasons = 1\nseason = 1\nepisode = 1\n"
+    "title = '{}'\n"
+)
+
+
+class Parts(NamedTuple):
+    """The parts 1 to `count` of a film or an episode in the folder `in`,
+    with the lines `keys` in the rule of each."""
+
+    keys: str
     count: int
 
     def write(self, work: Path) -> None:
@@ -1042,7 +1055,7 @@ class FilmParts(NamedTuple):
         parts = range(1, self.count + 1)
         rules = [
             f"[[rule]]\nmatch = '^{self.old_path(part)}$'\n"
-            f"movie = '{self.movie}'\npart = {part}\n"
+            f'{self.keys}part = {part}\n'
             for part in parts
         ]
         write_plain_inputs(work, [*map(self.old_path, parts)], ''.join(rules))
