@@ -34,7 +34,15 @@ from .names import (
     symbol_note,
 )
 from .paths import Layout, is_video
-from .placement import IMAGES, SUBTITLES, Placement, Show, StagedCopy
+from .placement import (
+    IMAGES,
+    SUBTITLES,
+    Media,
+    Placement,
+    Show,
+    StagedCopy,
+    episode_folder,
+)
 from .reading import DriveScan
 from .records import record_fields
 from .release_name import ReleaseName
@@ -51,6 +59,10 @@ _LINK = 'the arrival is a link'
 _LONG_NAME = (
     f'question: a name of the new path passes {NAME_LIMIT} bytes: write the '
     'rule by hand'
+)
+_LONG_TITLE = (
+    f'note: the new name of a video passes {NAME_LIMIT} bytes, which check '
+    'refuses: write a shorter key title in its rule by hand'
 )
 _NO_TITLE = (
     'note: a video keeps the words of its old name, because the cache lacks '
@@ -1801,24 +1813,29 @@ class Identity:
     def _episode_keys(self, path: str) -> str:
         """Return the `EpisodeRules.keys` of the video `path`."""
         title = self._video_title(path)
-        label = self._episode_rules.label(path, title)
+        label = self._label(path, title)
         return self._episode_rules.keys(path, title, label)
 
     def _label(self, path: str, title: str | None) -> str:
         """Return the label of the rule of the video `path` with `title`: the
         `--label`, then the `EpisodeRules.label` of its name. A `--label` with
         a 3D part stands alone, because a name takes 1 such part."""
-        raise NotImplementedError
+        label = self._episode_rules.label(path, title)
+        if self._has_3d_flag or not label:
+            return self._label_flag
+        if not self._label_flag or label.startswith(f'{self._label_flag}.'):
+            return label
+        return f'{self._label_flag}.{label}'
 
     @cached_property
     def _label_flag(self) -> str:
         """The label that `--label` gives, or an empty text."""
-        raise NotImplementedError
+        return self._keys.get('label', '')
 
     @cached_property
     def _has_3d_flag(self) -> bool:
         """Whether `--label` holds the word `3d`."""
-        raise NotImplementedError
+        return '3d' in self._label_flag.split('.')
 
     def _video_title(self, path: str) -> str | None:
         """Return the title of the rule of the video `path`: its
@@ -1838,8 +1855,12 @@ class Identity:
         """Return whether `plan` or `check` refuses `title` in the rule of the
         video `path`."""
         rules = self._episode_rules
+        if self._has_3d_flag:
+            case = rules.title_case(title)
+        else:
+            case = rules.label_case(path, title)
         return (
-            bool(rules.label_case(path, title))
+            bool(case)
             or holds_sample(slug(title))
             or rules.is_sub_episode(path, title)
         )
@@ -1935,33 +1956,59 @@ class Identity:
     def long_note(self) -> list[str]:
         """The fields of the note of `_long_videos`, or an empty list without
         such a video and while a question is open."""
-        raise NotImplementedError
+        if not self.table or not self._long_videos:
+            return []
+        return record_fields(
+            _LONG_TITLE,
+            videos=len(self._long_videos),
+            path=self._long_videos[0],
+        )
 
     @cached_property
     def _long_videos(self) -> list[str]:
         """Each of `_episode_videos` whose `_video_path` holds a name of more
         than `NAME_LIMIT` bytes."""
-        raise NotImplementedError
+        return [
+            path
+            for path in self._episode_videos
+                if long_names(self._video_path(path))
+        ]  # fmt: skip
 
     def _video_path(self, path: str) -> str:
         """Return the library path of the video `path` under its own rule."""
-        raise NotImplementedError
+        title = self._video_title(path)
+        rule = self._rule._replace(title=title, label=self._label(path, title))
+        return self._show.path(Placement(path, rule), rule.label, '')
 
     @cached_property
     def _show(self) -> Show:
         """The layout of the show with the `_staged_copies`, so that an
         episode number has 3 digits beside an episode 100."""
-        raise NotImplementedError
+        return Show(
+            self._rule.show,
+            [copy.placement for copy in self._staged_copies],
+            Media(self._staged_copies),
+        )
 
     @cached_property
     def _staged_copies(self) -> list[StagedCopy]:
         """The `_staged_copy` of each of `_episode_videos`."""
-        raise NotImplementedError
+        return [self._staged_copy(path) for path in self._episode_videos]
 
     def _staged_copy(self, path: str) -> StagedCopy:
         """Return the staged copy of the video `path` under the rule of the
         show."""
-        raise NotImplementedError
+        placement = self._placement(path)
+        return StagedCopy(
+            source=path,
+            show=self._rule.show,
+            folder=episode_folder(
+                self._rule.show, placement, placement.regular_seasons
+            ),
+            label='',
+            labelled=False,
+            placement=placement,
+        )
 
     @cached_property
     def cut_note(self) -> str:
