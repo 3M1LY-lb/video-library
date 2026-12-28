@@ -697,15 +697,20 @@ class DriveRunTests(TestCase):
 
             t.assertEqual(str(caught.exception), 'preview refusal')
 
-        with t.subTest('passes over a row of another plan'):
-            preview_refusal.reset_mock()
-            preview_refusal.side_effect = None
-            t.drive_run._journal.entries = [apply.Entry(1, 'done', other)]
+        nul = Row('create', '', 'new/\0/INFO.yaml', '')
+        for name, row in (
+            ('passes over a row of another plan', other),
+            ('passes over a path that holds a NUL', nul),
+        ):
+            with t.subTest(name):
+                preview_refusal.reset_mock()
+                preview_refusal.side_effect = None
+                t.drive_run._journal.entries = [apply.Entry(1, 'done', row)]
 
-            ret = t.drive_run._check_previews()
+                ret = t.drive_run._check_previews()
 
-            t.assertIsNone(ret)
-            preview_refusal.assert_not_called()
+                t.assertIsNone(ret)
+                preview_refusal.assert_not_called()
 
     def test__check_root(t) -> None:
         names = t.drive_run._drive.names

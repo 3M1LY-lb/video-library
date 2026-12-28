@@ -1861,6 +1861,25 @@ class DriveRunTests(TestCase):
                 f'journal line 1: {line}; journal {journal}',
             )
 
+        created = Row('create', '', 'mov\0ies/INFO.yaml', '')
+        new_line = line.replace('a.mkv', 'INFO.yaml')
+        journal.write_text(entry_line('done', created))
+        for name, command in (
+            ('undo', lambda run: list(run.undo(real=True))),
+            ('verify', lambda run: run.verify_problems),
+        ):
+            with t.subTest(name, row='a new file'):
+                run = t.make([created])
+                run.check_start()
+
+                with t.assertRaises(RunStopped) as caught:
+                    command(run)
+
+                t.assertEqual(
+                    str(caught.exception),
+                    f'journal line 1: {new_line}; journal {journal}',
+                )
+
     def test_apply_link_inside_root(t) -> None:
         for name, link, target, row, line in (
             ('a move from a linked folder', 'Linked', 'Old',

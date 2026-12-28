@@ -4469,6 +4469,24 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertEqual(_contents(t.out.parent), before)
 
+    def test_commands_refuse_a_new_file_with_a_nul(t) -> None:
+        new, journal = 'shows/a\0b/INFO.yaml', Path(t.common[-1])
+        (t.out / 'plan.tsv').write_text(f'create\t\t{new}\t\n')
+        journal.write_text(f'done\tcreate\t\t{new}\n')
+
+        for command, *flags in (('verify',), ('undo',), ('undo', '--real')):
+            with t.subTest(command, flags=flags):
+                ret = run(command, *t.common, *flags)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(
+                    ret.stdout,
+                    'run stopped: journal line 1: path holds a NUL character: '
+                    'shows/a\\x00b/INFO.yaml; give the plan and the journal '
+                    'of the run, then run the command again; journal '
+                    f'{journal}\n',
+                )
+
     def test_drive_commands_stop_at_a_preview_file_over_the_limit(t) -> None:
         new = 'shows/show.one/README.md'
         preview = t.out / 'preview' / new
