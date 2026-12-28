@@ -28,13 +28,15 @@ LAYOUTS = {1: '1.0', 2: '2.0', 6: '5.1', 8: '7.1'}
 _UNFIT = re.compile(rf'{CONTROLS.pattern}|[\ud800-\udfff]')
 """Each character that a field cannot hold: a control character or a lone
 surrogate, which has no UTF-8 form."""
-_OTHER_WRITERS = (
-    'the owner or the mode of the streams file lets another account write '
-    'it, so its rows can be false; when your account owns the file and no '
-    'other account wrote it, take the write access of group and others away '
-    'with chmod go-w, else make a new table with inspect streams; the file '
-    'is'
+_WRITERS = (
+    'the owner or the mode of the {0} file lets another account write it, so '
+    'its rows can be false; when your account owns the file and no other '
+    'account wrote it, take the write access of group and others away with '
+    'chmod go-w, else make a new table with inspect {0}; the file is'
 )
+_OTHER_WRITERS = _WRITERS.format('streams')
+CRC32_WRITERS = _WRITERS.format('crc32')
+"""The stop of `trusted_lines` at a CRC32 table."""
 _NUMBER = re.compile(r'[0-9]{1,9}')
 _TRACK = re.compile(r'[^:]*:[^:]*:([0-9]{1,9}( / [0-9]{1,9})?)?:.*')
 
@@ -49,18 +51,18 @@ class Track(NamedTuple):
 def trusted_lines(
     path: Path, limit: int = TABLE_LIMIT, stop: str = _OTHER_WRITERS
 ) -> list[str]:
-    """Return the lines of a streams table that the account of the run owns
-    and that the group and others cannot write.
+    """Return the lines of a table that the account of the run owns and
+    that the group and others cannot write.
 
     Parameters
     ----------
     path
-        The streams table.
+        The table.
     limit
         The most bytes that the read takes.
     stop
         The stop at a table that another account owns or can write, without
-        the path.
+        the path. By default it names a streams table.
 
     Returns
     -------

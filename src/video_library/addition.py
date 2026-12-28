@@ -27,7 +27,7 @@ from .nfo import NFO_LIMIT
 from .paths import REMOVED, Layout, is_video
 from .reading import DriveScan, RootFolder
 from .records import record_fields
-from .streams import COLUMNS, StreamTable, trusted_lines
+from .streams import COLUMNS, CRC32_WRITERS, StreamTable, trusted_lines
 from .wholefile import SHOWN_PATH, shown
 
 _STREAMS_LIMIT = 1_048_576
@@ -440,8 +440,9 @@ class Addition:
         OSError
             The read of the CRC32 file fails.
         ValueError
-            The CRC32 file is not UTF-8, is out of form, or names a path
-            that is not a file of an arrival.
+            Another account owns the CRC32 file or can write it. The file
+            is not UTF-8, is out of form, or names a path that is not a file
+            of an arrival.
         """
         self._check_paths(self._crc32_table.results, 'crc32')
         return self._crc32_table
@@ -451,7 +452,8 @@ class Addition:
         """The table of the CRC32 file, or a header line alone."""
         if self._inputs.crc32 is None:
             return Crc32Table([CRC32_HEADER], Path('crc32.tsv'))
-        return Crc32Table(table_lines(self._inputs.crc32), self._inputs.crc32)
+        lines = trusted_lines(self._inputs.crc32, stop=CRC32_WRITERS)
+        return Crc32Table(lines, self._inputs.crc32)
 
     @cached_property
     def verified_on(self) -> str:

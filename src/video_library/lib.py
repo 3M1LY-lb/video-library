@@ -32,7 +32,7 @@ from .report import (
 )
 from .standing import Standing
 from .stream_scan import StreamScan
-from .streams import StreamTable, trusted_lines
+from .streams import CRC32_WRITERS, StreamTable, trusted_lines
 from .text_copy import TextCopy
 from .tree import (
     Holdings,
@@ -65,7 +65,8 @@ def write_plan(
     damage
         The damage record.
     crc32
-        The CRC32 test results.
+        The table of the CRC32 test results, which only the account of the
+        run owns and can write.
     texts
         The folder of copies of the small text files of the drive.
     catalog
@@ -85,7 +86,7 @@ def write_plan(
         Catalog(catalog_text(catalog)),
         StreamTable(trusted_lines(streams)),
         DamageRecord(table_lines(damage)),
-        Crc32Table(table_lines(crc32), crc32),
+        Crc32Table(trusted_lines(crc32, stop=CRC32_WRITERS), crc32),
         TextCopies(texts).read,
         verified_on,
     )
