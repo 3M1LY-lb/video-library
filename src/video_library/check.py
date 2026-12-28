@@ -1318,8 +1318,9 @@ class PlanCheck:
 
     @property
     def _film_nfo_problems(self) -> list[str]:
-        """Settled new `.nfo` files in the folder of a kept `movie.nfo` file
-        of a film."""
+        """Settled new `.nfo` files beside a kept `movie.nfo` file of
+        `_kept_movie_nfos`: in `movies/` itself, in a collection folder, or
+        in the folder of a film."""
         return [
             (
                 f'new .nfo file beside a kept movie.nfo: {new} and {kept}; '
@@ -1334,7 +1335,8 @@ class PlanCheck:
 
     @cached_property
     def _kept_movie_nfos(self) -> dict[str, str]:
-        """The kept `movie.nfo` file of each folder below `movies/`, apart
+        """The kept `movie.nfo` file of `movies/` itself and of each folder
+        below it, such as a collection folder or the folder of a film, apart
         from the `extras/` folders, by folder with case folded."""
         return {
             folder.casefold(): path
