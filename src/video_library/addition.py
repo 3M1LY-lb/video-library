@@ -7,6 +7,7 @@ device of the root folder. The addition writes nothing.
 """
 
 import re
+from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
@@ -298,12 +299,7 @@ class Addition:
             file holds more than 1 MiB or a byte that is not UTF-8, is out
             of form, or names a path that is not a file of an arrival.
         """
-        for path in self._table.paths:
-            if path not in self._arrival_files:
-                raise ValueError(
-                    'the streams file names a path that is not a file of an '
-                    f'arrival: {shown(path, SHOWN_PATH)}'
-                )
+        self._check_paths(self._table.paths, 'streams')
         return self._table
 
     @cached_property
@@ -317,6 +313,16 @@ class Addition:
         if self._inputs.streams is None:
             return ['\t'.join(COLUMNS)]
         return trusted_lines(self._inputs.streams, _STREAMS_LIMIT)
+
+    def _check_paths(self, paths: Iterable[str], noun: str) -> None:
+        """Raise ValueError at the first of `paths`, the paths of the
+        `noun` file, that is not a file of an arrival."""
+        for path in paths:
+            if path not in self._arrival_files:
+                raise ValueError(
+                    f'the {noun} file names a path that is not a file of an '
+                    f'arrival: {shown(path, SHOWN_PATH)}'
+                )
 
     @cached_property
     def _arrival_files(self) -> set[str]:
