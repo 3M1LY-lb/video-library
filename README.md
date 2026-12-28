@@ -751,7 +751,6 @@ python3 -I bin/video-library <command> \
   drive in memory takes each earlier reversal. At each step it tests the paths.
   A problem is an entry other than a folder in place of a new folder, a moved
   file that is missing at its new path or has another size than the listing,
-  a created file that is missing with its folder,
   an entry at the old path of a moved file, an entry other than a folder at
   the old path of a removed folder, such as a pipe, and a file in place of a
   folder above an old path.
@@ -996,10 +995,10 @@ changes no mode and no owner.
   and it has no option to go on without the file. Put the file back at its new
   path, then run the command again.
 - A created file that is missing with its folder, such as after a rename of
-  the folder. Undo stops before a change with
-  `new file missing with its folder: <new path>; put the folder back, or make
-  it again, then run the command again`. In a folder that you make again, undo
-  reports the file as kept, and goes on.
+  the folder. Undo stops before its first step, also without `--real`, with
+  `run stopped: new file missing with its folder: <new path>; put the folder
+  back, or make it again, then run the command again`. In a folder that you or
+  a later `apply` made again, undo reports the file as kept, and goes on.
 - A run on an empty root folder. Undo stops there, as each drive command does
   (see "Stops and refusals").
 - A step that the journal does not record, such as a row that was done on

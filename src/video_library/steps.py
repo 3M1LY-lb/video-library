@@ -244,14 +244,6 @@ class RemoveFile(DriveStep):
         """Return why a new file that is missing with its folder refuses its
         removal, or ''. A file in place of the folder refuses the removal
         of the folder."""
-        raise NotImplementedError
-
-    def source_refusal(self, view: 'DriveView') -> str:
-        """Return why a new file that is missing with its folder refuses this
-        step, or ''. A file in place of the folder refuses the removal of
-        the folder."""
-        if not self.undoes:
-            return ''
         for folder in folders_of(self.path):
             found = view.entry(folder)
             if found is None:

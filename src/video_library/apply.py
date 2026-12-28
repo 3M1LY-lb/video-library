@@ -319,6 +319,7 @@ class DriveRun:
             The drive refuses a path of the run.
         """
         self._check_journal()
+        self._check_new_files()
         if real:
             self._check_undo()
             self._probe()
@@ -371,13 +372,23 @@ class DriveRun:
         """Raise RunStopped when a new file is missing with its folder on
         the drive. The test comes before the first step, because undo
         itself removes a new folder."""
-        raise NotImplementedError
+        undone = self._undone_folders
+        for row in self._undo_rows:
+            if row.action != 'create' or undone & set(folders_of(row.new)):
+                continue
+            removal = self._new_file(row).reversal
+            if refusal := removal.folder_refusal(self._drive):
+                raise RunStopped(refusal)
 
     @property
     def _undone_folders(self) -> set[str]:
         """The new folders that an earlier undo, which stopped or kept a
         file, can have removed."""
-        raise NotImplementedError
+        return {
+            row.new
+            for row, state in self._states.items()
+                if row.action == 'mkdir' and state in ('undo', 'undone')
+        }  # fmt: skip
 
     def _check_undo(self) -> None:
         """Raise RunStopped with the first problem that a real run meets at
