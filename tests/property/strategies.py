@@ -162,6 +162,14 @@ def parity_inputs() -> st.SearchStrategy['Show']:
 KEY_KINDS = ('episode', 'extra', 'other', 'labelled', 'plain')
 # The text after the title and the episode in the name of a `KeyVideo`.
 KEY_TAILS = ('', '.Extended', '.Bonus', '-GRP', '_GRP', ' GRP', ' [GRP]')
+# The stem of the subtitle of a `KeyFolder`, and the tags of its new name.
+KEY_SUBTITLES = (
+    ('2_English', 'en'),
+    ('2_English.SDH', 'en.sdh'),
+    ('a.en.2.forced', 'en.forced'),
+    ('a.eng.latam', 'en.latam'),
+    ('a-sdh.en', 'en.sdh'),
+)
 
 
 @st.composite
@@ -1085,7 +1093,12 @@ def key_folders(draw: st.DrawFn) -> 'KeyFolder':
         )
         ends = st.integers(1, len(video.stem) - 1)
         keys |= ends.map(lambda end: video.stem[:end])
-    return KeyFolder(tuple(videos), draw(st.booleans()), draw(keys))
+    return KeyFolder(
+        tuple(videos),
+        draw(st.booleans()),
+        draw(keys),
+        *draw(st.sampled_from(KEY_SUBTITLES)),
+    )
 
 
 class KeyVideo(NamedTuple):
@@ -1119,11 +1132,14 @@ class KeyVideo(NamedTuple):
 
 class KeyFolder(NamedTuple):
     """The folder `in` with `videos` and 1 subtitle in `Subs/<key>/`. `film`
-    states whether the copies are copies of a film, not of an episode."""
+    states whether the copies are copies of a film, not of an episode.
+    `subtitle_stem` and `tags` are a pair of `KEY_SUBTITLES`."""
 
     videos: tuple[KeyVideo, ...]
     film: bool
     key: str
+    subtitle_stem: str
+    tags: str
 
     def write(self, work: Path) -> None:
         """Write the inputs of `plan` into `work`."""
@@ -1133,22 +1149,18 @@ class KeyFolder(NamedTuple):
     @property
     def subtitle(self) -> str:
         """The old path of the subtitle."""
-        return f'in/Subs/{self.key}/2_English.srt'
+        return f'in/Subs/{self.key}/{self.subtitle_stem}.srt'
 
     @property
     def catalog(self) -> str:
-        """The catalog: a rule for the subtitle without `show`, `movie` and
-        `label`, a rule for each video, and the ruling that keeps both
-        copies of an episode."""
+        """The catalog: a rule with only `match` for the subtitle, a rule for
+        each video, and the ruling that keeps both copies of an episode."""
         rules = [
             f"[[rule]]\nmatch = '^in/(?={re.escape(video.stem)}[.]mkv$)'\n"
             f'{self._keys(video, number)}'
             for number, video in enumerate(self.videos)
         ]
-        return ''.join(
-            ["[[rule]]\nmatch = '/Subs/'\nlanguage = 'en'\n", *rules]
-            + [self._ruling]
-        )
+        return ''.join(["[[rule]]\nmatch = '/Subs/'\n", *rules, self._ruling])
 
     def _keys(self, video: KeyVideo, number: int) -> str:
         """Return the keys of the rule of a video."""

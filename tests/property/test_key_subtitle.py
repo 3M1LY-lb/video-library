@@ -55,7 +55,7 @@ def taker(folder: KeyFolder, table: Path) -> KeyVideo:
     `table`."""
     rows = [line.split('\t') for line in table.read_text().splitlines()]
     new = {row[1]: row[2] for row in rows}
-    name = new[folder.subtitle].removesuffix('.en.srt')
+    name = new[folder.subtitle].removesuffix(f'.{folder.tags}.srt')
     return next(
         video
         for video in folder.videos
