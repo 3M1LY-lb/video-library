@@ -2888,6 +2888,23 @@ class Library:
         titles = {(rule.show, rule.movie) for rule in rules}
         return copies if len(titles) == 1 else []
 
+    @cached_property
+    def _video_parts(self) -> dict[str, int | None]:
+        """The part of each episode video, new or kept (`StagedCopy.part`),
+        by its old path."""
+        raise NotImplementedError
+
+    def _named_copies(self, copies: list[str], key: str) -> list[str]:
+        """Return the copies of `copies` that the folder `key` of a subtitle
+        names (`_named_videos`). Beside a held part, a key without a part
+        word names no copy alone, so each of `copies` counts: the held name
+        can have another form than the key."""
+        raise NotImplementedError
+
+    def _held_parts(self, videos: list[str]) -> list[str]:
+        """Return the kept parts of the episodes of the new `videos`."""
+        raise NotImplementedError
+
     def _rule_video(self, path: str, placed: bool = False) -> str:
         """Return the one video, placed or kept, of the film folder or the
         show of the rule of a file, or ''.

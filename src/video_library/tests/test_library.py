@@ -5994,6 +5994,10 @@ class LibraryTests(TestCase):
             two: rule(show='x', label='two'),
             three: rule(show='x', label='two'),
         }
+        t.library._placements = dict.fromkeys(
+            (one, two, three), placement('episode')
+        )
+        t.library._video_parts = {}
         t.library._copy_cases = {}
         t.library._settled_cases = frozenset()
 
@@ -6105,7 +6109,67 @@ class LibraryTests(TestCase):
 
             t.assertEqual(ret, two)
 
-    def test__key_copies(t) -> None:
+        with t.subTest('returns the held part of the rule'):
+            t.library._rules[one] = rule(show='x', part=2)
+            t.library._rules[three] = rule(action='keep')
+            t.library._rules[path] = rule(show='x', part=1)
+            t.library._video_parts = {one: 2, three: 1}
+            key_copies.return_value = [one, three]
+
+            ret = t.library._key_copy(path, 'X\t.one', [one])
+
+            t.assertEqual(ret, three)
+
+    def test__video_parts(t) -> None:
+        copies = [
+            Mock(spec=['source', 'part'], source=source, part=part)
+            for source, part in (('one.mkv', 1), ('two.mkv', None))
+        ]
+        t.library._media = {'x': Mock(spec=['copies'], copies=copies)}
+
+        ret = t.library._video_parts
+
+        t.assertEqual(ret, {'one.mkv': 1, 'two.mkv': None})
+
+    def test__named_copies(t) -> None:
+        one, held = 'in/X.S01E01.CD2.mkv', 'shows/x/x.s01e01.cd1.mkv'
+        t.library._placements = {
+            one: placement('episode'), held: placement('keep')
+        }  # fmt: skip
+        for name, copies, key, expected in (
+            ('the copy that the key names', [one, 'in/X.mkv'], 'X.S01E01',
+             [one]),
+            ('each copy beside a held part', [one, held], 'X.S01E01',
+             [one, held]),
+            ('the copy of a key with a part', [one, held], 'X.S01E01.CD2',
+             [one]),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.library._placements['in/X.mkv'] = placement('episode')
+
+                ret = t.library._named_copies(copies, key)
+
+                t.assertEqual(ret, expected)
+
+    @patch.object(Library, '_code_sharers', autospec=True)
+    def test__held_parts(t, code_sharers: Mock) -> None:
+        t.library._copies = {
+            name: Mock(spec=['kept', 'part'], kept=kept, part=part)
+            for name, kept, part in (
+                ('new', False, 2), ('held', True, 1), ('whole', True, None)
+            )
+        }  # fmt: skip
+        code_sharers.return_value = ['new', 'held', 'whole']
+
+        ret = t.library._held_parts(['new', 'film'])
+
+        t.assertEqual(ret, ['held'])
+        code_sharers.assert_called_once_with(
+            t.library, t.library._copies['new']
+        )
+
+    @patch.object(Library, '_held_parts', autospec=True, return_value=[])
+    def test__key_copies(t, held_parts: Mock) -> None:
         one, two, three = 'F/X.S01E02.a.mkv', 'F/X.S01E02.b.mkv', 'F/X.mkv'
         videos = [one, two, three]
         ruled = dict.fromkeys(videos, 'copies-x.s01e02')
@@ -6145,6 +6209,15 @@ class LibraryTests(TestCase):
             ret = t.library._key_copies('X.S01E02', videos)
 
             t.assertEqual(ret, [one, two])
+
+        with t.subTest('adds the held parts of the episode'):
+            held_parts.return_value = ['held']
+
+            ret = t.library._key_copies('X.S01E02', [one, three])
+
+            t.assertEqual(ret, [one, 'held'])
+            held_parts.assert_called_with(t.library, [one])
+            held_parts.return_value = []
 
         with t.subTest('returns no copies of 1 video of the episode'):
             ret = t.library._key_copies('X.S01E02', [one, three])
@@ -6375,6 +6448,7 @@ class LibraryTests(TestCase):
             )
 
         with t.subTest('pairs by its key code a video of its own show'):
+            t.library._copies = {}
             t.library._placements = {
                 'F/Show.W.S01E02.x.mkv': placement('episode'),
                 'F/Show.X.S01E02.x.mkv': placement('episode'),

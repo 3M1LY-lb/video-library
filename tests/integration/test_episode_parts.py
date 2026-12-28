@@ -248,6 +248,12 @@ class EpisodePartsTests(TestCase):
              rule('Subs/', 'part = 2') + PARTS, f'{TALE}.cd2.en.srt'),
             ('a late subtitle', held, late,
              KEEP + rule('late/', 'part = 2'), f'{TALE}.cd2.en.srt'),
+            ('a held part beside a new part', [held[0], two], in_key,
+             rule('Subs/', 'part = 1') + KEEP + PARTS, f'{TALE}.cd1.en.srt'),
+            ('a key with a part word beside a held part',
+             [held[0], 'in/S01E01.CD2.Rel.mkv'],
+             'in/Subs/S01E01.CD2/2_English.srt',
+             rule('Subs/', '') + KEEP + PARTS, f'{TALE}.cd2.en.srt'),
         ):  # fmt: skip
             with t.subTest(name):
                 work = t.work(name)
@@ -271,6 +277,23 @@ class EpisodePartsTests(TestCase):
 
             t.assertEqual(code, 1, text)
             t.assertEqual(text, stop.format(f'{one}, {two}'))
+
+        for name, new in (
+            ('a staging folder', two),
+            ('the library folder', f'{FOLDER}/S01E01.CD2.mkv'),
+        ):
+            with t.subTest('counts a held part as a candidate', name=name):
+                folder = new.rpartition('/')[0]
+                follower = in_key.replace('in/', f'{folder}/', 1)
+                catalog = rule('Subs/', '') + rule('CD2', 'part = 2') + KEEP
+
+                code, text = planned(
+                    t.work(name), [held[0], new, follower], catalog
+                )
+
+                t.assertEqual(code, 1, text)
+                expected = stop.format(f'{new}, {held[0]}')
+                t.assertEqual(text, expected.replace(in_key, follower))
 
     def test_plan_stops_at_an_old_title_with_the_part(t) -> None:
         names = ['in/Show.X.S01E01.Tale.CD1.mkv', 'in/Show.X.S01E01.CD2.mkv']
