@@ -1294,6 +1294,22 @@ class TidyPlanTests(TestCase):
                 ['title = "Hand"\nlabel = "3d.hsbs"\n'],
                 [f'{first}.hand.3d.hsbs'],
             ),
+            *(
+                (
+                    case,
+                    title,
+                    [f'{release}.1080p-GRP', f'{release}.720p-GRP'],
+                    [
+                        f'title = "Hand"\nlabel = "copy{number}.3d.hsbs"\n'
+                        for number in (1, 2)
+                    ],
+                    [f'{first}.hand.copy{n}.3d.hsbs' for n in (1, 2)],
+                )
+                for case, title in (
+                    ('label-title', 'Episode 1'),
+                    ('label-part', 'A 3D Tab'),
+                )
+            ),
             (
                 'sub-episode',
                 '3D',
@@ -1524,6 +1540,76 @@ class TidyPlanTests(TestCase):
                 t.assertEqual(after[0], [0, 0, 0], after[1])
                 t.assertNotIn('sub-episode', after[1])
                 t.assertIn(['keep', new, new], [row[:3] for row in after[2]])
+
+    def test_held_folder_cycle(t) -> None:
+        old = 'shows/Show X (2001)'
+        for case, title, name, keys, target in (
+            (
+                'label-form',
+                'Pilot One',
+                'Show.X.S01E01.3D.1080p-GRP',
+                'title = "Pilot One"\nlabel = "3d.hsbs"\n',
+                'show.x.s01e01.pilot.one.3d.hsbs',
+            ),
+            (
+                'sub-episode',
+                '5 Tales',
+                'Show.X.S01E01.1080p-GRP',
+                'title = "Hand"\n',
+                'show.x.s01e01.hand',
+            ),
+        ):
+            with t.subTest(case):
+                base = t.base / case
+                base.mkdir()
+                document = proof_document()
+                season = document['facts']['seasons'][1]
+                season['episodes'][0]['title'] = title
+                videos = [
+                    f'{old}/{name}.mkv',
+                    f'{old}/Show.X.S01E02.1080p-GRP.mkv',
+                ]
+                new = [
+                    f'{SHOW}/{target}.mkv',
+                    f'{SHOW}/show.x.s01e02.second.mkv',
+                ]
+                files = [f'{old}/INFO.yaml', *videos]
+
+                held = info_run(
+                    base / 'held', files, old_info(videos[1]), document
+                )
+                t.assertEqual(held[0], [0, 0, 0], held[1])
+                t.assertEqual(
+                    [row[2] for row in held[2] if row[1] in videos],
+                    [videos[0], new[1]],
+                )
+
+                # The rule by hand ends the split of the folder.
+                run = info_run(
+                    base / 'ruled',
+                    files,
+                    old_info(*videos),
+                    document,
+                    ruled(case, [keys]),
+                )
+                t.assertEqual(run[0], [0, 0, 0], run[1])
+                t.assertEqual(
+                    [row[2] for row in run[2] if row[1] in videos], new
+                )
+
+                # The next run keeps the names and opens no ruling.
+                after = info_run(
+                    base / 'after',
+                    [f'{SHOW}/INFO.yaml', *new],
+                    run[3],
+                    document,
+                    flags=('--titles', 'database'),
+                )
+                t.assertEqual(after[0], [0, 0, 0], after[1])
+                t.assertNotIn('ruling\t', after[1])
+                t.assertEqual(
+                    [row[2] for row in after[2] if row[1] in new], new
+                )
 
     def test_namesake(t) -> None:
         document = proof_document()
