@@ -4692,8 +4692,9 @@ folder without an `INFO.yaml`, because no line has the same meaning.
     rule of the video the keys of the show rule, a `title` that does not
     start with such a digit, and for a 3D copy the `label`. Each of 2 or
     more 3D copies of the episode in 1 layout needs a `label` of its own,
-    such as `copy1.3d.hsbs`. The next `tidy`
-    reads that title from the library name and keeps it, also in a show
+    such as `copy1.3d.hsbs`. In a show folder that gets a new name, the
+    video stays in the old folder until its rule holds these keys. The next
+    `tidy` reads that title from the library name and keeps it, also in a show
     that does not keep its held titles. A name with a release word, such as
     `1080p`, or with a word `3D` outside its label gives no such title and
     gets the ruling. This ruling goes before `label-form` and
@@ -5166,7 +5167,8 @@ file the stem of its video, then run `inspect scan` and `tidy` again.
 
 A plain copy beside a 3D copy with such a ruling takes `copy1` until the
 rule of the 3D copy holds its label. In a show folder that gets a new name,
-the 3D copy stays in the old folder.
+the 3D copy stays in the old folder until its rule holds the keys that the
+first option of the ruling names.
 
 For a 3D film without a year in the cache, or with a 3D part in its title,
 `tidy` prints 1 `question:` line with the way out and writes no catalog. The

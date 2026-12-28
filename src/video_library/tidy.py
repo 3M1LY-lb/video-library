@@ -113,7 +113,9 @@ _STREAMS_MODE = 0o644
 _HAND = ('remove it', 'place it by a hand row in the folder of the film')
 # The end of the text of each case of a video that keeps its name.
 _HELD = (
-    '. Each file that follows the video keeps its name too, by a keep rule: '
+    '. In a folder that gets a new name, the video stays in the old folder '
+    'until its rule holds the keys that the first option names. '
+    'Each file that follows the video keeps its name too, by a keep rule: '
     'remove that rule when the video gets a rule by hand. Then also write '
     'action = "remove" in the rule of the old INFO.yaml where it holds keep'
 )
