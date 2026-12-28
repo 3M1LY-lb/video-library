@@ -51,7 +51,13 @@ class DriveWriterTests(TestCase):
             t.assertIsNone(ret)
             t.drive.check_root.assert_called_once_with()
             t.drive.hold.assert_called_once_with('.')
-            new_scratch_file.assert_called_with(t.writer, sentinel.root)
+            t.assertEqual(
+                new_scratch_file.call_args_list,
+                [
+                    call(t.writer, sentinel.root, missing_ok=True),
+                    call(t.writer, sentinel.root),
+                ],
+            )
             probe_failure.assert_called_once_with(
                 'first', 'second', sentinel.root
             )
@@ -91,7 +97,17 @@ class DriveWriterTests(TestCase):
         os.O_WRONLY, os.O_CREAT = O_WRONLY, O_CREAT
         os.O_EXCL, os.O_NOFOLLOW = O_EXCL, O_NOFOLLOW
         name = '.video-library-probe-feed'
+        with t.subTest('default parameters'):
+            os.unlink.side_effect = OSError(ENOENT, 'gone')
+            with (
+                t.assertRaises(FileNotFoundError),
+                t.writer._scratch_file(sentinel.root),
+            ):
+                pass
+
         with t.subTest('makes a new file, and removes it after the block'):
+            os.reset_mock(side_effect=True)
+            t.journal.check.reset_mock()
             os.open.return_value = sentinel.file
 
             with t.writer._scratch_file(sentinel.root) as ret:
@@ -121,10 +137,11 @@ class DriveWriterTests(TestCase):
             t.assertIs(caught.exception, stop)
             os.unlink.assert_called_once_with(name, dir_fd=sentinel.root)
 
-        with t.subTest('passes a file that the rename took away'):
+        with t.subTest('passes a file that the block can take away'):
             os.unlink.side_effect = OSError(ENOENT, 'gone')
-            with t.writer._scratch_file(sentinel.root) as ret:
+            with t.writer._scratch_file(sentinel.root, missing_ok=True) as ret:
                 t.assertEqual(ret, name)
+            os.unlink.side_effect = None
 
         for root, full in (
             (Path('/drive'), Path('/drive', name)),

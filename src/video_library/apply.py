@@ -10,10 +10,10 @@ import os
 from collections.abc import Iterator
 from functools import cached_property
 from pathlib import Path
-from tempfile import mkstemp
 
 from .drive import Drive, DriveRefusal
 from .drive_model import DriveModel
+from .drive_writer import DriveWriter
 from .journal import Entry, Journal, JournalError
 from .library import Row, folders_of, leaves_folder
 from .noreplace import rename
@@ -33,7 +33,6 @@ from .steps import (
 MOVES = frozenset(('move', 'remove'))
 RUN_ACTIONS = frozenset(('move', 'remove', 'create'))
 ACTIONS = RUN_ACTIONS | frozenset(('rmdir', 'delete', 'keep'))
-PROBE_PREFIX = '.video-library-probe-'
 
 
 class DriveRun:
@@ -123,7 +122,7 @@ class DriveRun:
             yield from self._dry_apply()
             return
         self._check_journal()
-        self._probe()
+        DriveWriter(self._drive, self._journal).prove()
         self._resume()
         for row in self._steps:
             refusal = self._preview_refusal(row) or self._root_refusal(row)
@@ -319,7 +318,7 @@ class DriveRun:
         self._check_new_files()
         if real:
             self._check_undo()
-            self._probe()
+            DriveWriter(self._drive, self._journal).prove()
             self._resume()
         drive = DriveModel(self._drive, self._leftovers)
         problems = 0
@@ -655,35 +654,6 @@ class DriveRun:
         run opened."""
         self._drive.check_root()
         self._journal.record(state, row)
-
-    def _probe(self) -> None:
-        """Prove that a rename under the root refuses to replace a file.
-
-        The probe renames only two scratch files of its own.
-
-        Raises
-        ------
-        RunStopped
-            The rename replaces the file or fails.
-        """
-        self._drive.check_root()
-        first = self._scratch_file()
-        try:
-            second = self._scratch_file()
-            try:
-                failure = _probe_failure(first, second)
-            finally:
-                second.unlink()
-        finally:
-            first.unlink(missing_ok=True)
-        if failure:
-            raise RunStopped(f'probe failed, nothing changed: {failure}')
-
-    def _scratch_file(self) -> Path:
-        """Make an empty scratch file of the probe under the root."""
-        descriptor, name = mkstemp(prefix=PROBE_PREFIX, dir=self._path('.'))
-        os.close(descriptor)
-        return Path(name)
 
     @property
     def _done_rows(self) -> list[Row]:
@@ -1137,25 +1107,6 @@ def counted(count: int, noun: str) -> str:
         The singular noun of one thing. The plural adds an `s`.
     """
     return f'{count} {noun}' if count == 1 else f'{count} {noun}s'
-
-
-def _probe_failure(first: Path, second: Path) -> str:
-    """Return why a rename of `first` onto `second` did not refuse.
-
-    The text is empty when the rename refuses.
-    """
-    try:
-        rename(first, second)
-    except FileExistsError:
-        return ''
-    except OSError as error:
-        cause = f'the rename fails: {error.strerror}'
-    else:
-        cause = 'the rename replaces an existing file'
-    return (
-        f'{cause}; a run needs a rename under the root that refuses to '
-        'replace a file'
-    )
 
 
 def _device_failure(row: Row) -> str:

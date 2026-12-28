@@ -106,14 +106,14 @@ class DriveRunTests(TestCase):
     @patch.object(apply.DriveRun, '_root_refusal', autospec=True)
     @patch.object(apply.DriveRun, '_preview_refusal', autospec=True)
     @patch.object(apply.DriveRun, '_resume', autospec=True)
-    @patch.object(apply.DriveRun, '_probe', autospec=True)
+    @patch.object(apply, 'DriveWriter', autospec=True)
     @patch.object(apply.DriveRun, '_check_journal', autospec=True)
     @patch.object(apply.DriveRun, '_steps', new_callable=PropertyMock)
     def test_apply(
         t,
         run_steps: MagicMock,
         check_journal: MagicMock,
-        probe: MagicMock,
+        writer: MagicMock,
         resume: MagicMock,
         preview_refusal: MagicMock,
         root_refusal: MagicMock,
@@ -128,7 +128,7 @@ class DriveRunTests(TestCase):
         doubles = {
             'dry_apply': dry_apply,
             'check_journal': check_journal,
-            'probe': probe,
+            'writer': writer,
             'resume': resume,
             'preview_refusal': preview_refusal,
             'root_refusal': root_refusal,
@@ -158,7 +158,8 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
-                    call.probe(t.drive_run),
+                    call.writer(t.drive_run._drive, t.drive_run._journal),
+                    call.writer().prove(),
                     call.resume(t.drive_run),
                     call.preview_refusal(t.drive_run, MOVE),
                     call.root_refusal(t.drive_run, MOVE),
@@ -198,7 +199,8 @@ class DriveRunTests(TestCase):
                 steps.mock_calls,
                 [
                     call.check_journal(t.drive_run),
-                    call.probe(t.drive_run),
+                    call.writer(t.drive_run._drive, t.drive_run._journal),
+                    call.writer().prove(),
                     call.resume(t.drive_run),
                     call.preview_refusal(t.drive_run, MOVE),
                     call.root_refusal(t.drive_run, MOVE),
@@ -405,18 +407,6 @@ class DriveRunTests(TestCase):
 
             t.assertIs(caught.exception, stop)
 
-    @patch.object(apply, 'mkstemp', autospec=True)
-    @patch.object(apply.DriveRun, '_path', autospec=True)
-    def test__scratch_file(t, path: MagicMock, mkstemp: MagicMock) -> None:
-        path.side_effect = stop = apply.RunStopped('changed')
-
-        with t.assertRaises(apply.RunStopped) as caught:
-            t.drive_run._scratch_file()
-
-        t.assertIs(caught.exception, stop)
-        path.assert_called_once_with(t.drive_run, '.')
-        mkstemp.assert_not_called()
-
     @patch.object(apply.DriveRun, '_kept_text', autospec=True)
     @patch.object(apply, 'DriveModel', autospec=True)
     @patch.object(apply.DriveRun, '_reverse', autospec=True)
@@ -424,7 +414,7 @@ class DriveRunTests(TestCase):
     @patch.object(apply.DriveRun, '_undo_failures', autospec=True)
     @patch.object(apply.DriveRun, '_refuse', autospec=True)
     @patch.object(apply.DriveRun, '_resume', autospec=True)
-    @patch.object(apply.DriveRun, '_probe', autospec=True)
+    @patch.object(apply, 'DriveWriter', autospec=True)
     @patch.object(apply.DriveRun, '_undo_rows', new_callable=PropertyMock)
     @patch.object(apply.DriveRun, '_check_new_files', autospec=True)
     @patch.object(apply.DriveRun, '_check_journal', autospec=True)
@@ -435,7 +425,7 @@ class DriveRunTests(TestCase):
         check_journal: MagicMock,
         check_new_files: MagicMock,
         undo_rows: MagicMock,
-        probe: MagicMock,
+        writer: MagicMock,
         resume: MagicMock,
         refuse: MagicMock,
         undo_failures: MagicMock,
@@ -452,7 +442,7 @@ class DriveRunTests(TestCase):
         doubles = {
             'check_journal': check_journal,
             'check_new_files': check_new_files,
-            'probe': probe,
+            'writer': writer,
             'resume': resume,
             'refuse': refuse,
             'undo_failures': undo_failures,
@@ -556,7 +546,8 @@ class DriveRunTests(TestCase):
                     call.check_journal(t.drive_run),
                     call.check_new_files(t.drive_run),
                     call.check_undo(t.drive_run),
-                    call.probe(t.drive_run),
+                    call.writer(t.drive_run._drive, t.drive_run._journal),
+                    call.writer().prove(),
                     call.resume(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, True),
@@ -581,7 +572,8 @@ class DriveRunTests(TestCase):
                     call.check_journal(t.drive_run),
                     call.check_new_files(t.drive_run),
                     call.check_undo(t.drive_run),
-                    call.probe(t.drive_run),
+                    call.writer(t.drive_run._drive, t.drive_run._journal),
+                    call.writer().prove(),
                     call.resume(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                     call.undo_failures(t.drive_run, MOVE, drive, True),
@@ -603,7 +595,8 @@ class DriveRunTests(TestCase):
                     call.check_journal(t.drive_run),
                     call.check_new_files(t.drive_run),
                     call.check_undo(t.drive_run),
-                    call.probe(t.drive_run),
+                    call.writer(t.drive_run._drive, t.drive_run._journal),
+                    call.writer().prove(),
                     call.resume(t.drive_run),
                     call.refuse(t.drive_run, MOVE),
                 ],
@@ -1292,33 +1285,6 @@ class FailingRowsTextTests(TestCase):
             with t.subTest(name):
                 ret = apply._failing_rows_text(failures)
                 t.assertEqual(ret, expected)
-
-
-class ProbeFailureTests(TestCase):
-    """Unit tests for video_library.apply._probe_failure."""
-
-    @patch.object(apply, 'rename', autospec=True)
-    def test__probe_failure(t, rename: MagicMock) -> None:
-        first = Path('first')
-        second = Path('second')
-        for name, side_effect, expected in (
-            ('passes a rename that refuses to replace', FileExistsError,
-             ''),
-            ('fails a rename that replaces the file', None,
-             ('the rename replaces an existing file; a run needs a rename '
-              'under the root that refuses to replace a file')),
-            ('fails a rename that fails', OSError(1, 'error text'),
-             ('the rename fails: error text; a run needs a rename under the '
-              'root that refuses to replace a file')),
-        ):  # fmt: skip
-            with t.subTest(name):
-                rename.reset_mock()
-                rename.side_effect = side_effect
-
-                ret = apply._probe_failure(first, second)
-
-                t.assertEqual(ret, expected)
-                rename.assert_called_once_with(first, second)
 
 
 class DeviceFailureTests(TestCase):

@@ -1,4 +1,6 @@
 import os
+from ctypes import set_errno
+from errno import EEXIST
 from os.path import samestat
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -75,6 +77,27 @@ class DriveWriterTests(TestCase):
                     'rename under the root that refuses to replace a file',
                 )
                 t.assertEqual(os.listdir(t.root), [])
+
+        with t.subTest('stops when its second file is gone'):
+            seconds: list[Path] = []
+
+            def refuse(
+                old_folder: int, old: bytes, new_folder: int, new: bytes,
+                flags: int,
+            ) -> int:  # fmt: skip
+                os.unlink(new, dir_fd=new_folder)
+                seconds.append(t.root / os.fsdecode(new))
+                set_errno(EEXIST)
+                return -1
+
+            with (
+                renames_by(refuse),
+                t.assertRaises(FileNotFoundError) as caught,
+            ):
+                t.writer.prove()
+
+            t.assertEqual([Path(caught.exception.filename)], seconds)
+            t.assertEqual(os.listdir(t.root), [])
 
         with t.subTest('names the full path of an error'):
             t.root.chmod(0o555)

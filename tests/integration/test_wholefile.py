@@ -30,7 +30,7 @@ EXCEPTIONS = {
         'It makes the scratch file of a create row on the drive. A write '
         'on the drive is a step of the journal, not a file of the tool.'
     ),
-    ('apply.py', 'DriveRun._scratch_file'): (
+    ('drive_writer.py', 'DriveWriter._scratch_file'): (
         'It makes an empty file of the rename probe on the drive, and the '
         'probe removes it.'
     ),
