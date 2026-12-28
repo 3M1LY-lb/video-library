@@ -17,7 +17,7 @@ from .catalog import (
     RULING_ID,
     Catalog,
 )
-from .controls import escaped
+from .controls import escaped, quoted_if_needed
 from .film import PART_NAME, PartSet
 from .info import (
     Code,
@@ -1273,7 +1273,7 @@ class PlanCheck:
             (
                 'Kodi stacks '
                 + ' and '.join(self._shown_name(folder, name) for name in stack)
-                + f' in {folder}'
+                + f' in {quoted_if_needed(folder)}'
             )
             for folder, names in self._film_names.items()
             for stack in stacks(names)
