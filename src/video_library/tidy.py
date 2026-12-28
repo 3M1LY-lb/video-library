@@ -27,6 +27,7 @@ from .film_folder import FilmFolder, film_videos
 from .film_title import misread_question, year_words
 from .folder_name import FolderName
 from .health import CRC32_HEADER, Crc32Table, DamageRecord
+from .held_copies import HeldCopies, HeldName
 from .info import (
     HELD_LINE,
     KEY_COUNT,
@@ -2177,6 +2178,30 @@ class Tidy(_Tidy):
         _, read = episodes(f'{self._show}.{name.code}.{slug(words)}.mkv')
         return words if read == [(*code, 0) for code in name.codes] else ''
 
+    @cached_property
+    def _held_names(self) -> dict[str, HeldName]:
+        """The title and the label that the name of a video of
+        `_episode_videos` holds beside another copy of its episode
+        (`HeldCopies.names`), by its path. The first episode that a video
+        shares gives them, as in the copies case of `plan`."""
+        raise NotImplementedError
+
+    @property
+    def _code_videos(self) -> dict[tuple[int, int], list[str]]:
+        """The path of each video of `_episode_videos` that its rule places
+        for an episode, by the code of each of its episodes."""
+        raise NotImplementedError
+
+    def _copies_of(self, paths: list[str]) -> HeldCopies:
+        """Return the copies `paths` of 1 episode, with the words and the
+        title of the rule of each."""
+        raise NotImplementedError
+
+    def _copy_words(self, path: str) -> str:
+        """Return the `_library_words` of the video `path`, or '' when Kodi
+        reads a part or another code from its name."""
+        raise NotImplementedError
+
     def _unlabelled(self, path: str, placement: Placement, words: str) -> str:
         """Return the title in the `words` of the video `path` of
         `placement` with a 3D label: the words of `_rule_title` when only its
@@ -2265,6 +2290,12 @@ class Tidy(_Tidy):
         video_keys = f'{title_key}{self._count_key(path)}'
         label_key = _label_key(self._label(path, title))
         return f'{self._show_keys}{video_keys}{label_key}'
+
+    def _any_label(self, path: str, title: str | None) -> str:
+        """Return the 3D label of the video `path` beside `title`
+        (`_label`), or else the label of `_held_names`, or ''. It is ''
+        when `title` is None, as in `_label`."""
+        raise NotImplementedError
 
     def _count_key(self, path: str) -> str:
         """Return the line of the key `episode_count` of the video `path`: a
@@ -3671,6 +3702,12 @@ def _given_words(placement: Placement, title: str | None) -> str:
     """Return the words of a new name after its code: the form of `title`,
     or for None the title of `placement`, which its old name gives."""
     return placement.title if title is None else slug(title)
+
+
+def _gives_codes(name: str, codes: list[_Code]) -> bool:
+    """Return whether Kodi reads the file name `name` as the episodes
+    `codes` alone, without a part of an episode."""
+    raise NotImplementedError
 
 
 def _label_beside(path: str, titles: tuple[str, ...]) -> str:

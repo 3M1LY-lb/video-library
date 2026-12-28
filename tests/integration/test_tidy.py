@@ -4849,12 +4849,51 @@ class HeldTitlesPlanTests(TestCase):
         held = ('--titles', 'held')
         pair = ['show.x.s01e01.hand.copy1.mkv', 'show.x.s01e01.hand.copy2.mkv']
         lone = ['show.x.s01e01.tale.copy1.mkv']
+        other = proof_document()
+        other['facts']['seasons'][1]['episodes'][0]['title'] = 'Other'
+        bare = proof_document()
+        bare['facts']['seasons'][1]['episodes'][0]['title'] = 'あ'
+        tale = proof_document()
+        tale['facts']['seasons'][1]['episodes'][0]['title'] = 'Tale'
+        cut = ['show.x.s01e01.tale.extended.mkv', 'show.x.s01e01.tale.mkv']
+        stories = [
+            'show.x.s01e01.story.copy1.mkv', 'show.x.s01e01.tale.copy2.mkv',
+        ]  # fmt: skip
+        twins, numbers = (
+            [f'show.x.s01e01.{words}.mkv' for words in pair]
+            for pair in (
+                ('Tale.Extended', 'tale.extended'),
+                ('Tale.Copy1', 'tale.copy1'),
+            )
+        )
         for label, names, document, flags, expected in (
             ('a title by hand', pair, by_hand, (), pair),
             ('held titles', pair, proof_document(), held, pair),
             (
                 'a title that ends in the word', lone, proof_document(), held,
                 ['show.x.s01e01.tale.mkv'],
+            ),
+            (
+                'a database title', cut, other, (),
+                [name.replace('tale', 'other') for name in cut],
+            ),
+            ('a held title', cut, other, held, cut),
+            ('no words in the database title', cut, bare, held, cut),
+            ('2 held titles', stories, other, held, stories),
+            (
+                '1 title for 2', stories, other, (),
+                ['show.x.s01e01.other.copy1.mkv',
+                 'show.x.s01e01.other.copy2.mkv'],
+            ),
+            (
+                '1 label in 2 letter cases', twins, tale, (),
+                ['show.x.s01e01.tale.copy1.mkv',
+                 'show.x.s01e01.tale.copy2.mkv'],
+            ),
+            (
+                '1 number in 2 letter cases', numbers, tale, (),
+                ['show.x.s01e01.tale.copy2.mkv',
+                 'show.x.s01e01.tale.copy3.mkv'],
             ),
         ):  # fmt: skip
             with t.subTest(label):
