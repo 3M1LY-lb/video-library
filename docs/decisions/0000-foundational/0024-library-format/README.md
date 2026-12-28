@@ -40,3 +40,4 @@ that gives each name.
 | 0084 | [Spell 8 letters in ASCII, and note each letter that a name loses](0084-spell-letters-in-ascii.md), superseded in part by 0087 |
 | 0085 | [Ask for a name by hand for a film with the word `sample`](0085-ask-for-a-name-at-sample.md) |
 | 0087 | [Let 1 rule decide whether a name loses a letter](0087-one-rule-for-a-lost-letter.md) |
+| 0088 | [Name the parts of a film by a rule key](0088-name-the-parts-of-a-film.md) |

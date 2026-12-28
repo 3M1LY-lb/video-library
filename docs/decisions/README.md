@@ -83,6 +83,7 @@ decision, grouped as the folders are.
 | [0084](0000-foundational/0024-library-format/0084-spell-letters-in-ascii.md) | Spell 8 letters in ASCII, and note each letter that a name loses | Accepted, superseded in part by 0087 | 2026-12-27 |
 | [0085](0000-foundational/0024-library-format/0085-ask-for-a-name-at-sample.md) | Ask for a name by hand for a film with the word `sample` | Accepted | 2026-12-27 |
 | [0087](0000-foundational/0024-library-format/0087-one-rule-for-a-lost-letter.md) | Let 1 rule decide whether a name loses a letter | Accepted | 2026-12-27 |
+| [0088](0000-foundational/0024-library-format/0088-name-the-parts-of-a-film.md) | Name the parts of a film by a rule key | Accepted | 2026-12-27 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |
