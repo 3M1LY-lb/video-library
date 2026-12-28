@@ -6,6 +6,7 @@ from codecs import BOM_UTF8
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from errno import ELOOP, ENOTEMPTY, ENXIO
+from os.path import samestat
 from pathlib import Path, PurePosixPath
 from stat import S_ISLNK, S_ISREG
 from typing import BinaryIO
@@ -20,6 +21,8 @@ FOLDER_MODE = 0o775
 UTF16_MARKS = (b'\xff\xfe', b'\xfe\xff')
 BYTE_ORDER_MARKS = (*UTF16_MARKS, BOM_UTF8)
 _FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY
+# The walk up needs no read permission of a folder.
+_ABOVE_FLAGS = os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC
 _PREVIEW = PurePosixPath('preview')
 TABLE_LIMIT = 33_554_432
 """The most bytes that the read of a table or of the catalog takes:
@@ -316,6 +319,58 @@ def open_folder(path: Path, flags: int = 0) -> Iterator[int]:
     descriptor = os.open(path, _FOLDER_FLAGS | flags)
     try:
         yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+def is_folder_at(path: Path, folder: int) -> bool:
+    """Return whether the folder at `path` is an open folder. A path that
+    gives no folder is not.
+
+    Parameters
+    ----------
+    path
+        The path. It can be a link.
+    folder
+        The descriptor of the open folder. It stays open.
+
+    Raises
+    ------
+    OSError
+        Another call of the system fails.
+    """
+    try:
+        return samestat(os.stat(path), os.fstat(folder))
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
+def lies_in(folder: int, root: os.stat_result) -> bool:
+    """Return whether the open folder `folder` is the upper folder `root` or
+    lies below it. The test walks up from `folder` and reads no path.
+
+    Parameters
+    ----------
+    folder
+        The descriptor of the folder to test. It stays open.
+    root
+        The status of the upper folder.
+
+    Raises
+    ------
+    OSError
+        A call of the system fails.
+    """
+    descriptor = os.dup(folder)
+    try:
+        while not samestat(os.fstat(descriptor), root):
+            below = descriptor
+            descriptor = os.open('..', _ABOVE_FLAGS, dir_fd=below)
+            ended = samestat(os.fstat(below), os.fstat(descriptor))
+            os.close(below)
+            if ended:
+                return False
+        return True
     finally:
         os.close(descriptor)
 

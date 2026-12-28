@@ -1,6 +1,14 @@
 from errno import EACCES, EIO, ELOOP, ENXIO
 from io import BytesIO
-from os import O_DIRECTORY, O_NOCTTY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY
+from os import (
+    O_CLOEXEC,
+    O_DIRECTORY,
+    O_NOCTTY,
+    O_NOFOLLOW,
+    O_NONBLOCK,
+    O_PATH,
+    O_RDONLY,
+)
 from pathlib import Path, PurePosixPath
 from stat import S_IFDIR, S_IFIFO, S_IFLNK, S_IFREG
 from unittest import TestCase
@@ -17,6 +25,8 @@ from video_library.files import (
     check_below,
     check_search,
     folder_below,
+    is_folder_at,
+    lies_in,
     missing_copy,
     other_device,
     read_limited,
@@ -1132,3 +1142,85 @@ class CheckInsideTests(TestCase):
         with t.subTest('returns None on a path inside its folder'):
             ret = _check_inside('x/y', 'copies')
             t.assertIsNone(ret)
+
+
+class IsFolderAtTests(TestCase):
+    """Unit tests for video_library.files.is_folder_at."""
+
+    @patch(f'{SRC}.samestat', autospec=True)
+    @patch(f'{SRC}.os.fstat', autospec=True)
+    @patch(f'{SRC}.os.stat', autospec=True)
+    def test_compares_the_2_folders(
+        t, stat: Mock, fstat: Mock, samestat: Mock
+    ) -> None:
+        for same in (True, False):
+            with t.subTest(same=same):
+                samestat.return_value = same
+
+                ret = is_folder_at(Path('a'), 7)
+
+                t.assertIs(ret, same)
+                stat.assert_called_with(Path('a'))
+                fstat.assert_called_with(7)
+                samestat.assert_called_with(
+                    stat.return_value, fstat.return_value
+                )
+        samestat.return_value = True
+        for error in (FileNotFoundError, NotADirectoryError):
+            with t.subTest('gives False without a folder', error=error):
+                stat.side_effect = error
+                ret = is_folder_at(Path('a'), 7)
+                t.assertIs(ret, False)
+
+
+class LiesInTests(TestCase):
+    """Unit tests for video_library.files.lies_in."""
+
+    @patch(f'{SRC}.os.close', autospec=True)
+    @patch(f'{SRC}.os.open', autospec=True)
+    @patch(f'{SRC}.os.fstat', autospec=True)
+    @patch(f'{SRC}.os.dup', autospec=True, return_value=10)
+    def test_walks_up_from_the_folder(
+        t, dup: Mock, fstat: Mock, open_above: Mock, close: Mock
+    ) -> None:
+        root = Mock(spec=['st_dev', 'st_ino'], st_dev=5, st_ino=1)
+        # The descriptor 10 is the folder, 11 the folder above it, and 12 the
+        # folder above that. A folder is its own parent at the top.
+        for label, inodes, ret_expected, opened in (
+            ('the folder itself', {10: 1}, True, []),
+            ('a folder below the root', {10: 3, 11: 1}, True, [11]),
+            (
+                'a folder outside the root',
+                {10: 3, 11: 2, 12: 2},
+                False,
+                [11, 12],
+            ),
+        ):
+            with t.subTest(label):
+                close.reset_mock()
+                fstat.side_effect = lambda descriptor, inodes=inodes: Mock(
+                    spec=['st_dev', 'st_ino'],
+                    st_dev=5,
+                    st_ino=inodes[descriptor],
+                )
+                open_above.side_effect = opened
+
+                ret = lies_in(7, root)
+
+                t.assertIs(ret, ret_expected)
+                t.assertEqual(
+                    close.mock_calls,
+                    [call(number) for number in (10, *opened)],
+                )
+        dup.assert_called_with(7)
+        open_above.assert_called_with(
+            '..', O_PATH | O_DIRECTORY | O_CLOEXEC, dir_fd=11
+        )
+        with t.subTest('closes the folder after a failed open'):
+            close.reset_mock()
+            open_above.side_effect = PermissionError
+
+            with t.assertRaises(PermissionError):
+                lies_in(7, root)
+
+            close.assert_called_once_with(10)

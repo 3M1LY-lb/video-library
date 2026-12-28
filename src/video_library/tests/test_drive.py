@@ -1,9 +1,7 @@
 from errno import EACCES, EIO, ELOOP, ENOENT, ENOTDIR
 from os import (
-    O_CLOEXEC,
     O_DIRECTORY,
     O_NOFOLLOW,
-    O_PATH,
     O_RDONLY,
     W_OK,
 )
@@ -111,43 +109,34 @@ class DriveTests(TestCase):
         os.access.assert_called_once_with('.', W_OK, dir_fd=3)
 
     @patch(f'{SRC}.escaped', autospec=True, side_effect='<{}>'.format)
-    @patch(f'{SRC}.samestat', autospec=True)
-    @patch(f'{SRC}.os', autospec=True)
+    @patch(f'{SRC}.is_folder_at', autospec=True)
     def test_check_root(
-        t, os: Mock, samestat: MagicMock, escaped: MagicMock
+        t, is_folder_at: MagicMock, escaped: MagicMock
     ) -> None:
         with t.subTest('passes the folder that the run opened'):
-            samestat.return_value = True
+            is_folder_at.return_value = True
 
             ret = t.drive.check_root()
 
             t.assertIsNone(ret)
-            os.stat.assert_called_once_with(Path('root'))
-            os.fstat.assert_called_once_with(3)
-            samestat.assert_called_once_with(
-                os.stat.return_value, os.fstat.return_value
+            is_folder_at.assert_called_once_with(Path('root'), 3)
+
+        with t.subTest('refuses another folder'):
+            is_folder_at.return_value = False
+
+            with t.assertRaises(drive.DriveRefusal) as caught:
+                t.drive.check_root()
+
+            t.assertEqual(
+                str(caught.exception),
+                'root is no longer the folder that the run opened: <root>; '
+                'run the command again',
             )
 
-        for name, same, error in (
-            ('refuses another folder', False, None),
-            ('refuses a missing root', True, FileNotFoundError()),
-            ('refuses a root below a file', True, NotADirectoryError()),
-        ):
-            with t.subTest(name):
-                samestat.return_value = same
-                os.stat.side_effect = error
-
-                with t.assertRaises(drive.DriveRefusal) as caught:
-                    t.drive.check_root()
-
-                t.assertEqual(
-                    str(caught.exception),
-                    'root is no longer the folder that the run opened: '
-                    '<root>; run the command again',
-                )
-
         with t.subTest('refuses a root that it cannot reach'):
-            os.stat.side_effect = PermissionError(EACCES, 'Permission denied')
+            is_folder_at.side_effect = PermissionError(
+                EACCES, 'Permission denied'
+            )
 
             with t.assertRaises(drive.DriveRefusal) as caught:
                 t.drive.check_root()
@@ -160,7 +149,7 @@ class DriveTests(TestCase):
             )
 
         with t.subTest('refuses a root whose links form a loop'):
-            os.stat.side_effect = OSError(ELOOP, 'loop text')
+            is_folder_at.side_effect = OSError(ELOOP, 'loop text')
 
             with t.assertRaises(drive.DriveRefusal) as caught:
                 t.drive.check_root()
@@ -603,53 +592,14 @@ class DriveTests(TestCase):
                 ret = t.drive.holds(path)
                 t.assertIs(ret, expected)
 
-    @patch(f'{SRC}.os.close', autospec=True)
-    @patch(f'{SRC}.os.open', autospec=True)
-    @patch(f'{SRC}.os.fstat', autospec=True)
-    @patch(f'{SRC}.os.dup', autospec=True, return_value=10)
-    def test_holds_folder(
-        t, dup: Mock, fstat: Mock, open_above: Mock, close: Mock
-    ) -> None:
-        # The descriptor 10 is the folder, 11 the folder above it, and 12 the
-        # folder above that. A folder is its own parent at the top.
-        for label, inodes, ret_expected, opened in (
-            ('the folder itself', {3: 1, 10: 1}, True, []),
-            ('a folder below the root', {3: 1, 10: 3, 11: 1}, True, [11]),
-            (
-                'a folder outside the root',
-                {3: 1, 10: 3, 11: 2, 12: 2},
-                False,
-                [11, 12],
-            ),
-        ):
-            with t.subTest(label):
-                close.reset_mock()
-                fstat.side_effect = lambda descriptor, inodes=inodes: Mock(
-                    spec=['st_dev', 'st_ino'],
-                    st_dev=5,
-                    st_ino=inodes[descriptor],
-                )
-                open_above.side_effect = opened
+    @patch(f'{SRC}.lies_in', autospec=True)
+    @patch(f'{SRC}.os', autospec=True)
+    def test_holds_folder(t, os: Mock, lies_in: Mock) -> None:
+        ret = t.drive.holds_folder(7)
 
-                ret = t.drive.holds_folder(7)
-
-                t.assertIs(ret, ret_expected)
-                t.assertEqual(
-                    close.mock_calls,
-                    [call(number) for number in (10, *opened)],
-                )
-        dup.assert_called_with(7)
-        open_above.assert_called_with(
-            '..', O_PATH | O_DIRECTORY | O_CLOEXEC, dir_fd=11
-        )
-        with t.subTest('closes the folder after a failed open'):
-            close.reset_mock()
-            open_above.side_effect = PermissionError
-
-            with t.assertRaises(PermissionError):
-                t.drive.holds_folder(7)
-
-            close.assert_called_once_with(10)
+        t.assertIs(ret, lies_in.return_value)
+        lies_in.assert_called_once_with(7, os.fstat.return_value)
+        os.fstat.assert_called_once_with(3)
 
 
 class HeldFoldersTests(TestCase):

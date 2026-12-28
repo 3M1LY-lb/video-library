@@ -6,7 +6,7 @@ device of the root.
 import os
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager, nullcontext
-from os.path import realpath, samestat
+from os.path import realpath
 from pathlib import Path, PurePosixPath
 from stat import S_ISDIR, S_ISLNK, S_ISREG
 from typing import NamedTuple, Self
@@ -17,6 +17,8 @@ from .files import (
     check_below,
     check_search,
     folder_below,
+    is_folder_at,
+    lies_in,
     named,
     other_device,
     regular_file,
@@ -24,8 +26,6 @@ from .files import (
 from .names import NAME_LIMIT
 
 _PATH_LIMIT = 4095
-# The walk up needs no read permission of a folder.
-_ABOVE_FLAGS = os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC
 
 
 class Drive:
@@ -97,9 +97,7 @@ class Drive:
             The root path gives another folder, or none, or does not open.
         """
         try:
-            same = samestat(os.stat(self.root), os.fstat(self._descriptor))
-        except (FileNotFoundError, NotADirectoryError):
-            same = False
+            same = is_folder_at(self.root, self._descriptor)
         except OSError as error:
             raise self._closed_root(
                 error,
@@ -405,19 +403,7 @@ class Drive:
         OSError
             A call of the system fails.
         """
-        root = os.fstat(self._descriptor)
-        descriptor = os.dup(folder)
-        try:
-            while not samestat(os.fstat(descriptor), root):
-                below = descriptor
-                descriptor = os.open('..', _ABOVE_FLAGS, dir_fd=below)
-                ended = samestat(os.fstat(below), os.fstat(descriptor))
-                os.close(below)
-                if ended:
-                    return False
-            return True
-        finally:
-            os.close(descriptor)
+        return lies_in(folder, os.fstat(self._descriptor))
 
 
 class DriveRefusal(Exception):
