@@ -446,12 +446,29 @@ class Addition:
             A row deletes a file, or a `move` or `create` row has its new
             path outside the film folders of the arrivals.
         """
-        raise NotImplementedError
+        for row in rows:
+            if row.action == 'delete':
+                raise ValueError(
+                    'add deletes nothing, and the plan deletes '
+                    f'{shown(row.old, SHOWN_PATH)}; give its rule in the '
+                    '--catalog file the action remove'
+                )
+            if row.action in ('move', 'create') and not row.new.startswith(
+                self._film_starts
+            ):
+                raise ValueError(
+                    'the plan makes a file outside the film folders of the '
+                    f'arrivals: {shown(row.new, SHOWN_PATH)}; give its rule '
+                    'in the --catalog file the movie and any collection and '
+                    'order of its arrival'
+                )
 
     @cached_property
     def _film_starts(self) -> tuple[str, ...]:
         """The film folder of each arrival, with a closing slash."""
-        raise NotImplementedError
+        return tuple(
+            f'{identity.film_folder}/' for identity in self._identities
+        )
 
     def read_text(
         self,

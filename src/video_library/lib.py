@@ -162,6 +162,7 @@ def plan_addition(addition: Addition, out: Path) -> Library:
         addition.read_text,
         addition.verified_on,
     )
+    addition.check_rows(library.rows)
     inputs = {
         'listing.tsv': ''.join(f'{line}\n' for line in addition.listing),
         'catalog.toml': addition.catalog,
