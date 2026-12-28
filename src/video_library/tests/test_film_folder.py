@@ -697,19 +697,22 @@ class FilmFolderTests(TestCase):
         whole_title = PropertyMock()
         t.enterContext(patch(f'{SRC}.FilmFolder.whole_title', whole_title))
         film = sentinel.film
-        for label, films, whole, cut, expected in (
-            ('takes the title', [], [], '', 'F1'),
-            ('takes the whole name of 2 films', [film], [], '', 'F1 (2001)'),
-            ('takes the whole name of a title', [], [film], '', 'F1 (2001)'),
+        for label, is_pinned, films, whole, cut, expected in (
+            ('takes the title', False, [], [], '', 'F1'),
+            ('takes the name of 2 films', False, [film], [], '', 'F1 (2001)'),
+            ('takes the name of a title', False, [], [film], '', 'F1 (2001)'),
             (
                 'takes the whole name of a cut title',
+                False,
                 [],
                 [],
                 'F1 Pal',
                 'F1 (2001)',
             ),
+            ('takes a pinned whole name', True, [], [], '', 'F1 (2001)'),
         ):
             with t.subTest(label):
+                t.cache.is_pinned.return_value = is_pinned
                 whole_title.return_value = cut
                 candidates.return_value = films
                 _whole_films.return_value = whole

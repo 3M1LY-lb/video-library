@@ -2926,6 +2926,11 @@ class FilmTidy(_Tidy):
             )
         return self._misread_question or super().question or self._cut_question
 
+    def _pinned_question(self, miss: Miss) -> str:
+        """Return the question of the `miss` of the film that a pin gives to
+        the folder: the miss names its id."""
+        raise NotImplementedError
+
     @property
     def _folder_pin(self) -> str:
         """The `_film_pin` of the name that tells the film of the folder."""

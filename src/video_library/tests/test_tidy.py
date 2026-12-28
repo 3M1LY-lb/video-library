@@ -5486,8 +5486,9 @@ class FilmTidyTests(TestCase):
     ) -> None:
         t.tidy._titled_films = []
         t.tidy._film_folder = Mock(
-            spec=['candidates', 'pin_name', 'hand_name'],
+            spec=['candidates', 'pin_name', 'hand_name', 'pinned_id'],
             candidates=[],
+            pinned_id=None,
             pin_name='Film X',
         )
         t.tidy._film_folder.hand_name.return_value = ''
@@ -5520,6 +5521,18 @@ class FilmTidyTests(TestCase):
                 ret = t.tidy.question
 
                 t.assertEqual(ret, question)
+
+        with (
+            t.subTest('asks for the pinned film that the cache lacks'),
+            patch.object(t.tidy._film_folder, 'pinned_id', 1009),
+            patch.object(
+                tidy.FilmTidy, '_pinned_question', autospec=True
+            ) as pinned_question,
+        ):
+            ret = t.tidy.question
+
+            t.assertEqual(ret, pinned_question.return_value)
+            pinned_question.assert_called_once_with(t.tidy, _entry.side_effect)
 
         with t.subTest('asks for the year of a name beside other films'):
             _other_films.return_value = "'Film X' of 1991"
@@ -5687,6 +5700,17 @@ class FilmTidyTests(TestCase):
             ret = t.tidy.question
 
             t.assertEqual(ret, 'question: m')
+
+    @patch(f'{SRC}.FilmTidy._folder_pin', 'p')
+    def test__pinned_question(t) -> None:
+        ret = t.tidy._pinned_question(tidy.Miss('miss: movie 1009; a way'))
+
+        t.assertEqual(
+            ret,
+            'question: a pin gives the folder to a film without a valid cache '
+            "entry: miss: movie 1009; a way, or pin another film with 'p'"
+            '\tpath=movies/x',
+        )
 
     @patch(f'{SRC}.FilmTidy._film_pin', autospec=True)
     def test__folder_pin(t, _film_pin: Mock) -> None:

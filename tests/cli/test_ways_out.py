@@ -2375,6 +2375,65 @@ class WaysOutTests(TestCase):
         t.assertEqual(typed.returncode, 0, typed.stdout)
         t.assert_settled(ret)
 
+    def test_tidy_film_pinned_id_without_an_entry(t) -> None:
+        tale, other = (
+            film_document({'title': title, 'year': 2001}, ident)
+            for title, ident in (('Tale', 1001), ('Film One', 1009))
+        )
+        answer = t.base / 'answer.json'
+        answer.write_text(json.dumps(other))
+        old = {**other, 'fetched': '2001-01-01T00:00:00Z'}
+        absent = ([tale], '1009; hand over the')
+        expired = ([tale, old], '1009 expired on 2001-06-30; hand over a new')
+        folder = 'tale.2001'
+        for pinned, way, (films, miss) in (
+            (folder, 'take', absent),
+            (folder, 'pin', absent),
+            ('tale', 'take', absent),
+            ('tale', 'pin', absent),
+            (folder, 'take', expired),
+        ):
+            with t.subTest(pinned=pinned, way=way, miss=miss):
+                rmtree(t.base / 'cache', ignore_errors=True)
+                t.write_films([f'movies/{folder}'], films)
+                t.enter(f'lookup pin --kind film --name {pinned} --id 1009')
+
+                # Two cycles, because each way out changes the cache.
+                asked = t.tidy_film(folder)
+                [pin] = pins(asked.stdout)
+                if way == 'take':
+                    t.enter(f'lookup take --answer {answer}')
+                else:
+                    t.enter(pin.replace('<id>', '1001'))
+                ret = t.tidy_film(folder)
+
+                t.assertIn(
+                    'question: a pin gives the folder to a film without a '
+                    f'valid cache entry: miss: movie {miss} website answer '
+                    "with 'lookup take', or pin another film with "
+                    f"'lookup pin --kind film --name {pinned} --replace "
+                    "--id <id>'",
+                    asked.stdout,
+                )
+                t.assert_settled(ret)
+
+        with t.subTest('a name that Kodi cuts beside a pin of the title'):
+            folder = 'tale.extended.2001'
+            rmtree(t.base / 'cache', ignore_errors=True)
+            t.write_films([f'movies/{folder}'], [tale])
+            t.enter('lookup pin --kind film --name tale --id 1009')
+
+            # Each cycle follows the pin of the question before it.
+            for question in ('folder to a film without', 'new name of this'):
+                asked = t.tidy_film(folder)
+                t.assertIn(
+                    f'question: a pin gives the {question}', asked.stdout
+                )
+                t.enter(pins(asked.stdout)[0].replace('<id>', '1001'))
+            ret = t.tidy_film(folder)
+
+            t.assert_settled(ret)
+
     def test_tidy_film_pin_of_a_pinned_name(t) -> None:
         films = [
             film_document({'title': title, 'year': 2001}, ident)
