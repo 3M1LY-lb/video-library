@@ -630,6 +630,24 @@ class Identity:
         }  # fmt: skip
 
     @cached_property
+    def _show_hand_name(self) -> str:
+        """The name of the first folder of the show that keeps a name by hand,
+        or an empty text. Without a year in the cache entry, a folder with
+        another year word than the year of the arrival name does not
+        count."""
+        raise NotImplementedError
+
+    def _folder_hand_name(self, name: str) -> str:
+        """Return the name by hand (`ShowFolder.hand_name`) of the show folder
+        `name`, or an empty text."""
+        raise NotImplementedError
+
+    def _shows_beside(self, name: str) -> list[str]:
+        """Return the name of each other folder of `_library_shows` than
+        `name`."""
+        raise NotImplementedError
+
+    @cached_property
     def _show_title(self) -> ShowTitle:
         """The title of the show of the cache entry."""
         return ShowTitle(

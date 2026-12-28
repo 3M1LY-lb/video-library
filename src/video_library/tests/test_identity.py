@@ -866,10 +866,19 @@ class IdentityTests(TestCase):
             t.identity._kind = SERIES
             t.identity._show_title = Mock(spec=['name'])
             t.identity._show_title.name = 's1'
+            t.identity._show_hand_name = ''
 
             ret = t.identity._name_form
 
             t.assertEqual(ret, 's1')
+
+        with t.subTest('a show takes the name by hand'):
+            vars(t.identity).pop('_name_form', None)
+            t.identity._show_hand_name = 'hand'
+
+            ret = t.identity._name_form
+
+            t.assertEqual(ret, 'hand')
 
         with t.subTest('no cache entry'):
             vars(t.identity).pop('_name_form', None)
@@ -928,6 +937,69 @@ class IdentityTests(TestCase):
         film_folder.assert_called_once_with('held', t.cache)
         hand_name.assert_called_once_with(entry, ['v'])
         film_videos.assert_called_once_with(held, ['movies/a'])
+
+    @patch(f'{SRC}.Identity._folder_hand_name', autospec=True)
+    @patch(
+        f'{SRC}.FolderName',
+        autospec=True,
+        side_effect=lambda name: Mock(
+            spec=['year'], year=2001 if name.endswith('2001') else None
+        ),
+    )
+    def test__show_hand_name(
+        t, folder_name: Mock, folder_hand_name: Mock
+    ) -> None:
+        folder_hand_name.side_effect = lambda _, name: (
+            name if name.startswith('hand') else ''
+        )
+        hand = {'s1': True, 'hand': True, 'hand.b': True}
+        dated = {'hand.2001': True}
+        for label, folders, stated, year, expected in (
+            ('the first folder with a name by hand', hand, 2001, None, 'hand'),
+            ('no folder with a name by hand', {'s1': True}, 2001, None, ''),
+            ('a folder of another show', {'hand': False}, 2001, None, ''),
+            ('a folder in doubt', {'hand': None}, 2001, None, ''),
+            ('a year word at a cache year', dated, 2001, 2011, 'hand.2001'),
+            ('the year of the arrival name', dated, None, 2001, 'hand.2001'),
+            ('another year than the arrival name', dated, None, 2011, ''),
+            ('no year in the arrival name', dated, None, None, ''),
+            ('no year word', {'hand': True}, None, 2011, 'hand'),
+        ):
+            with t.subTest(label):
+                vars(t.identity).pop('_show_hand_name', None)
+                entry = Mock(spec=identity.Entry, year=stated)
+                t.identity._answer = identity._Answer([], entry, '')
+                t.identity._show_folders = folders
+                t.identity._year = year
+
+                ret = t.identity._show_hand_name
+
+                t.assertEqual(ret, expected)
+
+    @patch(f'{SRC}.film_videos', autospec=True, return_value=['v'])
+    @patch(f'{SRC}.ShowFolder', autospec=True)
+    def test__folder_hand_name(
+        t, show_folder: Mock, film_videos: Mock
+    ) -> None:
+        entry = Mock(spec=identity.Entry)
+        t.identity._answer = identity._Answer([], entry, '')
+        t.identity._listed_paths = ['shows/a']
+        t.identity._library_shows = ['s1', 's2']
+        hand_name = show_folder.return_value.hand_name
+
+        ret = t.identity._folder_hand_name('s1')
+
+        t.assertIs(ret, hand_name.return_value)
+        show_folder.assert_called_once_with('s1', t.cache)
+        hand_name.assert_called_once_with(entry, ['s2'], ['v'])
+        film_videos.assert_called_once_with('shows/s1', ['shows/a'])
+
+    def test__shows_beside(t) -> None:
+        t.identity._library_shows = ['s1', 's2', 's3']
+
+        ret = t.identity._shows_beside('s2')
+
+        t.assertEqual(ret, ['s1', 's3'])
 
     @patch(f'{SRC}.ShowTitle', autospec=True)
     def test__show_title(t, show_title: Mock) -> None:
@@ -2408,11 +2480,15 @@ class IdentityTests(TestCase):
 
             t.assertEqual(ret, [])
 
+    @patch(f'{SRC}.Identity._folder_hand_name', autospec=True)
     @patch(f'{SRC}.ShowFolder', autospec=True)
-    def test__other_name_question(t, show_folder: Mock) -> None:
+    def test__other_name_question(
+        t, show_folder: Mock, folder_hand_name: Mock
+    ) -> None:
         entry = Mock(spec=identity.Entry)
         t.identity._answer = identity._Answer([], entry, '')
         t.identity._library_shows = ['folder', 's2']
+        folder_hand_name.return_value = ''
         for label, years, tells, year, library_name, way in (
             (
                 'names tidy for a folder that tidy renames',
@@ -2490,6 +2566,19 @@ class IdentityTests(TestCase):
             show_folder.return_value.library_name.assert_called_once_with(
                 entry, ['s2']
             )
+
+        with t.subTest('names the year of a folder with a name by hand'):
+            folder_hand_name.return_value = 'folder'
+            show_folder.return_value.library_name.return_value = 's1'
+
+            ret = t.identity._other_name_question('folder')
+
+            t.assertEqual(
+                ret,
+                'question: the library holds the show at another name: leave '
+                'the year out of the arrival name',
+            )
+            folder_hand_name.assert_called_with(t.identity, 'folder')
 
     def test__year_tells(t) -> None:
         for label, show_year, years, tells in (

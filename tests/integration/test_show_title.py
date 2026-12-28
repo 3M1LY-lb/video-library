@@ -180,6 +180,50 @@ class IdentityShowTests(TestCase):
     def setUp(t) -> None:
         t.base = scratch(t)
 
+    def test__show_hand_name(t) -> None:
+        with t.subTest('joins the folder with a name by hand'):
+            base = t.base / 'hand'
+            base.mkdir()
+            write_library(
+                base,
+                ['tale.specimen'],
+                [show(1001, 'Tale Sample', 2001)],
+                own_names=True,
+            )
+            pin(base, 'tale.specimen', 1001)
+
+            ret = identified(base, 'Tale.Sample.S02')
+
+            t.assertEqual(ret, 'tale.specimen')
+
+        with t.subTest('asks for the year between 2 names by hand'):
+            base = t.base / 'years'
+            base.mkdir()
+            names = ['tale.specimen.2001', 'tale.specimen.2011']
+            write_library(
+                base,
+                names,
+                [show(1001, 'Tale Sample', None)],
+                own_names=True,
+            )
+            for name in names:
+                pin(base, name, 1001)
+
+            # Two cycles, because the remedy changes the arrival.
+            question = identified(base, 'Tale.Sample.S02')
+
+            text = (
+                'question: the library holds the show at another name: give '
+                'the arrival name the year of the folder\tpath=shows/'
+            )
+            t.assertEqual(
+                question, '\n'.join(f'{text}{name}' for name in names)
+            )
+
+            ret = identified(base, 'Tale.Sample.2011.S02', '--id', '1001')
+
+            t.assertEqual(ret, 'tale.specimen.2011')
+
     def test__show_questions(t) -> None:
         shows = [show(1001, 'Show X', 2001)]
         for label, folder in (
