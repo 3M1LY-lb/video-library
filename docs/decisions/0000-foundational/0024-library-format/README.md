@@ -40,6 +40,7 @@ that gives each name.
 | 0084 | [Spell 8 letters in ASCII, and note each letter that a name loses](0084-spell-letters-in-ascii.md), superseded in part by 0087 |
 | 0085 | [Ask for a name by hand for a film with the word `sample`](0085-ask-for-a-name-at-sample.md), superseded in part by 0089 |
 | 0087 | [Let 1 rule decide whether a name loses a letter](0087-one-rule-for-a-lost-letter.md) |
-| 0088 | [Name the parts of a film by a rule key](0088-name-the-parts-of-a-film.md) |
+| 0088 | [Name the parts of a film by a rule key](0088-name-the-parts-of-a-film.md), superseded in part by 0095 |
 | 0089 | [Ask for a name by hand for a show that Kodi does not read whole](0089-show-name-by-hand.md) |
 | 0091 | [Keep the labels of a held pair, and open no case for it](0091-keep-the-labels-of-a-pair.md) |
+| 0095 | [Name the parts of an episode by the rule key of a film part](0095-name-the-parts-of-an-episode.md) |

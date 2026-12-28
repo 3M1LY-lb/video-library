@@ -85,9 +85,10 @@ decision, grouped as the folders are.
 | [0084](0000-foundational/0024-library-format/0084-spell-letters-in-ascii.md) | Spell 8 letters in ASCII, and note each letter that a name loses | Accepted, superseded in part by 0087 | 2026-12-27 |
 | [0085](0000-foundational/0024-library-format/0085-ask-for-a-name-at-sample.md) | Ask for a name by hand for a film with the word `sample` | Accepted, superseded in part by 0089 | 2026-12-27 |
 | [0087](0000-foundational/0024-library-format/0087-one-rule-for-a-lost-letter.md) | Let 1 rule decide whether a name loses a letter | Accepted | 2026-12-27 |
-| [0088](0000-foundational/0024-library-format/0088-name-the-parts-of-a-film.md) | Name the parts of a film by a rule key | Accepted | 2026-12-27 |
+| [0088](0000-foundational/0024-library-format/0088-name-the-parts-of-a-film.md) | Name the parts of a film by a rule key | Accepted, superseded in part by 0095 | 2026-12-27 |
 | [0089](0000-foundational/0024-library-format/0089-show-name-by-hand.md) | Ask for a name by hand for a show that Kodi does not read whole | Accepted | 2026-12-28 |
 | [0091](0000-foundational/0024-library-format/0091-keep-the-labels-of-a-pair.md) | Keep the labels of a held pair, and open no case for it | Accepted | 2026-12-28 |
+| [0095](0000-foundational/0024-library-format/0095-name-the-parts-of-an-episode.md) | Name the parts of an episode by the rule key of a film part | Accepted | 2026-12-28 |
 | [0037](0000-foundational/0037-development-process/) | **Development process** | | |
 | [0038](0000-foundational/0037-development-process/0038-red-commit-first.md) | Land each cycle as a failing test commit, then the commit that passes | Accepted | 2026-11-24 |
 | [0039](0000-foundational/0037-development-process/0039-full-coverage.md) | Hold the statement coverage at 100% over both suites | Accepted | 2026-11-25 |
