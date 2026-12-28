@@ -592,13 +592,13 @@ class Identity:
     @cached_property
     def _name_form(self) -> str:
         """The library name of the title: the `_hand_name` or else the
-        `_film_name` of a film, or the name of the `ShowTitle` of a show; an
-        empty text without a cache entry."""
+        `_film_name` of a film, or the `_show_hand_name` or else the name of
+        the `_show_title` of a show; an empty text without a cache entry."""
         if self._answer.entry is None:
             return ''
         if self._kind.key == 'movie':
             return self._hand_name or self._film_name
-        return self._show_title.name
+        return self._show_hand_name or self._show_title.name
 
     @cached_property
     def _film_name(self) -> str:
@@ -635,17 +635,33 @@ class Identity:
         or an empty text. Without a year in the cache entry, a folder with
         another year word than the year of the arrival name does not
         count."""
-        raise NotImplementedError
+        return next(
+            (
+                name
+                for name, holds in self._show_folders.items()
+                    if holds
+                    and (
+                        self._answer.entry.year
+                        or FolderName(name).year in (None, self._year)
+                    )
+                    and self._folder_hand_name(name)
+            ),
+            '',
+        )  # fmt: skip
 
     def _folder_hand_name(self, name: str) -> str:
         """Return the name by hand (`ShowFolder.hand_name`) of the show folder
         `name`, or an empty text."""
-        raise NotImplementedError
+        return ShowFolder(name, self._cache).hand_name(
+            self._answer.entry,
+            self._shows_beside(name),
+            film_videos(f'shows/{name}', self._listed_paths),
+        )
 
     def _shows_beside(self, name: str) -> list[str]:
         """Return the name of each other folder of `_library_shows` than
         `name`."""
-        raise NotImplementedError
+        return [other for other in self._library_shows if other != name]
 
     @cached_property
     def _show_title(self) -> ShowTitle:
@@ -1389,8 +1405,9 @@ class Identity:
         the show at another name than the rule gives: `tidy` only where it
         gives the folder another name."""
         folder = ShowFolder(name, self._cache)
-        others = [other for other in self._library_shows if other != name]
-        library_name = folder.library_name(self._answer.entry, others)
+        library_name = self._folder_hand_name(name) or folder.library_name(
+            self._answer.entry, self._shows_beside(name)
+        )
         if len(self._own_years) > 1 and not self._year_tells:
             way = 'merge its 2 folders by hand'
         elif library_name != name:

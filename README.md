@@ -4685,6 +4685,7 @@ The `folder` record holds the whole title when it is a title of the cache
 entry.
 
 With `--type series`, the show takes the name that `tidy` gives it: the
+name by hand that `tidy` keeps (see "The 3D label of a held name"), or else the
 library name of the cache title. The year of the show follows only when
 another folder of `shows/` in the save file holds another show of that
 name, or when the title ends in a year word, such as `show.1999.2001`
