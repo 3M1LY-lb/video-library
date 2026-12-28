@@ -4249,9 +4249,11 @@ def info_run(
         if folder.startswith('movies/')
         else '<episodedetails></episodedetails>\n'
     )
+    shows = [path for path in files if path.endswith('/tvshow.nfo')]
     copies = {
         files[0]: info,
         **{path: nfo for path in files if path.endswith('.nfo')},
+        **dict.fromkeys(shows, '<tvshow></tvshow>\n'),
     }
     for path, text in copies.items():
         (base / 'texts' / path).parent.mkdir(parents=True, exist_ok=True)

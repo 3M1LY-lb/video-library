@@ -474,6 +474,87 @@ class TidyExtrasTests(TestCase):
                     ['listing.tsv'],
                 )
 
+    def test_subtitles_of_1_name_in_a_folder_that_keeps_its_name(t) -> None:
+        for title in (SHOW, FILM):
+            with t.subTest(folder=title.folder):
+                extras = [
+                    f'{title.folder}/extras/{name}'
+                    for name in ('a.en.SRT', 'a.en.srt', 'a.mkv')
+                ]
+
+                codes, printed, rows, _ = info_run(
+                    t.base / title.name,
+                    [
+                        f'{title.folder}/INFO.yaml',
+                        f'{title.folder}/{title.video}',
+                        *extras,
+                    ],
+                    info_of([title.video.rpartition('/')[2]], []),
+                    title.document,
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(ruled(printed), [])
+                t.assertEqual(
+                    rows_below(rows, f'{title.folder}/extras'),
+                    [['keep', path, path] for path in extras],
+                )
+
+    def test_nfo_file_with_a_subtitle_name_in_a_film_folder(t) -> None:
+        for folder, name in product(
+            ('movies/Film X (2001)', FILM.folder),
+            ('English.nfo', 'Subs/a.nfo', 'a.en.nfo'),
+        ):
+            with t.subTest(folder=folder, name=name):
+                nfo = f'{folder}/extras/{name}'
+                new = f'{FILM.folder}/extras/{FILM.name}.a.nfo'
+
+                codes, printed, rows, _ = info_run(
+                    t.base / f'{folder} {name}'.replace('/', ' '),
+                    [
+                        f'{folder}/INFO.yaml',
+                        f'{folder}/{FILM.video}',
+                        f'{folder}/extras/a.mkv',
+                        nfo,
+                    ],
+                    info_of([FILM.video], []),
+                    FILM.document,
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(ruled(printed), [])
+                t.assertEqual(
+                    [row[2] for row in rows if row[1] == nfo],
+                    [nfo if folder == FILM.folder else new],
+                )
+
+    def test_tvshow_nfo_in_a_show_folder(t) -> None:
+        for folder, action in (
+            ('shows/Show X (2001)', 'move'),
+            (SHOW.folder, 'keep'),
+        ):
+            with t.subTest(folder=folder):
+                nfo = f'{folder}/extras/tvshow.nfo'
+
+                codes, printed, rows, _ = info_run(
+                    t.base / folder.replace('/', ' '),
+                    [
+                        f'{folder}/INFO.yaml',
+                        f'{folder}/{SHOW.video}',
+                        f'{folder}/extras/a.mkv',
+                        nfo,
+                    ],
+                    info_of([SHOW.video.rpartition('/')[2]], []),
+                    SHOW.document,
+                )
+
+                t.assertEqual(codes, [0, 0, 0], printed)
+                t.assertEqual(ruled(printed), [])
+                t.assertEqual(
+                    [row[:3] for row in rows if row[1] == nfo],
+                    [[action, nfo, f'{SHOW.folder}/extras/tvshow.nfo']],
+                )
+
     def test_show_folder_of_extras_alone(t) -> None:
         folder = 'shows/Show X (2001)'
         held = [
