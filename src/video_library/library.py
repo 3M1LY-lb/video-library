@@ -99,6 +99,8 @@ _APART_WAYS = (
     'each rule that fits it'
 )
 _KEEP_WAY = ", or with action = 'keep' when its old path is not the new path,"
+# The way out of a subtitle in a key folder beside copies.
+_CASE_WAY = ', or give the case of the copies an outcome'
 # A layout word in a form of a release name: an optional half word, such as
 # the `half` of `half.sbs`, then the layout, in words joined by dots.
 LAYOUT_FORM = re.compile(rf'(?<![^.]){LAYOUT}')
@@ -2852,21 +2854,23 @@ class Library:
             settled = self._copy_cases.get(plain) in self._settled_cases
             found = [plain] if plain in named and not settled else named
         if len(found) != 1:
+            # Parts open no copies case.
+            parts = any(self._rules[copy].part for copy in copies)
+            case_way = '' if parts else _CASE_WAY
             raise ValueError(
                 f'cannot choose a copy for the subtitle: {escaped(path)}; '
                 f'{escaped(", ".join(copies))}; give the subtitle alone a '
                 'rule with the label or the part of its copy, or with action '
-                "= 'keep' or 'remove', above each rule that fits it, or "
-                'give the case of the copies an outcome'
+                f"= 'keep' or 'remove', above each rule that fits it{case_way}"
             )
         return found[0]
 
     def _key_copies(self, key: str, videos: list[str]) -> list[str]:
         """Return the copies among `videos` that the folder `key` of a
         subtitle can mean: the copies of its episode in a ruled case or in
-        a case of `_settled_cases`, or the videos of 1 film with that
-        episode. A key without an episode can mean each video of 1
-        film."""
+        a case of `_settled_cases`, the parts of its episode, or the videos
+        of 1 film with that episode. A key without an episode can mean each
+        video of 1 film."""
         wanted = ReleaseName(key)
         coded = wanted.episode is not None
         same = _coded_videos(videos, wanted) if coded else videos
@@ -2877,6 +2881,7 @@ class Library:
             video
             for video in same
                 if self._placements[video].kind == 'movie'
+                or (coded and self._placements[video].part)
                 or (coded and self._copy_cases.get(video) in decided)
         ]  # fmt: skip
         rules = [self._rules[copy] for copy in copies]
@@ -2905,7 +2910,8 @@ class Library:
         extra is not the film and no episode, so a rule with `extra` gives
         none, and a video whose new path lies in `extras/` does not
         count. A placed video of an episode counts only without a kept
-        one, and only with the label of the rule, if the rule has one."""
+        one, and only with the label of the rule, if the rule has one. A
+        rule with `part` gives only the videos of that part."""
         rule = self._rules[path]
         if rule and rule.extra:
             return []
@@ -2928,6 +2934,14 @@ class Library:
             media = self._media.get(rule.show)
             if not media:
                 return []
+            if rule.part:
+                return [
+                    copy.source
+                    for copy in media.by_code.get(code, [])
+                        if placed or copy.kept
+                        if copy.part == rule.part
+                        and copy.codes[0] == code
+                ]  # fmt: skip
             kept = media.kept_episode(code)
             videos = media.placed_episode(code) if placed else []
             return kept or [
