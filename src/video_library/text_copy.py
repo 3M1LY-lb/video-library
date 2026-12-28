@@ -68,27 +68,37 @@ class TextCopy:
         ValueError
             The copies can need more bytes than the disk has free.
         """
-        raise NotImplementedError
+        with suppress(OSError):
+            if self._needed > self._free:
+                raise ValueError(
+                    f'the copies need {self._needed} bytes, and '
+                    f'{self._shown_parent} has {self._free} free; free '
+                    'space, or give another --out'
+                )
 
     @property
     def _needed(self) -> int:
         """The most bytes that the copies can hold."""
-        raise NotImplementedError
+        return sum(min(file.size, _most(file.path)) for file in self._files)
 
     @cached_property
     def _files(self) -> list[ListedFile]:
         """The listed text files, each 1 time."""
-        raise NotImplementedError
+        return [
+            file
+            for file in dict.fromkeys(self._listing.files)
+                if _is_text(file.path) and not in_removed(file.path)
+        ]  # fmt: skip
 
     @property
     def _free(self) -> int:
         """The free bytes of the disk of the new folder."""
-        raise NotImplementedError
+        return disk_usage(self._out.parent).free
 
     @property
     def _shown_parent(self) -> str:
         """The path of the parent of the new folder for a printed line."""
-        raise NotImplementedError
+        return quoted_if_needed(str(self._out.parent))
 
     def run(self) -> int:
         """Copy each text file, and print a line for each file that gets no
@@ -109,50 +119,128 @@ class TextCopy:
             holds an entry. A write fails, or an interrupt from the keyboard
             comes during the copies.
         """
-        raise NotImplementedError
+        self._make_folder()
+        with open_folder(self._out, os.O_NOFOLLOW) as out:
+            self._check_opened(out)
+            with self._unfinished():
+                refused = sum(
+                    not self._copy(file, out) for file in self._files
+                )
+                root = quoted_if_needed(str(self._drive.root))
+                self._say(f'text copies of {root} written to {self._shown}')
+                self._say(
+                    f'copies: {len(self._files) - refused}; refused: {refused}'
+                )
+        return refused
 
     def _make_folder(self) -> None:
         """Make the new folder. The error of a failure names a way out."""
-        raise NotImplementedError
+        try:
+            os.mkdir(self._out, _FOLDER_MODE)
+        except FileNotFoundError as error:
+            raise FileNotFoundError(
+                f'no folder {self._shown_parent} for --out; make the folder, '
+                'or give another --out'
+            ) from error
+        except OSError as error:
+            raise OSError(
+                f'no new folder at {self._shown}: {error.strerror}; give '
+                'another --out'
+            ) from error
 
     @property
     def _shown(self) -> str:
         """The path of the new folder for a printed line."""
-        raise NotImplementedError
+        return quoted_if_needed(str(self._out))
 
     def _check_opened(self, out: int) -> None:
         """Raise ValueError unless only the account of the run owns and can
         use the open folder `out`, and the folder is empty."""
-        raise NotImplementedError
+        status = os.fstat(out)
+        if status.st_uid != os.geteuid() or status.st_mode & _OTHERS:
+            raise ValueError(
+                f'another account owns or can use the new folder {self._shown}'
+                '; give a new folder for --out'
+            )
+        if os.listdir(out):
+            raise ValueError(
+                f'another folder took the place of --out: {self._shown}; '
+                'give a new folder'
+            )
 
     @contextmanager
     def _unfinished(self) -> Iterator[None]:
         """Give each stop of the `with` block as a ValueError that names the
         new folder, because the next run stops at it."""
-        raise NotImplementedError
+        way = f'remove {self._shown}, then run the command again'
+        try:
+            yield
+        except KeyboardInterrupt as stop:
+            raise ValueError(
+                f'an interrupt from the keyboard; {way}'
+            ) from stop
+        except (OSError, ValueError) as error:
+            raise ValueError(f'{error}; {way}') from error
 
     def _copy(self, file: ListedFile, out: int) -> bool:
         """Copy 1 file into the open folder `out`, and return True. For a
         file that gives no copy, print the cause and return False."""
-        raise NotImplementedError
+        try:
+            data = self._data(file)
+        except _NoCopy as cause:
+            self._say(f'refused: {quoted_if_needed(file.path)}: {cause}')
+            return False
+        self._write(PurePosixPath(file.path), data, out)
+        return True
 
     def _data(self, file: ListedFile) -> bytes:
         """Return the bytes of the copy of 1 file: the start of a subtitle,
         and each byte of another file. Raise _NoCopy when the drive or
         `_check` refuses the file, or when the read gives another count of
         bytes than the listing."""
-        raise NotImplementedError
+        most = _most(file.path)
+        try:
+            self._check(file)
+            data = self._drive.content(file.path, most)
+        except DriveRefusal as refusal:
+            raise _NoCopy(str(refusal)) from refusal
+        except OSError as error:
+            raise _NoCopy(error.strerror) from error
+        if len(data) != min(file.size, most):
+            raise _NoCopy(_CHANGED)
+        return data
 
     def _check(self, file: ListedFile) -> None:
         """Raise _NoCopy, before any read of a file, when the file is
         missing, does not have its listed size, lies on another device than
         the root, or passes the limit of `plan`."""
-        raise NotImplementedError
+        entry = self._drive.entry(file.path)
+        if entry is None or entry.size != file.size:
+            raise _NoCopy(_CHANGED)
+        if entry.other_device:
+            raise _NoCopy(
+                'on another device than the root; put the file on the device '
+                'of the root, then run the command again'
+            )
+        if entry.size > NFO_LIMIT and not is_text_subtitle(file.path):
+            raise _NoCopy(f'more than {NFO_LIMIT} bytes, the most of a copy')
 
     def _write(self, path: PurePosixPath, data: bytes, out: int) -> None:
         """Write the copy at `path` below the open folder `out`. Each step
         walks from `out`, so that a link in place of a folder stops it."""
-        raise NotImplementedError
+        check_below(path)
+        with named(self._out / path):
+            for folder in reversed(path.parents[:-1]):
+                if folder in self._made:
+                    continue
+                with (
+                    folder_below(out, folder.parent) as above,
+                    suppress(FileExistsError),
+                ):
+                    os.mkdir(folder.name, _FOLDER_MODE, dir_fd=above)
+                self._made.add(folder)
+            with folder_below(out, path.parent) as folder:
+                write_new(path.name, data, _FILE_MODE, folder)
 
 
 class _NoCopy(Exception):
@@ -163,9 +251,13 @@ def _is_text(path: str) -> bool:
     """Return whether `plan` can read the text copy of a listed file without
     a rule for release notes: an INFO.yaml, an `.nfo` file, or a subtitle
     that can be an ASS script."""
-    raise NotImplementedError
+    return (
+        path.rpartition('/')[2] == 'INFO.yaml'
+        or path.lower().endswith('.nfo')
+        or is_text_subtitle(path)
+    )
 
 
 def _most(path: str) -> int:
     """Return the most bytes of the copy of a listed file."""
-    raise NotImplementedError
+    return SUBTITLE_START if is_text_subtitle(path) else NFO_LIMIT
