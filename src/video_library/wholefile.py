@@ -111,7 +111,7 @@ def write_whole(
                     os.utime(descriptor, ns=(time_ns, time_ns))
                 os.fsync(descriptor)
             if new:
-                rename(temporary, path.name, folder)
+                rename(temporary, path.name, folder, folder)
             else:
                 os.replace(
                     temporary, path.name, src_dir_fd=folder, dst_dir_fd=folder

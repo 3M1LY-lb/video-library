@@ -21,13 +21,13 @@ class RenameTests(TestCase):
             rename(Path('old'), Path('new'))
             renameat2.assert_called_once_with(-100, b'old', -100, b'new', 1)
 
-        with t.subTest('renames by the descriptor of a folder'):
+        with t.subTest('renames from one open folder to another'):
             renameat2.reset_mock()
 
-            rename('old', 'new', sentinel.folder)
+            rename('old', 'new', sentinel.old_folder, sentinel.new_folder)
 
             renameat2.assert_called_once_with(
-                sentinel.folder, b'old', sentinel.folder, b'new', 1
+                sentinel.old_folder, b'old', sentinel.new_folder, b'new', 1
             )
 
     @patch(f'{SRC}.CDLL', autospec=True)

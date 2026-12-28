@@ -719,10 +719,10 @@ class InterruptTests(TestCase):
         paths = ['movies/a.mkv', 'movies/b.mkv']
         t.drive.write(*paths)
 
-        def interrupted(old: str, new: str, folder: int) -> None:
+        def interrupted(old: str, new: str, *folders: int) -> None:
             """Interrupt the run right before the rename of the table."""
             raise_signal(SIGINT)
-            rename(old, new, folder)
+            rename(old, new, *folders)
 
         with (
             patch('video_library.wholefile.rename', interrupted),

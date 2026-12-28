@@ -181,7 +181,10 @@ class WriteWholeTests(TestCase):
             os.mock_calls[-3:],
             [
                 call.noreplace_rename(
-                    '.batch.json.feed', 'batch.json', sentinel.folder
+                    '.batch.json.feed',
+                    'batch.json',
+                    sentinel.folder,
+                    sentinel.folder,
                 ),
                 call.fsync(sentinel.folder),
                 call.close(sentinel.folder),

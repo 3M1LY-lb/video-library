@@ -13,7 +13,12 @@ AT_FDCWD = -100
 RENAME_NOREPLACE = 1
 
 
-def rename(old: Path | str, new: Path | str, folder: int = AT_FDCWD) -> None:
+def rename(
+    old: Path | str,
+    new: Path | str,
+    old_folder: int = AT_FDCWD,
+    new_folder: int = AT_FDCWD,
+) -> None:
     """Rename `old` to `new`, and never replace an existing `new`.
 
     Parameters
@@ -22,9 +27,12 @@ def rename(old: Path | str, new: Path | str, folder: int = AT_FDCWD) -> None:
         The path of the file to rename.
     new
         The path that the file takes.
-    folder
-        The descriptor of the folder that a relative `old` and `new`
-        resolve from. By default they resolve from the working folder.
+    old_folder
+        The descriptor of the folder that a relative `old` resolves from.
+        By default it resolves from the working folder.
+    new_folder
+        The descriptor of the folder that a relative `new` resolves from.
+        By default it resolves from the working folder.
 
     Raises
     ------
@@ -42,7 +50,7 @@ def rename(old: Path | str, new: Path | str, folder: int = AT_FDCWD) -> None:
     if renameat2 is None:
         number = errno.ENOSYS
     elif renameat2(
-        folder, os.fsencode(old), folder, os.fsencode(new),
+        old_folder, os.fsencode(old), new_folder, os.fsencode(new),
         RENAME_NOREPLACE,
     ):  # fmt: skip
         number = get_errno()
