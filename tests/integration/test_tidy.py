@@ -5380,6 +5380,19 @@ class ActorNotePlanTests(TestCase):
             t.assertEqual(run.codes, [0, 0, 0], run.printed)
             t.assertNotIn('note: the actor images', run.printed)
 
+        for folder in ('extras', 'Sample'):
+            with t.subTest(folder):
+                names = [
+                    f'{OLD}/{VIDEO}.mkv',
+                    f'{OLD}/{image}',
+                    f'{OLD}/{folder}/{image}',
+                ]
+
+                run = film_run(t.base / folder, OLD, names, {})
+
+                t.assertEqual(run.codes, [0, 0, 0], run.printed)
+                t.assertNotIn('note: the actor images', run.printed)
+
 
 class WholeTitlePlanTests(TestCase):
     """Integration tests for the title of a video of video_library.tidy,

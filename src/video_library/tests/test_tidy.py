@@ -6631,7 +6631,13 @@ class FilmTidyTests(TestCase):
             'movies/x/.actors/a.tbn',
             'movies/x/art/.actors/A.jpg',
         ]
-        others = ['movies/x/a.mkv', 'movies/x/.actors/a.txt', 'movies/x/a.jpg']
+        others = [
+            'movies/x/a.mkv',
+            'movies/x/.actors/a.txt',
+            'movies/x/a.jpg',
+            'movies/x/extras/.actors/a.jpg',
+            'movies/x/Sample/.actors/a.jpg',
+        ]
         t.batch.files = [listed(path, 1) for path in (*others, *images[::-1])]
         _placement.side_effect = lambda _, path: Mock(
             spec=['in_actors', 'extension'],
