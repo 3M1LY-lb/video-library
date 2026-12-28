@@ -148,6 +148,55 @@ class DriveWriter:
             _check_flush(root)
         self._is_flushed = True
 
+    def settle(self, step: _KnownStep) -> None:
+        """Write the second journal line of a step that a stop left open and
+        that the drive shows complete.
+
+        The flush of each folder of the step comes first, and a missing
+        folder passes. A removal asks the held folder for the file again. A
+        delete counts as done only when that folder opens.
+
+        Parameters
+        ----------
+        step
+            The step, or the reversal of a done step.
+
+        Raises
+        ------
+        RunStopped
+            The file of a removal is there, the folder of a deleted file is
+            missing, or the flush of a folder fails.
+        DriveRefusal
+            The root is no longer the folder that the run opened.
+            The drive refuses a path of the step.
+        JournalError
+            The journal is missing or changed since the run read it.
+        """
+        raise NotImplementedError
+
+    def clear_scratch(self, step: CreateFile) -> None:
+        """Remove the scratch file that a stop left, from its held folder. A
+        missing file or folder passes.
+
+        Parameters
+        ----------
+        step
+            The step whose last journal line is its start.
+
+        Raises
+        ------
+        RunStopped
+            The entry at the scratch path is not a regular file.
+        DriveRefusal
+            The root is no longer the folder that the run opened.
+            The drive refuses a folder of the path.
+        JournalError
+            The journal is missing or changed since the run read it.
+        OSError
+            A call of the system fails.
+        """
+        raise NotImplementedError
+
     @contextmanager
     def _scratch_file(
         self, root: int, *, missing_ok: bool = False

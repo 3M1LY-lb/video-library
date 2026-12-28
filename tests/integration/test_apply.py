@@ -44,6 +44,10 @@ REPLACEMENT_SIZES = {
     'New/x.s01e01.mkv': 5,
 }
 KEEP = Row('keep', 'Kept/k.mkv', 'Kept/k.mkv', '')
+MISSING_WITH_FOLDER = (
+    'old path missing with its folder: Bad/bad.mkv; put the folder back, or '
+    'make it again, then run the command again'
+)
 
 
 class PowerCut(Exception):
@@ -227,6 +231,24 @@ def act_at_stat(
         return stat(path, **options)
 
     return patch.object(os, 'stat', autospec=True, side_effect=stand_in)
+
+
+def act_at_root_test(
+    count: int, act: Callable[[], object]
+) -> AbstractContextManager[object]:
+    """Return a patch that calls `act` before test number `count` of the
+    root."""
+    check_root, tests = Drive.check_root, []
+
+    def stand_in(drive: Drive) -> None:
+        tests.append(drive)
+        if len(tests) == count:
+            act()
+        check_root(drive)
+
+    return patch.object(
+        Drive, 'check_root', autospec=True, side_effect=stand_in
+    )
 
 
 def act_at_open(
@@ -1785,6 +1807,30 @@ class DriveRunTests(TestCase):
             again = list(t.make([ROWS[4]]).undo(real=True))
             t.assertEqual(again, [])
 
+    def test_resume_flush(t) -> None:
+        made = Row('mkdir', '', 'shows/x', '')
+        for command, state, row, folder, path in (
+            ('apply', 'done', ROWS[0], 'shows/x', ROWS[0].new),
+            ('apply', 'done', ROWS[0], 'Old', ROWS[0].new),
+            ('apply', 'done', ROWS[4], 'shows/x', ROWS[4].new),
+            ('apply', 'done', made, 'shows', made.new),
+            ('undo', 'undone', ROWS[0], 'Old', ROWS[0].old),
+            ('undo', 'undone', ROWS[4], 'shows/x', ROWS[4].new),
+        ):
+            with t.subTest(command, row=row, folder=folder):
+                t.reset()
+                if command == 'undo':
+                    list(t.drive_run.apply(real=True))
+                t.stop(command, state, row)
+                before = snapshot(t.base)
+                run = getattr(t.make(ROWS), command)(real=True)
+
+                with failed_flush(t.root / folder):
+                    ret = t.lines_and_stop(run)
+
+                t.assertEqual(ret, ([], failed_step(path)))
+                t.assertEqual(snapshot(t.base), before)
+
     def test_nul_path(t) -> None:
         row = Row('move', 'Old/a.mkv', 'mov\0ies/a.mkv', '')
         line = (
@@ -2158,6 +2204,28 @@ class DriveRunTests(TestCase):
             other_kind('shows/x/.INFO.yaml.video-library-partial'),
         )
         t.assertEqual(entry.readlink(), Path('none'))
+
+    def test_resume_scratch_folder(t) -> None:
+        row, held = ROWS[4], t.base / 'held'
+        partial = t.root / 'shows/x/.INFO.yaml.video-library-partial'
+        partial.parent.mkdir(parents=True)
+        partial.write_bytes(b'fil')
+        t.paths['journal'].write_text(entry_line('start', row))
+        unlink = os.unlink
+
+        def replace_then_unlink(path: object, **options: object) -> None:
+            if Path(path).name == partial.name and not held.exists():
+                partial.parent.rename(held)
+                partial.parent.mkdir()
+            unlink(path, **options)
+
+        with patch.object(
+            os, 'unlink', autospec=True, side_effect=replace_then_unlink
+        ):
+            ret = t.lines_and_stop(t.make([row]).apply(real=True))
+
+        t.assertEqual(ret, (['create: shows/x/INFO.yaml'], ''))
+        t.assertEqual(tree(held), [])
 
     def test_failures_scratch_path(t) -> None:
         root, link = t.root, t.base / 'r'
@@ -4075,6 +4143,98 @@ class DriveRunTests(TestCase):
 
             t.assertEqual(deletions, ['done before: Bad/bad.mkv'])
             t.assertEqual(ret, ([], ''))
+
+    def test_delete_missing_folder(t) -> None:
+        row, folder, journal = ROWS[3], t.root / 'Bad', t.paths['journal']
+        started = entry_line('start', row)
+        for name, change in (
+            ('no entry', lambda: None),
+            ('a file', folder.touch),
+        ):
+            with t.subTest(at_the_folder=name):
+                t.reset()
+                rmtree(folder)
+                change()
+                journal.write_text(started)
+                before = snapshot(t.base)
+
+                deletions = t.make([row]).deletions
+                stops = [
+                    t.lines_and_stop(command)
+                    for command in (
+                        t.make([row]).delete(),
+                        t.make([row]).apply(real=True),
+                        t.make([row]).undo(real=True),
+                    )
+                ]
+
+                t.assertEqual(deletions, [f'fails: {MISSING_WITH_FOLDER}'])
+                t.assertEqual(
+                    stops,
+                    [
+                        ([], 'delete not started: 1 row fails the check'),
+                        ([], ''),
+                        ([], ''),
+                    ],
+                )
+                t.assertEqual(snapshot(t.base), before)
+
+                # The way out of the line needs a second cycle.
+                folder.unlink(missing_ok=True)
+                folder.mkdir()
+                again = t.lines_and_stop(t.make([row]).delete())
+                t.assertEqual(again, ([], ''))
+                t.assertEqual(
+                    journal.read_text(), started + entry_line('done', row)
+                )
+
+    def test_resume_delete(t) -> None:
+        row, path, journal = (
+            ROWS[3],
+            t.root / 'Bad/bad.mkv',
+            t.paths['journal'],
+        )
+        started = entry_line('start', row)
+
+        def move() -> None:
+            path.parent.rename(t.base / 'aside')
+
+        def link() -> None:
+            move()
+            path.parent.symlink_to(t.base / 'aside')
+
+        def replace() -> None:
+            move()
+            path.parent.mkdir()
+            path.write_bytes(b'bbb')
+
+        for name, change, line in (
+            ('no folder', move, MISSING_WITH_FOLDER),
+            ('a link', link, folder_link('Bad')),
+            ('a folder with the file', replace, changed_file('Bad/bad.mkv')),
+        ):
+            with t.subTest('writes no line', at_the_folder=name):
+                t.reset()
+                path.unlink()
+                journal.write_text(started)
+
+                # The first test comes with the flush of the root.
+                with act_at_root_test(2, change):
+                    ret = t.lines_and_stop(t.make([row]).delete())
+
+                t.assertEqual(ret, ([], line))
+                t.assertEqual(journal.read_text(), started)
+
+        with t.subTest('flushes the folder before the line'):
+            t.reset()
+            path.unlink()
+            journal.write_text(started)
+
+            with failed_flush(path.parent):
+                ret = t.lines_and_stop(t.make([row]).delete())
+
+            t.assertEqual(ret, ([], failed_step('Bad/bad.mkv')))
+            t.assertEqual(journal.read_text(), started)
 
     def test_delete_refilled(t) -> None:
         list(t.drive_run.apply(real=True))

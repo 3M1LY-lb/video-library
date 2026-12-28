@@ -566,6 +566,156 @@ class DriveWriterTests(TestCase):
         t.assertIs(caught.exception, stop)
         t.drive.hold.assert_not_called()
 
+    def hold_each(
+        t, folders: dict[str, int | OSError], entry: object = None
+    ) -> None:
+        """Let the drive hold each of `folders` alone by its descriptor, or
+        raise its error. A held folder gives `entry` for each path."""
+
+        def hold(folder: str) -> nullcontext:
+            found = folders[folder]
+            if isinstance(found, OSError):
+                raise found
+            held = create_autospec(
+                drive_writer.HeldFolders, instance=True, descriptors=[found]
+            )
+            held.entry.return_value = entry
+            return nullcontext(held)
+
+        t.drive.hold.side_effect = hold
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_settle(t, os: Mock) -> None:
+        create, remove = drive_writer.CreateFile, drive_writer.RemoveFile
+        gone, is_file = OSError(ENOENT, 'gone'), OSError(ENOTDIR, 'a file')
+        both = [call.hold('new'), call.fsync(6), call.hold('old')]
+        one = [call.hold('a'), call.fsync(5)]
+        for name, step, folders, held, ended in (
+            ('flushes the new folder of a move, then the old one',
+             t.make_step(), {'old': 5, 'new': 6}, [*both, call.fsync(5)],
+             'done'),
+            ('ends a move back', t.make_step(undoes=sentinel.move),
+             {'old': 5, 'new': 6}, [*both, call.fsync(5)], 'undone'),
+            ('passes a missing folder', t.make_step(),
+             {'old': gone, 'new': 6}, both, 'done'),
+            ('passes a file in place of a folder', t.make_step(),
+             {'old': is_file, 'new': 6}, both, 'done'),
+            ('flushes the folder of a new file 1 time',
+             t.make_file_step(create, scratch='a/.x.part'), {'a': 5}, one,
+             'done'),
+            ('ends a delete', t.make_file_step(remove, known=4), {'a': 5},
+             one, 'done'),
+            ('passes a new file that is gone with its folder',
+             t.make_file_step(remove, undoes=sentinel.created), {'a': gone},
+             [call.hold('a')], 'undone'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.hold_each(folders)
+                calls = Mock(spec=[])
+                for double, mock in (
+                    ('check_root', t.drive.check_root), ('hold', t.drive.hold),
+                    ('fsync', os.fsync), ('record', t.journal.record),
+                ):  # fmt: skip
+                    calls.attach_mock(mock, double)
+                    mock.reset_mock()
+
+                ret = t.writer.settle(step)
+
+                t.assertIsNone(ret)
+                t.assertEqual(
+                    calls.mock_calls,
+                    [call.check_root(), *held, call.record(ended, step.row)],
+                )
+
+        changed = (
+            'file changed during its step: a/x.yaml; stop each other program '
+            'that writes to the drive, then run the command again'
+        )
+        for name, undoes, folder, entry, expected in (
+            ('a deleted file that is back', None, 5, sentinel.file, changed),
+            ('a removed new file that is back', sentinel.created, 5,
+             sentinel.file, changed),
+            ('a deleted file whose folder is missing', None, gone, None,
+             'no folder'),
+            ('a deleted file whose folder is a file', None, is_file, None,
+             'no folder'),
+        ):  # fmt: skip
+            with t.subTest('writes no line', step=name):
+                t.journal.record.reset_mock()
+                t.hold_each({'a': folder}, entry)
+                step = t.make_file_step(
+                    remove, undoes=undoes, folder_text='no folder'
+                )
+
+                with t.assertRaises(drive_writer.RunStopped) as caught:
+                    t.writer.settle(step)
+
+                t.assertEqual(str(caught.exception), expected)
+                t.journal.record.assert_not_called()
+
+    @patch(f'{SRC}.os', autospec=True)
+    def test_clear_scratch(t, os: Mock) -> None:
+        step = t.make_file_step(drive_writer.CreateFile, scratch='a/.x.part')
+        step.source_refusal.return_value = ''
+        places = {'a/.x.part': (5, '.x.part')}
+        gone = OSError(ENOENT, 'gone')
+        with t.subTest('removes the file from its held folder'):
+            held = t.hold(places)
+            calls = Mock(spec=[])
+            for name, double in (
+                ('check_root', t.drive.check_root), ('hold', t.drive.hold),
+                ('source_refusal', step.source_refusal),
+                ('check', t.journal.check), ('unlink', os.unlink),
+            ):  # fmt: skip
+                calls.attach_mock(double, name)
+
+            ret = t.writer.clear_scratch(step)
+
+            t.assertIsNone(ret)
+            t.assertEqual(
+                calls.mock_calls,
+                [
+                    call.check_root(),
+                    call.hold('a'),
+                    call.source_refusal(held),
+                    call.check(),
+                    call.unlink('.x.part', dir_fd=5),
+                ],
+            )
+
+        for name, hold, act in (
+            ('passes a missing folder', gone, None),
+            ('passes a missing file', None, gone),
+        ):
+            with t.subTest(name):
+                t.hold(places)
+                t.drive.hold.side_effect = hold
+                os.unlink.side_effect = act
+                ret = t.writer.clear_scratch(step)
+                t.assertIsNone(ret)
+
+        with t.subTest('names the path of an error'):
+            t.hold(places)
+            os.unlink.side_effect = OSError(EBUSY, 'busy', '.x.part')
+
+            with t.assertRaises(OSError) as caught:
+                t.writer.clear_scratch(step)
+
+            t.assertEqual(
+                str(caught.exception), "[Errno 16] busy: '/drive/a/.x.part'"
+            )
+
+        with t.subTest('removes no entry that the drive refuses'):
+            t.hold(places)
+            os.unlink.reset_mock()
+            step.source_refusal.return_value = 'refused'
+
+            with t.assertRaises(drive_writer.RunStopped) as caught:
+                t.writer.clear_scratch(step)
+
+            t.assertEqual(str(caught.exception), 'refused')
+            os.unlink.assert_not_called()
+
     @patch(f'{SRC}.rename', autospec=True)
     @patch(f'{SRC}.os', autospec=True)
     def test_take_missing_folders(t, os: Mock, rename: MagicMock) -> None:

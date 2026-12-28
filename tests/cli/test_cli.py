@@ -4548,6 +4548,28 @@ class ApplyCommandTests(TestCase):
         )
         t.assertTrue(pipe.is_fifo())
 
+    def test_delete_refuses_a_missing_folder(t) -> None:
+        t.inputs['listing'].write_text('d\t0\tbad\nf\t4\tbad/film.x.url\n')
+        (t.out / 'plan.tsv').write_text(
+            'delete\tbad/film.x.url\t\t\nrmdir\tbad\t\t\n'
+        )
+        journal = Path(t.common[-1])
+        journal.write_text('start\tdelete\tbad/film.x.url\t\n')
+        before = _contents(t.out.parent)
+
+        ret = run('delete', *t.common, '--real')
+
+        t.assertEqual(ret.returncode, 1, ret.stderr)
+        t.assertTrue(
+            ret.stdout.startswith(
+                'fails: old path missing with its folder: bad/film.x.url; put '
+                'the folder back, or make it again, then run the command '
+                'again\n'
+            ),
+            ret.stdout,
+        )
+        t.assertEqual(_contents(t.out.parent), before)
+
     def test_delete_stops_without_a_done_step(t) -> None:
         journal = Path(t.common[-1])
         for name, prepare in (

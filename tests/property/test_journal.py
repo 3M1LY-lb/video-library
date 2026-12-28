@@ -41,17 +41,24 @@ def journal_lines(draw: st.DrawFn) -> list[tuple[str, Row]]:
     return lines
 
 
-def library(root: Path) -> Drive:
-    """Make an empty library folder, and return its drive."""
+def library(root: Path, has_folder: bool) -> Drive:
+    """Make a library folder without files, and return its drive.
+
+    `has_folder` adds the folder of the deleted file."""
     root.mkdir()
+    if has_folder:
+        (root / ROWS[2].old).parent.mkdir()
     return Drive(root)
 
 
-def model(lines: list[tuple[str, Row]]) -> list[object]:
-    """Return the answers that journal `lines` give on an empty drive.
+def model(lines: list[tuple[str, Row]], has_folder: bool) -> list[object]:
+    """Return the answers that journal `lines` give on a drive without files.
 
     There a started removal shows its result, and so does the started
-    reversal of a new folder or a new file."""
+    reversal of a new folder or a new file. A started delete shows it only
+    when the drive has the folder of the file."""
+    removals = ('rmdir', 'delete') if has_folder else ('rmdir',)
+    deleted = ('start', 'done') if has_folder else ('done',)
     numbers = {row: number for number, (_, row) in enumerate(lines)}
     last = [lines[number] for number in sorted(numbers.values())]
     states = {row: state for state, row in last}
@@ -66,10 +73,10 @@ def model(lines: list[tuple[str, Row]]) -> list[object]:
             row
             for state, row in reversed(last)
                 if state == 'done'
-                or (state == 'start' and row.action in ('rmdir', 'delete'))
+                or (state == 'start' and row.action in removals)
                 or (state == 'undo' and row.action not in ('mkdir', 'create'))
         ],
-        [states.get(ROWS[2]) in ('start', 'done')],
+        [states.get(ROWS[2]) in deleted],
         sum(row.action != 'mkdir' for row in done),
         [
             f'new path missing: {row.new}'
@@ -104,7 +111,11 @@ class JournalTests(TestCase):
         """A run answers each question from the lines that it read and the
         lines that it appended."""
         held = data.draw(st.integers(0, len(lines)), 'lines before the run')
-        with work_folder() as work, library(work / 'library') as drive:
+        has_folder = data.draw(st.booleans(), 'folder of the deleted file')
+        with (
+            work_folder() as work,
+            library(work / 'library', has_folder) as drive,
+        ):
             path = work / 'journal'
             path.write_text(
                 ''.join(entry_line(*line) for line in lines[:held])
@@ -113,12 +124,12 @@ class JournalTests(TestCase):
 
             ret = answers(run)
 
-            t.assertEqual(ret, model(lines[:held]))
+            t.assertEqual(ret, model(lines[:held], has_folder))
             # Each line needs the entries of the lines before it.
             for count, line in enumerate(lines[held:], start=held + 1):
                 run._journal.record(*line)
                 ret = answers(run)
-                t.assertEqual(ret, model(lines[:count]))
+                t.assertEqual(ret, model(lines[:count], has_folder))
 
     @given(journal_lines(), st.sampled_from(STEPS), st.data())
     def test_entries_torn(

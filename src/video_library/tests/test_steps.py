@@ -280,18 +280,25 @@ class RemoveFileTests(TestCase):
         t.assertIsNone(ret)
 
     def test_folder_refusal(t) -> None:
-        line = (
-            'new file missing with its folder: new/INFO.yaml; put the folder '
-            'back, or make it again, then run the command again'
+        way_out = (
+            'put the folder back, or make it again, then run the command again'
         )
-        for name, entries, expected in (
-            ('a new file', {'new': FOLDER, 'new/INFO.yaml': FILE}, ''),
-            ('a new file that is missing in its folder', {'new': FOLDER}, ''),
-            ('a new file whose folder is missing', {}, line),
-            ('a file in place of the folder', {'new': FILE}, ''),
-        ):
+        line = f'new file missing with its folder: new/INFO.yaml; {way_out}'
+        old_line = f'old path missing with its folder: old/a.mkv; {way_out}'
+        for name, step, entries, expected in (
+            ('a new file', REMOVE_NEW,
+             {'new': FOLDER, 'new/INFO.yaml': FILE}, ''),
+            ('a new file that is missing in its folder', REMOVE_NEW,
+             {'new': FOLDER}, ''),
+            ('a new file whose folder is missing', REMOVE_NEW, {}, line),
+            ('a file in place of the folder of a new file', REMOVE_NEW,
+             {'new': FILE}, ''),
+            ('a listed file whose folder is missing', DELETE, {}, old_line),
+            ('a file in place of the folder of a listed file', DELETE,
+             {'old': FILE}, old_line),
+        ):  # fmt: skip
             with t.subTest(name):
-                ret = REMOVE_NEW.folder_refusal(view(entries))
+                ret = step.folder_refusal(view(entries))
                 t.assertEqual(ret, expected)
 
     @patch.object(steps, 'is_copy', autospec=True)
