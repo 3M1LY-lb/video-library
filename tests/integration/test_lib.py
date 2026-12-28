@@ -777,6 +777,33 @@ id = 'copies-x.s01e01'
 outcome = 'b: keep all files.'
 """
 UNLABELLED_COPIES_CATALOG = f'{OPEN_COPIES_CATALOG}{COPIES_RULING}'
+# The rules of copies of episode 1 of a show, by their old names.
+PREFIX_COPIES_CATALOG = '\n'.join(
+    f"[[rule]]\nmatch = '{match}'\n{keys}\n"
+    for match, keys in (
+        *(
+            (
+                f'^{name}[.]mkv',
+                "show = 'x'\nregular_seasons = 1\nseason = 1\nepisode = 1\n"
+                + keys,
+            )
+            for name, keys in (
+                ('in/one', ''),
+                ('in/flat', "label = 'flat'"),
+                ('in/plain', "episode_count = 2\ntitle = 'pilot'"),
+                ('in/the', "title = 'the pilot'\nlabel = 'long'"),
+                (
+                    'in/two',
+                    "episode_count = 2\ntitle = 'pilot'\nlabel = '3d.hsbs'",
+                ),
+                ('shows/.*long', "title = 'pilot'\nlabel = 'long'"),
+                ('shows/.*long[.]ja', "title = 'pilot'\nlabel = 'long.ja'"),
+            )
+        ),
+        ('^shows/.*3d', "action = 'keep'\nlabel = '3d.hsbs'"),
+        ('^shows/', "action = 'keep'"),
+    )
+)
 KEPT_COPY = ('shows/x/x.s01e01.pilot.mkv', 'staging/Show.X.S01E01.Pilot.mkv')
 KEPT_COPY_CATALOG = f"""
 [[rule]]
@@ -5705,6 +5732,58 @@ class WritePlanTests(TestCase):
                 'shows/x/x.s01e02.second.copy1.mkv\tcopies-x.s01e02',
                 rows,
             )
+
+    def test_copy_whose_name_starts_another_name(t) -> None:
+        stop = (
+            'copy whose new name starts the new name of another copy of its '
+            'episode: {} beside {}; give the first file of each pair a rule '
+            'that sets the keys show and label'
+        )
+        for case, first, second, ruled, message in (
+            ('a plain copy beside a 3D copy of two episodes', 'in/one.mkv',
+             'in/two.mkv', True, stop.format('in/one.mkv', 'in/two.mkv')),
+            ('a kept plain copy', 'shows/x/x.s01e01.mkv', 'in/two.mkv', True,
+             stop.format('shows/x/x.s01e01.mkv', 'in/two.mkv')),
+            ('a kept 3D copy', 'in/one.mkv',
+             'shows/x/x.s01e01e02.pilot.3d.hsbs.mkv', True,
+             stop.format('in/one.mkv',
+                         'shows/x/x.s01e01e02.pilot.3d.hsbs.mkv')),
+            ('a title that starts with a tag', 'in/one.mkv', 'in/the.mkv',
+             True, stop.format('in/one.mkv', 'in/the.mkv')),
+            ('an open case', 'in/one.mkv', 'in/two.mkv', False, ''),
+            ('a label on the plain copy', 'in/flat.mkv', 'in/two.mkv', True,
+             ''),
+            ('two copies of two episodes', 'in/plain.mkv', 'in/two.mkv',
+             True, ''),
+            ('two rules that keep the names',
+             'shows/x/x.s01e01.pilot.long.mkv',
+             'shows/x/x.s01e01.pilot.long.ja.mkv', True, ''),
+            ('a rule that keeps the name beside a kept copy',
+             'shows/x/x.s01e01.pilot.long.mkv',
+             'shows/x/x.s01e01.pilot.long.cut.mkv', True, ''),
+        ):  # fmt: skip
+            with t.subTest(case):
+                t.inputs['listing'].write_text(listing_of([first, second]))
+                t.inputs['catalog'].write_text(
+                    PREFIX_COPIES_CATALOG + (COPIES_RULING if ruled else '')
+                )
+                out = t.root.parent / case.replace(' ', '-')
+
+                try:
+                    write_plan(**t.inputs, verified_on='2001-02-03', out=out)
+                    ret = ''
+                except ValueError as error:
+                    ret = str(error)
+                problems = (
+                    []
+                    if ret
+                    else check_plan(
+                        t.inputs['listing'], out / 'plan.tsv'
+                    ).problems
+                )
+
+                t.assertEqual(ret, message)
+                t.assertEqual(problems, [])
 
     def test_kept_copy_without_its_label(t) -> None:
         t.inputs['catalog'].write_text(FALSE_LABEL_CATALOG)

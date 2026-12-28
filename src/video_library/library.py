@@ -499,6 +499,20 @@ class Library:
         }  # fmt: skip
 
     @cached_property
+    def _prefix_copies(self) -> list[str]:
+        """Each episode copy whose new name starts the new name of another
+        copy of its episodes (`_starts_name`), and that copy, as a stop line
+        shows them."""
+        raise NotImplementedError
+
+    def _starts_name(self, first: str, second: str) -> bool:
+        """Return whether `check` refuses the new names of two videos as a
+        stem and a longer stem of one folder: `stands_beside_plain` does not
+        pass the rest of the longer stem, and one of the two is a new video
+        that no open case holds back."""
+        raise NotImplementedError
+
+    @cached_property
     def _kept_stems(self) -> set[str]:
         """The path without extension of each kept video."""
         return {

@@ -131,6 +131,7 @@ class LibraryTests(TestCase):
             t.library._rows = [Row('move', 'a/one.mkv', 'b/one.mkv', '')]
             t.library._shared_problems = []
             t.library._split_files = {}
+            t.library._prefix_copies = []
 
             ret = t.library.rows
 
@@ -167,6 +168,80 @@ class LibraryTests(TestCase):
                 'the catalog, so that the file follows its video, or give '
                 'the video a rule that keeps its name',
             )
+
+        with t.subTest('stops at a copy whose name starts another name'):
+            t.library.__dict__.pop('rows', None)
+            t.library._split_names = []
+            t.library._prefix_copies = ['a.mkv beside b.mkv', 'c beside d']
+
+            with t.assertRaises(ValueError) as caught:
+                t.library.rows
+
+            t.assertEqual(
+                str(caught.exception),
+                'copy whose new name starts the new name of another copy of '
+                'its episode: a.mkv beside b.mkv, c beside d; give the first '
+                'file of each pair a rule that sets the keys show and label',
+            )
+
+    @patch.object(Library, '_starts_name', autospec=True)
+    def test__prefix_copies(t, starts_name: Mock) -> None:
+        one = staged('one\t.mkv', 'x', [1, 2])
+        two = staged('two.mkv', 'x', [1, 2, 3])
+        three = staged('three.mkv', 'x', [3])
+        t.library._copies = {copy.source: copy for copy in (one, two, three)}
+        t.library._media = staged_media(t.library._copies)
+        starts_name.side_effect = lambda _, first, second: (
+            (first, second) == ('one\t.mkv', 'two.mkv')
+        )
+
+        ret = t.library._prefix_copies
+
+        t.assertEqual(ret, ["'one\\t.mkv' beside two.mkv"])
+        t.assertEqual(
+            starts_name.mock_calls,
+            [
+                call(t.library, 'one\t.mkv', 'one\t.mkv'),
+                call(t.library, 'one\t.mkv', 'two.mkv'),
+                call(t.library, 'two.mkv', 'one\t.mkv'),
+                call(t.library, 'two.mkv', 'two.mkv'),
+                call(t.library, 'two.mkv', 'three.mkv'),
+                call(t.library, 'three.mkv', 'two.mkv'),
+                call(t.library, 'three.mkv', 'three.mkv'),
+            ],
+        )
+
+    @patch(f'{SRC}.stands_beside_plain', autospec=True)
+    def test__starts_name(t, stands_beside: Mock) -> None:
+        new = ('one', 'two')
+        for case, old, second, passes, held, expected in (
+            ('true for a longer stem', new, 'x/a.b.mkv', False, [], True),
+            ('false for a rest that passes', new, 'x/a.b.mkv', True, [],
+             False),
+            ('false for one stem', new, 'x/a.mp4', False, [], False),
+            ('false for another stem', new, 'x/b.mkv', False, [], False),
+            ('false for a file of a subfolder', new, 'x/a.b/c.mkv', False,
+             [], False),
+            ('true beside a video at its present name', ('one', 'x/a.b.mkv'),
+             'x/a.b.mkv', False, [], True),
+            ('true beside a held video', new, 'x/a.b.mkv', False, ['one'],
+             True),
+            ('false for two videos at their present names',
+             ('x/a.mkv', 'x/a.b.mkv'), 'x/a.b.mkv', False, [], False),
+            ('false for a video at its present name and a held video',
+             ('x/a.mkv', 'two'), 'x/a.b.mkv', False, ['two'], False),
+        ):  # fmt: skip
+            with t.subTest(case):
+                t.library._targets = dict(
+                    zip(old, ('x/a.mkv', second), strict=True)
+                )
+                t.library._rulings_of = dict.fromkeys(held, 'open')
+                stands_beside.return_value = passes
+
+                ret = t.library._starts_name(*old)
+
+                t.assertEqual(ret, expected)
+        stands_beside.assert_called_with('.b')
 
     def test__split_names(t) -> None:
         t.library._split_files = {
