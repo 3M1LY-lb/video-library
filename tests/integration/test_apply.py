@@ -1561,14 +1561,14 @@ class DriveRunTests(TestCase):
     def test_failed_new_file(t) -> None:
         new = t.root / 'shows/x/INFO.yaml'
         scratch = new.with_name('.INFO.yaml.video-library-partial')
+        paths = f"'{scratch}' -> '{new}'"
         for name, fault, expected, left in (
             ('a write that the system ends', lambda: most_file_bytes(1000),
-             '[Errno 27] File too large', [scratch.name]),
+             f'[Errno 27] File too large: {paths}', []),
             ('a flush', lambda: failed_flush(scratch),
-             '[Errno 22] Invalid argument', [scratch.name]),
+             f'[Errno 22] Invalid argument: {paths}', []),
             ('a rename', lambda: renames_by(busy(scratch.name)),
-             ('[Errno 16] Device or resource busy: '
-              f"'{scratch}' -> '{new}'"), [scratch.name]),
+             f'[Errno 16] Device or resource busy: {paths}', [scratch.name]),
         ):  # fmt: skip
             with t.subTest(name):
                 t.reset()
@@ -1600,9 +1600,7 @@ class DriveRunTests(TestCase):
             ret = t.lines_and_stop(t.make([ROWS[4]]).apply(real=True))
 
             new.parent.chmod(0o755)
-            t.assertEqual(
-                ret, ([], f"[Errno 13] Permission denied: '{scratch}'")
-            )
+            t.assertEqual(ret, ([], f'[Errno 13] Permission denied: {paths}'))
 
         with t.subTest('a preview file that is gone'):
             t.reset()
@@ -2161,6 +2159,7 @@ class DriveRunTests(TestCase):
         for name, row, plan, folder, before in (
             ('a new folder refuses a link', Row('mkdir', '', 'shows/x', ''),
              ROWS[0], 'shows', []),
+            ('a new file refuses a link', ROWS[4], None, 'shows/x', []),
             ('the removal of a folder refuses a link',
              Row('rmdir', 'Full/Empty', '', ''), None, 'Full',
              ['Empty/', 'k']),
@@ -2174,16 +2173,6 @@ class DriveRunTests(TestCase):
 
                 t.assertEqual(str(caught.exception), folder_link(folder))
                 t.assertEqual(tree(t.base / 'outside'), before)
-
-        with t.subTest('a new file goes into the folder outside'):
-            # The step does not test its folder again: a later change
-            # refuses it.
-            t.reset()
-            (t.root / 'shows/x').mkdir(parents=True)
-
-            ret = t.swap_folder('apply', 'start', ROWS[4], 'shows/x')
-
-            t.assertEqual(ret, (['create: shows/x/INFO.yaml'], ['INFO.yaml']))
 
     def test_undo_old_path_exists(t) -> None:
         # A hand move puts the file back. The new path is then empty, and

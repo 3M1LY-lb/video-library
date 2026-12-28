@@ -24,6 +24,8 @@ from .steps import (
 )
 from .wholefile import write_new
 
+# The mode of a new file, less the bits of the umask.
+_NEW_MODE = 0o666
 _PROBE_PREFIX = '.video-library-probe-'
 # Each kind of step that the writer takes.
 _KnownStep = MoveFile | CreateFile | MakeFolder | RemoveFolder
@@ -61,9 +63,9 @@ class DriveWriter:
         NotImplementedError
             The writer does not take a step of this kind.
         RunStopped
-            The step refuses the drive, the proof of `prove` fails, another
-            program takes the new path, the system keeps an old folder, or
-            the flush of a folder fails.
+            The step refuses the drive or its preview file, the proof of
+            `prove` fails, another program takes the new path, the system
+            keeps an old folder, or the flush of a folder fails.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the step.
@@ -152,14 +154,19 @@ class DriveWriter:
         """Test a step in the held folders of its paths, change the drive
         there, and flush each folder. A reversal first makes the missing
         folders of its old path."""
-        if isinstance(step, CreateFile):
-            raise NotImplementedError(preview_data, write_new)
         if step.undoes and not isinstance(step, RemoveFolder):
             _check(step, self._drive)
             self._make_folders(_paths(step)[-1])
+        # An error of the preview file names no path of the drive.
+        data = (
+            preview_data(step.preview) if isinstance(step, CreateFile) else b''
+        )
         with self._errors(step), self._hold(step) as held:
             _check(step, held)
-            _act(step, held)
+            if isinstance(step, CreateFile):
+                self._create(step, data, held)
+            else:
+                _act(step, held)
             _flush(_paths(step)[-1], held)
 
     def _make_folders(self, path: str) -> None:
@@ -206,6 +213,20 @@ class DriveWriter:
                 raise
             yield held
 
+    def _create(
+        self, step: CreateFile, data: bytes, held: HeldFolders
+    ) -> None:
+        """Write a new file under its scratch name in the held folder, and
+        rename it. The new path never shows a part of the file."""
+        folder, scratch = held.place(step.scratch)
+        _, new = held.place(step.path)
+        write_new(scratch, data, _NEW_MODE, folder, flush=True)
+        self._journal.check()
+        try:
+            rename(scratch, new, folder, folder)
+        except FileExistsError as error:
+            raise RunStopped(f'new path exists: {step.path}') from error
+
 
 def _check(step: DriveStep, view: DriveView) -> None:
     """Raise RunStopped when a step refuses a view of the drive."""
@@ -218,6 +239,8 @@ def _paths(step: _KnownStep) -> list[str]:
     it fills."""
     if isinstance(step, MoveFile):
         return [step.old, step.new]
+    if isinstance(step, CreateFile):
+        return [step.scratch, step.path]
     return [step.path]
 
 

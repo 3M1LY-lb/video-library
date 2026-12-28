@@ -6,7 +6,6 @@ and the delete rows only in `delete`. It changes no mode and no owner. A
 journal outside the drive records each step before and after it runs.
 """
 
-import os
 from collections.abc import Iterator
 from functools import cached_property
 from pathlib import Path
@@ -17,7 +16,6 @@ from .drive_writer import DriveWriter
 from .files import TABLE_LIMIT
 from .journal import Entry, Journal, JournalError
 from .library import Row, folders_of, leaves_folder
-from .noreplace import rename
 from .steps import (
     UNLISTED,
     CreateFile,
@@ -940,17 +938,7 @@ class DriveRun:
         yield from self._make_folders(row, writer)
         # Test the row again after its folder lines.
         self._check_row(row)
-        if row.action != 'create':
-            writer.take(self._step(row))
-            yield _step_text(row)
-            return
-        self._begin('start', row)
-        source = self._write_partial(row)
-        try:
-            rename(source, self._path(row.new))
-        except FileExistsError as error:
-            raise RunStopped(f'new path exists: {row.new}') from error
-        self._journal.record('done', row)
+        writer.take(self._step(row))
         yield _step_text(row)
 
     def _kept_folder(self, row: Row) -> str:
@@ -980,16 +968,6 @@ class DriveRun:
         for folder in folders_of(row.new):
             if problem := self._folder_problem(folder):
                 raise RunStopped(problem)
-
-    def _write_partial(self, row: Row) -> Path:
-        """Write the preview file of a create row under its scratch name."""
-        data = self._preview_data(row)
-        partial = self._partial(row)
-        with partial.open('xb') as target:
-            target.write(data)
-            target.flush()
-            os.fsync(target.fileno())
-        return partial
 
     def _preview_data(self, row: Row) -> bytes:
         """Return the content of the new file of a create row."""
