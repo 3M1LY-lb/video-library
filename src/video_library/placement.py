@@ -665,7 +665,10 @@ class Placement:
         collection under a rule with `movie` and without `collection`. The
         rule takes the film out of the collection, or the folder is a sub
         folder of a single film."""
-        raise NotImplementedError
+        rule = self._rule
+        return self._film_readme and bool(
+            rule and rule.movie and not rule.collection
+        )
 
     @property
     def _film_readme(self) -> bool:

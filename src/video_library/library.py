@@ -73,6 +73,14 @@ _UNPLANNED_STOP = (
     'unplanned files: {}; give each an action rule above each rule that '
     'fits it'
 )
+# The stop of the README.md files of `Placement.left_readme`, with their
+# paths.
+_LEFT_README_STOP = (
+    'README.md that does not follow its film, because its rule has no '
+    'collection, or because its folder is a sub folder of a single film: {}; '
+    "give each a rule with action = 'remove', or a rule with the movie of its "
+    'film and readme = true, above each rule that fits it'
+)
 # The ways out for the old README.md files at the path of a new one.
 _JOIN_WAYS = (
     "; give {} a rule with action = 'remove', or a copy of the rule of the "
@@ -805,8 +813,9 @@ class Library:
                 )
         ]  # fmt: skip
         if unplanned:
-            paths = escaped(', '.join(unplanned))
-            raise ValueError(_UNPLANNED_STOP.format(paths))
+            raise ValueError(
+                _unplanned_stop({path: placements[path] for path in unplanned})
+            )
         if self._collection_problems:
             raise ValueError(self._collection_problems[0])
         return placements
@@ -2660,7 +2669,16 @@ class Library:
 def _unplanned_stop(placements: dict[str, Placement]) -> str:
     """Return the stop of the unplanned files of `placements`, with the
     files of `Placement.left_readme` last."""
-    raise NotImplementedError
+    readmes = [path for path in placements if placements[path].left_readme]
+    others = [path for path in placements if path not in readmes]
+    return '; '.join(
+        stop.format(escaped(', '.join(paths)))
+        for stop, paths in (
+            (_UNPLANNED_STOP, others),
+            (_LEFT_README_STOP, readmes),
+        )
+            if paths
+    )  # fmt: skip
 
 
 def _deepest_first(folder: str) -> tuple[int, str]:

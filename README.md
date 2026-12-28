@@ -1323,6 +1323,17 @@ changes no mode and no owner.
   file.
   `plan` also cannot place a video whose rule names no `show`, `movie`,
   `collection`, or `other`.
+- `plan` stops with `README.md that does not follow its film, because its
+  rule has no collection, or because its folder is a sub folder of a
+  single film: <old paths>; give each a rule with action = 'remove', or a
+  rule with the movie of its film and readme = true, above each rule that
+  fits it` at the `README.md` of a film folder of a collection, or of a sub
+  folder of a single film with a video, under a rule with `movie` and
+  without `collection`. The first way moves the file to `_removed/`. The second
+  way puts its text into the new `README.md` of the film, and it needs a
+  text copy of the file. When the plan also cannot place other files, this
+  text follows the text of `unplanned files`, after a semicolon. A rule
+  with `rest = 'remove'` moves the file to `_removed/` without this stop.
 - `plan` stops with `thumb without a video: <old path>; give it an action
   rule above each rule that fits it` when it places no video for the thumb
   of an episode, such as a video under a rule with `action`. An action rule
@@ -1796,7 +1807,8 @@ changes no mode and no owner.
   the folder of the collection. A rule with `readme` for that file, above
   the film rule, puts its text in the film folder.
   The `README.md` of a film that a rule without `collection` takes out of
-  its collection does not follow the film.
+  its collection does not follow the film: `plan` stops and names 2 ways
+  out (see `README.md that does not follow its film` above).
 - A rule that places the episodes or the extras of a show sets
   `regular_seasons`: the number of regular seasons that TMDb lists for the
   series, without season 0. With two or more, each episode goes to a
