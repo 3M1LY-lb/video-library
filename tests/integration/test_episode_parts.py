@@ -94,6 +94,40 @@ class EpisodePartsTests(TestCase):
 
                 t.assertEqual(code, 0, text)
 
+    def test_plan_joins_a_follower_by_its_rule(t) -> None:
+        one, two = 'in/S01E01.CD1.mkv', 'in/S01E01.CD2.mkv'
+        in_key = 'in/Subs/Show.X.S01E01/2_English.srt'
+        late = 'late/S01E01.en.srt'
+        held = [f'{TALE}.cd1.mkv', f'{TALE}.cd2.mkv']
+        for name, paths, follower, catalog, new in (
+            ('a key folder', [one, two], in_key,
+             rule('Subs/', 'part = 2') + PARTS, f'{TALE}.cd2.en.srt'),
+            ('a late subtitle', held, late,
+             KEEP + rule('late/', 'part = 2'), f'{TALE}.cd2.en.srt'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                work = t.work(name)
+
+                code, text = planned(work, [*paths, follower], catalog)
+
+                t.assertEqual(code, 0, text)
+                table = (work / 'out' / 'plan.tsv').read_text()
+                t.assertIn(f'move\t{follower}\t{new}\t\n', table)
+
+        with t.subTest('stops without the key part'):
+            catalog = rule('Subs/', '') + PARTS
+            stop = (
+                'plan stopped: cannot choose a copy for the subtitle: '
+                f'{in_key}; {{}}; give the subtitle alone a rule with the '
+                "label or the part of its copy, or with action = 'keep' or "
+                "'remove', above each rule that fits it\n"
+            )
+
+            code, text = planned(t.work('stop'), [one, two, in_key], catalog)
+
+            t.assertEqual(code, 1, text)
+            t.assertEqual(text, stop.format(f'{one}, {two}'))
+
     def test_plan_stops_at_an_old_title_with_the_part(t) -> None:
         names = ['in/Show.X.S01E01.Tale.CD1.mkv', 'in/Show.X.S01E01.CD2.mkv']
         catalog = PARTS.replace("title = 'tale'\n", '')

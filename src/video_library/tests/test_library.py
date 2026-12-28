@@ -6078,6 +6078,23 @@ class LibraryTests(TestCase):
                     ),
                 )
 
+        with t.subTest('raises ValueError for a part of no copy'):
+            t.library._rules[one] = rule(movie='x', part=1)
+            t.library._rules[two] = rule(movie='x', part=2)
+            t.library._rules[path] = rule(movie='x', part=3)
+            key_copies.return_value = [one, two]
+
+            with t.assertRaises(ValueError) as caught:
+                t.library._key_copy(path, 'X\t', [one, two])
+
+            t.assertEqual(
+                str(caught.exception),
+                'cannot choose a copy for the subtitle: F/Subs/X\\t/a.srt; '
+                'F/X\\t.one.a.mkv, F/X\\t.two.a.mkv; give the subtitle '
+                'alone a rule with the label or the part of its copy, or with '
+                "action = 'keep' or 'remove', above each rule that fits it",
+            )
+
         with t.subTest('returns the copy with the part of the rule'):
             t.library._rules[one] = rule(movie='x', part=1)
             t.library._rules[two] = rule(movie='x', part=2)
@@ -6117,6 +6134,17 @@ class LibraryTests(TestCase):
                 ret = t.library._key_copies(key, videos)
 
                 t.assertEqual(ret, expected)
+
+        with t.subTest('returns the parts of the episode'):
+            t.library._placements = dict.fromkeys(
+                videos, placement('episode', part=1)
+            )
+            t.library._rules = dict.fromkeys(videos, rule(show='x'))
+            t.library._copy_cases = {}
+
+            ret = t.library._key_copies('X.S01E02', videos)
+
+            t.assertEqual(ret, [one, two])
 
         with t.subTest('returns no copies of 1 video of the episode'):
             ret = t.library._key_copies('X.S01E02', [one, three])
@@ -6806,6 +6834,32 @@ class LibraryTests(TestCase):
                 }
 
                 ret = t.library._rule_videos(path, True)
+
+                t.assertEqual(ret, expected)
+
+        first, second = (1, 1), (1, 2)
+        parts = {
+            'k/1.mkv': staged('k/1.mkv', 'x', [second], part=1, kept=True),
+            's/2.mkv': staged('s/2.mkv', 'x', [second], part=2),
+            's/3.mkv': staged('s/3.mkv', 'x', [first, second], part=3),
+        }
+        for part, placed, expected in (
+            (1, False, ['k/1.mkv']),
+            (2, True, ['s/2.mkv']),
+            (2, False, []),
+            (3, True, []),
+        ):
+            with t.subTest('the part of the rule', part=part, placed=placed):
+                media = Mock(
+                    spec=['by_code', 'kept_episode', 'placed_episode'],
+                    by_code=staged_media(parts)['x'].by_code,
+                )
+                media.kept_episode.return_value = ['k/1.mkv']
+                media.placed_episode.return_value = []
+                t.library._media = {'x': media}
+                t.library._rules = {'d.srt': rule(show='x', part=part)}
+
+                ret = t.library._rule_videos('d.srt', placed)
 
                 t.assertEqual(ret, expected)
 
