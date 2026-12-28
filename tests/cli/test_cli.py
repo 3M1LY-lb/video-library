@@ -4739,6 +4739,27 @@ class ApplyCommandTests(TestCase):
             'make it a folder with the files of the plan\n',
         )
 
+    def test_verify_and_undo_refuse_a_preview_link_to_no_folder(t) -> None:
+        run('apply', *t.common, *t.scope, '--real')
+        preview = t.out / 'preview'
+        preview.rename(t.out.parent / 'beside')
+        preview.symlink_to(t.out.parent / 'gone')
+        before = tree_bytes(t.root)
+
+        for command, options in (('verify', ()), ('undo', ('--real',))):
+            with t.subTest(command):
+                ret = run(command, *t.common, *options)
+
+                t.assertEqual(ret.returncode, 1, ret.stdout)
+                t.assertEqual(ret.stderr, '')
+                t.assertEqual(
+                    ret.stdout,
+                    'run stopped: preview folder of the plan is a link: '
+                    f'{preview}; make it a folder with the files of the '
+                    'plan\n',
+                )
+                t.assertEqual(tree_bytes(t.root), before)
+
     def test_check_refuses_a_path_too_long_for_the_file_system(t) -> None:
         plan = t.out / 'plan.tsv'
         table = plan.read_text()

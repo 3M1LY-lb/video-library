@@ -896,6 +896,32 @@ class DriveRunTests(TestCase):
                 t.assertEqual(ret, expected)
                 t.assertEqual(refusal.mock_calls, calls)
 
+    @patch.object(apply, 'leaves_folder', autospec=True)
+    def test__preview_refusal(t, leaves_folder: MagicMock) -> None:
+        t.drive_run._preview = MagicMock(spec=Path)
+        t.drive_run._preview.__str__.return_value = 'preview'
+        tested = [call(t.drive_run._preview, 'new/INFO.yaml')]
+        for name, row, link, leaves, expected, calls in (
+            ('passes a row without a preview file', MOVE, True, True, '', []),
+            ('passes a preview file inside the folder', CREATED, False,
+             False, '', tested),
+            ('refuses a preview file that leaves the folder', CREATED, False,
+             True, 'preview path leaves the preview folder: new/INFO.yaml',
+             tested),
+            ('refuses a link in place of the folder', CREATED, True, False,
+             ('preview folder of the plan is a link: preview; make it a '
+              'folder with the files of the plan'), []),
+        ):  # fmt: skip
+            with t.subTest(name):
+                leaves_folder.reset_mock()
+                t.drive_run._preview.is_symlink.return_value = link
+                leaves_folder.return_value = leaves
+
+                ret = t.drive_run._preview_refusal(row)
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(leaves_folder.mock_calls, calls)
+
     @patch.object(apply.DriveRun, '_deleted', autospec=True)
     @patch.object(apply.DriveRun, '_delete_failure', autospec=True)
     def test__deletion(
