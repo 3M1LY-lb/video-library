@@ -931,6 +931,11 @@ changes no mode and no owner.
 - A moved file that is gone. Undo stops before a change and names the file,
   and it has no option to go on without the file. Put the file back at its new
   path, then run the command again.
+- A run on an empty root folder, such as the mount folder of a drive that is
+  not connected. Undo stops before a change, also without `--real`, with
+  `run stopped: root folder is empty: <root>; connect the drive, then run the
+  command again`. When the run itself emptied the drive, put a file in the
+  root folder first.
 - A step that the journal does not record, such as a row that was done on
   the drive before the run.
 

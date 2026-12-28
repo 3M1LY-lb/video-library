@@ -288,16 +288,17 @@ class DriveRun:
         ------
         RunStopped
             The journal cannot serve the run, the preview file of a
-            journal step leaves the preview folder, the probe fails, the
-            drive refuses a path of a step, an old path exists, an old or
-            a made folder is a file, a moved file is missing at its new
-            path, or a dry run finds a problem.
+            journal step leaves the preview folder, the root folder is
+            empty, the probe fails, the drive refuses a path of a step, an
+            old path exists, an old or a made folder is a file, a moved
+            file is missing at its new path, or a dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
         """
         self._check_journal()
         self._check_previews()
+        self._check_root()
         if real:
             self._check_undo()
             self._probe()
@@ -337,7 +338,11 @@ class DriveRun:
     def _check_root(self) -> None:
         """Raise RunStopped when the root folder is empty, such as the mount
         folder of a drive that is not connected."""
-        raise NotImplementedError
+        if not self._drive.names('.'):
+            raise RunStopped(
+                f'root folder is empty: {self._drive.root}; connect the drive, '
+                'then run the command again'
+            )
 
     def _check_undo(self) -> None:
         """Raise RunStopped with the first problem that a real run meets at
