@@ -5,11 +5,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from tests.integration.test_film_parts import checked, planned
+from tests.integration.test_film_parts import checked, planned, write_listing
 
 FOLDER = 'shows/show.x'
 STEM = f'{FOLDER}/show.x.s01e01'
 TALE = f'{STEM}.tale'
+# The end of each line on the parts of an episode.
+NO_PART = (
+    '; a file that is no part needs a rule with show, without the key part, '
+    'and with a title and a label that do not end in cd1 to cd9'
+)
 KEEP = "[[rule]]\nmatch = '^shows/'\naction = 'keep'\n"
 
 
@@ -109,3 +114,87 @@ class EpisodePartsTests(TestCase):
                 if not code:
                     ret, text = checked(work, work / 'out' / 'plan.tsv')
                     t.assertEqual(ret, 0, text)
+
+    def test_plan_stops_at_another_set_of_parts(t) -> None:
+        one, two = 'in/S01E01.CD1.mkv', 'in/S01E01.CD2.mkv'
+        name = 'show.x.s01e01.tale'
+        beside = f'part of an episode beside a file without a part in {FOLDER}'
+        way_out = (
+            'give the other file or each of the parts a rule with action = '
+            "'remove', or, only when the other file is a part, give it the "
+            'key part and the same title'
+        )
+        for case, paths, catalog, fault in (
+            ('a lone part', [one], PARTS,
+             (f'only 1 part of an episode in {FOLDER}: {name}.cd1.mkv; add '
+             'its other parts')),
+            ('a lone part of 2 episodes', [one],
+             rule('CD1', 'part = 1\nepisode_count = 2'),
+             (f'only 1 part of an episode in {FOLDER}: '
+             'show.x.s01e01e02.tale.cd1.mkv; add its other parts')),
+            ('a gap', [one, two],
+             rule('CD1', 'part = 1') + rule('CD2', 'part = 3'),
+             (f'parts of an episode without part 2 in {FOLDER}: '
+             f'{name}.cd1.mkv, {name}.cd3.mkv; add the missing part, or, '
+             'only when a file is that part, give it the number of that part '
+             'by the key part of its rule')),
+            ('2 files of 1 part', [one, 'in/S01E01.CD1.avi'], PARTS,
+             (f'2 files of part 1 of an episode in {FOLDER}: '
+             f'{name}.cd1.avi, {name}.cd1.mkv; give each file but 1 a rule '
+             "with action = 'remove', or, only when the file is another part, "
+             'the number of that part by the key part of its rule')),
+            ('a whole file', [one, two],
+             rule('CD1', 'part = 1') + rule('CD2', ''),
+             f'{beside}: {name}.cd1.mkv beside {name}.mkv; {way_out}'),
+            ('a held whole file', [one, two, f'{TALE}.mkv'], KEEP + PARTS,
+             f'{beside}: {name}.cd1.mkv beside {name}.mkv; {way_out}'),
+            ('a new whole file beside held parts',
+             [f'{TALE}.cd1.mkv', f'{TALE}.cd2.mkv', 'in/S01E01.mkv'],
+             KEEP + rule('in/', ''),
+             f'{beside}: {name}.cd1.mkv beside {name}.mkv; {way_out}'),
+            ('a held whole file in another folder',
+             [one, two, f'{FOLDER}/s01/{name}.mkv'], KEEP + PARTS,
+             f'{beside}: {name}.cd1.mkv beside {name}.mkv; {way_out}'),
+            ('a held part in another folder',
+             [two, f'{FOLDER}/s01/{name}.cd1.mkv'], KEEP + PARTS,
+             (f'only 1 part of an episode in {FOLDER}: {name}.cd2.mkv; add '
+             'its other parts')),
+            ('parts of 2 titles', [one, two],
+             rule('CD1', 'part = 1') + rule('CD2', 'part = 2', 'yarn'),
+             (f'{beside}: {name}.cd1.mkv beside show.x.s01e01.yarn.cd2.mkv; '
+             f'{way_out}')),
+        ):  # fmt: skip
+            with t.subTest(case):
+                code, text = planned(t.work(case), paths, catalog)
+
+                t.assertEqual(code, 1, text)
+                t.assertEqual(text, f'plan stopped: {fault}{NO_PART}\n')
+
+    def test_check_tests_the_parts_itself(t) -> None:
+        for name, held, stems, fault in (
+            ('parts of 2 extensions', [], ['cd1.avi', 'cd2.mkv'], ''),
+            ('a held lone part', ['cd1.mkv'], [], ''),
+            ('a lone part', [], ['cd2.avi'],
+             f'only 1 part of an episode in {FOLDER}'),
+            ('a gap', ['cd1.avi'], ['cd3.avi'],
+             f'parts of an episode without part 2 in {FOLDER}'),
+            ('2 files of 1 part', [], ['cd1.avi', 'cd1.mkv'],
+             f'2 files of part 1 of an episode in {FOLDER}'),
+            ('a file without a part', ['cd1.avi', 'cd2.avi'], ['tale.avi'],
+             f'part of an episode beside a file without a part in {FOLDER}'),
+        ):  # fmt: skip
+            with t.subTest(name):
+                work = t.work(name)
+                kept = [f'{STEM}.{stem}' for stem in held]
+                new = {f'in/{stem}': f'{STEM}.{stem}' for stem in stems}
+                new['in/2.mkv'] = f'{FOLDER}/show.x.s01e02.mkv'
+                write_listing(work, [*kept, *new])
+                rows = [f'keep\t{path}\t{path}\t\n' for path in kept]
+                rows += [f'move\t{old}\t{new[old]}\t\n' for old in new]
+                table = work / 'plan.tsv'
+                table.write_text(''.join(rows))
+
+                code, text = checked(work, table)
+
+                t.assertEqual(code, 1 if fault else 0, text)
+                t.assertIn(fault, text)

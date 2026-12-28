@@ -6,6 +6,11 @@ from unittest.mock import Mock, patch
 from video_library.parts import PartName, PartSet
 
 SRC = 'video_library.parts'
+# The end of each line on the parts of an episode.
+NO_PART = (
+    '; a file that is no part needs a rule with show, without the key part, '
+    'and with a title and a label that do not end in cd1 to cd9'
+)
 
 
 class PartNameTests(TestCase):
@@ -84,6 +89,36 @@ class PartSetTests(TestCase):
 
         with t.subTest('walks the names in the order of the parts'):
             stacks.assert_called_with(['f.cd1.avi', 'f.cd2.mkv'])
+
+        stacks.reset_mock()
+        stacks.return_value = []
+        for name, names, expected in (
+            ('no part', ['x.s01e01.mkv', 'x.s01e01.ja.mkv'], ''),
+            ('parts of 2 extensions', ['e.cd1.avi', 'e.cd2.mkv'], ''),
+            ('a gap', ['e.cd3.avi', 'e.cd1.avi'],
+             ('parts of an episode without part 2 in shows/x: e.cd1.avi, '
+             'e.cd3.avi; add the missing part, or, only when a file is that '
+             'part, give it the number of that part by the key part of its '
+             f'rule{NO_PART}')),
+            ('a lone part', ['e.cd1.avi'],
+             ('only 1 part of an episode in shows/x: e.cd1.avi; add its '
+             f'other parts{NO_PART}')),
+            ('2 files of 1 part', ['e.cd1.mkv', 'e.cd2.avi', 'e.cd1.avi'],
+             ('2 files of part 1 of an episode in shows/x: e.cd1.avi, '
+             'e.cd1.mkv; give each file but 1 a rule with action = '
+             "'remove', or, only when the file is another part, the number of "
+             f'that part by the key part of its rule{NO_PART}')),
+            ('a file without a part', ['e.mkv', 'e.cd1.avi', 'e.cd2.avi'],
+             ('part of an episode beside a file without a part in shows/x: '
+             'e.cd1.avi beside e.mkv; give the other file or each of the '
+             "parts a rule with action = 'remove', or, only when the other "
+             'file is a part, give it the key part and the same title'
+             f'{NO_PART}')),
+        ):  # fmt: skip
+            with t.subTest('an episode', name=name):
+                part_set = PartSet('shows/x', names, noun='an episode')
+                ret = part_set.problem
+                t.assertEqual(ret, expected)
 
         with t.subTest('a name in the form of the caller'):
             part_set = PartSet('movies/f', ['f.cd1.avi'], str.upper)

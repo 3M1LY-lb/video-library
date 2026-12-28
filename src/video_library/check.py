@@ -1317,6 +1317,24 @@ class PlanCheck:
         ]  # fmt: skip
 
     @property
+    def _part_sets(self) -> list[PartSet]:
+        """Each set of `_part_names` where a new path holds at least one of
+        the names."""
+        raise NotImplementedError
+
+    @property
+    def _part_names(self) -> list[tuple[str, str, set[str]]]:
+        """The noun, the folder, and the video names of each film folder and
+        of each episode, for `PartSet`."""
+        raise NotImplementedError
+
+    @property
+    def _episode_names(self) -> list[tuple[str, set[str]]]:
+        """The folder and the video names of each episode code in each
+        folder of a show, outside `extras/`."""
+        raise NotImplementedError
+
+    @property
     def _film_names(self) -> dict[str, set[str]]:
         """The file names of `_video_names` of each movie folder and of
         each film folder of a collection, by folder."""

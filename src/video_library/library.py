@@ -551,6 +551,34 @@ class Library:
                 and (problem := PartSet(folder, names).problem)
         ]  # fmt: skip
 
+    @cached_property
+    def _film_part_sets(self) -> list[PartSet]:
+        """The new video names of each film folder, read as parts."""
+        raise NotImplementedError
+
+    def _film_copies(self, folder: str) -> list[StagedCopy]:
+        """Return the videos of a film folder, without the videos of the
+        folders below it."""
+        raise NotImplementedError
+
+    @cached_property
+    def _episode_part_sets(self) -> list[PartSet]:
+        """The new video names of each group of `_episode_groups`, read as
+        parts."""
+        raise NotImplementedError
+
+    @property
+    def _episode_groups(self) -> list[tuple[str, list[StagedCopy]]]:
+        """The copies of each episode in 1 folder, with that folder. The
+        copies of an episode in 2 or more folders are also 1 group, with
+        the show folder."""
+        raise NotImplementedError
+
+    def _new_names(self, copies: list[StagedCopy]) -> list[str]:
+        """Return the new name of each copy, or [] when no copy takes a new
+        name that no open case holds back."""
+        raise NotImplementedError
+
     def _film_names(self, folder: str) -> list[str]:
         """Return the new name of each video of a film folder, or [] when no
         video takes a new name that no open case holds back."""

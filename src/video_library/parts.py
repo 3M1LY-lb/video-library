@@ -61,6 +61,8 @@ class PartSet:
     form
         Returns a name in the form of the line. `check` marks the names of
         the library this way.
+    noun
+        What the files are the parts of: `a film` or `an episode`.
     """
 
     def __init__(
@@ -68,10 +70,12 @@ class PartSet:
         folder: str,
         names: Collection[str],
         form: Callable[[str], str] = quoted_if_needed,
+        noun: str = 'a film',
     ) -> None:
         self._folder = folder
         self._names = names
         self._form = form
+        self._noun = noun
 
     @property
     def problem(self) -> str:

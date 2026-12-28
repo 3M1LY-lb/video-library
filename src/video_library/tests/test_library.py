@@ -297,45 +297,105 @@ class LibraryTests(TestCase):
                 t.assertEqual(str(caught.exception)[: len(lead)], lead)
                 setattr(t.library, member, [])
 
+    def test__part_problems(t) -> None:
+        t.library._film_part_sets = [
+            Mock(spec=['problem'], problem=problem)
+            for problem in ('film fault', '')
+        ]
+        t.library._episode_part_sets = [
+            Mock(spec=['problem'], problem=problem)
+            for problem in ('fault', '', 'fault')
+        ]
+
+        ret = t.library._part_problems
+
+        t.assertEqual(ret, ['film fault', 'fault'])
+
+    @patch.object(Library, '_new_names', autospec=True)
+    @patch.object(Library, '_film_copies', autospec=True)
     @patch(f'{SRC}.PartSet', autospec=True)
-    def test__part_problems(t, part_set: Mock) -> None:
-        films = {
-            'movies/f': {
-                'in/1.avi': 'movies/f/f.cd1.avi',
-                'movies/f/f.cd2.avi': 'movies/f/f.cd2.avi',
-                'in/clip.avi': 'movies/f/extras/clip.avi',
-            },
-            'movies/kept': {
-                'movies/kept/kept.cd1.avi': 'movies/kept/kept.cd1.avi',
-            },
-            'movies/open': {'in/open.avi': 'movies/open/open.cd1.avi'},
-        }
-        t.library._film_media = film_media(films)
+    def test__film_part_sets(
+        t, part_set: Mock, film_copies: Mock, new_names: Mock
+    ) -> None:
+        t.library._film_media = {'movies/f': Mock(spec=[])}
+
+        ret = t.library._film_part_sets
+
+        t.assertEqual(ret, [part_set.return_value])
+        part_set.assert_called_once_with('movies/f', new_names.return_value)
+        new_names.assert_called_once_with(t.library, film_copies.return_value)
+        film_copies.assert_called_once_with(t.library, 'movies/f')
+
+    def test__film_copies(t) -> None:
+        t.library._film_media = film_media(
+            {
+                'movies/f': {
+                    'in/1.avi': 'movies/f/f.cd1.avi',
+                    'in/clip.avi': 'movies/f/extras/clip.avi',
+                },
+            }
+        )
+
+        ret = t.library._film_copies('movies/f')
+
+        t.assertEqual([copy.source for copy in ret], ['in/1.avi'])
+
+    @patch.object(Library, '_new_names', autospec=True)
+    @patch.object(Library, '_episode_groups', new_callable=PropertyMock)
+    @patch(f'{SRC}.PartSet', autospec=True)
+    def test__episode_part_sets(
+        t, part_set: Mock, episode_groups: PropertyMock, new_names: Mock
+    ) -> None:
+        episode_groups.return_value = [('shows/x', sentinel.copies)]
+
+        ret = t.library._episode_part_sets
+
+        t.assertEqual(ret, [part_set.return_value])
+        part_set.assert_called_once_with(
+            'shows/x', new_names.return_value, noun='an episode'
+        )
+        new_names.assert_called_once_with(t.library, sentinel.copies)
+
+    def test__episode_groups(t) -> None:
+        one = staged('one.mkv', 'x', [1], folder='shows/x')
+        two = staged('two.mkv', 'x', [1, 2], folder='shows/x')
+        far = staged('far.mkv', 'x', [2], folder='shows/x/s01')
+        t.library._media = staged_media(
+            {copy.source: copy for copy in (one, two, far)}
+        )
+
+        ret = t.library._episode_groups
+
+        t.assertEqual(
+            ret,
+            [
+                ('shows/x', [one, two]),
+                ('shows/x', [two]),
+                ('shows/x/s01', [far]),
+                ('shows/x', [two, far]),
+            ],
+        )
+
+    def test__new_names(t) -> None:
         t.library._targets = {
-            old: new
-            for targets in films.values()
-            for old, new in targets.items()
-        }  # fmt: skip
-        t.library._rulings_of = {'in/open.avi': 'case'}
+            'in/new.mkv': 'shows/x/x.cd1.mkv',
+            'in/open.mkv': 'shows/x/x.cd2.mkv',
+            'shows/x/kept.mkv': 'shows/x/kept.mkv',
+        }
+        t.library._rulings_of = {'in/open.mkv': 'case'}
+        for label, paths, expected in (
+            ('the names of a new copy and a kept one',
+             ['in/new.mkv', 'shows/x/kept.mkv'], ['x.cd1.mkv', 'kept.mkv']),
+            ('none of kept copies', ['shows/x/kept.mkv'], []),
+            ('none of a copy of an open case',
+             ['in/open.mkv', 'shows/x/kept.mkv'], []),
+        ):  # fmt: skip
+            with t.subTest(label):
+                copies = [staged(path, 'x', []) for path in paths]
 
-        with t.subTest('names the fault of a folder with a new name'):
-            part_set.return_value.problem = 'fault'
+                ret = t.library._new_names(copies)
 
-            ret = t.library._part_problems
-
-            t.assertEqual(ret, ['fault'])
-            part_set.assert_called_once_with(
-                'movies/f', ['f.cd1.avi', 'f.cd2.avi']
-            )
-
-        with t.subTest('accepts a folder without a fault'):
-            t.library.__dict__.pop('_part_problems')
-            part_set.reset_mock()
-            part_set.return_value.problem = ''
-
-            ret = t.library._part_problems
-
-            t.assertEqual(ret, [])
+                t.assertEqual(ret, expected)
 
     @patch.object(Library, '_starts_name', autospec=True)
     def test__prefix_copies(t, starts_name: Mock) -> None:

@@ -1851,48 +1851,89 @@ class PlanCheckTests(TestCase):
                 ],
             )
 
+    @patch.object(PlanCheck, '_part_sets', new_callable=PropertyMock)
+    def test__part_problems(t, part_sets: PropertyMock) -> None:
+        part_sets.return_value = [
+            Mock(spec=['problem'], problem=problem)
+            for problem in ('fault', '', 'fault', 'other fault')
+        ]
+
+        ret = t.plan_check._part_problems
+
+        t.assertEqual(ret, ['fault', 'other fault'])
+
     @patch.object(PlanCheck, '_shown_name', autospec=True)
-    @patch.object(PlanCheck, '_film_names', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_part_names', new_callable=PropertyMock)
     @patch(f'{SRC}.PartSet', autospec=True)
-    def test__part_problems(
-        t, part_set: Mock, film_names: PropertyMock, shown_name: Mock
+    def test__part_sets(
+        t, part_set: Mock, part_names: PropertyMock, shown_name: Mock
     ) -> None:
-        film_names.return_value = {
-            'movies/f': {'f.cd1.avi'},
-            'movies/kept': {'kept.cd1.avi'},
-        }
+        part_names.return_value = [
+            ('an episode', 'shows/x', {'x.s01e01.cd1.avi'}),
+            ('a film', 'movies/kept', {'kept.cd1.avi'}),
+        ]
         t.plan_check._rows = [
-            Row('move', 'in/1.avi', 'movies/f/f.cd1.avi', ''),
+            Row('move', 'in/1.avi', 'shows/x/x.s01e01.cd1.avi', ''),
             Row('keep', 'movies/kept/kept.cd1.avi', 'movies/kept/kept.cd1.avi',
                 ''),
         ]  # fmt: skip
 
-        with t.subTest('names the fault of a folder with a new name'):
-            part_set.return_value.problem = 'fault'
+        ret = t.plan_check._part_sets
 
-            ret = t.plan_check._part_problems
+        t.assertEqual(ret, [part_set.return_value])
+        folder, names, form, noun = part_set.call_args.args
+        t.assertEqual(
+            (folder, names, noun),
+            ('shows/x', {'x.s01e01.cd1.avi'}, 'an episode'),
+        )
 
-            t.assertEqual(ret, ['fault'])
-            t.assertEqual(part_set.call_count, 1)
+        # The second cycle calls the form that the first cycle passes.
+        shown = form('name')
 
-        with t.subTest('passes the names and the form of a library name'):
-            folder, names, shown = part_set.call_args.args
+        t.assertIs(shown, shown_name.return_value)
+        shown_name.assert_called_once_with(t.plan_check, 'shows/x', 'name')
 
-            ret = shown('name')
+    @patch.object(PlanCheck, '_episode_names', new_callable=PropertyMock)
+    @patch.object(PlanCheck, '_film_names', new_callable=PropertyMock)
+    def test__part_names(
+        t, film_names: PropertyMock, episode_names: PropertyMock
+    ) -> None:
+        film_names.return_value = {'movies/f': {'f.mkv'}}
+        episode_names.return_value = [('shows/x', {'x.s01e01.mkv'})]
 
-            t.assertEqual((folder, names), ('movies/f', {'f.cd1.avi'}))
-            t.assertIs(ret, shown_name.return_value)
-            shown_name.assert_called_once_with(
-                t.plan_check, 'movies/f', 'name'
-            )
+        ret = t.plan_check._part_names
 
-        with t.subTest('accepts a folder without a fault'):
-            part_set.reset_mock()
-            part_set.return_value.problem = ''
+        t.assertEqual(
+            ret,
+            [
+                ('a film', 'movies/f', {'f.mkv'}),
+                ('an episode', 'shows/x', {'x.s01e01.mkv'}),
+            ],
+        )
 
-            ret = t.plan_check._part_problems
+    @patch.object(PlanCheck, '_in_extras', autospec=True)
+    @patch.object(PlanCheck, '_video_names', new_callable=PropertyMock)
+    def test__episode_names(
+        t, video_names: PropertyMock, in_extras: Mock
+    ) -> None:
+        in_extras.side_effect = lambda _, folder: folder.endswith('extras')
+        video_names.return_value = {
+            'movies/f': {'f.s01e01.mkv'},
+            'shows/x/s01': {'x.s01e01.cd1.mkv', 'x.s01e01e02.mkv', 'x.mkv'},
+            'shows/x/extras': {'x.s01e01.clip.mkv'},
+            'shows/y': {'y.s01e01.mkv'},
+        }
 
-            t.assertEqual(ret, [])
+        ret = t.plan_check._episode_names
+
+        t.assertCountEqual(
+            ret,
+            [
+                ('shows/x/s01', {'x.s01e01.cd1.mkv', 'x.s01e01e02.mkv'}),
+                ('shows/x/s01', {'x.s01e01e02.mkv'}),
+                ('shows/y', {'y.s01e01.mkv'}),
+            ],
+        )
 
     @patch(f'{SRC}._names_by_folder', autospec=True)
     def test__new_names(t, names_by_folder: Mock) -> None:
