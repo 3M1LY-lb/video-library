@@ -4469,6 +4469,40 @@ class ApplyCommandTests(TestCase):
                 )
                 t.assertEqual(_contents(t.out.parent), before)
 
+    def test_drive_commands_refuse_a_link_inside_the_preview(t) -> None:
+        preview = t.out / 'preview/shows/show.one/INFO.yaml'
+        inside = t.out / 'preview/Show X/film.x'
+        inside.parent.mkdir()
+        line = (
+            f'bad preview file {preview}: a symbolic link; put the file '
+            'itself in place of the link\n'
+        )
+        preview.rename(inside)
+        preview.symlink_to(inside)
+        before = _contents(t.out.parent)
+        for command, *flags in (('preflight',), ('apply',),
+                                ('apply', '--real')):  # fmt: skip
+            with t.subTest(command, flags=flags):
+                ret = run(command, *t.common, *t.scope, *flags)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertIn(line, ret.stdout)
+                t.assertEqual(_contents(t.out.parent), before)
+
+        # The other commands need an applied run.
+        inside.rename(preview)
+        run('apply', *t.common, *t.scope, '--real')
+        preview.rename(inside)
+        preview.symlink_to(inside)
+        before = _contents(t.out.parent)
+        for command, *flags in (('verify',), ('undo',), ('undo', '--real')):
+            with t.subTest(command, flags=flags):
+                ret = run(command, *t.common, *flags)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, f'run stopped: {line}')
+                t.assertEqual(_contents(t.out.parent), before)
+
     def test_commands_refuse_a_new_file_with_a_nul(t) -> None:
         new, journal = 'shows/a\0b/INFO.yaml', Path(t.common[-1])
         (t.out / 'plan.tsv').write_text(f'create\t\t{new}\t\n')

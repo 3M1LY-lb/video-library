@@ -1083,14 +1083,40 @@ class DriveRunTests(TestCase):
 
             t.assertEqual(ret, [line])
 
-        with t.subTest('passes a link that stays inside the preview folder'):
+        with t.subTest('preflight refuses a link inside the preview folder'):
             t.reset()
             preview.rename(t.paths['preview'] / 'inside.yaml')
             preview.symlink_to(t.paths['preview'] / 'inside.yaml')
 
             ret = t.drive_run.failures
 
-            t.assertEqual(ret, [])
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        f'bad preview file {preview}: a symbolic link; put '
+                        'the file itself in place of the link'
+                    )
+                ],
+            )
+
+        with t.subTest('preflight refuses a folder link inside it'):
+            t.reset()
+            folder.rename(t.paths['preview'] / 'inside')
+            folder.symlink_to(t.paths['preview'] / 'inside')
+
+            ret = t.drive_run.failures
+
+            t.assertEqual(
+                ret,
+                [
+                    (
+                        f'bad preview file {preview}: folder preview/shows/x '
+                        'is a symbolic link; put the folder itself in place '
+                        'of the link'
+                    )
+                ],
+            )
 
     def test_failures_preview_size(t) -> None:
         preview = t.paths['preview'] / 'shows/x/INFO.yaml'
@@ -2917,16 +2943,28 @@ class DriveRunTests(TestCase):
                 _, stop = t.lines_and_stop(t.make([ROWS[4]]).undo(real=True))
                 t.assertEqual(stop, '')
 
-        with t.subTest('names a preview file without read permission'):
+        with t.subTest('a preview file that changes after its test'):
             t.reset()
             list(t.make([ROWS[4]]).apply(real=True))
             preview = t.paths['preview'] / ROWS[4].new
-            late = call_after('undo', ROWS[4], lambda: preview.chmod(0))
+            late = call_after(
+                'undo', ROWS[4], lambda: preview.write_text('filez:\n')
+            )
 
             with patch.object(
                 Journal, 'record', autospec=True, side_effect=late
             ):
                 ret = t.lines_and_stop(t.make([ROWS[4]]).undo(real=True))
+
+            t.assertEqual(ret[1], '')
+            t.assertFalse(new.exists())
+
+        with t.subTest('names a preview file without read permission'):
+            t.reset()
+            list(t.make([ROWS[4]]).apply(real=True))
+            preview.chmod(0)
+
+            ret = t.lines_and_stop(t.make([ROWS[4]]).undo(real=True))
 
             t.assertEqual(
                 ret, ([], f"[Errno 13] Permission denied: '{preview}'")
