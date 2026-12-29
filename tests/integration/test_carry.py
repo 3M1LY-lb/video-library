@@ -1233,6 +1233,24 @@ class CarriedValuesTests(TestCase):
                 t.assertEqual('s01e02' in new.entries, 's01e02' in kept)
                 t.assertEqual(problems, [])
 
+    def test_kept_code_value_old_name(t) -> None:
+        # The file in extras has only the old name of the kept video.
+        inputs = code_value_inputs(
+            t.base / 'wider',
+            ('shows/x/s01/x.s01e02.mkv', 'shows/x/extras/x.s01e02.mkv',
+             'in/f1/x.s01e02.mkv', 'in/f1/x.s01e100.mkv'),
+            more=UNCUT_RULE.replace('= 1', '= 2'),
+        )  # fmt: skip
+
+        new, problems = plan_of(inputs, 'shows/x')
+
+        t.assertEqual(new.crc32, {'x.s01e002.mkv': 'AAAAAAA2'})
+        # The old file holds no entry of the kept video.
+        t.assertEqual(
+            problems,
+            ['video without an INFO.yaml entry: shows/x/s01/x.s01e002.mkv'],
+        )
+
     def test_kept_code_value_chain(t) -> None:
         # Each plan reads the INFO.yaml of the plan before.
         first, uncut = 'shows/x/x.s01e01.mkv', 'shows/x/x.s01e02.uncut.mkv'

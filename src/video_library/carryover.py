@@ -963,7 +963,9 @@ class Carryover:
     def _answered_codes(self) -> dict[tuple[str, str], str]:
         """The new file name of the kept video that alone answers a key of
         `_new_codes` (`_code_videos`), by its library folder and that key. A
-        video whose new name already has a value answers no key."""
+        video whose new name already has a value answers no key, and neither
+        does one that does not own the key of its new name among the new
+        paths (`key_owner`)."""
         answered = {}
         for folder, _, key in self._new_codes:
             values = self._kept_infos[folder].crc32
@@ -971,8 +973,10 @@ class Carryover:
             kept = self._kept_videos.get(folder, [])
             if len(videos) != 1 or videos[0] not in kept:
                 continue
-            name = self._targets[videos[0]].rpartition('/')[2]
-            if name not in values:
+            target = self._targets[videos[0]]
+            name = target.rpartition('/')[2]
+            owner = key_owner(self._targets.values(), folder, name)
+            if name not in values and owner == target:
                 answered[folder, key] = name
         return answered
 
