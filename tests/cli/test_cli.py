@@ -4495,13 +4495,34 @@ class ApplyCommandTests(TestCase):
         preview.rename(inside)
         preview.symlink_to(inside)
         before = _contents(t.out.parent)
-        for command, *flags in (('verify',), ('undo',), ('undo', '--real')):
+        for command, *flags in (('verify',), ('undo',), ('undo', '--real'),
+                                ('delete',)):  # fmt: skip
             with t.subTest(command, flags=flags):
                 ret = run(command, *t.common, *flags)
 
                 t.assertEqual(ret.returncode, 1, ret.stderr)
                 t.assertEqual(ret.stdout, f'run stopped: {line}')
                 t.assertEqual(_contents(t.out.parent), before)
+
+    @skipIf(os.geteuid() == 0, 'the root user reads each file')
+    def test_verify_lists_no_row_after_a_bad_preview_file(t) -> None:
+        run('apply', *t.common, *t.scope, '--real')
+        preview = t.out / 'preview/shows/show.one/INFO.yaml'
+        for name, change, line in (
+            ('no read permission', lambda: preview.chmod(0),
+             f"[Errno 13] Permission denied: '{preview}'"),
+            ('a folder in its place',
+             lambda: (preview.unlink(), preview.mkdir()),
+             (f'bad preview file {preview}: not a regular file; '
+              'a regular file')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                change()
+
+                ret = run('verify', *t.common)
+
+                t.assertEqual(ret.returncode, 1, ret.stderr)
+                t.assertEqual(ret.stdout, f'run stopped: {line}\n')
 
     def test_commands_refuse_a_new_file_with_a_nul(t) -> None:
         new, journal = 'shows/a\0b/INFO.yaml', Path(t.common[-1])

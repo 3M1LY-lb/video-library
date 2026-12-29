@@ -1146,6 +1146,14 @@ class DriveRunTests(TestCase):
                 )
                 t.assertEqual(snapshot(t.root), before)
 
+        with t.subTest('a dry run reports it'):
+            preview.chmod(0)
+
+            ret, stop = t.dry_apply(ROWS)
+
+            t.assertIn(line, ret)
+            t.assertEqual(stop, 'dry run found 1 problem, nothing changed')
+
     def test_failures_preview_size(t) -> None:
         preview = t.paths['preview'] / 'shows/x/INFO.yaml'
         os.truncate(preview, 33554433)
@@ -4481,6 +4489,24 @@ class DriveRunTests(TestCase):
                 'the drive, listing does not hold the path: Old/a.mkv',
                 ret,
             )
+
+        preview = t.paths['preview'] / 'shows/x/INFO.yaml'
+        for name, change, line in (
+            ('stops at a preview file without read permission',
+             lambda: preview.chmod(0),
+             f"[Errno 13] Permission denied: '{preview}'"),
+            ('stops at a folder in place of a preview file',
+             lambda: (preview.unlink(), preview.mkdir()),
+             (f'bad preview file {preview}: not a regular file; '
+              'a regular file')),
+        ):  # fmt: skip
+            with t.subTest(name):
+                change()
+
+                with t.assertRaises((RunStopped, OSError)) as caught:
+                    _ = t.make(ROWS).verify_problems
+
+                t.assertEqual(str(caught.exception), line)
 
     def test_done_count(t) -> None:
         list(t.drive_run.apply(real=True))
