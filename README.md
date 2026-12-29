@@ -410,9 +410,14 @@ at a preview file that does not resolve inside the folder: `run stopped:
 preview path leaves the preview folder: <path>`. `verify` also stops at a
 `preview` folder that is a link.
 `preflight`, `apply` and `delete` make the same refusal for each `create`
-row of the plan, also for a row outside `--scope`. `verify` and `undo`
-need the `preview` folder too. So keep it until `delete`, `verify` and
-`undo` are done.
+row of the plan, also for a row outside `--scope`.
+A drive command follows no link below the plan folder, so it also stops at a
+link that stays inside the `preview` folder:
+`run stopped: bad preview file <path>: <reason>`. `check` accepts such a link.
+The test of all rows before the first change also refuses a preview file that
+does not open.
+`verify` and `undo` need the `preview` folder too. So keep it until `delete`,
+`verify` and `undo` are done.
 
 In each library folder whose planned `INFO.yaml` it reads, `check` also
 tests the copy rule (see INFO.yaml of the copies): at most one video of
@@ -708,7 +713,12 @@ python3 -I bin/video-library <command> \
   failure of these tests and changes nothing. A preview file whose path
   resolves outside `preview/`, such as through a link, fails as
   `preview path leaves the preview folder: <new path>`. To clear it,
-  remove the link, and run `plan` again. A preview file over
+  remove the link, and run `plan` again. A preview file that is a link
+  inside `preview/`, or that lies below a folder that is a link, fails as
+  `bad preview file <path>: <reason>`. Put the file or the folder itself in
+  place of the link. A folder of `preview/` that lies on another device than
+  the plan folder, or that gives no read permission, fails in the same form.
+  A preview file over
   33554432 bytes, such as a `README.md` that joins many notes, fails as
   `preview file over 33554432 bytes: <new path>; run plan again; for a
   README.md, first give 1 or more of its notes a rule with
@@ -757,7 +767,10 @@ python3 -I bin/video-library <command> \
   file. `verify` and `undo` do not take the option.
 - `verify` confirms each done row of the journal on the drive, and counts
   the rows that it checked. A `keep` row has no journal line, so `verify`
-  does not check or count it.
+  does not check or count it. It reads each preview file to take its size.
+  It stops at a preview file without read permission or at another entry
+  than a regular file, and then lists no other row, as it does for a
+  missing file.
 - `undo` reverses the done rows of the journal, newest first. It does not
   change a kept file.
   Directly before each step, also without `--real`, it tests the paths
@@ -829,8 +842,12 @@ python3 -I bin/video-library <command> \
 
 Each drive command first tests the preview file of each `create` row that the
 journal holds, also without `--real` and outside the scope of the run. A file
-that does not resolve inside `preview/`, or that holds more than 33554432
-bytes, stops the command before any change (see "Commands"). `preflight`,
+that does not resolve inside `preview/`, that lies behind a link, that does
+not open, or that holds more than 33554432 bytes, stops the command before any
+change (see "Commands"). At its step, the command then reads the preview file
+1 time: the
+test of the step, the new file, and the comparison of `undo` use the same
+content. `preflight`,
 `apply` and `delete` run the plan check before that test. To clear each stop,
 do what the item `preflight` says above. When a run already created a
 `README.md` over the limit, leave 1 or more of its notes under their rule with
@@ -4258,7 +4275,8 @@ The copies have these limits:
   `preflight` and `apply` refuse a link that leads out of it, and `check`
   refuses such a planned `INFO.yaml`, with the line
   `preview path leaves the preview folder: <path>`. Remove the link, and
-  run `plan` again.
+  run `plan` again. A drive command also refuses a link that stays inside
+  `preview/`, with the line `bad preview file <path>: <reason>`.
 
 `plan` makes the plan folder when it does not exist, and gives it the mode
 775. A plan folder that exists keeps its mode. To let the group add files
