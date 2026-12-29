@@ -152,8 +152,9 @@ class DriveWriter:
         """Write the second journal line of a step that a stop left open and
         that the drive shows complete.
 
-        The flush of each folder of the step comes first, and a missing
-        folder passes. A removal asks the held folder for the file again. A
+        The flush of each folder of the step comes first. The step asks the
+        held folder again for the path that it fills, or for the file that it
+        removes. A folder that the step only empties can be missing, but a
         delete counts as done only when that folder opens.
 
         Parameters
@@ -164,6 +165,7 @@ class DriveWriter:
         Raises
         ------
         RunStopped
+            The path that the step fills is empty, or its folder is missing.
             The file of a removal is there, the folder of a deleted file is
             missing, or the flush of a folder fails.
         DriveRefusal
@@ -177,11 +179,15 @@ class DriveWriter:
         for folder in reversed(dict.fromkeys(_folders(step))):
             try:
                 with self._drive.hold(folder) as held:
-                    _check_removed(step, held)
+                    _check_settled(step, folder, held)
                     _flush(_paths(step)[-1], held)
             except (FileNotFoundError, NotADirectoryError) as error:
                 if _is_delete(step):
                     raise RunStopped(step.folder_text) from error
+                if _fills(step, folder):
+                    raise RunStopped(
+                        _changed_text(_paths(step)[-1])
+                    ) from error
         self._journal.record('undone' if step.undoes else 'done', step.row)
 
     def clear_scratch(self, step: CreateFile) -> None:
@@ -403,16 +409,28 @@ def _remove(step: RemoveFile, held: HeldFolders) -> None:
         os.close(file)
 
 
-def _check_removed(step: _KnownStep, held: HeldFolders) -> None:
-    """Raise RunStopped when a held folder holds the file that a step
-    removes."""
-    if isinstance(step, RemoveFile) and held.entry(step.path) is not None:
-        raise RunStopped(_changed_text(step.path))
+def _check_settled(step: _KnownStep, folder: str, held: HeldFolders) -> None:
+    """Raise RunStopped when the held `folder` holds the file that a step
+    removes, or does not hold the entry that a step puts there."""
+    path = _paths(step)[-1]
+    if isinstance(step, RemoveFile):
+        is_open = held.entry(path) is not None
+    else:
+        is_open = _fills(step, folder) and held.entry(path) is None
+    if is_open:
+        raise RunStopped(_changed_text(path))
+
+
+def _fills(step: _KnownStep, folder: str) -> bool:
+    """Return whether a step puts a file or a folder into `folder`."""
+    if isinstance(step, RemoveFile | RemoveFolder):
+        return False
+    return folder == _folder(_paths(step)[-1])
 
 
 def _changed_text(path: str) -> str:
-    """Return the line of a file that another program puts at a path during
-    a step."""
+    """Return the line of a path that another program changes during a
+    step."""
     return (
         f'file changed during its step: {path}; stop each other program that '
         'writes to the drive, then run the command again'

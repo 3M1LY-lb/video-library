@@ -590,27 +590,34 @@ class DriveWriterTests(TestCase):
         gone, is_file = OSError(ENOENT, 'gone'), OSError(ENOTDIR, 'a file')
         both = [call.hold('new'), call.fsync(6), call.hold('old')]
         one = [call.hold('a'), call.fsync(5)]
-        for name, step, folders, held, ended in (
+        filled = sentinel.filled
+        for name, step, folders, entry, held, ended in (
             ('flushes the new folder of a move, then the old one',
-             t.make_step(), {'old': 5, 'new': 6}, [*both, call.fsync(5)],
-             'done'),
+             t.make_step(), {'old': 5, 'new': 6}, filled,
+             [*both, call.fsync(5)], 'done'),
             ('ends a move back', t.make_step(undoes=sentinel.move),
-             {'old': 5, 'new': 6}, [*both, call.fsync(5)], 'undone'),
-            ('passes a missing folder', t.make_step(),
-             {'old': gone, 'new': 6}, both, 'done'),
-            ('passes a file in place of a folder', t.make_step(),
-             {'old': is_file, 'new': 6}, both, 'done'),
+             {'old': 5, 'new': 6}, filled, [*both, call.fsync(5)], 'undone'),
+            ('passes a missing folder that a move empties', t.make_step(),
+             {'old': gone, 'new': 6}, filled, both, 'done'),
+            ('passes a file in place of that folder', t.make_step(),
+             {'old': is_file, 'new': 6}, filled, both, 'done'),
             ('flushes the folder of a new file 1 time',
-             t.make_file_step(create, scratch='a/.x.part'), {'a': 5}, one,
-             'done'),
-            ('ends a delete', t.make_file_step(remove, known=4), {'a': 5},
+             t.make_file_step(create, scratch='a/.x.part'), {'a': 5}, filled,
              one, 'done'),
+            ('ends a delete', t.make_file_step(remove, known=4), {'a': 5},
+             None, one, 'done'),
             ('passes a new file that is gone with its folder',
              t.make_file_step(remove, undoes=sentinel.created), {'a': gone},
-             [call.hold('a')], 'undone'),
+             None, [call.hold('a')], 'undone'),
+            ('ends the removal of a folder',
+             t.make_folder_step(drive_writer.RemoveFolder), {'a': 5}, None,
+             one, 'done'),
+            ('passes a new folder that is gone with the folder above it',
+             t.make_folder_step(drive_writer.RemoveFolder, sentinel.made),
+             {'a': gone}, None, [call.hold('a')], 'undone'),
         ):  # fmt: skip
             with t.subTest(name):
-                t.hold_each(folders)
+                t.hold_each(folders, entry)
                 calls = Mock(spec=[])
                 for double, mock in (
                     ('check_root', t.drive.check_root), ('hold', t.drive.hold),
