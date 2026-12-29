@@ -287,8 +287,8 @@ class PreviewFile:
 
     @property
     def refusal(self) -> str:
-        """Why the tool refuses the file, or ''. A file that is missing or
-        that the system does not open passes."""
+        """Why the tool refuses the file, or ''. A missing file and an entry
+        that is no regular file pass."""
         if self.folder.is_symlink():
             return (
                 f'preview folder of the plan is a link: {self.folder}; '
@@ -297,7 +297,7 @@ class PreviewFile:
         if leaves_folder(self.folder, self.path):
             return f'preview path leaves the preview folder: {self.path}'
         failure = self._failure
-        if isinstance(failure, RunStopped) and self.is_there:
+        if failure is not None and self.is_there:
             return str(failure)
         return ''
 

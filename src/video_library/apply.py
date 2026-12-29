@@ -91,8 +91,8 @@ class DriveRun:
         ------
         RunStopped
             The preview file of a journal step leaves the preview folder,
-            lies behind a link, or passes the byte limit, or the root folder
-            is empty.
+            lies behind a link, does not open, or passes the byte limit, or
+            the root folder is empty.
         """
         self._check_previews()
         self._check_root()
@@ -112,10 +112,10 @@ class DriveRun:
             The journal cannot serve the run, the probe fails, or a step
             meets an open ruling, a path that the drive refuses, a preview
             file outside the preview folder, behind a link, or over the
-            byte limit, an existing new path, an old file that has left its
-            path, has another size or is no regular file, a file in place of
-            an old folder, or a folder that does not flush. A dry run finds
-            a problem.
+            byte limit, or one that does not open, an existing new path, an
+            old file that has left its path, has another size or is no
+            regular file, a file in place of an old folder, or a folder that
+            does not flush. A dry run finds a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
