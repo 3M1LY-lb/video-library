@@ -654,6 +654,43 @@ class DriveWriterTests(TestCase):
                 t.journal.record.assert_not_called()
 
     @patch(f'{SRC}.os', autospec=True)
+    def test_settle_filled_path(t, _: Mock) -> None:
+        again = sentinel.reversed
+        for name, step, path in (
+            ('a move', t.make_step(), 'new/b.mkv'),
+            ('a move back', t.make_step(undoes=again), 'new/b.mkv'),
+            ('a new file',
+             t.make_file_step(drive_writer.CreateFile, scratch='a/.x.part'),
+             'a/x.yaml'),
+            ('a new folder', t.make_folder_step(drive_writer.MakeFolder),
+             'a/b'),
+            ('a folder that comes back',
+             t.make_folder_step(drive_writer.MakeFolder, again), 'a/b'),
+        ):  # fmt: skip
+            for at_the_folder, found in (
+                ('no entry', OSError(ENOENT, 'gone')),
+                ('a file', OSError(ENOTDIR, 'a file')),
+                ('an empty folder', 6),
+            ):
+                with t.subTest(
+                    'writes no line', step=name, at_the_folder=at_the_folder
+                ):
+                    t.journal.record.reset_mock()
+                    folder = str(Path(path).parent)
+                    t.hold_each({'old': 5, folder: found})
+
+                    with t.assertRaises(drive_writer.RunStopped) as caught:
+                        t.writer.settle(step)
+
+                    t.assertEqual(
+                        str(caught.exception),
+                        f'file changed during its step: {path}; stop each '
+                        'other program that writes to the drive, then run the '
+                        'command again',
+                    )
+                    t.journal.record.assert_not_called()
+
+    @patch(f'{SRC}.os', autospec=True)
     def test_clear_scratch(t, os: Mock) -> None:
         step = t.make_file_step(drive_writer.CreateFile, scratch='a/.x.part')
         step.source_refusal.return_value = ''

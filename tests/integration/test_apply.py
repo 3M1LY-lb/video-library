@@ -3,6 +3,7 @@ import os
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
 from ctypes import CDLL, set_errno
+from functools import partial
 from pathlib import Path
 from shutil import copytree, rmtree
 from tempfile import TemporaryDirectory
@@ -4241,6 +4242,41 @@ class DriveRunTests(TestCase):
 
             t.assertEqual(ret, ([], failed_step('Bad/bad.mkv')))
             t.assertEqual(journal.read_text(), started)
+
+    def test_resume_filled_path(t) -> None:
+        def move(folder: Path) -> None:
+            folder.rename(t.base / 'aside')
+
+        def empty(folder: Path) -> None:
+            move(folder)
+            folder.mkdir()
+
+        for name, command, state, row, path in (
+            ('a move', 'apply', 'done', ROWS[0], ROWS[0].new),
+            ('a new file', 'apply', 'done', ROWS[4], ROWS[4].new),
+            ('a move back', 'undo', 'undone', ROWS[0], ROWS[0].old),
+        ):
+            for at_the_folder, change in (
+                ('no entry', move),
+                ('an empty folder', empty),
+            ):
+                with t.subTest(
+                    'writes no line', step=name, at_the_folder=at_the_folder
+                ):
+                    t.reset()
+                    if command == 'undo':
+                        list(t.drive_run.apply(real=True))
+                    t.stop(command, state, row)
+                    started = t.paths['journal'].read_text()
+                    run = getattr(t.make(ROWS), command)(real=True)
+                    late = partial(change, (t.root / path).parent)
+
+                    # The first test comes with the probe.
+                    with act_at_root_test(2, late):
+                        ret = t.lines_and_stop(run)
+
+                    t.assertEqual(ret, ([], changed_file(path)))
+                    t.assertEqual(t.paths['journal'].read_text(), started)
 
     def test_delete_refilled(t) -> None:
         list(t.drive_run.apply(real=True))
