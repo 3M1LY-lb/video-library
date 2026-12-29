@@ -2737,10 +2737,24 @@ changes no mode and no owner.
   folder keeps a value under the episode code of exactly the episodes of a
   video that comes into the folder, or whose old name does not give exactly
   these episodes, because the value belongs to another file. Two cases do not
-  stop: the video has a CRC32 value in its names or one that moves with it, or
-  a video that stays in the folder has these episodes before and after the plan
-  and no CRC32 value under its own name. A line of `--crc32` alone is not such a
-  value.
+  stop. In the first case, the video has a CRC32 value in its names or one that
+  moves with it. A line of `--crc32` alone is not such a value. In the second
+  case, exactly one listed video of the folder has these episodes by its old
+  name or by its rule and has no CRC32 value under its own name, and the plan
+  keeps that video. The video also owns its new file name in the plan: it stands
+  at the root of the folder, or no other file below the folder has that name.
+  The new `INFO.yaml` then holds the value and its date
+  under the new file name of the kept video, and an entry of `kept_entries`
+  under the code stays. In each other case with such a new video, `plan` stops.
+  For example, it stops when a second video without a CRC32 value
+  under its own name also has these episodes: another kept video, a removed
+  video, or a library video that a rule places at them.
+  With such a new video, `plan` also stops when `kept_entries` holds the code
+  and a rule places the video of the code, because that video is not a kept
+  video. It also stops when the kept video stands in a season folder and a file
+  in `extras/` has its new file name. When a kept video at the root of the
+  folder leaves later, a file of the same name in a sub-folder owns the key, as
+  for each value under a file name.
   The line names each folder
   once, in sorted order, with each key that covers a new file there, and
   it names `crc32 <name>` or `crc32 <code>`, such as `crc32 s01e02`, for a
@@ -2755,9 +2769,18 @@ changes no mode and no owner.
   episode code, take only the line of that code below `crc32:` out. Take the
   code out of `kept_entries` too when the old file holds no entry of it below
   `files:`. To keep that value instead, put the CRC32 value of a video from
-  outside the library folders in square brackets in its file name. For a library
-  video that a rule renumbers, write the value under the old file name of the
-  video in place of the code, in the old file and its copy. The entries of
+  outside the library folders in square brackets in its file name. When the
+  value belongs to a library video, write it under the old file name of that
+  video in place of the code, in the old file and its copy. For a code in
+  `kept_entries`, when a rule places a library video of the code at the same
+  episodes and no other video of the folder has them, a shorter way is to leave
+  the code out of `kept_entries`: that video then takes the entry and the value.
+  When the video stands in a sub-folder and another file below the folder has
+  its old or its new file name, do not write the value under the old file name,
+  because this plan or a later one can stop with
+  `old key <name> of <INFO.yaml> names more than one file`.
+  Take the line of the value out, or rename one of the two files first and scan
+  the drive again. The entries of
   several old folders that move into one folder, such as two copies of one film,
   land in one `INFO.yaml`, after its new entries and in the order of the old
   paths. A new `INFO.yaml` holds no `crc32_verified` when some values
@@ -2859,14 +2882,16 @@ changes no mode and no owner.
   exactly the episodes of the key, as an entry does. A value under a range key
   or the key of a folder goes to no placed video. A
   value under a key of `kept_entries` stays under that key, also when a placed
-  video of the folder has the episodes of the key. `plan` stops when a video
-  that is new to these episodes could take a kept value under their code later
-  and no staying video answers the code (see `kept entries cover new files`
-  above). When a staying video answers the code, `plan` passes. If that video
-  later leaves the folder or gets a CRC32 value under its own name, a later plan
-  can give the kept value to the other video. To prevent that, move the value
-  under the file name of the video that it belongs to, or take its line out, in
-  the old file and its copy.
+  video of the folder has the episodes of the key. The exception is a video that
+  is new to the episodes of a code and could take the kept value under that code
+  later. The value then moves to the file name of the kept video that alone has
+  the code, or `plan` stops (see `kept entries cover new files` above).
+  This rule has a limit: when the old names of 2 videos of the folder already
+  give the episodes of the code, neither video is new, and the value stays under
+  the code. If the video of that value later leaves the folder or gets a CRC32
+  value under its own name, a later plan can give the value to the other video.
+  To prevent that, move the value under the file name of the video that it
+  belongs to, or take its line out, in the old file and its copy.
   Beside a carried value, and when its kept values come with two or
   more dates, the new file holds the oldest date of its values, or no
   `crc32_verified` line when a value has no date: each value passed its
