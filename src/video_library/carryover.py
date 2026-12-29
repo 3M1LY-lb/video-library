@@ -9,7 +9,6 @@ from collections.abc import (
 )
 from datetime import date
 from functools import cached_property
-from itertools import chain
 from typing import NamedTuple
 
 from .catalog import RULE_ACTIONS, Rule
@@ -251,9 +250,9 @@ class Carryover:
     @cached_property
     def kept_crc32(self) -> dict[str, dict[str, str]]:
         """The CRC32 values that each new INFO.yaml keeps, by its folder:
-        the values that stay in the folder of an old file, and the old value
-        of each renamed or moved video and of each renamed kept file under
-        its new name.
+        the values that stay in the folder of an old file
+        (`_staying_crc32`), and the old value of each renamed or moved video
+        and of each renamed kept file under its new name.
 
         Raises
         ------
@@ -278,7 +277,7 @@ class Carryover:
             keys.setdefault(folder, set()).add(key)
         if covered:
             raise _covered_error(covered, keys, 'crc32')
-        kept = dict(self._old_crc32)
+        kept = dict(self._staying_crc32)
         for folder, values in self._moved_crc32.items():
             moved = {name: value for name, (value, _) in values.items()}
             kept[folder] = kept.get(folder, {}) | moved
@@ -298,10 +297,10 @@ class Carryover:
         """
         dates: dict[str, dict[str, str]] = {}
         for folder, info in self._kept_infos.items():
-            if self._old_crc32[folder]:
+            if self._staying_crc32[folder]:
                 verified_on = self._old_date(Layout.of(folder).info, info)
                 dates[folder] = dict.fromkeys(
-                    self._old_crc32[folder], verified_on
+                    self._staying_crc32[folder], verified_on
                 )
         for folder, values in self._moved_crc32.items():
             moved = {
@@ -918,42 +917,26 @@ class Carryover:
 
     @cached_property
     def _covering_codes(self) -> list[tuple[str, str, str]]:
-        """The library folder, the new file name, and the key of each
-        `_later_code` of a placed video that no staying video of that folder
-        answers (`_staying_codes`): the value belongs to another file."""
-        covering = []
-        for path in self._videos:
-            code = self._later_code(path)
-            if code and code not in self._staying_codes:
-                folder, key = code
-                name = self._targets[path].rpartition('/')[2]
-                covering.append((folder, name, key))
-        return covering
-
-    @cached_property
-    def _staying_codes(self) -> frozenset[tuple[str, str]]:
-        """Each `_later_code` of a video that stays in its library folder
-        and whose old name alone gives the same episodes."""
-        staying = set()
-        for path in chain(self._videos, *self._kept_videos.values()):
-            code = self._later_code(path)
-            if code is None:
-                continue
-            folder, key = code
-            named, _ = self._readings(path)
-            if (
-                self._tree.place(path).folder == folder
-                and code_key([key], named) is not None
-            ):
-                staying.add(code)
-        return frozenset(staying)
+        """Each of `_new_codes` that no kept video alone answers
+        (`_answered_codes`): the value has no sure owner."""
+        return [
+            (folder, name, key)
+            for folder, name, key in self._new_codes
+                if (folder, key) not in self._answered_codes
+        ]  # fmt: skip
 
     @cached_property
     def _staying_crc32(self) -> dict[str, dict[str, str]]:
         """Each value of `_old_crc32` under its key in the new INFO.yaml: the
         new file name that `_answered_codes` gives for a code, else the old
         key."""
-        raise NotImplementedError
+        return {
+            folder: {
+                self._answered_codes.get((folder, key), key): value
+                for key, value in values.items()
+            }
+            for folder, values in self._old_crc32.items()
+        }
 
     @cached_property
     def _new_codes(self) -> list[tuple[str, str, str]]:
@@ -961,37 +944,58 @@ class Carryover:
         `_later_code` of a placed video that is new to these episodes in that
         folder: it comes into the folder, or its old name alone gives other
         episodes."""
-        raise NotImplementedError
+        new = []
+        for path in self._videos:
+            code = self._later_code(path)
+            if code is None:
+                continue
+            folder, key = code
+            named, _ = self._readings(path)
+            if (
+                self._tree.place(path).folder != folder
+                or code_key([key], named) is None
+            ):
+                name = self._targets[path].rpartition('/')[2]
+                new.append((folder, name, key))
+        return new
 
     @cached_property
     def _answered_codes(self) -> dict[tuple[str, str], str]:
         """The new file name of the kept video that alone answers a key of
         `_new_codes` (`_code_videos`), by its library folder and that key. A
         video whose new name already has a value answers no key."""
-        raise NotImplementedError
+        answered = {}
+        for folder, _, key in self._new_codes:
+            values = self._kept_infos[folder].crc32
+            videos = self._code_videos(folder, key, values)
+            kept = self._kept_videos.get(folder, [])
+            if len(videos) != 1 or videos[0] not in kept:
+                continue
+            name = self._targets[videos[0]].rpartition('/')[2]
+            if name not in values:
+                answered[folder, key] = name
+        return answered
 
     def _later_code(self, path: str) -> tuple[str, str] | None:
-        """Return the new library folder of a placed or kept video and the
-        episode code in that folder whose kept CRC32 value a later plan can
-        give it, or None. A video with a CRC32 value under its new file name
-        takes no other."""
+        """Return the new library folder of a placed video and the episode
+        code in that folder whose kept CRC32 value a later plan can give it,
+        or None. Only an episode has such a code. A video with a CRC32 value
+        under its new file name takes no other."""
+        placement = self._placements[path]
+        if placement.kind != 'episode':
+            return None
         target = self._targets[path]
         folder, name = (
             self._tree.place(target).folder,
             target.rpartition('/')[2],
         )
-        placement = self._placements[path]
-        episodic = placement.kind == 'episode'
-        codes = (
-            episode_codes(placement) if episodic else self._readings(path)[0]
-        )
         values = self._old_crc32.get(folder, {})
-        key = code_key(values, codes)
+        key = code_key(values, episode_codes(placement))
         if (
             key is None
             or name in values
             or name in self._moved_crc32.get(folder, {})
-            or (episodic and self.video_crc32[path].value)
+            or self.video_crc32[path].value
         ):
             return None
         return folder, key
