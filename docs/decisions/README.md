@@ -41,6 +41,7 @@ decision, grouped as the folders are.
 | [0051](0000-foundational/0013-drive-safety/0051-verify-done-rows.md) | Confirm each done row on the drive with `verify` | Accepted | 2026-11-24 |
 | [0075](0000-foundational/0013-drive-safety/0075-dry-apply-runs-the-tests.md) | Run the read tests of a real `apply` in its dry run | Accepted | 2026-12-24 |
 | [0094](0000-foundational/0013-drive-safety/0094-steps-in-held-folders.md) | Take each step of a real run in the folders that the run holds open | Accepted | 2026-12-28 |
+| [0097](0000-foundational/0013-drive-safety/0097-one-read-of-a-preview-file.md) | Read a preview file 1 time per step, with no link followed | Accepted | 2026-12-28 |
 | [0019](0000-foundational/0019-untrusted-input/) | **Untrusted input** | | |
 | [0020](0000-foundational/0019-untrusted-input/0020-refuse-bad-input.md) | Refuse control characters and path escapes in each input | Accepted | 2026-11-27 |
 | [0021](0000-foundational/0019-untrusted-input/0021-escape-in-review-files.md) | Show each hidden character in its escape form | Accepted, superseded in part by 0086 | 2026-11-27 |

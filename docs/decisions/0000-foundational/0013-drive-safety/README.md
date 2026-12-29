@@ -17,3 +17,4 @@ after a run, and the platform.
 | 0051 | [Confirm each done row on the drive with `verify`](0051-verify-done-rows.md) |
 | 0075 | [Run the read tests of a real `apply` in its dry run](0075-dry-apply-runs-the-tests.md) |
 | 0094 | [Take each step of a real run in the folders that the run holds open](0094-steps-in-held-folders.md) |
+| 0097 | [Read a preview file 1 time per step, with no link followed](0097-one-read-of-a-preview-file.md) |
