@@ -1732,12 +1732,9 @@ class DriveRunTests(TestCase):
         with t.subTest('a preview file that is gone'):
             t.reset()
             preview = t.paths['preview'] / ROWS[4].new
-            late = call_after('start', ROWS[4], preview.unlink)
+            preview.unlink()
 
-            with patch.object(
-                Journal, 'record', autospec=True, side_effect=late
-            ):
-                _, stop = t.lines_and_stop(t.make([ROWS[4]]).apply(real=True))
+            _, stop = t.lines_and_stop(t.make([ROWS[4]]).apply(real=True))
 
             t.assertEqual(
                 stop, f"[Errno 2] No such file or directory: '{preview}'"

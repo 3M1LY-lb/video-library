@@ -132,11 +132,11 @@ class DriveRun:
             refusal = _preview_refusal(step) or self._root_refusal(row)
             if refusal:
                 raise RunStopped(refusal)
-            if self._done(row):
+            if self._done(row, step):
                 yield _done_text(row)
             else:
                 self._refuse(row)
-                yield from self._take(row, writer)
+                yield from self._take(row, step, writer)
 
     def _dry_apply(self) -> Iterator[str]:
         """List each step of this run as a model of the drive takes it, or
@@ -193,20 +193,21 @@ class DriveRun:
     def _model_step(self, row: Row) -> list[str]:
         """Take one step in the model of a dry run, after each read test of
         a real run, and return its lines."""
-        if self._done(row):
+        step = self._step(row)
+        if self._done(row, step):
             return [_done_text(row)]
         self._check_step(row)
         if line := self._kept_folder(row):
             return [line]
-        if row.action == 'create':
+        if isinstance(step, CreateFile):
             # A preview file that does not open stops the real run.
-            _ = self._new_file(row).preview.data
+            _ = step.preview.data
         lines = []
         for folder in self._new_folders(row):
             made = MakeFolder(folder)
             self._drive.take(made)
             lines.append(_step_text(made.row))
-        self._drive.take(self._step(row))
+        self._drive.take(step)
         return [*lines, _step_text(row)]
 
     def _step(self, row: Row) -> DriveStep:
@@ -336,21 +337,22 @@ class DriveRun:
         problems = 0
         for row in self._undo_rows:
             self._refuse(row)
+            step = self._step(row).reversal
             failures = self._undo_failures(row, drive)
             if real and failures:
                 raise RunStopped(failures[0])
             if failures:
                 problems += len(failures)
-                drive.take(self._step(row).reversal)
+                drive.take(step)
                 yield from failures
-            elif kept := self._kept_text(row, drive):
+            elif kept := self._kept_text(row, step, drive):
                 yield kept
             else:
                 line = _undo_text(row, drive)
                 if real:
-                    writer.take(self._step(row).reversal)
+                    writer.take(step)
                 else:
-                    drive.take(self._step(row).reversal)
+                    drive.take(step)
                 yield line
         if problems:
             raise _dry_stop(problems)
@@ -359,10 +361,10 @@ class DriveRun:
         """Raise RunStopped when the tool refuses the preview file of a
         journal step. The journal check of a command refuses a step that is
         not in the plan, and a path that holds a NUL."""
-        for entry in self._journal.entries:
-            if '\0' in entry.row.new or not self._known(entry.row):
+        for row in dict.fromkeys(entry.row for entry in self._journal.entries):
+            if '\0' in row.new or not self._known(row):
                 continue
-            if refusal := _preview_refusal(self._step(entry.row)):
+            if refusal := _preview_refusal(self._step(row)):
                 raise RunStopped(refusal)
 
     def _check_root(self) -> None:
@@ -404,8 +406,9 @@ class DriveRun:
             self._refuse(row)
             if failures := self._undo_failures(row, drive):
                 raise RunStopped(failures[0])
-            if not self._kept_text(row, drive):
-                drive.take(self._step(row).reversal)
+            step = self._step(row).reversal
+            if not self._kept_text(row, step, drive):
+                drive.take(step)
 
     def _undo_failures(self, row: Row, drive: DriveModel) -> list[str]:
         """Return each problem that the reversal of one step meets in the
@@ -416,10 +419,11 @@ class DriveRun:
         refusals = [step.target_refusal(drive), step.source_refusal(drive)]
         return [refusal for refusal in refusals if refusal]
 
-    def _kept_text(self, row: Row, drive: DriveModel) -> str:
+    def _kept_text(
+        self, row: Row, step: DriveStep | None, drive: DriveModel
+    ) -> str:
         """Return the line of a done step that undo does not reverse, or
-        ''. The step has no undo failure."""
-        step = self._step(row).reversal
+        ''. `step` is its reversal, and it has no undo failure."""
         if step is None:
             return f'delete has no undo: {row.old}'
         if isinstance(step, RemoveFolder):
@@ -716,9 +720,10 @@ class DriveRun:
         """Return the state of a step after a resume: a started step that
         the drive shows done is done, and a started reversal that the drive
         shows undone is undone."""
-        if entry.state == 'start' and self._done(entry.row):
+        row = entry.row
+        if entry.state == 'start' and self._done(row, self._step(row)):
             return 'done'
-        if entry.state == 'undo' and self._undone(entry.row):
+        if entry.state == 'undo' and self._undone(row):
             return 'undone'
         return entry.state
 
@@ -742,19 +747,19 @@ class DriveRun:
         if row.action == 'keep':
             return self._old_failures(row)
         if row.action == 'rmdir':
-            refusal = self._step(row).source_refusal(self._drive)
+            refusal = step.source_refusal(self._drive)
             return [refusal] if refusal else []
-        if self._done(row):
+        if self._done(row, step):
             return []
         if row.action == 'create':
             failures = self._create_failures(step)
         else:
-            refusal = self._step(row).source_refusal(self._view(row))
+            refusal = step.source_refusal(self._view(row))
             failures = [refusal] if refusal else []
         problems = [self._folder_problem(name) for name in folders_of(row.new)]
         failures.extend(problem for problem in problems if problem)
         old = self._drive.entry(row.old) if row.action in MOVES else None
-        taken = self._step(row).target_refusal(self._drive)
+        taken = step.target_refusal(self._drive)
         if taken and not self._will_empty(row.new):
             failures.append(taken)
         elif old and old.other_device:
@@ -775,7 +780,9 @@ class DriveRun:
         """Return whether an earlier step of this run still has to move the
         file at `path` out."""
         emptier = self._emptiers.get(path)
-        return emptier is not None and not self._done(emptier)
+        if emptier is None:
+            return False
+        return not self._done(emptier, self._step(emptier))
 
     def _folder_problem(self, folder: str) -> str:
         """Return why a step must not use a new folder, or ''.
@@ -859,16 +866,17 @@ class DriveRun:
         if refusal:
             raise RunStopped(refusal)
 
-    def _done(self, row: Row) -> bool:
-        """Return whether the drive already shows the result of a step."""
+    def _done(self, row: Row, step: DriveStep) -> bool:
+        """Return whether the drive already shows the result of a row and
+        its `step`."""
         if row.action == 'mkdir':
             return self._is_folder(row.new)
         if row.action == 'rmdir':
             return not self._exists(row.old)
         if row.action == 'delete':
             return self._is_removed(row)
-        if row.action == 'create':
-            return self._created(row)
+        if isinstance(step, CreateFile):
+            return is_copy(step.path, step.preview, self._drive)
         if not self._moved_out(row):
             return False
         return not self._move(row).reversal.source_refusal(self._drive)
@@ -877,10 +885,6 @@ class DriveRun:
         """Return whether a path of the drive holds a folder."""
         entry = self._drive.entry(path)
         return entry is not None and entry.is_folder
-
-    def _created(self, row: Row) -> bool:
-        """Return whether a new file holds its preview file unchanged."""
-        return is_copy(row.new, self._new_file(row).preview, self._drive)
 
     def _undone(self, row: Row) -> bool:
         """Return whether the drive shows the reversal of a step."""
@@ -897,21 +901,23 @@ class DriveRun:
             return False
         return old.size == self._sizes.get(row.old)
 
-    def _take(self, row: Row, writer: DriveWriter) -> Iterator[str]:
-        """Take one step of a real run, and give the line of each folder and
-        of the step after its write."""
+    def _take(
+        self, row: Row, step: DriveStep, writer: DriveWriter
+    ) -> Iterator[str]:
+        """Take the `step` of a row in a real run, and give the line of each
+        folder and of the step after its write."""
         self._check_step(row)
         if line := self._kept_folder(row):
             yield line
             return
         if row.action == 'rmdir':
-            writer.take(self._step(row))
+            writer.take(step)
             yield f'removed folder: {row.old}'
             return
         yield from self._make_folders(row, writer)
         # Test the row again after its folder lines.
-        self._check_row(row)
-        writer.take(self._step(row))
+        self._check_row(row, step)
+        writer.take(step)
         yield _step_text(row)
 
     def _kept_folder(self, row: Row) -> str:
@@ -933,9 +939,9 @@ class DriveRun:
         if refusal:
             raise RunStopped(refusal)
 
-    def _check_row(self, row: Row) -> None:
-        """Raise RunStopped when a read test of a step refuses its row."""
-        if refusal := _preview_refusal(self._step(row)):
+    def _check_row(self, row: Row, step: DriveStep) -> None:
+        """Raise RunStopped when a read test of a `step` refuses its row."""
+        if refusal := _preview_refusal(step):
             raise RunStopped(refusal)
         self._check_step(row)
         for folder in folders_of(row.new):

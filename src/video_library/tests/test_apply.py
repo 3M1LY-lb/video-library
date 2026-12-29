@@ -170,9 +170,9 @@ class DriveRunTests(TestCase):
                     call.resume(t.drive_run, writer.return_value),
                     call.preview_refusal(STEP),
                     call.root_refusal(t.drive_run, MOVE),
-                    call.done(t.drive_run, MOVE),
+                    call.done(t.drive_run, MOVE, STEP),
                     call.refuse(t.drive_run, MOVE),
-                    call.take(t.drive_run, MOVE, writer.return_value),
+                    call.take(t.drive_run, MOVE, STEP, writer.return_value),
                 ],
             )
 
@@ -814,11 +814,11 @@ class DriveRunTests(TestCase):
                 [
                     call.refuse(run, MOVE),
                     call.undo_failures(run, MOVE, drive),
-                    call.kept_text(run, MOVE, drive),
+                    call.kept_text(run, MOVE, BACK, drive),
                     call.drive.take(BACK),
                     call.refuse(run, MADE),
                     call.undo_failures(run, MADE, drive),
-                    call.kept_text(run, MADE, drive),
+                    call.kept_text(run, MADE, UNMAKE, drive),
                 ],
             )
 
@@ -855,8 +855,7 @@ class DriveRunTests(TestCase):
                     back.target_refusal.assert_called_with(drive)
                     back.source_refusal.assert_called_with(drive)
 
-    @patch.object(apply.DriveRun, '_step', autospec=True)
-    def test__kept_text(t, step: MagicMock) -> None:
+    def test__kept_text(t) -> None:
         drive = create_autospec(apply.DriveModel, instance=True)
         kept = 'not empty, kept: new'
         move_back = create_autospec(apply.MoveFile, instance=True)
@@ -865,7 +864,6 @@ class DriveRunTests(TestCase):
         file_removal = create_autospec(apply.RemoveFile, instance=True)
         file_removal.refusal.return_value = 'changed'
         deleted = Row('delete', 'old/a.mkv', '', '')
-        step.return_value = create_autospec(apply.MoveFile, instance=True)
         for name, row, reversal, expected in (
             ('a delete has no reversal', deleted, None,
              'delete has no undo: old/a.mkv'),
@@ -875,18 +873,13 @@ class DriveRunTests(TestCase):
             ('a move back gives no line', MOVE, move_back, ''),
         ):  # fmt: skip
             with t.subTest(name):
-                step.return_value.reversal = reversal
-
-                ret = t.drive_run._kept_text(row, drive)
-
+                ret = t.drive_run._kept_text(row, reversal, drive)
                 t.assertEqual(ret, expected)
-                step.assert_called_with(t.drive_run, row)
 
         with t.subTest('a made folder that is missing gives no line'):
-            step.return_value.reversal = folder_removal
             drive.entry.return_value = None
 
-            ret = t.drive_run._kept_text(MADE, drive)
+            ret = t.drive_run._kept_text(MADE, folder_removal, drive)
 
             t.assertEqual(ret, '')
         folder_removal.names_refusal.assert_called_once_with(drive)
@@ -1164,14 +1157,60 @@ class DriveRunTests(TestCase):
                 ret = t.drive_run._is_folder('old')
                 t.assertIs(ret, expected)
 
+    @patch.object(apply.DriveRun, '_move', autospec=True)
+    @patch.object(apply.DriveRun, '_moved_out', autospec=True)
+    @patch.object(apply.DriveRun, '_is_removed', autospec=True)
     @patch.object(apply, 'is_copy', autospec=True)
-    def test__created(t, is_copy: MagicMock) -> None:
-        ret = t.drive_run._created(CREATED)
+    def test__done(
+        t,
+        is_copy: MagicMock,
+        is_removed: MagicMock,
+        moved_out: MagicMock,
+        move: MagicMock,
+    ) -> None:
+        for name, row, step, found, expected in (
+            ('a made folder', MADE, UNMAKE.reversal, {'new': FOLDER}, True),
+            ('a folder to make', MADE, UNMAKE.reversal, {}, False),
+            ('a removed folder', MADE_AGAIN, UNMAKE, {}, True),
+            ('a folder to remove', MADE_AGAIN, UNMAKE, {'old': FOLDER}, False),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.drive_run._drive.entry.side_effect = found.get
+                ret = t.drive_run._done(row, step)
+                t.assertIs(ret, expected)
 
-        t.assertIs(ret, is_copy.return_value)
-        is_copy.assert_called_once_with(
-            'new/INFO.yaml', PREVIEW, t.drive_run._drive
-        )
+        with t.subTest('a deleted file'):
+            deleted = Row('delete', 'old/gone.mkv', '', '')
+
+            ret = t.drive_run._done(deleted, STEP)
+
+            t.assertIs(ret, is_removed.return_value)
+            is_removed.assert_called_once_with(t.drive_run, deleted)
+
+        with t.subTest('a created file'):
+            ret = t.drive_run._done(CREATED, CREATE)
+
+            t.assertIs(ret, is_copy.return_value)
+            is_copy.assert_called_once_with(
+                'new/INFO.yaml', PREVIEW, t.drive_run._drive
+            )
+
+        reversal = create_autospec(apply.MoveFile, instance=True)
+        move.return_value = Mock(spec=['reversal'], reversal=reversal)
+        source_refusal = reversal.source_refusal
+        for name, gone, refusal, expected in (
+            ('a file that is still at the old path', False, '', False),
+            ('a moved file that the drive refuses', True, 'refusal', False),
+            ('a moved file', True, '', True),
+        ):  # fmt: skip
+            with t.subTest(name):
+                moved_out.return_value = gone
+                source_refusal.return_value = refusal
+
+                ret = t.drive_run._done(MOVE, STEP)
+
+                t.assertIs(ret, expected)
+        source_refusal.assert_called_with(t.drive_run._drive)
 
     def test__undone(t) -> None:
         entry = t.drive_run._drive.entry
