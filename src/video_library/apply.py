@@ -13,21 +13,20 @@ from pathlib import Path
 from .drive import Drive, DriveRefusal
 from .drive_model import DriveModel
 from .drive_writer import DriveWriter
-from .files import TABLE_LIMIT
 from .journal import Entry, Journal, JournalError
-from .library import Row, folders_of, leaves_folder
+from .library import Row, folders_of
 from .steps import (
     UNLISTED,
     CreateFile,
     DriveStep,
     MakeFolder,
     MoveFile,
+    PreviewFile,
     RemoveFile,
     RemoveFolder,
     RunStopped,
     is_copy,
     listed_refusal,
-    preview_data,
 )
 
 MOVES = frozenset(('move', 'remove'))
@@ -91,8 +90,9 @@ class DriveRun:
         Raises
         ------
         RunStopped
-            The preview file of a journal step leaves the preview folder
-            or passes the byte limit, or the root folder is empty.
+            The preview file of a journal step leaves the preview folder,
+            lies behind a link, or passes the byte limit, or the root folder
+            is empty.
         """
         self._check_previews()
         self._check_root()
@@ -111,11 +111,11 @@ class DriveRun:
         RunStopped
             The journal cannot serve the run, the probe fails, or a step
             meets an open ruling, a path that the drive refuses, a preview
-            file outside the preview folder or over the byte limit, an
-            existing new path, an old file that has left its path, has
-            another size or is no regular file, a file in place of an old
-            folder, or a folder that does not flush. A dry run finds a
-            problem.
+            file outside the preview folder, behind a link, or over the
+            byte limit, an existing new path, an old file that has left its
+            path, has another size or is no regular file, a file in place of
+            an old folder, or a folder that does not flush. A dry run finds
+            a problem.
         DriveRefusal
             The root is no longer the folder that the run opened.
             The drive refuses a path of the run.
@@ -128,7 +128,8 @@ class DriveRun:
         writer.prove()
         self._resume(writer)
         for row in self._steps:
-            refusal = self._preview_refusal(row) or self._root_refusal(row)
+            step = self._step(row)
+            refusal = _preview_refusal(step) or self._root_refusal(row)
             if refusal:
                 raise RunStopped(refusal)
             if self._done(row):
@@ -199,7 +200,7 @@ class DriveRun:
             return [line]
         if row.action == 'create':
             # A preview file that does not open stops the real run.
-            self._preview_data(row)
+            _ = self._new_file(row).preview.data
         lines = []
         for folder in self._new_folders(row):
             made = MakeFolder(folder)
@@ -361,7 +362,7 @@ class DriveRun:
         for entry in self._journal.entries:
             if '\0' in entry.row.new or not self._known(entry.row):
                 continue
-            if refusal := self._preview_refusal(entry.row):
+            if refusal := _preview_refusal(self._step(entry.row)):
                 raise RunStopped(refusal)
 
     def _check_root(self) -> None:
@@ -439,7 +440,10 @@ class DriveRun:
         Raises
         ------
         RunStopped
-            The journal cannot serve the run.
+            The journal cannot serve the run, or a preview file is not a
+            regular file.
+        OSError
+            A preview file is missing or does not open.
         DriveRefusal
             The drive refuses a path of a row.
         """
@@ -731,7 +735,8 @@ class DriveRun:
 
     def _row_failures(self, row: Row) -> list[str]:
         """Return the preflight failures of one step or keep row."""
-        refusal = self._refusal(row) or self._preview_refusal(row)
+        step = self._step(row)
+        refusal = self._refusal(row) or _preview_refusal(step)
         if refusal:
             return [refusal]
         if row.action == 'keep':
@@ -742,7 +747,7 @@ class DriveRun:
         if self._done(row):
             return []
         if row.action == 'create':
-            failures = self._create_failures(row)
+            failures = self._create_failures(step)
         else:
             refusal = self._step(row).source_refusal(self._view(row))
             failures = [refusal] if refusal else []
@@ -756,13 +761,13 @@ class DriveRun:
             failures.append(_device_failure(row))
         return failures
 
-    def _create_failures(self, row: Row) -> list[str]:
+    def _create_failures(self, step: CreateFile) -> list[str]:
         """Return why a create row cannot read its preview file or write
         its scratch file."""
-        preview = self._preview_file(row)
+        path = step.preview.full_path
         failures = [
-            '' if preview.is_file() else f'preview file missing: {preview}',
-            self._new_file(row).source_refusal(self._drive),
+            '' if step.preview.is_there else f'preview file missing: {path}',
+            step.source_refusal(self._drive),
         ]
         return [failure for failure in failures if failure]
 
@@ -854,34 +859,6 @@ class DriveRun:
         if refusal:
             raise RunStopped(refusal)
 
-    def _preview_refusal(self, row: Row) -> str:
-        """Return why the tool refuses the preview file of a create row,
-        or ''."""
-        if row.action != 'create':
-            return ''
-        if self._preview.is_symlink():
-            return (
-                f'preview folder of the plan is a link: {self._preview}; '
-                'make it a folder with the files of the plan'
-            )
-        if leaves_folder(self._preview, row.new):
-            return f'preview path leaves the preview folder: {row.new}'
-        if self._preview_size(row) > TABLE_LIMIT:
-            return (
-                f'preview file over {TABLE_LIMIT} bytes: {row.new}; run plan '
-                'again; for a README.md, first give 1 or more of its notes a '
-                "rule with action = 'remove'"
-            )
-        return ''
-
-    def _preview_size(self, row: Row) -> int:
-        """Return the size of the preview file of a create row, or 0 when
-        the file gives no size."""
-        try:
-            return self._preview_file(row).stat().st_size
-        except OSError:
-            return 0
-
     def _done(self, row: Row) -> bool:
         """Return whether the drive already shows the result of a step."""
         if row.action == 'mkdir':
@@ -903,7 +880,7 @@ class DriveRun:
 
     def _created(self, row: Row) -> bool:
         """Return whether a new file holds its preview file unchanged."""
-        return is_copy(row.new, self._preview_file(row), self._drive)
+        return is_copy(row.new, self._new_file(row).preview, self._drive)
 
     def _undone(self, row: Row) -> bool:
         """Return whether the drive shows the reversal of a step."""
@@ -958,16 +935,12 @@ class DriveRun:
 
     def _check_row(self, row: Row) -> None:
         """Raise RunStopped when a read test of a step refuses its row."""
-        if refusal := self._preview_refusal(row):
+        if refusal := _preview_refusal(self._step(row)):
             raise RunStopped(refusal)
         self._check_step(row)
         for folder in folders_of(row.new):
             if problem := self._folder_problem(folder):
                 raise RunStopped(problem)
-
-    def _preview_data(self, row: Row) -> bytes:
-        """Return the content of the new file of a create row."""
-        return preview_data(self._preview_file(row))
 
     def _scratch(self, row: Row) -> str:
         """Return the scratch path of a create row."""
@@ -975,7 +948,7 @@ class DriveRun:
 
     def _new_file(self, row: Row) -> CreateFile:
         """Return the step of a create row."""
-        return CreateFile(row.new, self._preview_file(row))
+        return CreateFile(row.new, PreviewFile(self._preview, row.new))
 
     def _make_folders(self, row: Row, writer: DriveWriter) -> Iterator[str]:
         """Make each missing new folder of a step, and give its line.
@@ -1002,12 +975,13 @@ class DriveRun:
     def _expected_size(self, row: Row) -> int:
         """Return the size that the new path of a step must have."""
         if row.action == 'create':
-            return self._preview_file(row).stat().st_size
+            return len(self._new_file(row).preview.data)
         return self._sizes.get(row.old, -1)
 
-    def _preview_file(self, row: Row) -> Path:
-        """Return the preview file that a create row copies."""
-        return self._preview / row.new
+
+def _preview_refusal(step: DriveStep) -> str:
+    """Return why the tool refuses the preview file of a new file, or ''."""
+    return step.preview.refusal if isinstance(step, CreateFile) else ''
 
 
 def _step_text(row: Row) -> str:

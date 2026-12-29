@@ -27,9 +27,9 @@ OTHER_STEP = apply.MoveFile('old/other.mkv', 'new/other.mkv', apply.UNLISTED)
 BACK = apply.MoveFile(
     'new/moved.mkv', 'old/moved.mkv', apply.UNLISTED, undoes=MOVE
 )
-UNCREATE = apply.RemoveFile(
-    'new/INFO.yaml', Path('preview/new/INFO.yaml'), undoes=CREATED
-)
+PREVIEW = apply.PreviewFile(Path('preview'), 'new/INFO.yaml')
+CREATE = apply.CreateFile('new/INFO.yaml', PREVIEW)
+UNCREATE = apply.RemoveFile('new/INFO.yaml', PREVIEW, undoes=CREATED)
 UNMAKE = apply.RemoveFolder('new', undoes=MADE)
 FACTS = ['is_file', 'is_folder', 'size']
 FILE = Mock(spec=FACTS, is_file=True, is_folder=False, size=4)
@@ -55,14 +55,11 @@ class DriveRunTests(TestCase):
         deleted = Row('delete', 'old/moved.mkv', '', '')
         remove = Row('remove', 'old/moved.mkv', 'new/moved.mkv', '')
         paths = ('old/moved.mkv', 'new/moved.mkv')
-        created = apply.CreateFile(
-            'new/INFO.yaml', Path('preview/new/INFO.yaml')
-        )
         for name, row, expected in (
             ('a move', MOVE, apply.MoveFile(*paths, 4)),
             ('a move that the listing does not hold', OTHER_MOVE, OTHER_STEP),
             ('a remove', remove, apply.MoveFile(*paths, 4, 'remove')),
-            ('a new file', CREATED, created),
+            ('a new file', CREATED, CREATE),
             ('a new folder', MADE, apply.MakeFolder('new')),
             ('an old folder', MADE_AGAIN, apply.RemoveFolder('old')),
             ('a delete', deleted, apply.RemoveFile('old/moved.mkv', 4)),
@@ -114,7 +111,7 @@ class DriveRunTests(TestCase):
     @patch.object(apply.DriveRun, '_refuse', autospec=True)
     @patch.object(apply.DriveRun, '_done', autospec=True)
     @patch.object(apply.DriveRun, '_root_refusal', autospec=True)
-    @patch.object(apply.DriveRun, '_preview_refusal', autospec=True)
+    @patch.object(apply, '_preview_refusal', autospec=True)
     @patch.object(apply.DriveRun, '_resume', autospec=True)
     @patch.object(apply, 'DriveWriter', autospec=True)
     @patch.object(apply.DriveRun, '_check_journal', autospec=True)
@@ -171,7 +168,7 @@ class DriveRunTests(TestCase):
                     call.writer(t.drive_run._drive, t.drive_run._journal),
                     call.writer().prove(),
                     call.resume(t.drive_run, writer.return_value),
-                    call.preview_refusal(t.drive_run, MOVE),
+                    call.preview_refusal(STEP),
                     call.root_refusal(t.drive_run, MOVE),
                     call.done(t.drive_run, MOVE),
                     call.refuse(t.drive_run, MOVE),
@@ -212,7 +209,7 @@ class DriveRunTests(TestCase):
                     call.writer(t.drive_run._drive, t.drive_run._journal),
                     call.writer().prove(),
                     call.resume(t.drive_run, writer.return_value),
-                    call.preview_refusal(t.drive_run, MOVE),
+                    call.preview_refusal(STEP),
                     call.root_refusal(t.drive_run, MOVE),
                 ],
             )
@@ -311,7 +308,7 @@ class DriveRunTests(TestCase):
         t.assertEqual(ret, ['new/.INFO.yaml.video-library-partial'])
 
     @patch.object(apply.DriveRun, '_folder_problem', autospec=True)
-    @patch.object(apply.DriveRun, '_preview_data', autospec=True)
+    @patch.object(apply.PreviewFile, 'data', new_callable=PropertyMock)
     @patch.object(apply.DriveRun, '_check_step', autospec=True)
     @patch.object(apply.DriveRun, '_kept_folder', autospec=True)
     @patch.object(apply.DriveRun, '_done', autospec=True)
@@ -331,9 +328,6 @@ class DriveRunTests(TestCase):
         kept_move = Row('move', 'old/moved.mkv', 'kept/moved.mkv', '')
         kept_step = apply.MoveFile(
             'old/moved.mkv', 'kept/moved.mkv', apply.UNLISTED
-        )
-        create = apply.CreateFile(
-            'new/INFO.yaml', Path('preview/new/INFO.yaml')
         )
         doubles = {
             'check_step': check_step,
@@ -357,9 +351,9 @@ class DriveRunTests(TestCase):
               call.folder_problem(run, 'kept'), call.take(kept_step)]),
             ('reads the preview file of a new file', CREATED, False, '',
              ['make folder: new', 'create: new/INFO.yaml'],
-             [call.check_step(run, CREATED), call.preview_data(run, CREATED),
+             [call.check_step(run, CREATED), call.preview_data(),
               call.folder_problem(run, 'new'), call.take(make),
-              call.take(create)]),
+              call.take(CREATE)]),
         ):  # fmt: skip
             with t.subTest(name):
                 steps = _steps(doubles)
@@ -664,7 +658,7 @@ class DriveRunTests(TestCase):
         )
 
     @patch.object(apply.DriveRun, '_known', autospec=True)
-    @patch.object(apply.DriveRun, '_preview_refusal', autospec=True)
+    @patch.object(apply, '_preview_refusal', autospec=True)
     def test__check_previews(
         t, preview_refusal: MagicMock, known: MagicMock
     ) -> None:
@@ -685,8 +679,7 @@ class DriveRunTests(TestCase):
 
             t.assertIsNone(ret)
             t.assertEqual(
-                preview_refusal.mock_calls,
-                [call(t.drive_run, MOVE), call(t.drive_run, CREATED)],
+                preview_refusal.mock_calls, [call(STEP), call(CREATE)]
             )
 
         with t.subTest('stops at a preview file that leaves its folder'):
@@ -1001,60 +994,6 @@ class DriveRunTests(TestCase):
                 t.assertEqual(ret, expected)
                 t.assertEqual(refusal.mock_calls, calls)
 
-    @patch.object(apply.DriveRun, '_preview_size', autospec=True)
-    @patch.object(apply, 'leaves_folder', autospec=True)
-    def test__preview_refusal(
-        t, leaves_folder: MagicMock, preview_size: MagicMock
-    ) -> None:
-        t.drive_run._preview = MagicMock(spec=Path)
-        t.drive_run._preview.__str__.return_value = 'preview'
-        tested = [call(t.drive_run._preview, 'new/INFO.yaml')]
-        for name, row, link, leaves, size, expected, calls in (
-            ('passes a row without a preview file', MOVE, True, True,
-             33554433, '', []),
-            ('passes a preview file of the most bytes inside the folder',
-             CREATED, False, False, 33554432, '', tested),
-            ('refuses a preview file that leaves the folder', CREATED, False,
-             True, 33554433,
-             'preview path leaves the preview folder: new/INFO.yaml',
-             tested),
-            ('refuses a link in place of the folder', CREATED, True, False,
-             33554433,
-             ('preview folder of the plan is a link: preview; make it a '
-              'folder with the files of the plan'), []),
-            ('refuses a preview file 1 byte over the limit', CREATED, False,
-             False, 33554433,
-             ('preview file over 33554432 bytes: new/INFO.yaml; run plan '
-              'again; for a README.md, first give 1 or more of its notes a '
-              "rule with action = 'remove'"), tested),
-        ):  # fmt: skip
-            with t.subTest(name):
-                leaves_folder.reset_mock()
-                preview_size.return_value = size
-                t.drive_run._preview.is_symlink.return_value = link
-                leaves_folder.return_value = leaves
-
-                ret = t.drive_run._preview_refusal(row)
-
-                t.assertEqual(ret, expected)
-                t.assertEqual(leaves_folder.mock_calls, calls)
-
-    @patch.object(apply.DriveRun, '_preview_file', autospec=True)
-    def test__preview_size(t, preview_file: MagicMock) -> None:
-        stat = preview_file.return_value.stat
-        for name, found, expected in (
-            (
-                'gives the size of the file',
-                [Mock(spec=['st_size'], st_size=7)],
-                7,
-            ),
-            ('gives 0 for a missing file', FileNotFoundError, 0),
-        ):
-            with t.subTest(name):
-                stat.side_effect = found
-                ret = t.drive_run._preview_size(CREATED)
-                t.assertEqual(ret, expected)
-
     @patch.object(apply.DriveRun, '_deleted', autospec=True)
     @patch.object(apply.DriveRun, '_delete_failure', autospec=True)
     def test__deletion(
@@ -1225,24 +1164,13 @@ class DriveRunTests(TestCase):
                 ret = t.drive_run._is_folder('old')
                 t.assertIs(ret, expected)
 
-    @patch.object(apply, 'preview_data', autospec=True)
-    def test__preview_data(t, preview_data: MagicMock) -> None:
-        preview_data.return_value = b'text'
-
-        ret = t.drive_run._preview_data(CREATED)
-
-        t.assertEqual(ret, b'text')
-        preview_data.assert_called_once_with(Path('preview/new/INFO.yaml'))
-
     @patch.object(apply, 'is_copy', autospec=True)
     def test__created(t, is_copy: MagicMock) -> None:
-        preview = Path('preview/new/INFO.yaml')
-
         ret = t.drive_run._created(CREATED)
 
         t.assertIs(ret, is_copy.return_value)
         is_copy.assert_called_once_with(
-            'new/INFO.yaml', preview, t.drive_run._drive
+            'new/INFO.yaml', PREVIEW, t.drive_run._drive
         )
 
     def test__undone(t) -> None:
@@ -1321,6 +1249,21 @@ def _steps(doubles: dict[str, object]) -> Mock:
     for name, double in doubles.items():
         steps.attach_mock(double, name)
     return steps
+
+
+class PreviewRefusalTests(TestCase):
+    """Unit tests for video_library.apply._preview_refusal."""
+
+    def test__preview_refusal(t) -> None:
+        create = create_autospec(apply.CreateFile, instance=True)
+        create.preview = Mock(spec=['refusal'], refusal='refusal')
+        for name, step, expected in (
+            ('gives the refusal of a preview file', create, 'refusal'),
+            ('passes a step without a preview file', STEP, ''),
+        ):
+            with t.subTest(name):
+                ret = apply._preview_refusal(step)
+                t.assertEqual(ret, expected)
 
 
 class FailingRowsTextTests(TestCase):

@@ -21,7 +21,6 @@ from .steps import (
     RemoveFile,
     RemoveFolder,
     RunStopped,
-    preview_data,
 )
 from .wholefile import write_new
 
@@ -263,9 +262,7 @@ class DriveWriter:
             _check(step, self._drive)
             self._make_folders(_paths(step)[-1])
         # An error of the preview file names no path of the drive.
-        data = (
-            preview_data(step.preview) if isinstance(step, CreateFile) else b''
-        )
+        data = step.preview.data if isinstance(step, CreateFile) else b''
         with self._errors(step), self._hold(step) as held:
             _check(step, held)
             if isinstance(step, CreateFile):
@@ -290,15 +287,11 @@ class DriveWriter:
     @contextmanager
     def _errors(self, step: _KnownStep) -> Iterator[None]:
         """Name the full path of each path of a step in each OSError of the
-        `with` block. An error that names the preview file of a new file
-        keeps its path. An old folder that the system keeps gives
+        `with` block. An old folder that the system keeps gives
         RunStopped."""
         try:
             yield
         except OSError as error:
-            is_removal = isinstance(step, RemoveFile) and step.undoes
-            if is_removal and error.filename == str(step.known):
-                raise
             if isinstance(step, RemoveFolder) and not step.undoes:
                 raise RunStopped(
                     f'cannot remove folder {step.path}: {error.strerror}'

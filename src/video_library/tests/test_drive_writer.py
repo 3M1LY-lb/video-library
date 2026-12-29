@@ -13,6 +13,7 @@ from unittest import TestCase
 from unittest.mock import (
     MagicMock,
     Mock,
+    PropertyMock,
     call,
     create_autospec,
     patch,
@@ -318,7 +319,6 @@ class DriveWriterTests(TestCase):
         step.refusal.return_value = ''
         return step
 
-    @patch(f'{SRC}.preview_data', autospec=True, return_value=b'data')
     @patch(f'{SRC}.write_new', autospec=True)
     @patch(f'{SRC}.rename', autospec=True)
     @patch(f'{SRC}.os', autospec=True)
@@ -327,20 +327,21 @@ class DriveWriterTests(TestCase):
         os: Mock,
         rename: MagicMock,
         write_new: MagicMock,
-        preview_data: MagicMock,
     ) -> None:
         t.writer._is_proved = True
         held = t.hold({'a/.x.part': (5, '.x.part'), 'a/x.yaml': (5, 'x.yaml')})
         held.descriptors = [5]
         step = t.make_file_step(
-            drive_writer.CreateFile, scratch='a/.x.part', preview=Path('p')
+            drive_writer.CreateFile,
+            scratch='a/.x.part',
+            preview=Mock(spec=['data'], data=b'data'),
         )
         calls = Mock(spec=[])
         for name, double in (
             ('refusal', step.refusal), ('record', t.journal.record),
-            ('check', t.journal.check), ('preview_data', preview_data),
-            ('hold', t.drive.hold), ('write_new', write_new),
-            ('rename', rename), ('fsync', os.fsync),
+            ('check', t.journal.check), ('hold', t.drive.hold),
+            ('write_new', write_new), ('rename', rename),
+            ('fsync', os.fsync),
         ):  # fmt: skip
             calls.attach_mock(double, name)
         with t.subTest('writes the scratch file, then renames it'):
@@ -353,7 +354,6 @@ class DriveWriterTests(TestCase):
                     call.refusal(t.drive),
                     call.record('start', sentinel.row),
                     call.check(),
-                    call.preview_data(Path('p')),
                     call.hold('a', 'a'),
                     call.refusal(held),
                     call.write_new('.x.part', b'data', 0o666, 5, flush=True),
@@ -405,7 +405,9 @@ class DriveWriterTests(TestCase):
         # The removal makes no folder, also when each folder is missing.
         t.drive.entry.return_value = None
         step = t.make_file_step(
-            drive_writer.RemoveFile, undoes=sentinel.created, known=Path('p')
+            drive_writer.RemoveFile,
+            undoes=sentinel.created,
+            known=sentinel.preview,
         )
         calls = Mock(spec=[])
         for name, double in (
@@ -456,9 +458,6 @@ class DriveWriterTests(TestCase):
             ('names the path of a failed removal', ['', '', ''], True,
              OSError(EBUSY, 'busy', 'x.yaml'), OSError,
              "[Errno 16] busy: '/drive/a/x.yaml'", 1),
-            ('keeps the path of the preview file in its error',
-             ['', '', OSError(EACCES, 'denied', 'p')], True, None, OSError,
-             "[Errno 13] denied: 'p'", 0),
         ):  # fmt: skip
             with t.subTest(name):
                 t.hold({'a/x.yaml': (5, 'x.yaml')})
@@ -550,13 +549,13 @@ class DriveWriterTests(TestCase):
                 str(caught.exception), "[Errno 16] busy: '/drive/a/3'"
             )
 
-    @patch(f'{SRC}.preview_data', autospec=True)
-    def test_take_new_file_without_preview(t, preview_data: MagicMock) -> None:
+    def test_take_new_file_without_preview(t) -> None:
         t.writer._is_proved = True
         stop = OSError(EACCES, 'denied', 'preview/x.yaml')
-        preview_data.side_effect = stop
+        preview = Mock(spec=['data'])
+        type(preview).data = PropertyMock(side_effect=stop)
         step = t.make_file_step(
-            drive_writer.CreateFile, scratch='a/.x.part', preview=Path('p')
+            drive_writer.CreateFile, scratch='a/.x.part', preview=preview
         )
 
         with t.assertRaises(PermissionError) as caught:

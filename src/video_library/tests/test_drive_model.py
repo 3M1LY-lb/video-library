@@ -1,4 +1,3 @@
-from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, create_autospec, sentinel
 
@@ -93,7 +92,7 @@ class DriveModelTests(TestCase):
         made_folder = {'new': FOLDER}
         moved = {'new/moved.mkv': 'old/moved.mkv'}
         moved_back = {'old/moved.mkv': 'new/moved.mkv'}
-        create = drive_model.CreateFile('new/INFO.yaml', Path('preview'))
+        create = drive_model.CreateFile('new/INFO.yaml', sentinel.preview)
         make = drive_model.MakeFolder('new/below')
         make_again = drive_model.MakeFolder('old/below', undoes=sentinel.row)
         there = drive_model.MakeFolder('old', undoes=sentinel.row)

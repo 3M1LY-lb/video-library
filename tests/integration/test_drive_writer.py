@@ -23,6 +23,7 @@ from video_library.steps import (
     CreateFile,
     MakeFolder,
     MoveFile,
+    PreviewFile,
     RemoveFolder,
     Row,
     RunStopped,
@@ -103,9 +104,12 @@ class DriveWriterTests(TestCase):
     def test_take_new_file(t) -> None:
         new = t.root / 'a/x.yaml'
         scratch = new.with_name('.x.yaml.video-library-partial')
-        preview = t.base / 'preview.yaml'
+        preview = t.base / 'preview/a/x.yaml'
+        preview.parent.mkdir(parents=True)
         preview.write_bytes(b'data')
-        step = CreateFile('a/x.yaml', preview)
+        step = CreateFile(
+            'a/x.yaml', PreviewFile(t.base / 'preview', 'a/x.yaml')
+        )
         words = 'create\t\ta/x.yaml'
         new.parent.mkdir()
         fsync = os.fsync
@@ -150,9 +154,12 @@ class DriveWriterTests(TestCase):
 
     def test_take_new_file_removal(t) -> None:
         new, held = t.root / 'a/x.yaml', t.base / 'held'
-        preview = t.base / 'preview.yaml'
+        preview = t.base / 'preview/a/x.yaml'
+        preview.parent.mkdir(parents=True)
         preview.write_bytes(b'data')
-        make = CreateFile('a/x.yaml', preview)
+        make = CreateFile(
+            'a/x.yaml', PreviewFile(t.base / 'preview', 'a/x.yaml')
+        )
         words = 'create\t\ta/x.yaml'
         new.parent.mkdir()
         with t.subTest('flushes the folder of the file'):

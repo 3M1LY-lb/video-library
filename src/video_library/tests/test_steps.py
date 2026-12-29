@@ -31,9 +31,10 @@ MOVE_BACK = steps.MoveFile(
     undoes=steps.Row('move', 'old/a.mkv', 'new/a.mkv', ''),
 )
 CREATED = steps.Row('create', '', 'new/INFO.yaml', '')
-CREATE = steps.CreateFile('new/INFO.yaml', Path('preview'))
+PREVIEW = steps.PreviewFile(Path('preview'), 'new/INFO.yaml')
+CREATE = steps.CreateFile('new/INFO.yaml', PREVIEW)
 SCRATCH = 'new/.INFO.yaml.video-library-partial'
-REMOVE_NEW = steps.RemoveFile('new/INFO.yaml', Path('preview'), undoes=CREATED)
+REMOVE_NEW = steps.RemoveFile('new/INFO.yaml', PREVIEW, undoes=CREATED)
 DELETE = steps.RemoveFile('old/a.mkv', 4)
 
 
@@ -324,7 +325,7 @@ class RemoveFileTests(TestCase):
                 ret = step.refusal(drive)
 
                 t.assertEqual(ret, expected)
-                copy = call('new/INFO.yaml', Path('preview'), drive)
+                copy = call('new/INFO.yaml', PREVIEW, drive)
                 t.assertEqual(
                     is_copy.mock_calls, [copy] if step is REMOVE_NEW else []
                 )
@@ -485,9 +486,8 @@ class ListedRefusalTests(TestCase):
 class IsCopyTests(TestCase):
     """Unit tests for video_library.steps.is_copy."""
 
-    @patch.object(steps, 'preview_data', autospec=True)
-    def test_is_copy(t, preview_data: MagicMock) -> None:
-        preview_data.return_value = b'text'
+    def test_is_copy(t) -> None:
+        preview = Mock(spec=['is_there', 'data'], data=b'text')
         for name, entry, previewed, content, expected, reads in (
             ('an equal file', FILE, True, b'text', True, 1),
             ('a longer file by 1 byte more', FILE, True, b'text+', False, 1),
@@ -496,8 +496,7 @@ class IsCopyTests(TestCase):
             ('no preview file', FILE, False, b'text', False, 0),
         ):
             with t.subTest(name):
-                preview = create_autospec(Path, instance=True)
-                preview.is_file.return_value = previewed
+                preview.is_there = previewed
                 drive = view({'new/INFO.yaml': entry})
                 drive.content.return_value = content
 
@@ -506,44 +505,6 @@ class IsCopyTests(TestCase):
                 t.assertIs(ret, expected)
                 read = call('new/INFO.yaml', 5)
                 t.assertEqual(drive.content.mock_calls, [read] * reads)
-
-    @patch.object(steps, 'preview_data', autospec=True)
-    def test_limited_read(t, preview_data: MagicMock) -> None:
-        preview_data.return_value = b'text'
-        preview = create_autospec(Path, instance=True)
-        drive = view({'new/INFO.yaml': FILE})
-        drive.content.return_value = b'text'
-
-        ret = steps.is_copy('new/INFO.yaml', preview, drive)
-
-        t.assertIs(ret, True)
-        preview_data.assert_called_once_with(preview)
-
-
-class PreviewDataTests(TestCase):
-    """Unit tests for video_library.steps.preview_data."""
-
-    @patch.object(steps, 'read_whole', autospec=True)
-    def test_content(t, read_whole: MagicMock) -> None:
-        read_whole.return_value = b'text'
-        preview = Path('preview/new/INFO.yaml')
-
-        ret = steps.preview_data(preview)
-
-        t.assertEqual(ret, b'text')
-        read_whole.assert_called_once_with(preview, 33554432, 'preview file')
-
-    @patch.object(steps, 'read_whole', autospec=True)
-    def test_bad_file(t, read_whole: MagicMock) -> None:
-        read_whole.side_effect = steps.BadFile('reason')
-
-        with t.assertRaises(steps.RunStopped) as caught:
-            steps.preview_data(Path('preview/new/INFO.yaml'))
-
-        t.assertEqual(
-            str(caught.exception),
-            'bad preview file preview/new/INFO.yaml: reason',
-        )
 
 
 def view(entries: dict[str, steps.DriveEntry | None]) -> steps.DriveView:
