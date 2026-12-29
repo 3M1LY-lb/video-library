@@ -263,6 +263,33 @@ class RemoveFile(DriveStep):
         )
 
 
+@dataclass(frozen=True)
+class PreviewFile:
+    """The preview file of a new file.
+
+    `folder` is the preview folder, directly in the plan folder. `path` is
+    the path of the file below it.
+    """
+
+    folder: Path
+    path: str
+
+    @property
+    def refusal(self) -> str:
+        """Why the tool refuses the file, or ''."""
+        raise NotImplementedError
+
+    @property
+    def data(self) -> bytes:
+        """The content of the file."""
+        raise NotImplementedError
+
+    @property
+    def is_there(self) -> bool:
+        """Whether the path holds a regular file."""
+        raise NotImplementedError
+
+
 class RunStopped(Exception):
     """A real run stopped before a step that it must not take."""
 

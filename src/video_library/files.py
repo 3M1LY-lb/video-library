@@ -209,6 +209,10 @@ class BadFile(ValueError):
     """A file that a read refuses before it uses the content."""
 
 
+class NotRegular(BadFile):
+    """A path that holds another entry than a regular file."""
+
+
 def catalog_text(path: Path) -> str:
     """Return the text of the catalog file at `path`, with each CR LF
     and each CR as a line feed, as `Path.read_text` gives it.

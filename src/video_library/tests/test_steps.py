@@ -1,7 +1,10 @@
+import os
+from contextlib import nullcontext
 from dataclasses import replace
-from pathlib import Path
+from errno import EACCES, ENOENT, ENOTDIR
+from pathlib import Path, PurePosixPath
 from unittest import TestCase
-from unittest.mock import MagicMock, call, create_autospec, patch
+from unittest.mock import MagicMock, Mock, call, create_autospec, patch
 
 from video_library import steps
 
@@ -325,6 +328,136 @@ class RemoveFileTests(TestCase):
                 t.assertEqual(
                     is_copy.mock_calls, [copy] if step is REMOVE_NEW else []
                 )
+
+
+class PreviewFileTests(TestCase):
+    """Unit tests for video_library.steps.PreviewFile."""
+
+    leaves_folder: MagicMock
+    open_folder: MagicMock
+    folder_below: MagicMock
+    read_whole: MagicMock
+
+    def setUp(t) -> None:
+        for target in (
+            'leaves_folder', 'open_folder', 'folder_below', 'read_whole',
+        ):  # fmt: skip
+            patcher = patch.object(steps, target, autospec=True)
+            setattr(t, target, patcher.start())
+            t.addCleanup(patcher.stop)
+        t.leaves_folder.return_value = False
+        t.open_folder.return_value = nullcontext(3)
+        t.folder_below.return_value = nullcontext(5)
+        t.read_whole.return_value = b'text'
+        t.folder = MagicMock(spec=Path)
+        t.folder.name = 'preview'
+        t.folder.__str__.return_value = 'plan/preview'
+        t.folder.__truediv__.side_effect = Path('plan/preview').joinpath
+        t.folder.is_symlink.return_value = False
+        t.preview_file = steps.PreviewFile(t.folder, 'new/INFO.yaml')
+
+    def test_refusal(t) -> None:
+        for name, link, leaves, stop, expected in (
+            ('refuses a link in place of the folder', True, True, None,
+             ('preview folder of the plan is a link: plan/preview; make it a '
+              'folder with the files of the plan')),
+            ('refuses a path that leaves the folder', False, True, None,
+             'preview path leaves the preview folder: new/INFO.yaml'),
+            ('gives the stop of the read', False, False,
+             steps.BadFile('reason'),
+             'bad preview file plan/preview/new/INFO.yaml: reason'),
+            ('passes an entry that is no regular file', False, False,
+             steps.NotRegular('reason'), ''),
+            ('passes a missing file', False, False,
+             FileNotFoundError(ENOENT, 'gone'), ''),
+            ('passes a file that does not open', False, False,
+             PermissionError(EACCES, 'denied'), ''),
+            ('passes a regular file', False, False, None, ''),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.folder.is_symlink.return_value = link
+                t.leaves_folder.return_value = leaves
+                t.read_whole.side_effect = stop
+
+                ret = t.preview_file.refusal
+
+                t.assertEqual(ret, expected)
+        t.leaves_folder.assert_called_with(t.folder, 'new/INFO.yaml')
+
+    def test_data(t) -> None:
+        full_path = 'plan/preview/new/INFO.yaml'
+        for name, stop, error, expected in (
+            ('names the full path of a bad file', steps.BadFile('reason'),
+             steps.RunStopped, f'bad preview file {full_path}: reason'),
+            ('names the full path of a failed read',
+             OSError(EACCES, 'denied', 'INFO.yaml'), PermissionError,
+             f"[Errno 13] denied: '{full_path}'"),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.read_whole.side_effect = stop
+
+                with t.assertRaises(error) as caught:
+                    t.preview_file.data
+
+                t.assertEqual(str(caught.exception), expected)
+
+        with t.subTest('reads the file 1 time below the plan folder'):
+            for double in (t.open_folder, t.folder_below, t.read_whole):
+                double.reset_mock()
+            t.read_whole.side_effect = None
+
+            ret = [t.preview_file.data, t.preview_file.data]
+
+            t.assertEqual(ret, [b'text', b'text'])
+            t.open_folder.assert_called_once_with(t.folder.parent, os.O_PATH)
+            t.folder_below.assert_called_once_with(
+                3, PurePosixPath('preview/new')
+            )
+            t.read_whole.assert_called_once_with(
+                Path('INFO.yaml'),
+                33554432,
+                'preview file',
+                os.O_NOFOLLOW,
+                t.preview_file._check_size,
+                5,
+            )
+
+    def test__check_size(t) -> None:
+        status = Mock(spec=['st_size'])
+        with t.subTest('passes a file of the most bytes'):
+            status.st_size = 33554432
+            ret = t.preview_file._check_size(status)
+            t.assertIsNone(ret)
+
+        with t.subTest('stops at a file 1 byte over the limit'):
+            status.st_size = 33554433
+
+            with t.assertRaises(steps.RunStopped) as caught:
+                t.preview_file._check_size(status)
+
+            t.assertEqual(
+                str(caught.exception),
+                'preview file over 33554432 bytes: new/INFO.yaml; run plan '
+                'again; for a README.md, first give 1 or more of its notes a '
+                "rule with action = 'remove'",
+            )
+
+    def test_is_there(t) -> None:
+        for name, stop, expected in (
+            ('a missing file', FileNotFoundError(ENOENT, 'gone'), False),
+            ('a file in place of a folder', NotADirectoryError(ENOTDIR, 'file'),
+             False),
+            ('an entry that is no regular file', steps.NotRegular('reason'),
+             False),
+            ('a file that does not open', PermissionError(EACCES, 'denied'),
+             True),
+            ('a file that the read refuses', steps.BadFile('reason'), True),
+            ('a regular file', None, True),
+        ):  # fmt: skip
+            with t.subTest(name):
+                t.read_whole.side_effect = stop
+                ret = t.preview_file.is_there
+                t.assertIs(ret, expected)
 
 
 class ListedRefusalTests(TestCase):
