@@ -1,4 +1,5 @@
 import re
+from collections.abc import Collection
 from unittest import TestCase
 from unittest.mock import Mock, PropertyMock, call, patch, sentinel
 
@@ -1737,21 +1738,32 @@ class CarryoverTests(TestCase):
 
                 t.assertEqual(ret, expected)
 
+    @patch(f'{SRC}.key_owner', autospec=True)
     @patch.object(Carryover, '_code_videos', autospec=True)
-    def test__answered_codes(t, code_videos: Mock) -> None:
+    def test__answered_codes(t, code_videos: Mock, key_owner: Mock) -> None:
         kept, name = 'shows/x/s01/kept.mkv', 'kept.new.mkv'
+        new = f'shows/x/s01/{name}'
         old = {'s01e02': '0000000A'}
         stays = {'shows/x': [kept]}
         answered = {('shows/x', 's01e02'): name}
         t.carryover._new_codes = [('shows/x', '<new name>', 's01e02')]
-        t.carryover._targets = {kept: f'shows/x/s01/{name}'}
-        for case, videos, kept_videos, values, expected in (
-            ('the only video of the code', [kept], stays, old, answered),
-            ('no video of the code', [], stays, old, {}),
-            ('2 videos of the code', [kept, 'b.mkv'], stays, old, {}),
-            ('a video that the plan places', [kept], {}, old, {}),
+        t.carryover._targets = {kept: new}
+
+        def owner_of(paths: Collection[str], folder: str, key: str) -> str:
+            t.assertEqual(([*paths], folder, key), ([new], 'shows/x', name))
+            return owner
+
+        key_owner.side_effect = owner_of
+        for case, videos, kept_videos, values, owner, expected in (
+            ('the only video of the code', [kept], stays, old, new, answered),
+            ('no video of the code', [], stays, old, new, {}),
+            ('2 videos of the code', [kept, 'b.mkv'], stays, old, new, {}),
+            ('a video that the plan places', [kept], {}, old, new, {}),
             ('a value under the new name', [kept], stays,
-             old | {name: '0000000B'}, {}),
+             old | {name: '0000000B'}, new, {}),
+            ('2 files of the new name', [kept], stays, old, '', {}),
+            ('another file owns the new name', [kept], stays, old,
+             f'shows/x/{name}', {}),
         ):  # fmt: skip
             with t.subTest(case):
                 t.carryover.__dict__.pop('_answered_codes', None)

@@ -1276,6 +1276,7 @@ class CarriedValuesTests(TestCase):
         new = 'in/f1/x.s01e02.mkv'
         old_rule = "\n[[rule]]\nmatch = 'old'\naction = 'remove'\n"
         fifth_rule = SECOND_RULE.replace('e05', 'e02').replace('= 2', '= 5')
+        seasons_rule = UNCUT_RULE.replace('= 1', '= 2')
         for name, files, more, kept, values, covered in (
             ('a video from outside', (new,), '', (), '', 'x.s01e02.mkv'),
             ('kept_entries holds the code', (new,), '', ('s01e02',), '',
@@ -1315,6 +1316,13 @@ class CarriedValuesTests(TestCase):
              ('shows/x/Show.X.S01E02-GRP.mkv', new),
              LIBRARY_RULE + UNCUT_RULE, ('s01e02',), '',
              'x.s01e02.uncut.mkv'),
+            ('a file in extras has the name of the kept video',
+             ('shows/x/s01/x.s01e02.mkv', 'shows/x/extras/x.s01e02.mkv', new),
+             UNCUT_RULE, ('x.s01e02.mkv',), '', 'x.s01e02.uncut.mkv'),
+            ('a file in extras has the wider name of the kept video',
+             ('shows/x/s01/x.s01e02.mkv', 'shows/x/extras/x.s01e002.mkv', new,
+              'in/f1/x.s01e100.mkv'),
+             seasons_rule, ('x.s01e02.mkv',), '', 'x.s01e002.uncut.mkv'),
         ):  # fmt: skip
             with t.subTest(name):
                 inputs = code_value_inputs(
