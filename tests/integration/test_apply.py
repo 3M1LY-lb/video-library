@@ -15,6 +15,7 @@ from tests.integration.test_journal import journal_changed, journal_missing
 from tests.integration.test_wholefile import most_file_bytes
 from video_library.apply import DriveRun, Row, RunStopped
 from video_library.drive import Drive, DriveRefusal
+from video_library.files import read_whole
 from video_library.journal import Journal, JournalError
 from video_library.wholefile import read_regular
 
@@ -1349,6 +1350,51 @@ class DriveRunTests(TestCase):
                 )
                 journal = t.paths['journal'].read_text()
                 t.assertNotIn(entry_line('start', row), journal)
+
+    def test_apply_writes_the_preview_content_that_it_tests(t) -> None:
+        preview = t.paths['preview'] / 'shows/x/INFO.yaml'
+        run = t.make(ROWS[4:5]).apply(real=True)
+
+        ret = list(
+            act_after(
+                run,
+                'make folder: shows/x',
+                lambda: preview.write_text('later:\n'),
+            )
+        )
+
+        t.assertEqual(ret[-1], 'create: shows/x/INFO.yaml')
+        t.assertEqual((t.root / 'shows/x/INFO.yaml').read_text(), 'files:\n')
+
+    def test_reads_of_a_preview_file(t) -> None:
+        run = t.make(ROWS[4:5])
+        for name, act, expected, reads in (
+            ('a real step reads it 1 time',
+             lambda: list(run.apply(real=True)),
+             ['make folder: shows', 'make folder: shows/x',
+              'create: shows/x/INFO.yaml'], 1),
+            ('the test before a command reads it 1 time', run.check_start,
+             None, 1),
+            ('preflight reads that of a done step 1 time',
+             lambda: run.failures, [], 1),
+            ('undo reads it before the first step and at its step',
+             lambda: list(run.undo(real=True)),
+             ['remove new file: shows/x/INFO.yaml',
+              'remove new folder: shows/x', 'remove new folder: shows'], 2),
+        ):  # fmt: skip
+            with (
+                t.subTest(name),
+                patch(
+                    'video_library.steps.read_whole',
+                    autospec=True,
+                    side_effect=read_whole,
+                ) as read,
+            ):
+                ret = act()
+
+                t.assertEqual(ret, expected)
+                t.assertEqual(read.call_count, reads)
+        t.assertFalse((t.root / 'shows').exists())
 
     def test_apply_no_overwrite(t) -> None:
         (t.root / 'shows/x').mkdir(parents=True)
