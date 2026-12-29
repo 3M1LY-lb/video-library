@@ -128,6 +128,29 @@ class CodeKeyTests(TestCase):
                 t.assertEqual(ret.covered, (1, {'s01e01'}))
                 t.assertEqual(ret.strays, (1, {'s01e01'}))
 
+    def test_answered(t) -> None:
+        """A video of the episodes 1 and 2 gets the number 1. The kept video of
+        episode 1 has an entry under its file name, but no CRC32 value. The
+        value under `s01e01` goes to that name."""
+        name = 'show.x.s01e01.kk.mkv'
+        folder = Folder(
+            (
+                Video(Form('Show.X.S01E0{0}E0{1}-{2}', 2), 1, 'jj', 'moved',
+                      rule=1),
+                Video(Form('show.x.s01e0{0}.{2}', 1), 1, 'kk', 'kept'),
+            ),
+            (
+                Key('s01e01', 'code', frozenset({1}), ('crc32',)),
+                Key(name, 'name', frozenset(), ('entry',)),
+            ),
+        )  # fmt: skip
+        expected = {('s01e01', 'crc32'): {name}, (name, 'entry'): {name}}
+
+        ret = run(folder)
+
+        t.assertEqual(ret.held, expected)
+        t.assertEqual(ret.expected, expected)
+
 
 class RunTests(TestCase):
     """Tests of the reader of the new INFO.yaml, on fixed texts."""
@@ -656,25 +679,14 @@ class Run(NamedTuple):
 
     @property
     def strays(self) -> tuple[int, set[str]]:
-        """`covered` by the model: the moved videos without a CRC32 value that
-        get exactly the episodes of a code key, and those keys. The CRC32
-        value of the key stays beside `kept_entries`, and no video answers
-        the key (`_answers`). A later plan could give such a video the value
-        of another file."""
+        """`covered` by the model: the videos of `_new_videos` of each key
+        without an `_answerer`, and those keys. A later plan could give such a
+        video the value of another file."""
         keys = [
             key.text
             for key in self.folder.keys
-                if self.kept
-                and key.kind == 'code'
-                and 'crc32' in key.sections
-                and not any(
-                    self._answers(other, key) or self._crc32_key(other) == key
-                    for other in self._staying
-                )
-            for video in self._staying
-                if video.state == 'moved'
-                and video.placed == key.episodes
-                and self._crc32_key(video) is None
+                if self._answerer(key) is None
+            for _ in self._new_videos(key)
         ]  # fmt: skip
         return len(keys), {*keys}
 
@@ -687,14 +699,36 @@ class Run(NamedTuple):
                 if video.state != 'removed'
         ]  # fmt: skip
 
-    def _answers(self, video: Video, key: Key) -> bool:
-        """Whether a video has exactly the episodes of a code key before and
-        after the plan, and no CRC32 value of its own."""
-        placed = video.placed if video.state == 'moved' else video.named
-        return (
-            video.named == placed == key.episodes
-            and self._crc32_key(video) is None
-        )
+    def _new_videos(self, key: Key) -> list[Video]:
+        """The moved videos without a CRC32 value that get exactly the
+        episodes of a code key, and whose old name does not give them. The
+        value of the key stays beside `kept_entries` and follows no moved
+        video."""
+        if (
+            not self.kept
+            or key.kind != 'code'
+            or 'crc32' not in key.sections
+            or any(self._crc32_key(video) == key for video in self._staying)
+        ):
+            return []
+        return [
+            video
+            for video in self._staying
+                if video.state == 'moved'
+                and video.placed == key.episodes != video.named
+                and self._crc32_key(video) is None
+        ]  # fmt: skip
+
+    def _answerer(self, key: Key) -> Video | None:
+        """The kept video that alone claims the CRC32 value of a code key
+        (`Folder.claims`), or None."""
+        claimers = [
+            video
+            for video in self.folder.videos
+                if (key.text, 0) in self.folder.claims(video, 'crc32')
+        ]  # fmt: skip
+        alone = len(claimers) == 1 and claimers[0].state == 'kept'
+        return claimers[0] if alone else None
 
     def _crc32_key(self, video: Video) -> Key | None:
         """The old key whose CRC32 value stands under the file name of a video
@@ -770,7 +804,8 @@ class Run(NamedTuple):
         else the new name of each video that takes its values
         (`Folder.follows`). Beside `kept_entries`, a CRC32 value that no
         video takes stays under its key, but not under the file name of a
-        file that leaves."""
+        file that leaves. The value of a key with `_new_videos` goes to its
+        `_answerer`."""
         gone = {
             video.name
             for video in self.folder.videos
@@ -788,6 +823,8 @@ class Run(NamedTuple):
                     stays and not found and key.text not in gone
                 ):
                     found = {key.text}
+                if section == 'crc32' and self._new_videos(key):
+                    found = {self._new_name(self._answerer(key))}
                 if found:
                     expected[key.text, section] = found
         return expected

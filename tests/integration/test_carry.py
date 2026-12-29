@@ -1194,6 +1194,7 @@ class CarriedValuesTests(TestCase):
 
     def test_kept_code_value(t) -> None:
         value = {'s01e02': 'AAAAAAA2'}
+        moved = {'x.s01e02.mkv': 'AAAAAAA2'}
         for name, files, more, kept, values, expected in (
             ('a new video has a value in its name',
              ('in/f1/x.s01e02[0000000C].mkv',), '', (), '',
@@ -1204,7 +1205,15 @@ class CarriedValuesTests(TestCase):
              value | {'x.s01e02.mkv': 'AAAAAAA5'}),
             ('a kept video answers the code',
              ('shows/x/x.s01e02.mkv', 'in/f1/Show.X.S01E02.mkv'),
-             UNCUT_RULE, ('x.s01e02.mkv',), '', value),
+             UNCUT_RULE, ('x.s01e02.mkv',), '', moved),
+            ('kept_entries holds the code of a kept video',
+             ('shows/x/x.s01e02.mkv', 'in/f1/Show.X.S01E02.mkv'),
+             UNCUT_RULE, ('x.s01e02.mkv', 's01e02'), '', moved),
+            ('a kept video of the code gets a wider number',
+             ('shows/x/x.s01e02.mkv', 'in/f1/Show.X.S01E02.mkv',
+              'in/f1/x.s01e100.mkv'),
+             UNCUT_RULE, ('x.s01e02.mkv',), '',
+             {'x.s01e002.mkv': 'AAAAAAA2'}),
             ('a renamed video had the code',
              ('shows/x/Show.X.S01E02-GRP.mkv',), LIBRARY_RULE, ('s01e02',),
              '', value),
@@ -1216,6 +1225,46 @@ class CarriedValuesTests(TestCase):
 
                 new, problems = plan_of(inputs, 'shows/x')
 
+                t.assertEqual(new.crc32, expected)
+                t.assertEqual('s01e02' in new.entries, 's01e02' in kept)
+                t.assertEqual(problems, [])
+
+    def test_kept_code_value_chain(t) -> None:
+        # Each plan reads the INFO.yaml of the plan before.
+        first, uncut = 'shows/x/x.s01e01.mkv', 'shows/x/x.s01e02.uncut.mkv'
+        gone_rule = (
+            "\n[[rule]]\nmatch = 'x\\.s01e02\\.mkv'\naction = 'remove'\n"
+        )
+        extended_rule = UNCUT_RULE.replace("'uncut'", "'extended'").replace(
+            '^in/', 'uncut'
+        )
+        info = info_of(
+            entry('x.s01e01.mkv', '480p'),
+            entry('x.s01e02.mkv', '480p'),
+            crc32="crc32:\n  s01e02: 'AAAAAAA2'\ncrc32_verified: 2001-01-01\n",
+        )
+        for step, files, more, kept, expected in (
+            ('a new video comes beside the kept video of the code',
+             (first, 'shows/x/x.s01e02.mkv', 'in/f1/x.s01e02.mkv'),
+             UNCUT_RULE, "'x.s01e01.mkv', 'x.s01e02.mkv'",
+             {'x.s01e02.mkv': 'AAAAAAA2'}),
+            ('the video of the code leaves',
+             (first, 'shows/x/x.s01e02.mkv', uncut, 'in/f2/x.s01e03.mkv'),
+             gone_rule, "'x.s01e01.mkv', 'x.s01e02.uncut.mkv'", {}),
+            ('the other video gets a new name',
+             (first, uncut, 'shows/x/x.s01e03.mkv'), extended_rule,
+             "'x.s01e01.mkv', 'x.s01e03.mkv'", {}),
+        ):  # fmt: skip
+            with t.subTest(step):
+                catalog = CODE_VALUE_CATALOG.format(kept=kept, more=more)
+                inputs = inputs_of(
+                    t.base / step, info, catalog, (SHOW_FILES[0], *files)
+                )
+
+                new, problems = plan_of(inputs, 'shows/x')
+
+                preview = t.base / step / 'plan/preview/shows/x/INFO.yaml'
+                info = preview.read_text()
                 t.assertEqual(new.crc32, expected)
                 t.assertEqual(problems, [])
 
@@ -1246,6 +1295,22 @@ class CarriedValuesTests(TestCase):
              ('shows/x/x.s01e02.mkv', new, 'in/f1/x.s01e100.mkv'),
              UNCUT_RULE, ('x.s01e02.mkv',),
              "  x.s01e02.mkv: 'AAAAAAA3'\n", 'x.s01e002.uncut.mkv'),
+            ('2 kept videos have the code',
+             ('shows/x/x.s01e02.mkv', 'shows/x/x.s01e02.old.mkv', new),
+             UNCUT_RULE, ('x.s01e02.mkv', 'x.s01e02.old.mkv'), '',
+             'x.s01e02.uncut.mkv'),
+            ('a kept and a removed video have the code',
+             ('shows/x/x.s01e02.mkv', 'shows/x/x.s01e02.old.mkv', new),
+             old_rule + UNCUT_RULE, ('x.s01e02.mkv',), '',
+             'x.s01e02.uncut.mkv'),
+            ('a rule renumbers a library video beside a kept video',
+             ('shows/x/x.s01e02.mkv', 'shows/x/x.s01e05.mkv'),
+             f"{SECOND_RULE}label = 'uncut'\n", ('x.s01e02.mkv',), '',
+             'x.s01e02.uncut.mkv'),
+            ('a new video beside a renamed video of a kept code',
+             ('shows/x/Show.X.S01E02-GRP.mkv', new),
+             LIBRARY_RULE + UNCUT_RULE, ('s01e02',), '',
+             'x.s01e02.uncut.mkv'),
         ):  # fmt: skip
             with t.subTest(name):
                 inputs = code_value_inputs(

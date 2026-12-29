@@ -948,6 +948,28 @@ class Carryover:
                 staying.add(code)
         return frozenset(staying)
 
+    @cached_property
+    def _staying_crc32(self) -> dict[str, dict[str, str]]:
+        """Each value of `_old_crc32` under its key in the new INFO.yaml: the
+        new file name that `_answered_codes` gives for a code, else the old
+        key."""
+        raise NotImplementedError
+
+    @cached_property
+    def _new_codes(self) -> list[tuple[str, str, str]]:
+        """The library folder, the new file name, and the key of each
+        `_later_code` of a placed video that is new to these episodes in that
+        folder: it comes into the folder, or its old name alone gives other
+        episodes."""
+        raise NotImplementedError
+
+    @cached_property
+    def _answered_codes(self) -> dict[tuple[str, str], str]:
+        """The new file name of the kept video that alone answers a key of
+        `_new_codes` (`_code_videos`), by its library folder and that key. A
+        video whose new name already has a value answers no key."""
+        raise NotImplementedError
+
     def _later_code(self, path: str) -> tuple[str, str] | None:
         """Return the new library folder of a placed or kept video and the
         episode code in that folder whose kept CRC32 value a later plan can
