@@ -371,8 +371,9 @@ class PreviewFileTests(TestCase):
              steps.NotRegular('reason'), ''),
             ('passes a missing file', False, False,
              FileNotFoundError(ENOENT, 'gone'), ''),
-            ('passes a file that does not open', False, False,
-             PermissionError(EACCES, 'denied'), ''),
+            ('refuses a file that does not open', False, False,
+             PermissionError(EACCES, 'denied'),
+             "[Errno 13] denied: 'plan/preview/new/INFO.yaml'"),
             ('passes a regular file', False, False, None, ''),
         ):  # fmt: skip
             with t.subTest(name):

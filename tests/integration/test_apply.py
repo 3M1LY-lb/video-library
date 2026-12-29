@@ -1,9 +1,10 @@
 import errno
 import os
 from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, redirect_stdout
 from ctypes import CDLL, set_errno
 from functools import partial
+from io import StringIO
 from pathlib import Path
 from shutil import copytree, rmtree
 from tempfile import TemporaryDirectory
@@ -14,6 +15,7 @@ from tests.integration.test_files import other_device
 from tests.integration.test_journal import journal_changed, journal_missing
 from tests.integration.test_wholefile import most_file_bytes
 from video_library.apply import DriveRun, Row, RunStopped
+from video_library.cli import _apply
 from video_library.drive import Drive, DriveRefusal
 from video_library.files import read_whole
 from video_library.journal import Journal, JournalError
@@ -1118,6 +1120,31 @@ class DriveRunTests(TestCase):
                     )
                 ],
             )
+
+    def test_failures_preview_does_not_open(t) -> None:
+        preview = t.paths['preview'] / 'shows/x/INFO.yaml'
+        line = f"[Errno 13] Permission denied: '{preview}'"
+        for name, path, mode in (
+            ('a folder without search permission', preview.parent, 0o600),
+            ('a file without read permission', preview, 0),
+        ):
+            with t.subTest(name):
+                t.reset()
+                before = snapshot(t.root)
+                path.chmod(mode)
+                out = StringIO()
+
+                failures = t.drive_run.failures
+                with redirect_stdout(out):
+                    ret = _apply(t.drive_run, t.paths['journal'])
+                path.chmod(0o700)
+
+                t.assertEqual(failures, [line])
+                t.assertEqual(ret, 1)
+                t.assertEqual(
+                    out.getvalue(), f'{line}\nrun not started: 1 problem\n'
+                )
+                t.assertEqual(snapshot(t.root), before)
 
     def test_failures_preview_size(t) -> None:
         preview = t.paths['preview'] / 'shows/x/INFO.yaml'
@@ -2633,7 +2660,6 @@ class DriveRunTests(TestCase):
         # Preflight passes each of these rows. The test of the step in the
         # real run, after the earlier steps, refuses it.
         scratch = 'shows/x/.INFO.yaml.video-library-partial'
-        preview = 'preview/shows/x/INFO.yaml'
         file_and_folder = [
             Row('move', 'Old/a.mkv', 'shows/x', ''),
             Row('move', 'Old/a.srt', 'shows/x/a.srt', ''),
@@ -2647,9 +2673,6 @@ class DriveRunTests(TestCase):
              lambda: ((t.root / 'shows/x').mkdir(parents=True),
                       (t.root / scratch).write_bytes(b'mine')),
              [ROWS[4]], f'scratch path exists: {scratch}'),
-            ('a preview file that does not open',
-             lambda: (t.base / preview).chmod(0), [ROWS[4]],
-             f"[Errno 13] Permission denied: '{t.base / preview}'"),
             ('an old folder that does not open',
              lambda: (t.root / 'Full').chmod(0o311), [ROWS[7]],
              ('folder Full does not open: Permission denied; give the folder '
