@@ -171,9 +171,10 @@ def regular_file(
     ------
     OSError
         The stat or the open of the file fails.
+    NotRegular
+        `path` is not a regular file.
     BadFile
-        `path` is not a regular file, or is a link and `flags` hold
-        `O_NOFOLLOW`.
+        `path` is a link and `flags` hold `O_NOFOLLOW`.
     """
     mode = os.stat(
         path, dir_fd=folder, follow_symlinks=not flags & os.O_NOFOLLOW
@@ -181,7 +182,7 @@ def regular_file(
     if S_ISLNK(mode):
         raise BadFile(_LINK)
     if not S_ISREG(mode):
-        raise BadFile(_NOT_REGULAR)
+        raise NotRegular(_NOT_REGULAR)
     try:
         descriptor = os.open(
             path,
@@ -195,10 +196,10 @@ def regular_file(
             raise BadFile(_LINK) from error
         if error.errno != ENXIO:
             raise
-        raise BadFile(_NOT_REGULAR) from error
+        raise NotRegular(_NOT_REGULAR) from error
     try:
         if not S_ISREG(os.fstat(descriptor).st_mode):
-            raise BadFile(_NOT_REGULAR)
+            raise NotRegular(_NOT_REGULAR)
         with os.fdopen(descriptor, 'rb', closefd=False) as file:
             yield file
     finally:

@@ -1,13 +1,23 @@
 """The steps that change a drive. Each step tests itself on a view of the
 drive, and changes nothing."""
 
+import os
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import Protocol
 
 from .drive import DriveEntry
-from .files import TABLE_LIMIT, BadFile, read_whole
-from .library import Row, folders_of
+from .files import (
+    TABLE_LIMIT,
+    BadFile,
+    NotRegular,
+    folder_below,
+    named,
+    open_folder,
+    read_whole,
+)
+from .library import Row, folders_of, leaves_folder
 
 _PARTIAL_SUFFIX = '.video-library-partial'
 # The size of a path that the listing does not hold. It is no number,
@@ -265,7 +275,8 @@ class RemoveFile(DriveStep):
 
 @dataclass(frozen=True)
 class PreviewFile:
-    """The preview file of a new file.
+    """The preview file of a new file. It keeps the content of its first
+    read, so that the tests and the write of 1 step take the same bytes.
 
     `folder` is the preview folder, directly in the plan folder. `path` is
     the path of the file below it.
@@ -276,18 +287,90 @@ class PreviewFile:
 
     @property
     def refusal(self) -> str:
-        """Why the tool refuses the file, or ''."""
-        raise NotImplementedError
-
-    @property
-    def data(self) -> bytes:
-        """The content of the file."""
-        raise NotImplementedError
+        """Why the tool refuses the file, or ''. A file that is missing or
+        that the system does not open passes."""
+        if self.folder.is_symlink():
+            return (
+                f'preview folder of the plan is a link: {self.folder}; '
+                'make it a folder with the files of the plan'
+            )
+        if leaves_folder(self.folder, self.path):
+            return f'preview path leaves the preview folder: {self.path}'
+        failure = self._failure
+        if isinstance(failure, RunStopped) and self.is_there:
+            return str(failure)
+        return ''
 
     @property
     def is_there(self) -> bool:
-        """Whether the path holds a regular file."""
-        raise NotImplementedError
+        """Whether the path holds a regular file. A file that the read
+        refuses, or that the system does not open, is there."""
+        failure = self._failure
+        if isinstance(failure, RunStopped):
+            return not isinstance(failure.__cause__, NotRegular)
+        return not isinstance(failure, FileNotFoundError | NotADirectoryError)
+
+    @property
+    def _failure(self) -> 'OSError | RunStopped | None':
+        """The error of the read, or None."""
+        try:
+            _ = self.data
+        except (OSError, RunStopped) as error:
+            return error
+        return None
+
+    @cached_property
+    def data(self) -> bytes:
+        """The content of the file. The read follows no link below the plan
+        folder.
+
+        Raises
+        ------
+        OSError
+            The file does not open, or a folder of its path is missing.
+        RunStopped
+            The file or a folder of its path is a link, a folder does not
+            open or lies on another device, the file is not regular, or it
+            passes the byte limit.
+        """
+        try:
+            with (
+                named(self.full_path),
+                # This open does not need read permission of the plan folder.
+                open_folder(self.folder.parent, os.O_PATH) as plan,
+                folder_below(plan, self._below.parent) as folder,
+            ):
+                return read_whole(
+                    Path(self._below.name),
+                    TABLE_LIMIT,
+                    'preview file',
+                    os.O_NOFOLLOW,
+                    self._check_size,
+                    folder,
+                )
+        except BadFile as error:
+            raise RunStopped(
+                f'bad preview file {self.full_path}: {error}'
+            ) from error
+
+    @property
+    def full_path(self) -> Path:
+        """The path of the file, with the path of its folder."""
+        return self.folder / self.path
+
+    @property
+    def _below(self) -> PurePosixPath:
+        """The path of the file below the plan folder."""
+        return PurePosixPath(self.folder.name, self.path)
+
+    def _check_size(self, status: os.stat_result) -> None:
+        """Raise RunStopped when the open file passes the byte limit."""
+        if status.st_size > TABLE_LIMIT:
+            raise RunStopped(
+                f'preview file over {TABLE_LIMIT} bytes: {self.path}; run '
+                'plan again; for a README.md, first give 1 or more of its '
+                "notes a rule with action = 'remove'"
+            )
 
 
 class RunStopped(Exception):
